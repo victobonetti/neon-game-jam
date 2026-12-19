@@ -1,5 +1,6 @@
 extends Node
 ## Lê a inclinação do aparelho e entrega a direção de −1 a 1 (ADR-18).
+## Opcional desde o ADR-28: desligada por padrão (direção na tela); `enabled` fica salvo.
 ## Fonte: Godot (get_gravity/get_accelerometer) se disponível; senão, `devicemotion` do navegador.
 ## No iOS, a permissão é pedida no primeiro toque (precisa de gesto do usuário).
 
@@ -52,6 +53,7 @@ const ORIENTATION_LOCK_JS := """
 @export var response_exponent: float = 1.7  ## curva: fina no centro, cheia no fim do curso
 @export var smoothing_rate: float = 10.0  ## 1/s: filtro do tremor do sensor
 
+var enabled: bool = false  ## direção pela inclinação (ADR-28: opção, não padrão)
 var invert: bool = false
 var center_degrees: float = 0.0
 var roll_degrees: float = 0.0
@@ -81,6 +83,14 @@ func calibrate() -> void:
 	_save()
 
 
+## Liga/desliga a direção pela inclinação. No iOS a permissão do sensor é pedida no próximo toque.
+func toggle_enabled() -> void:
+	enabled = not enabled
+	if enabled and OS.has_feature("web"):
+		JavaScriptBridge.eval(PERMISSION_JS, true)
+	_save()
+
+
 func toggle_invert() -> void:
 	invert = not invert
 	_save()
@@ -100,7 +110,8 @@ func _ready() -> void:
 		var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 		_js_callback = JavaScriptBridge.create_callback(_on_js_motion)
 		window.call("addEventListener", "devicemotion", _js_callback)
-		JavaScriptBridge.eval(PERMISSION_JS, true)
+		if enabled:
+			JavaScriptBridge.eval(PERMISSION_JS, true)
 		JavaScriptBridge.eval(ORIENTATION_LOCK_JS, true)
 
 
@@ -157,6 +168,7 @@ func _load() -> void:
 	if config.load(SETTINGS_PATH) != OK:
 		return
 	invert = bool(config.get_value("tilt", "invert", invert))
+	enabled = bool(config.get_value("tilt", "enabled", enabled))
 	center_degrees = float(config.get_value("tilt", "center_degrees", center_degrees))
 
 
@@ -164,6 +176,7 @@ func _save() -> void:
 	var config := ConfigFile.new()
 	config.load(SETTINGS_PATH)
 	config.set_value("tilt", "invert", invert)
+	config.set_value("tilt", "enabled", enabled)
 	config.set_value("tilt", "center_degrees", center_degrees)
 	config.save(SETTINGS_PATH)
 

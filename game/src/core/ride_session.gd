@@ -6,7 +6,7 @@ const RingArena := preload("res://src/tracks/ring_arena.gd")
 const Bike := preload("res://src/vehicle/bike.gd")
 const PlayerInput := preload("res://src/controls/player_input.gd")
 const TiltReader := preload("res://src/controls/tilt_reader.gd")
-const TouchPads := preload("res://src/controls/touch_pads.gd")
+const TouchControls := preload("res://src/controls/touch_controls.gd")
 const RideHud := preload("res://src/ui/ride_hud.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
@@ -29,10 +29,10 @@ func _ready() -> void:
 	add_child(tilt)
 	ui = CanvasLayer.new()
 	add_child(ui)
-	var pads := TouchPads.new()
-	ui.add_child(pads)
+	var touch := TouchControls.new()
+	ui.add_child(touch)
 	controller = PlayerInput.new()
-	controller.touch_pads = pads
+	controller.touch_controls = touch
 	controller.tilt_reader = tilt
 	add_child(controller)
 
