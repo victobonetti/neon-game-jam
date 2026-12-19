@@ -6,6 +6,8 @@ extends Node3D
 const CockpitModel := preload("res://src/vehicle/bike_cockpit_model.gd")
 const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
+const ShieldAura := preload("res://src/fx/shield_aura.gd")
+const LANCE_RAISED := deg_to_rad(20.0)  ## fora do ataque a lança fica erguida (ADR-17, ADR-19)
 
 @export var stats: BikeStats
 
@@ -20,6 +22,10 @@ var _sway_velocity := Vector2.ZERO
 var _sway_time := 0.0
 var _last_heading := 0.0
 var _last_speed := 0.0
+var _lance: Node3D
+var _aura: Node3D
+var _aim := Vector2(LANCE_RAISED, 0.0)  ## (arfagem, guinada) da postura/mira, sem o balanço
+var _aim_target := Vector2(LANCE_RAISED, 0.0)
 
 const EYE_HEIGHT := 1.25
 const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o tanque
@@ -95,7 +101,27 @@ func _build_view_model() -> void:
 	_lance_rest = Basis.looking_at(RiderArmsModel.LANCE_DIRECTION.normalized(), Vector3.UP)
 	_lance_pivot.basis = _lance_rest
 	add_child(_lance_pivot)
-	_lance_pivot.add_child(LanceModel.new())
+	_lance = LanceModel.new()
+	_lance_pivot.add_child(_lance)
+	_aura = ShieldAura.new()
+	add_child(_aura)
+
+
+## Postura de combate visível (ADR-17): ataque = lança baixada, vermelha e mirando o rival;
+## escudo = aura ciano; nada = lança erguida. `aim_world`: peito do rival (ou null).
+func show_combat(stance: int, aim_world: Variant) -> void:
+	var attacking := stance == EncounterResolver.Stance.ATTACK
+	_lance.call("set_attacking", attacking)
+	_aura.call("set_active", stance == EncounterResolver.Stance.SHIELD)
+	_aim_target = Vector2(LANCE_RAISED, 0.0)
+	if attacking:
+		_aim_target = Vector2(0.0, 0.0)
+		if aim_world is Vector3:
+			# Mira automática no rival que vem de frente, dentro de um cone (ADR-17).
+			var local := _lance_rest.inverse() * (to_local(aim_world) - RiderArmsModel.LANCE_GRIP)
+			var yaw := clampf(atan2(-local.x, -local.z), -0.3, 0.3)
+			var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.15, 0.15)
+			_aim_target = Vector2(pitch, yaw)
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -115,4 +141,6 @@ func _update_lance_sway(dt: float) -> void:
 	var force := (target - _sway) * LANCE_SWAY_STIFFNESS - _sway_velocity * LANCE_SWAY_DAMPING
 	_sway_velocity += force * dt
 	_sway += _sway_velocity * dt
-	_lance_pivot.basis = _lance_rest * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
+	_aim = _aim.lerp(_aim_target, 1.0 - exp(-8.0 * dt))
+	var angles := _aim + _sway
+	_lance_pivot.basis = _lance_rest * Basis.from_euler(Vector3(angles.x, angles.y, 0.0))

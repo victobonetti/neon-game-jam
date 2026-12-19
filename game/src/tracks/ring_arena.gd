@@ -56,7 +56,8 @@ func _build_walls() -> void:
 		var s1 := length * (i + 1) / SEGMENTS
 		for side: float in [-1.0, 1.0]:
 			var x := side * track.half_width
-			var height := 1.2 if side < 0.0 else 2.5
+			# Muro interno baixo (meio-fio): dá para ver o rival vindo pelo outro lado do anel (M2).
+			var height := 0.5 if side < 0.0 else 2.5
 			var color := Color(0.3, 0.28, 0.36) if i % 2 == 0 else Color(0.24, 0.22, 0.3)
 			var a := track.to_world(s0, x)
 			var b := track.to_world(s1, x)

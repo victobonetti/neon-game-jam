@@ -78,9 +78,24 @@ func is_active() -> bool:
 
 func calibrate() -> void:
 	center_degrees = roll_degrees
+	_save()
+
+
+func toggle_invert() -> void:
+	invert = not invert
+	_save()
+
+
+## iPhone e iPad (Safari) entregam o eixo do sensor com sinal oposto ao do Android
+## (playtest 2026-12-19: giro invertido no iOS). O padrão segue a plataforma; o INVERTER
+## do jogador vale por cima e fica salvo no aparelho.
+static func default_invert(is_ios: bool) -> bool:
+	return is_ios
 
 
 func _ready() -> void:
+	invert = default_invert(_is_ios())
+	_load()
 	if OS.has_feature("web"):
 		var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 		_js_callback = JavaScriptBridge.create_callback(_on_js_motion)
@@ -123,6 +138,34 @@ func _screen_angle() -> float:
 		return 0.0
 	var angle: Variant = JavaScriptBridge.eval("(screen.orientation && screen.orientation.angle) || window.orientation || 0")
 	return float(angle) if angle is float or angle is int else 0.0
+
+
+func _is_ios() -> bool:
+	if OS.get_name() == "iOS":
+		return true
+	if not OS.has_feature("web"):
+		return false
+	var ios: Variant = JavaScriptBridge.eval("/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)")
+	return ios == true
+
+
+const SETTINGS_PATH := "user://settings.cfg"
+
+
+func _load() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	invert = bool(config.get_value("tilt", "invert", invert))
+	center_degrees = float(config.get_value("tilt", "center_degrees", center_degrees))
+
+
+func _save() -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value("tilt", "invert", invert)
+	config.set_value("tilt", "center_degrees", center_degrees)
+	config.save(SETTINGS_PATH)
 
 
 static func _num(value: Variant) -> float:
