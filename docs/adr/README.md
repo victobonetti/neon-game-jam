@@ -34,6 +34,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
 | [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Aceito |
 | [27](ADR-27-mira-fisica-e-impacto.md) | Mira física da lança, impacto percebido e jogo sem texto | Aceito |
+| [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

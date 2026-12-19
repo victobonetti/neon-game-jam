@@ -8,6 +8,9 @@ var compact := false  ## na justa: só os botões, sem texto (ADR-27)
 
 var _speed_label: Label
 var _info_label: Label
+var _steer_button: Button
+var _calibrate_button: Button
+var _invert_button: Button
 
 
 func _ready() -> void:
@@ -25,17 +28,26 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.anchor_left = 1.0
 	buttons.anchor_right = 1.0
-	buttons.offset_left = -230.0
+	buttons.offset_left = -360.0
 	buttons.offset_right = -6.0
 	buttons.offset_top = 6.0
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	add_child(buttons)
-	buttons.add_child(_button("CALIBRAR", func() -> void: tilt_reader.call("calibrate")))
-	buttons.add_child(_button("INVERTER", func() -> void: tilt_reader.call("toggle_invert")))
+	_steer_button = _button("", func() -> void: tilt_reader.call("toggle_enabled"))
+	buttons.add_child(_steer_button)
+	_calibrate_button = _button("CALIBRAR", func() -> void: tilt_reader.call("calibrate"))
+	buttons.add_child(_calibrate_button)
+	_invert_button = _button("INVERTER", func() -> void: tilt_reader.call("toggle_invert"))
+	buttons.add_child(_invert_button)
 	buttons.add_child(_button("MENU", func() -> void: get_tree().change_scene_to_file("res://src/boot/boot.tscn")))
 
 
 func _process(_delta: float) -> void:
+	# Direção: na tela (padrão, ADR-28) ou pela inclinação; calibrar/inverter só valem na segunda.
+	var tilt_on := tilt_reader != null and bool(tilt_reader.get("enabled"))
+	_steer_button.text = "DIREÇÃO: INCLINAR" if tilt_on else "DIREÇÃO: TOQUE"
+	_calibrate_button.visible = tilt_on
+	_invert_button.visible = tilt_on
 	if bike == null:
 		return
 	var sim: BikeSim = bike.get("sim")

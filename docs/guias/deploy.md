@@ -23,7 +23,11 @@ O Godot e os templates web ficam em cache entre execuções. A primeira execuç�
 - **Navegadores:** é preciso WebGL 2. Navegadores desktop atuais funcionam; no mobile, o desempenho varia.
 - **Primeiro carregamento:** cerca de 32 MB de `.wasm` (comprimido pelo servidor do Pages).
 
-## Jogar no celular: a tela gira ao inclinar
+## Jogar no celular
+
+Deite o aparelho em paisagem. **Polegar esquerdo:** toque na metade esquerda e arraste para os lados para virar. **Polegar direito:** o círculo vermelho (▲) acelera e baixa a lança; o ciano (anel) freia e acende a aura (ADR-28).
+
+### Se ligar a direção por inclinação (botão DIREÇÃO), a tela pode girar
 
 A direção por inclinação faz o sistema achar que o aparelho mudou de orientação (ADR-18).
 
