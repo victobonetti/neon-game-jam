@@ -1,0 +1,36 @@
+# Registros de Decisão (ADR)
+
+Toda decisão do projeto, seja técnica, de design ou de processo, fica registrada aqui. Cada ADR traz o contexto, uma **análise de requisitos** (requisitos numerados e priorizados), as opções avaliadas, a decisão e as consequências. As regras do processo estão em [ADR-01](ADR-01-registro-de-decisoes.md).
+
+**Para criar um ADR:** copie [ADR-00-modelo.md](ADR-00-modelo.md), use o próximo número livre, abra um PR com status `Proposto` e atualize a tabela abaixo.
+
+## Índice
+
+| ADR | Título | Status |
+|---|---|---|
+| [00](ADR-00-modelo.md) | Modelo | — |
+| [01](ADR-01-registro-de-decisoes.md) | Registrar toda decisão em ADRs com análise de requisitos | Aceito |
+| [02](ADR-02-recomecar-do-zero.md) | Iniciar um projeto novo; o legado fica só como referência | Aceito |
+| [03](ADR-03-engine-e-linguagem.md) | Godot 4.8 estável com GDScript estaticamente tipado | Aceito |
+| [04](ADR-04-renderer.md) | Renderer GL Compatibility (web-first) | Aceito |
+| [05](ADR-05-fisica.md) | Jolt Physics a 120 Hz | Aceito |
+| [06](ADR-06-estrutura-e-convencoes.md) | Estrutura de pastas por feature e convenções de código | Aceito |
+| [07](ADR-07-entrada-e-controles.md) | Entrada via InputMap, com gamepad de primeira classe | Aceito |
+| [08](ADR-08-deploy-web-github-pages.md) | Build web automático e deploy no GitHub Pages | Aceito |
+| [09](ADR-09-resolucao-e-cena-inicial.md) | Resolução base 1920×1080 com stretch "expand" e cena inicial provisória | Aceito |
+| [10](ADR-10-testes-automatizados.md) | Testes automatizados headless executados no CI | Proposto |
+| [11](ADR-11-politica-de-assets.md) | Política de assets: arte importada, fontes embutidas, licenças rastreadas | Proposto |
+| [12](ADR-12-arquitetura.md) | Arquitetura: composição, sinais, Resources e um único modelo de veículo | Aceito |
+| [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Proposto |
+
+## Decisões pendentes (ADRs a escrever)
+
+Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
+
+- Modelo de pilotagem: cinemático, corpo rígido ou híbrido; escala de velocidade (o legado chega a 900 km/h).
+- Design do combate: quais mecânicas do legado (L-02 a L-08) ficam e como reduzir os comandos.
+- Estrutura da campanha e progressão (L-01, L-08).
+- Câmera: cockpit, terceira pessoa ou ambas.
+- Modos de jogo do primeiro vertical slice.
+- Áudio: música, motor procedural ou por samples, barramentos.
+- Fluxo de branches e versionamento (SemVer, tags, releases desktop).
