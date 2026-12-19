@@ -19,6 +19,7 @@ Justas medievais disputadas em motocicletas, num viaduto-arena de uma metrópole
 - Jogável no celular com 3 comandos: acelerar, frear, direção (ADR-18).
 - Combate: acelerar = ataque com a lança, frear = escudo de energia (ADR-17).
 - Pose: mão direita no guidão, esquerda na lança (ADR-20).
+- Câmera somente em primeira pessoa (ADR-24).
 
 ## Perguntas abertas (viram ADRs)
 - Quantos comandos o jogador deve ter no momento do contato? O legado tem mais de 10 relevantes.

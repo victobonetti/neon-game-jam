@@ -1,0 +1,72 @@
+class_name RingTrack
+extends RefCounted
+## Geometria pura do anel (ADR-16 e ADR-21). Sem nós: usada pela simulação, pelos testes e pela arena.
+##
+## Coordenadas da pista:
+## - `s`: distância ao longo da linha central, em metros, em [0, length).
+## - `x`: posição lateral; negativo = lado interno, positivo = lado externo.
+##   A partir de `bank_start`, o lado externo sobe pela parede inclinada.
+## Com `direction = +1`, o lado externo fica à DIREITA do piloto.
+
+var radius: float
+var half_width: float
+var bank_start: float
+var bank_height: float
+
+
+func _init(p_radius: float = 90.0, p_half_width: float = 14.0, p_bank_start: float = 4.0, p_bank_height: float = 4.0) -> void:
+	radius = p_radius
+	half_width = p_half_width
+	bank_start = p_bank_start
+	bank_height = p_bank_height
+
+
+func length() -> float:
+	return TAU * radius
+
+
+func wrap_s(s: float) -> float:
+	return fposmod(s, length())
+
+
+## Altura da superfície na posição lateral `x` (zero no plano; parábola na parede).
+func height(x: float) -> float:
+	if x <= bank_start:
+		return 0.0
+	var t := (x - bank_start) / (half_width - bank_start)
+	return bank_height * t * t
+
+
+## Inclinação da superfície (dh/dx) na posição lateral `x`.
+func slope(x: float) -> float:
+	if x <= bank_start:
+		return 0.0
+	var span := half_width - bank_start
+	return 2.0 * bank_height * (x - bank_start) / (span * span)
+
+
+func angle_at(s: float) -> float:
+	return -s / radius
+
+
+func to_world(s: float, x: float) -> Vector3:
+	var a := angle_at(s)
+	var r := radius + x
+	return Vector3(cos(a) * r, height(x), sin(a) * r)
+
+
+## Direção de s crescente, no plano horizontal.
+func tangent(s: float) -> Vector3:
+	var a := angle_at(s)
+	return Vector3(sin(a), 0.0, -cos(a))
+
+
+## Direção do lado externo, no plano horizontal.
+func outward(s: float) -> Vector3:
+	var a := angle_at(s)
+	return Vector3(cos(a), 0.0, sin(a))
+
+
+## Normal da superfície: vertical no plano, inclinada para o centro na parede.
+func surface_normal(s: float, x: float) -> Vector3:
+	return (Vector3.UP - outward(s) * slope(x)).normalized()

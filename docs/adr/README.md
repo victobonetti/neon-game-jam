@@ -30,14 +30,15 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [19](ADR-19-ux-clareza-e-feedback.md) | UX: clareza acima de complexidade; toda mecânica tem feedback visível | Aceito |
 | [20](ADR-20-pose-do-piloto-e-lanca.md) | Pose do piloto: uma mão no guidão, a outra na lança | Aceito |
 | [21](ADR-21-modelo-de-pilotagem.md) | Modelo de pilotagem cinemático em coordenadas do anel | Aceito |
-| [22](ADR-22-camera.md) | Câmera em terceira pessoa, atrás e baixa; sem cockpit | Aceito |
+| [22](ADR-22-camera.md) | Câmera em terceira pessoa, atrás e baixa; sem cockpit | Substituído por ADR-24 |
 | [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
+| [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
 - Condição exata de crítico e tamanho da janela de decisão (calibração no protótipo, dentro do ADR-17).
-- IA dos rivais (ADR-24, M3).
-- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (ADR-25, M5).
+- IA dos rivais (ADR-25, M3).
+- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (ADR-26, M5).
 - Releases desktop (Windows, Linux, macOS).

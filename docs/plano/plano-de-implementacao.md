@@ -1,6 +1,6 @@
 # Plano de implementação
 
-> **Status:** aprovado (2026-12-19). Marco atual: **M1 em andamento** (spike de inclinação publicado, aguardando teste em celular real).
+> **Status:** aprovado (2026-12-19). Marco atual: **M1 em andamento** (spike de inclinação e protótipo de pilotagem em primeira pessoa publicados; aguardando playtest em celular real).
 > **Princípio:** validar **diversão e clareza** com protótipos cinza antes de produzir arte. Cada marco termina com um build publicado no GitHub Pages e um playtest, **inclusive no celular**.
 > Decisões citadas como "ADR a escrever" são tomadas **no início** do marco, antes do código (ADR-01).
 
@@ -29,7 +29,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 | ADR | Tema | Recomendação |
 |---|---|---|
 | ADR-21 | **Modelo de pilotagem** | **Cinemático em coordenadas do anel:** a moto vive em `(s, x)`, com `s` = distância ao longo do anel e `x` = posição lateral (e altura, na parede inclinada), mais a velocidade escalar e o sentido. Simples, determinístico, fácil de testar e perfeito para um anel. O Jolt fica só para quedas e ragdoll (ADR-05). A parede inclinada converte altura em velocidade ao descer |
-| ADR-22 | **Câmera** | **Terceira pessoa, atrás e baixa**, mostrando sempre a mão e a lança (ADR-20). O cockpit do legado (L-18) sai: não cabe no celular nem no estilo de leitura |
+| ADR-22 | **Câmera** | Terceira pessoa. **Substituído pelo ADR-24: somente primeira pessoa** |
 | ADR-10 | **Testes** (hoje *Proposto*) | Aceitar com um **runner próprio mínimo** (`extends SceneTree`, como o legado, que já funciona no 4.8). Sem dependência externa; reavaliar GUT/gdUnit4 se crescer |
 | ADR-23 | **Fluxo de trabalho** | Um marco = uma ou mais branches com PR; merge na `main` publica e vira build de playtest. Notas de playtest em `docs/playtests/` |
 
@@ -54,11 +54,16 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 - `src/vehicle/bike_stats.tres`: velocidade, aceleração, frenagem e curva em Resource;
 - **controles:** teclado, gamepad, toque (dois botões) + inclinação, com calibração;
 - **meia-volta:** freio forte + direção toda = derrapagem de 180°;
-- **câmera** de terceira pessoa (ADR-22);
+- **câmera em primeira pessoa** com *view model* (guidão, mão direita, lança na mão esquerda) (ADR-24, ADR-20);
 - **feedback do catálogo:** A1 a A5 em versão placeholder (FOV, som de motor simples, rastro, faixa de impulso na parede);
 - **testes:** aceleração e frenagem atingem os alvos, a meia-volta inverte o sentido, a parede converte altura em velocidade, `(s, x)` dá a volta corretamente.
 
 **Pronto quando:** em playtest no celular e no desktop, pilotar e dar meia-volta é intuitivo sem instrução, e o build web roda a 60 fps no desktop e 30+ no celular.
+
+**Andamento (2026-12-19, versão 0.1.0):**
+- feito: `RingTrack` + greybox `ring_arena.gd`; `BikeIntent`, `BikeStats` (`bike_stats_default.tres`), `BikeSim` puro; `bike.gd` em primeira pessoa com *view model*; `TiltReader`, `TouchPads` e `PlayerInput`; HUD com calibrar/inverter; cena `core/ride_session.tscn` no botão "PILOTAR NO ANEL (M1)"; 12 testes novos (20 no total);
+- ajustes de verificação: parede com altura 4 m (7 m deixava o horizonte quase vertical na primeira pessoa); a câmera compensa metade da inclinação da parede e 70% da inclinação da moto (ADR-24 R-05); o leitor de inclinação ignora eventos `devicemotion` com valores nulos (navegadores de desktop disparam um);
+- falta: direção por toque como alternativa (ADR-18 R-03), som de motor, rastro e faixa de impulso (A2 a A5), medir fps no celular, calibrar a sensibilidade da direção em alta velocidade no playtest.
 
 ---
 
@@ -80,7 +85,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 
 ## M3 — Coliseu com até 4 rivais
 
-**Decisão (ADR a escrever):** ADR-24, **IA dos rivais** (escolha de alvo, perseguição, fuga, meia-volta, vacilo sob Pressão e estilos por rival).
+**Decisão (ADR a escrever):** ADR-25, **IA dos rivais** (escolha de alvo, perseguição, fuga, meia-volta, vacilo sob Pressão e estilos por rival).
 
 **Entregas:**
 - de 2 a 5 pilotos, último de pé (ADR-16);
@@ -110,7 +115,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 
 ## M5 — Vertical slice
 
-**Decisão (ADR a escrever):** ADR-25, **progressão da campanha** (quantos coliseus, curva de rivais, conjunto de melhorias adaptado ao novo combate).
+**Decisão (ADR a escrever):** ADR-26, **progressão da campanha** (quantos coliseus, curva de rivais, conjunto de melhorias adaptado ao novo combate).
 
 **Entregas:** campanha curta (3 coliseus), escolha de melhorias (E3), tela de versus e de resultado com motivo (E1, E2), tutorial embutido (F4), menus, pausa, configurações (sensibilidade da inclinação, intensidade dos efeitos PS1) e salvamento.
 
