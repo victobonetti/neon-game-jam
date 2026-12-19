@@ -195,24 +195,24 @@ Usada para garantir que nenhum conceito se perca. A coluna "Destino" é preenchi
 
 | ID | Feature do legado | Origem | Destino no novo projeto |
 |---|---|---|---|
-| L-01 | Campanha roguelite com 4 rivais | `arena.gd` | a definir (ADR futuro de design da campanha) |
-| L-02 | Vida dupla piloto/moto | `arena.gd::resolve` | a definir |
-| L-03 | Mira da lança peito/baixo + crítico | `arena.gd` | a definir |
-| L-04 | Aparar (parry) | `arena.gd::parry` | a definir |
-| L-05 | Câmera lenta com energia | `arena.gd::drive` | a definir |
-| L-06 | Vetorização | `arena.gd::redirect` | a definir |
-| L-07 | Pressão / pânico do rival | `arena.gd::intimidate` | a definir |
+| L-01 | Campanha roguelite com 4 rivais | `arena.gd` | Mantida como sequência de coliseus (ADR-16); progressão a definir |
+| L-02 | Vida dupla piloto/moto | `arena.gd::resolve` | mantida (ADR-17) |
+| L-03 | Mira da lança peito/baixo + crítico | `arena.gd` | acelerar = alto, frear = baixo (ADR-17) |
+| L-04 | Aparar (parry) | `arena.gd::parry` | frear no tempo certo (ADR-17) |
+| L-05 | Câmera lenta com energia | `arena.gd::drive` | automática no contato, sem energia (ADR-17) |
+| L-06 | Vetorização | `arena.gd::redirect` | Orgânica, sem botão (ADR-14) |
+| L-07 | Pressão / pânico do rival | `arena.gd::intimidate` | Orgânica, sem botão (ADR-14) |
 | L-08 | Melhorias entre duelos | `arena.gd::MODS` | a definir |
-| L-09 | Confronto Livre (CPU / 2P) | `desafio.gd` | a definir |
-| L-10 | Câmbio manual com minigame | `cambio.gd` | a definir |
-| L-11 | Freios separados, slide, capotagem | `freios.gd` | a definir |
+| L-09 | Confronto Livre (CPU / 2P) | `desafio.gd` | Absorvido pelo Coliseu (1v1 como caso particular, ADR-16); 2P a definir |
+| L-10 | Câmbio manual com minigame | `cambio.gd` | removido, câmbio automático (ADR-17, ADR-18) |
+| L-11 | Freios separados, slide, capotagem | `freios.gd` | Um freio só (ADR-18); slide vira meia-volta (ADR-17) |
 | L-12 | Risco de inclinação | `freios.gd::ground` | a definir |
 | L-13 | Chuva e seco afetando a física | `freios.gd`, `clima.gd` | a definir |
 | L-14 | Quedas com ragdoll | `impacto.gd` | a definir |
-| L-15 | Represa (pilotagem livre + trânsito) | `pista.gd`, `transito.gd` | a definir |
-| L-16 | Arena Véspera | `vespera.gd` | a definir |
+| L-15 | Represa (pilotagem livre + trânsito) | `pista.gd`, `transito.gd` | Perde o papel central (ADR-16); backlog |
+| L-16 | Arena Véspera | `vespera.gd` | Substituída pelo Coliseu em anel (ADR-16); estética reaproveitada |
 | L-17 | Garagem / showroom | `arena.gd` | a definir |
 | L-18 | Cockpit com retrovisores | `cabine.gd` | a definir |
-| L-19 | Personagens Ren e Aoi + heráldica | `detalhe.gd`, `*.webp` | ADR-13 (direção de arte, proposto) |
+| L-19 | Personagens Ren e Aoi + heráldica | `detalhe.gd`, `*.webp` | Mantidos, lo-fi PS1 fiel aos esboços (ADR-15) |
 | L-20 | Capacete opcional (rosto anime) | `arena.gd` (tecla V) | a definir |
 | L-21 | Testes headless | `testes/` | ADR-10 |

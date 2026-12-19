@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; conjunto de ações restringido por ADR-18 |
 | **Data** | 2026-12-19 |
 | **Relacionados** | docs/legado/mapa-de-features.md §6.2 |
 
@@ -31,7 +31,7 @@ Conjunto **provisório** de ações já cadastrado no `project.godot`, com tecla
 | Ação | Teclado/mouse | Gamepad |
 |---|---|---|
 | `accelerate` | W | RT (eixo 5) |
-| `brake_front` | S | LT (eixo 4) |
+| `brake` (antes `brake_front`, renomeada pelo ADR-18) | S | LT (eixo 4) |
 | `brake_rear` | Espaço | B / Círculo |
 | `steer_left` / `steer_right` | A / D | analógico esquerdo X |
 | `shift_up` / `shift_down` | E / Q | RB / LB |
