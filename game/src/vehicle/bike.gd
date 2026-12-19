@@ -3,14 +3,28 @@ extends Node3D
 ## Avança a simulação pura (BikeSim) no tick de física e posiciona câmera e view model.
 ## O view model é um placeholder cinza: guidão, mão direita no guidão, lança na mão esquerda.
 
+const CockpitModel := preload("res://src/vehicle/bike_cockpit_model.gd")
+const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
+const LanceModel := preload("res://src/joust/lance_model.gd")
+
 @export var stats: BikeStats
 
 var sim: BikeSim
 var intent_source: Node
 var camera: Camera3D
 var _visual_lean := 0.0
+var _lance_pivot: Node3D
+var _lance_rest := Basis.IDENTITY
+var _sway := Vector2.ZERO  ## (arfagem, guinada) em rad
+var _sway_velocity := Vector2.ZERO
+var _sway_time := 0.0
+var _last_heading := 0.0
+var _last_speed := 0.0
 
 const EYE_HEIGHT := 1.25
+const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o tanque
+const LANCE_SWAY_STIFFNESS := 90.0
+const LANCE_SWAY_DAMPING := 11.0
 const VISUAL_LEAN_RATE := 10.0  ## 1/s: suavização extra só no visual (legado: visual_lean)
 const CAMERA_LEAN_FOLLOW := 0.8  ## fração da inclinação da moto que a câmera acompanha (ADR-24 R-05, R-07)
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
@@ -30,7 +44,7 @@ func setup(track: RingTrack, source: Node, start_s: float, start_x: float) -> vo
 
 func _ready() -> void:
 	camera = Camera3D.new()
-	camera.position = Vector3(0.0, EYE_HEIGHT, 0.0)
+	camera.position = Vector3(0.0, EYE_HEIGHT, EYE_FORWARD)
 	camera.near = 0.05
 	camera.far = 600.0
 	camera.fov = FOV_MIN
@@ -45,6 +59,7 @@ func _physics_process(delta: float) -> void:
 	var intent: BikeIntent = intent_source.call("get_intent")
 	sim.step(intent, delta)
 	sync_visuals(delta)
+	_update_lance_sway(delta)
 
 
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
@@ -68,55 +83,36 @@ func _apply_transform() -> void:
 		camera.fov = lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2))
 
 
+## View model (ADR-24, ADR-20): frente da moto, braços e lança presos à moto, não à câmera,
+## para inclinarem com ela. A lança fica num pivô na mão esquerda e balança com inércia.
 func _build_view_model() -> void:
-	var dark := _material(Color(0.12, 0.12, 0.16))
-	var glove := _material(Color(0.69, 0.13, 0.15))
-	var metal := _material(Color(0.62, 0.6, 0.68))
-	var tip := _material(Color(1.0, 0.96, 0.8))
-	var fairing := _material(Color(0.55, 0.1, 0.12))
-	# Carenagem e guidão (presos à câmera para ficarem sempre no quadro).
-	_box(Vector3(0.0, -0.62, -0.75), Vector3(0.55, 0.18, 0.7), fairing)
-	_box(Vector3(0.0, -0.42, -0.62), Vector3(0.78, 0.035, 0.035), dark)
-	# Mão direita no guidão (ADR-20).
-	_box(Vector3(0.33, -0.4, -0.6), Vector3(0.09, 0.08, 0.11), glove)
-	# Braço esquerdo e lança apoiada sob o braço, apontando à frente e um pouco para o centro.
-	_box(Vector3(-0.32, -0.38, -0.42), Vector3(0.09, 0.08, 0.3), glove)
-	var lance := Node3D.new()
-	lance.position = Vector3(-0.34, -0.36, -0.45)
-	lance.rotation = Vector3(deg_to_rad(3.0), deg_to_rad(2.0), 0.0)
-	camera.add_child(lance)
-	_cylinder(lance, Vector3(0.0, 0.0, -2.2), 0.035, 4.4, metal)
-	_cylinder(lance, Vector3(0.0, 0.0, -4.55), 0.05, 0.3, tip)
-	_cylinder(lance, Vector3(0.0, 0.0, -0.35), 0.055, 0.12, dark)  # guarda da mão
+	add_child(CockpitModel.new())
+	var arms: Node3D = RiderArmsModel.new()
+	add_child(arms)
+	_lance_pivot = Node3D.new()
+	_lance_pivot.name = "LancePivot"
+	_lance_pivot.position = RiderArmsModel.LANCE_GRIP
+	_lance_rest = Basis.looking_at(RiderArmsModel.LANCE_DIRECTION.normalized(), Vector3.UP)
+	_lance_pivot.basis = _lance_rest
+	add_child(_lance_pivot)
+	_lance_pivot.add_child(LanceModel.new())
 
 
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	return material
-
-
-func _box(at: Vector3, size: Vector3, material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.position = at
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	camera.add_child(node)
-
-
-func _cylinder(parent: Node3D, at: Vector3, radius: float, height: float, material: Material) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 6
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.position = at
-	node.rotation.x = PI / 2.0
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(node)
+## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
+## e um tremor leve com a velocidade. A ponta atrasa um pouco em relação à moto.
+func _update_lance_sway(dt: float) -> void:
+	if _lance_pivot == null or sim == null or dt <= 0.0:
+		return
+	var yaw_rate := (sim.heading - _last_heading) / dt
+	var accel := (sim.speed - _last_speed) / dt
+	_last_heading = sim.heading
+	_last_speed = sim.speed
+	var ratio := clampf(sim.speed / sim.stats.max_speed, 0.0, 1.0)
+	_sway_time += dt
+	var target := Vector2(
+		clampf(-accel * 0.004, -0.05, 0.05) + sin(_sway_time * 23.0) * 0.004 * ratio,
+		clampf(yaw_rate * 0.05, -0.06, 0.06) + sin(_sway_time * 17.0 + 1.3) * 0.003 * ratio)
+	var force := (target - _sway) * LANCE_SWAY_STIFFNESS - _sway_velocity * LANCE_SWAY_DAMPING
+	_sway_velocity += force * dt
+	_sway += _sway_velocity * dt
+	_lance_pivot.basis = _lance_rest * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))

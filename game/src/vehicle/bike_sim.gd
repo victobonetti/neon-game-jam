@@ -130,8 +130,28 @@ func _move(dt: float) -> void:
 			heading = 0.0
 		speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
 	x = new_x
+	_keep_head_inside()
 	# Parede inclinada: subir custa energia; descer devolve com bônus (ADR-16, ADR-21).
 	var dh := track.height(x) - old_height
 	if not is_zero_approx(dh):
 		var factor := 1.0 if dh > 0.0 else stats.descent_bonus
 		speed = sqrt(maxf(0.0, speed * speed - 2.0 * stats.gravity * dh * factor))
+
+
+## Inclinada contra o muro, a cabeça do piloto passaria através dele (playtest 2026-12-19).
+## O muro limita a inclinação: perto dele, a moto só inclina o que cabe (ADR-21 §8).
+func _keep_head_inside() -> void:
+	var slope_angle := atan(track.slope(x))  # a parede inclinada tomba a moto para dentro (−x)
+	var tilt := direction * lean - slope_angle  # inclinação no mundo, positiva para +x
+	var head_x := x + stats.head_height * sin(tilt)
+	var limit := track.half_width - stats.head_margin
+	if absf(head_x) <= limit:
+		return
+	var room := clampf((signf(head_x) * limit - x) / stats.head_height, -1.0, 1.0)
+	lean = (asin(room) + slope_angle) * direction
+	hit_wall = true
+
+
+## Posição lateral da cabeça do piloto (para testes e câmera).
+func head_x() -> float:
+	return x + stats.head_height * sin(direction * lean - atan(track.slope(x)))

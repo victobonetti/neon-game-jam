@@ -12,3 +12,4 @@ Ver docs/legado/mapa-de-features.md §3.
 - `bike_stats.gd` + `bike_stats_default.tres`: números da moto (calibrar no playtest).
 - `bike_sim.gd`: simulação **pura** em coordenadas do anel `(s, x)` (ADR-21). Testada em `tests/vehicle/`.
 - `bike.gd`: nó da moto do jogador; câmera em primeira pessoa e *view model* placeholder (ADR-24, ADR-20).
+- `bike_cockpit_model.gd`: frente da moto vista pelo piloto.

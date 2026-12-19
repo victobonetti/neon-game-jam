@@ -46,8 +46,11 @@ const ORIENTATION_LOCK_JS := """
 })();
 """
 
-@export var max_tilt_degrees: float = 30.0
-@export var dead_zone_degrees: float = 2.0
+## Playtest 2026-12-19: 30° e resposta linear ficaram sensíveis demais no celular (ADR-18 §8).
+@export var max_tilt_degrees: float = 40.0
+@export var dead_zone_degrees: float = 3.0
+@export var response_exponent: float = 1.7  ## curva: fina no centro, cheia no fim do curso
+@export var smoothing_rate: float = 10.0  ## 1/s: filtro do tremor do sensor
 
 var invert: bool = false
 var center_degrees: float = 0.0
@@ -86,7 +89,7 @@ func _ready() -> void:
 		JavaScriptBridge.eval(ORIENTATION_LOCK_JS, true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var gravity := Input.get_gravity()
 	source = "Godot"
 	if gravity.is_zero_approx():
@@ -97,8 +100,10 @@ func _process(_delta: float) -> void:
 	if not is_active():
 		steer = 0.0
 		return
-	roll_degrees = TiltSteering.roll_degrees(gravity, _screen_angle())
-	steer = TiltSteering.steer(roll_degrees, center_degrees, max_tilt_degrees, dead_zone_degrees, invert)
+	var raw_roll := TiltSteering.roll_degrees(gravity, _screen_angle())
+	roll_degrees = TiltSteering.smooth(roll_degrees, raw_roll, smoothing_rate, delta)
+	var linear := TiltSteering.steer(roll_degrees, center_degrees, max_tilt_degrees, dead_zone_degrees, invert)
+	steer = TiltSteering.response_curve(linear, response_exponent)
 
 
 func _on_js_motion(args: Array) -> void:
