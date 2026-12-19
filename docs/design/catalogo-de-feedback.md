@@ -15,8 +15,8 @@ Regra: toda interação crítica usa **pelo menos dois canais**, e um deles fica
 ## Código de cores e formas (consistente em todo o jogo)
 | Significado | Cor | Forma (para não depender só da cor) |
 |---|---|---|
-| Ataque / golpe alto | vermelho quente | ponta da lança erguida, triângulo ▲ |
-| Guarda / golpe baixo | ciano | lança baixa, escudo ⬟ |
+| Ataque | vermelho quente | lança **baixada à frente**, apontada para o rival, triângulo ▲ |
+| Escudo (aparar) | ciano | **aura/campo de energia** sob e ao redor da moto, hexágono ⬟ |
 | Crítico / ponto fraco | **dourado** | estrela ✦, brilho pulsante |
 | Dano no **piloto** | branco + vermelho | ícone de capacete |
 | Dano na **moto** | laranja | ícone de roda/engrenagem, fumaça |
@@ -52,15 +52,16 @@ Regra: toda interação crítica usa **pelo menos dois canais**, e um deles fica
 | # | Interação | O que o jogador precisa perceber | Antecipar | Agir | Confirmar |
 |---|---|---|---|---|---|
 | C1 | **Janela de decisão** | "é agora que acelerar ou frear importa" | anel do B4 muda de cor e um som de "tique" marca a entrada na janela | — | — |
-| C2 | **Atacar** (acelerar na janela) **(P)** | que vou golpear alto | — | lança **ergue e fica vermelha**, piloto se inclina para a frente, ícone ▲ | ver C6 a C10 |
-| C3 | **Guardar** (frear na janela) **(P)** | que vou aparar ou golpear baixo | — | lança **abaixa e fica ciano**, piloto se protege, ícone ⬟ | ver C6 a C10 |
-| C4 | **Leitura do rival** (telegraph) | o que ele vai fazer | a lança e a postura do rival mudam **do mesmo jeito que as minhas** (vermelha erguida ou ciano baixa), com antecedência curta | — | — |
+| C2 | **Atacar** (acelerar na janela) **(P)** | que vou golpear | — | a lança, sob o braço esquerdo (ADR-20), **baixa à frente e fica vermelha**, piloto se inclina para a frente, ícone ▲ | ver C6 a C10 |
+| C3 | **Escudo** (frear na janela) **(P)** | que estou protegido | — | **aura de energia ciano acende sob e ao redor da moto** com zumbido elétrico; a lança volta à postura neutra; ícone ⬟ | ver C10 |
+| C4 | **Leitura do rival** (telegraph) | o que ele vai fazer | o rival mostra os **mesmos sinais que eu**: lança baixada vermelha (ataque) ou aura ciano (escudo), com antecedência curta | — | — |
+| C4b | **Postura do piloto** (ADR-20) | quem segura a lança e para onde aponta | mão direita sempre no guidão, lança sempre visível sob o braço esquerdo; cruzamento pelo lado esquerdo; se o rival vem pelo outro lado: marcador **"LADO ERRADO"** | — | — |
 | C5 | **Como fazer crítico** | o que preciso para acertar crítico | quando as condições são atendidas (ex.: atacando + velocidade alta + alinhado ao centro), um **ponto dourado ✦ pulsa no peito do rival** e a **ponta da minha lança fica dourada**. Se eu desalinhar ou perder velocidade, o brilho apaga | — | — |
 | C6 | Contato | o instante | — | — | câmera lenta curta + **congelamento de 2 a 4 frames** + tremor de câmera |
 | C7 | Golpe no **piloto** | quem tomou e quanto | — | — | faíscas brancas e vermelhas no peito, som metálico grave, **barra do piloto (capacete)** desce com um "pedaço" piscando, piloto recua |
 | C8 | Golpe na **moto** | que a moto sofreu | — | — | faíscas laranja + **peças voando**, som de lata amassando, **barra da moto (roda)** desce, a moto passa a soltar fumaça |
 | C9 | **Crítico** | que foi especial e por quê | — | — | **flash dourado** em tela cheia, palavra **"CRÍTICO" ✦**, congelamento mais longo, som de gongo/sino heráldico, multidão ruge, vibração forte |
-| C10 | **Aparar** **(P)** | que defendi e puni | — | — | "**CLANG**" agudo, faísca ciano, rival desequilibra (balança o guidão), texto **"APARADO"** |
+| C10 | **Aparar** **(P)** | que defendi e puni | — | — | a lança do rival **ricocheteia na aura** com estalo elétrico + "CLANG", onda de choque ciano, o ricochete atinge a **moto dele** (confirmação C8 nele), rival desequilibra, texto **"APARADO"** |
 | C11 | Errar / fora de alcance | por que não deu | — | — | whoosh vazio, texto curto com o motivo: **"LONGE DEMAIS"**, **"SEM VELOCIDADE"** |
 | C12 | Golpe duplo / colisão | que os dois tomaram | — | — | as duas confirmações ao mesmo tempo, câmera mostra os dois |
 | C13 | **Pressão** (ADR-14) | que estou intimidando | ao chegar reto, rápido e centralizado: **o rival treme, olha para os lados, o guidão balança**, o marcador dele ganha um "!" | — | ele **desvia ou freia errado**; texto **"INTIMIDADO"** e a multidão reage |
@@ -95,11 +96,11 @@ Regra: toda interação crítica usa **pelo menos dois canais**, e um deles fica
 | F1 | Botões de toque | grandes, nos cantos, acendem ao pressionar; opacidade configurável |
 | F2 | Calibração de inclinação | tela "segure o celular numa posição confortável" + recentrar no pause |
 | F3 | Vibração | contato, crítico, dano recebido (Android/gamepad; o iOS web não vibra) |
-| F4 | Tutorial embutido | primeira batalha contra um rival lento; dicas de **até 3 palavras** no momento exato, uma vez cada: "ACELERE = ATAQUE", "FREIE = DEFESA", "BRILHO DOURADO = CRÍTICO" |
-| F5 | Pausa | lista visual dos 3 comandos e das 3 cores (ataque, guarda, crítico) |
+| F4 | Tutorial embutido | primeira batalha contra um rival lento; dicas de **até 3 palavras** no momento exato, uma vez cada: "ACELERE = ATAQUE", "FREIE = ESCUDO", "BRILHO DOURADO = CRÍTICO" |
+| F5 | Pausa | lista visual dos 3 comandos e das 3 cores (ataque, escudo, crítico) |
 
 ---
 
 ## Lista mínima para o protótipo cinza
 Para testar se a jogabilidade se entende, sem arte final:
-**B1, B3, B4, C1, C2, C3, C4, C5, C7, C8, C9, C10, C11, D1, D2, D7, F4**
+**B1, B3, B4, C1, C2, C3, C4, C4b, C5, C7, C8, C9, C10, C11, D1, D2, D7, F4**
