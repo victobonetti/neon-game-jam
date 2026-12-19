@@ -66,7 +66,8 @@ func _step_ride(intent: BikeIntent, dt: float) -> void:
 	else:
 		heading = move_toward(heading, 0.0, stats.heading_return * dt)
 	heading = clampf(heading, -stats.max_heading, stats.max_heading)
-	lean = move_toward(lean, intent.steer * clampf(speed / (stats.max_speed * 0.4), 0.0, 1.0), dt * 4.0)
+	# Segue a direção quase sem atraso: com a inclinação do celular, a moto acompanha a mão (ADR-24 R-07).
+	lean = move_toward(lean, intent.steer, dt * 12.0)
 
 
 func _start_u_turn(intent: BikeIntent) -> void:

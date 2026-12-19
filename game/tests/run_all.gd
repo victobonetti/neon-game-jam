@@ -5,13 +5,32 @@ extends SceneTree
 ##
 ## Descobre todos os arquivos `test_*.gd` sob `res://tests/`, executa os métodos
 ## `test_*` de cada um e encerra com código 1 se houver qualquer falha.
+## Erros de script durante um teste (que interrompem o método) também contam como falha.
 
 const TESTS_ROOT := "res://tests"
+
+
+## Captura erros do motor e de script para o runner saber que um teste quebrou.
+class ErrorCounter extends Logger:
+	var messages: PackedStringArray = []
+	var _mutex := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		_mutex.lock()
+		messages.append("%s (%s:%d %s)" % [rationale if rationale != "" else code, file.get_file(), line, function])
+		_mutex.unlock()
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
 
 
 func _initialize() -> void:
 	var total := 0
 	var failed := 0
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
 	var paths := _find_test_files(TESTS_ROOT)
 	paths.sort()
 	for path: String in paths:
@@ -27,8 +46,11 @@ func _initialize() -> void:
 				continue
 			total += 1
 			case.call("reset_failures")
+			var errors_before := errors.messages.size()
 			case.call(method_name)
 			var failures: PackedStringArray = case.call("get_failures")
+			for i in range(errors_before, errors.messages.size()):
+				failures.append("erro durante o teste: " + errors.messages[i])
 			if failures.is_empty():
 				print("ok      %s :: %s" % [path.get_file(), method_name])
 			else:
@@ -39,6 +61,7 @@ func _initialize() -> void:
 	if total == 0:
 		printerr("Nenhum teste encontrado.")
 		failed = 1
+	OS.remove_logger(errors)
 	quit(1 if failed > 0 else 0)
 
 

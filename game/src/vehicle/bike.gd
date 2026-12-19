@@ -10,8 +10,8 @@ var intent_source: Node
 var camera: Camera3D
 
 const EYE_HEIGHT := 1.25
-const MAX_VISUAL_LEAN := 0.5  ## rad de inclinação da moto
-const CAMERA_ROLL_FACTOR := 0.3  ## a câmera rola menos que a moto (ADR-24 R-05)
+const MAX_VISUAL_LEAN := deg_to_rad(30.0)  ## igual à inclinação máxima do celular: 1:1 com a mão (ADR-24 R-07)
+const CAMERA_LEAN_FOLLOW := 1.0  ## a câmera rola junto com a moto (ADR-24 R-07); menor que 1 suaviza (R-05)
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
@@ -52,12 +52,12 @@ func _apply_transform() -> void:
 	var forward := sim.forward_vector()
 	var up := sim.track.surface_normal(sim.s, sim.x)
 	var look := Basis.looking_at(forward, up)
-	var lean := -sim.lean * MAX_VISUAL_LEAN
+	var lean := sim.lean * MAX_VISUAL_LEAN  # positivo em volta de forward baixa o lado direito
 	global_transform = Transform3D(look.rotated(forward, lean), sim.track.to_world(sim.s, sim.x))
 	if camera != null:
-		# Compensa parte da inclinação (da moto e da parede) para a câmera rolar menos (ADR-24 R-05).
+		# A câmera inclina junto com a moto (R-07) e compensa metade da inclinação da parede (R-05).
 		var bank_roll := Vector3.UP.signed_angle_to(up, forward)
-		camera.rotation = Vector3(0.0, 0.0, lean * (1.0 - CAMERA_ROLL_FACTOR) + bank_roll * (1.0 - CAMERA_BANK_FACTOR))
+		camera.rotation = Vector3(0.0, 0.0, lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR))
 		camera.fov = lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2))
 
 
