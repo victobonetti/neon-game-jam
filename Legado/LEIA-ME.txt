@@ -1,0 +1,121 @@
+JUSTA DE NEON    /    VÉSPERA    /    0.5.1
+Windows x64    •    Godot 4.8    •    1280 × 720
+
+Extraia o ZIP do Windows e abra Justa de Neon 0.5.1.exe.
+Para editar, extraia o ZIP da Godot e importe project.godot.
+
+MENU
+L          Represa, pilotagem livre
+Espaço     Campanha de justa. Confirme a largada com Enter ou Espaço.
+U          Confronto Livre contra Aoi, controlado pela CPU
+P          Confronto Livre para duas pessoas no mesmo teclado
+G          Garagem. A e D giram a vista, Tab alterna Ren e Aoi, Esc volta.
+H          Manual da campanha ou da Represa
+
+PILOTAGEM    /    REN
+W          Acelerar
+A / D      Virar. Em baixa, o guidão vira mais e a moto fica mais vertical.
+           Em alta, a moto inclina mais e exige antecipação nas curvas.
+Q          Subir marcha. Reduções automáticas.
+S          Dar ré com a moto parada, até 15 km/h. Solte para parar.
+E          Frear a roda dianteira. O peso passa para a frente e a direção
+           perde capacidade de virar, principalmente na chuva.
+Espaço     Frear a roda traseira.
+A ou D + Espaço     Iniciar slide a partir de 180 km/h.
+R          Religar se o motor apagar.
+T          Alternar chuva e piso seco.
+V          Alternar capacete.
+B          Alternar desfoque de velocidade.
+
+A partir de 300 km/h, segurar o freio sem deslizar pode causar capotagem.
+O freio dianteiro deixa 0,56 s de reação na chuva e 0,76 s no seco.
+A traseira dá mais tempo. Inicie o slide ao ver o aviso ou solte o freio.
+Na campanha, uma queda encerra a tentativa. Na Represa há recuperação.
+Um toque da pedaleira no chão não derruba a moto de imediato. Acima de
+50° de inclinação, a barra de risco enche em 1 s no seco ou 0,85 s na chuva.
+Solte a direção antes de encher para zerar o risco. O slide controlado
+mantém a proteção contra esse tipo de queda.
+A moto chega aos 900 km/h em cerca de 18 segundos com boas trocas em reta.
+A queda usa juntas físicas no piloto e nas rodas. A velocidade de ejeção
+é reduzida para manter a ação visível. O comportamento é arcade.
+
+CÂMBIO    /    6 MARCHAS
+Soltar W ativa o freio motor, mais forte nas marchas baixas. A redução
+automática intensifica a desaceleração por um instante. Uma troca comum
+também interrompe a força do motor por um breve período.
+
+Quando o marcador branco entrar na faixa verde, aperte Q. A troca perfeita
+entre 80% e 96% do giro reduz o corte de potência. Em 1ª, procure a faixa
+entre 78 e 93 km/h. Antecipe o toque porque a faixa passa rápido.
+
+1ª para 2ª abaixo de 64% do giro (cerca de 62 km/h) apaga o motor.
+Use R para religar. Só acelerar não basta.
+Da 2ª até a 5ª, subir abaixo de 72% do giro dá um tranco se continuar
+acelerando. O impulso sobe e desce ao longo de 0,46 s.
+Cada erro tira 12 pontos da condição do motor. A aceleração
+e a velocidade final em 6ª diminuem. Com o motor íntegro são 900 km/h.
+O dano acompanha o piloto nas passagens e duelos da mesma tentativa.
+Uma nova partida restaura o motor. Reposicionar na Represa não repara.
+
+REPRESA E CAMPANHA
+C          Alternar cockpit e câmera externa
+Alt        Segure e mova o mouse para olhar em volta
+M          Alternar som
+Esc        Pausar. Na pausa, R reinicia a tentativa e Tab abre o menu.
+
+REPRESA    /    12,288 km    /    32 m de largura    /    quatro túneis
+A direção é manual. Use toques de A ou D, antecipando as curvas.
+R          Reposicionar quando o motor já estiver ligado
+F2 / F3    Diminuir ou aumentar as motos de trânsito, de 0 a 24
+F4 / F5    Alterar o ritmo do trânsito, de 30 a 150 km/h
+O trânsito começa em zero na primeira execução e a configuração é salva.
+Não há obstáculos aleatórios.
+
+VÉSPERA    /    CAMPANHA    /    2,29 km    /    24 m de largura
+Cada piloto fica no seu lado das linhas centrais. Aproxime-se do meio.
+Mouse ou setas       Mirar a lança
+Clique esquerdo / J  Segurar até o contato para atacar
+Clique direito       Aparar com a lança pouco antes do contato
+Shift                Desacelerar o tempo
+X com A ou D         Redirecionar a lança e desviar a até 40 m
+F                    Segurar para pressionar o adversário
+
+MIRA E DANO
+Segure o ataque durante a aproximação. Nos últimos 205 m a mira ajuda a
+corrigir erros pequenos. A câmera lenta se intensifica perto do contato.
+Mire no peito para atingir o piloto ou abaixe a lança para acertar a moto.
+O nome acima do alvo indica qual parte está na mira. O círculo grande
+mostra a área de acerto, o menor indica a região de crítico.
+P indica a vida do piloto e M, a integridade da moto. Zerar qualquer uma
+das duas derruba o adversário. Entre duelos, você recupera até 30 pontos
+de piloto e 25 de moto. O desgaste do motor pelo câmbio é independente.
+
+PRESSÃO
+Nos últimos 320 m, mantenha F pressionado, pelo menos 300 km/h e até
+2,35 m de distância da linha central. A melhoria Pulso permite 230 km/h.
+Sustente a posição sem frear até encher a barra. Nos últimos 105 m o
+rival perde a linha, freia, cancela o ataque e sofre 22 de dano na moto.
+Custa 30 de energia quando ativa. Continue mirando para acertar a lança.
+Para um crítico, acerte o centro a partir de 80 km/h. Sem defesa de escudo.
+Vença os quatro rivais e escolha melhorias com 1, 2 ou 3 entre duelos.
+
+CONFRONTO LIVRE    /    U ou P
+A pista inteira está liberada. A vitória é decidida em uma passagem. Os dois largam em sentidos opostos.
+Ren usa os comandos acima. Aoi usa ↑ para acelerar, ← e → para virar,
+↓ para frear a dianteira e Shift para a traseira. Combine ← ou → com
+Shift para deslizar. A tecla / engata a ré de Aoi quando parado.
+Aoi tem câmbio automático. Jogo local em tela dividida.
+A lança ataca automaticamente neste modo. Passe entre 1,14 e 3,45 m
+do rival com mais velocidade para vencer. Velocidades muito parecidas
+resultam em golpe duplo. Choque frontal derruba os dois.
+Outra opção é esperar o aviso de esquiva quando as motos estiverem
+alinhadas, iniciar o slide e sair da trajetória antes da passagem.
+Duas esquivas válidas ou uma passagem fora de alcance resultam em empate.
+Enter repete o confronto. Esc volta ao menu.
+
+PROJETO
+A pilotagem é arcade. Os modelos estilizados de Ren e Aoi foram construídos
+a partir das referências fornecidas. Os rivais reutilizam a moto de Aoi.
+Os testes do projeto podem ser executados após a importação na Godot.
+godot --headless --path . --script res://testes/pilotagem.gd
+godot --headless --path . --script res://testes/combate.gd
