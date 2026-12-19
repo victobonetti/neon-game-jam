@@ -14,6 +14,11 @@
 godot --headless --path game --import
 ```
 
+## Rodar os testes
+```bash
+godot --headless --path game --script res://tests/run_all.gd
+```
+
 ## Exportar para Web localmente
 1. Instale os export templates 4.8: *Editor → Gerenciar modelos de exportação*.
 2. Exporte:

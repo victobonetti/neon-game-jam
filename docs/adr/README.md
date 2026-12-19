@@ -18,7 +18,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [07](ADR-07-entrada-e-controles.md) | Entrada via InputMap, com gamepad de primeira classe | Aceito (ações restringidas por ADR-18) |
 | [08](ADR-08-deploy-web-github-pages.md) | Build web automático e deploy no GitHub Pages | Aceito |
 | [09](ADR-09-resolucao-e-cena-inicial.md) | Resolução base 1920×1080 com stretch "expand" e cena inicial provisória | Aceito (resolução substituída por ADR-15) |
-| [10](ADR-10-testes-automatizados.md) | Testes automatizados headless executados no CI | Proposto |
+| [10](ADR-10-testes-automatizados.md) | Testes automatizados headless executados no CI | Aceito |
 | [11](ADR-11-politica-de-assets.md) | Política de assets: arte importada, fontes embutidas, licenças rastreadas | Proposto |
 | [12](ADR-12-arquitetura.md) | Arquitetura: composição, sinais, Resources e um único modelo de veículo | Aceito |
 | [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Substituído por ADR-15 |
@@ -29,14 +29,15 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [18](ADR-18-celular-como-alvo.md) | Jogável no celular: três comandos (acelerar, frear, direção) | Aceito |
 | [19](ADR-19-ux-clareza-e-feedback.md) | UX: clareza acima de complexidade; toda mecânica tem feedback visível | Aceito |
 | [20](ADR-20-pose-do-piloto-e-lanca.md) | Pose do piloto: uma mão no guidão, a outra na lança | Aceito |
+| [21](ADR-21-modelo-de-pilotagem.md) | Modelo de pilotagem cinemático em coordenadas do anel | Aceito |
+| [22](ADR-22-camera.md) | Câmera em terceira pessoa, atrás e baixa; sem cockpit | Aceito |
+| [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
-- Modelo de pilotagem: cinemático, corpo rígido ou híbrido; parede inclinada do anel; escala de velocidade (ADR-16 sugere 120 a 250 km/h).
 - Condição exata de crítico e tamanho da janela de decisão (calibração no protótipo, dentro do ADR-17).
-- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08).
-- Câmera: cockpit, terceira pessoa ou ambas.
-- Modos de jogo do primeiro vertical slice.
-- Fluxo de branches e versionamento (SemVer, tags, releases desktop).
+- IA dos rivais (ADR-24, M3).
+- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (ADR-25, M5).
+- Releases desktop (Windows, Linux, macOS).

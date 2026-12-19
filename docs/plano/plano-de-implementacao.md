@@ -1,6 +1,6 @@
 # Plano de implementação
 
-> **Status:** proposta para aprovação (2026-12-19).
+> **Status:** aprovado (2026-12-19). Marco atual: **M0 concluído** → próximo: **M1**.
 > **Princípio:** validar **diversão e clareza** com protótipos cinza antes de produzir arte. Cada marco termina com um build publicado no GitHub Pages e um playtest, **inclusive no celular**.
 > Decisões citadas como "ADR a escrever" são tomadas **no início** do marco, antes do código (ADR-01).
 
@@ -22,7 +22,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 
 ---
 
-## M0 — Fundação técnica
+## M0 — Fundação técnica ✅
 
 **Decisões (ADRs a escrever):**
 
@@ -34,11 +34,13 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 | ADR-23 | **Fluxo de trabalho** | Um marco = uma ou mais branches com PR; merge na `main` publica e vira build de playtest. Notas de playtest em `docs/playtests/` |
 
 **Entregas:**
-- runner de testes em `game/tests/` + job `test` no workflow, rodando antes do export;
+- runner de testes em `game/tests/` + etapa de testes no workflow, rodando antes do export;
 - esqueleto de **autoloads mínimos** previsto no ADR-12 (`Settings` e troca de cena), criado só quando o primeiro uso aparecer;
 - `docs/playtests/modelo.md` (roteiro de playtest com as perguntas dos ADR-16 §6, ADR-17 §6 e ADR-19 §6).
 
 **Pronto quando:** os ADRs 10, 21, 22 e 23 estiverem aceitos e o CI rodar um teste trivial e falhar quando ele falhar.
+
+**Resultado (2026-12-19):** ADRs 10, 21, 22 e 23 aceitos; runner com 4 testes que verificam ADRs de configuração; caminho de falha verificado localmente (saída 1); etapa de testes no CI; roteiro de playtest criado. Os autoloads ficam para o primeiro uso real (M1).
 
 ---
 
@@ -127,4 +129,4 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 | Produção de arte (modelos e texturas) | M4 | estilo lo-fi; começar só por Ren e por um trecho da arena |
 
 ## Próximo passo
-Aprovar este plano e iniciar o **M0**: escrever os ADRs 21 (pilotagem), 22 (câmera), 23 (fluxo de trabalho) e aceitar o ADR-10 (testes).
+Iniciar o **M1**, começando pelo *spike* de inclinação do celular no navegador.
