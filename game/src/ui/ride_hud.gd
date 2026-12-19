@@ -4,13 +4,14 @@ extends Control
 
 var bike: Node3D
 var tilt_reader: Node
+var compact := false  ## na justa: só a velocidade, sem a linha de depuração
 
 var _speed_label: Label
 var _info_label: Label
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speed_label = Label.new()
 	_speed_label.add_theme_font_size_override("font_size", 24)
@@ -22,12 +23,15 @@ func _ready() -> void:
 	_info_label.position = Vector2(12, 40)
 	add_child(_info_label)
 	var buttons := HBoxContainer.new()
-	buttons.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	buttons.position = Vector2(-200, 6)
-	buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	buttons.anchor_left = 1.0
+	buttons.anchor_right = 1.0
+	buttons.offset_left = -230.0
+	buttons.offset_right = -6.0
+	buttons.offset_top = 6.0
+	buttons.alignment = BoxContainer.ALIGNMENT_END
 	add_child(buttons)
 	buttons.add_child(_button("CALIBRAR", func() -> void: tilt_reader.call("calibrate")))
-	buttons.add_child(_button("INVERTER", func() -> void: tilt_reader.set("invert", not bool(tilt_reader.get("invert")))))
+	buttons.add_child(_button("INVERTER", func() -> void: tilt_reader.call("toggle_invert")))
 	buttons.add_child(_button("MENU", func() -> void: get_tree().change_scene_to_file("res://src/boot/boot.tscn")))
 
 
@@ -43,6 +47,7 @@ func _process(_delta: float) -> void:
 	if lock != "":
 		tilt += "   tela: %s" % lock
 	var state := "MEIA-VOLTA" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
+	_info_label.visible = not compact
 	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção toda = meia-volta" % [
 		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
 

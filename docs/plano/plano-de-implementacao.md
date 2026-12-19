@@ -70,6 +70,8 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 
 ## M2 — Justa 1v1
 
+**Andamento (2026-12-19):** primeiro protótipo jogável no botão "JUSTA 1v1 CONTRA A AOI (M2)": resolvedor puro + regras, bot provisório, árbitro com vida dupla, HUD da justa (postura, régua de linha, ✦ de crítico, resultado, marcador do rival, câmera lenta) e modelo 3D da Aoi. Ver ADR-17 §8.
+
 **Entregas:**
 - `src/joust/encounter_resolver.gd`: **função pura** que recebe o estado dos dois pilotos no contato (velocidade, distância lateral, lado, ataque/escudo/nada, alinhamento) e devolve o resultado (dano no piloto e na moto, crítico, aparado, colisão, motivo). É o coração testável do jogo;
 - `src/joust/joust_rules.tres`: janela de decisão, faixa de alcance, dano, condição de crítico;

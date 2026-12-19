@@ -62,3 +62,6 @@ Playtest no protótipo cinza: um jogador novo entende atacar e usar o escudo em 
 
 ## 7. Quando revisitar
 Depois do primeiro playtest.
+
+## 8. Revisões
+- **2026-12-19 — primeiro protótipo da justa (M2).** Regras implementadas em `src/joust/encounter_resolver.gd` (função pura, testada) com números em `joust_rules.gd`. Ajustes do teste: a **janela de decisão é por tempo** até o contato (1,2 s; aviso na HUD a 3 s), porque a 200 km/h cada um 40 m duravam 0,4 s; o rival ganha um **marcador** com nome e distância, colorido pela postura dele (vermelho = ataque, ciano = escudo, branco = nada), porque em 640×360 a moto some de longe; o **muro interno virou meio-fio** (0,5 m) para dar para ver o rival vindo pelo outro lado do anel. Bot provisório em `src/ai/rival_brain.gd` (posturas por sorteio ponderado, telegraph honesto); as regras completas da IA ficam para o ADR-25.

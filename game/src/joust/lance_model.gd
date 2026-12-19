@@ -4,16 +4,19 @@ extends Node3D
 ## vermelhas e brancas e ponta de aço. Origem = mão; a lança aponta para −Z.
 
 const LENGTH := 4.55  ## da mão à ponta (alcance do ADR-17)
-const RED := Color(0.6, 0.1, 0.12)
-const WHITE := Color(0.9, 0.85, 0.75)
+## Cores da equipe: faixas da haste e vamplate (padrão: Ren).
+var primary := Color(0.6, 0.1, 0.12)
+var secondary := Color(0.9, 0.85, 0.75)
+## Brilho vermelho do ataque (ADR-17: lança baixada e vermelha), ligado por `set_attacking`.
+var _attack_glow: MeshInstance3D
 const LEATHER := Color(0.2, 0.12, 0.08)
 const STEEL := Color(0.7, 0.72, 0.78)
 const GOLD := Color(0.86, 0.68, 0.28)
 
 
 func _ready() -> void:
-	var red := LowPoly.material(RED)
-	var white := LowPoly.material(WHITE)
+	var red := LowPoly.material(primary)
+	var white := LowPoly.material(secondary)
 	var leather := LowPoly.material(LEATHER)
 	var steel := LowPoly.material(STEEL, 0.85)
 	var gold := LowPoly.material(GOLD, 0.7)
@@ -42,3 +45,12 @@ func _ready() -> void:
 	# Colar e ponta de aço.
 	LowPoly.part(self, LowPoly.frustum(Vector3(0, 0, -end), Vector3(0, 0, -end - 0.05), 0.03, 0.03, 8), gold)
 	LowPoly.part(self, LowPoly.frustum(Vector3(0, 0, -end - 0.05), Vector3(0, 0, -LENGTH), 0.028, 0.002, 6), steel, "Tip")
+	# Brilho do ataque: envoltório vermelho aceso ao longo da haste.
+	_attack_glow = LowPoly.part(self, LowPoly.frustum(Vector3(0, 0, -0.38), Vector3(0, 0, -LENGTH), 0.075, 0.03, 8),
+			LowPoly.material(Color(1.0, 0.15, 0.1, 0.45), 0.0, 2.5), "AttackGlow")
+	_attack_glow.visible = false
+
+
+func set_attacking(on: bool) -> void:
+	if _attack_glow != null:
+		_attack_glow.visible = on

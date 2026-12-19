@@ -10,31 +10,38 @@ const TouchPads := preload("res://src/controls/touch_pads.gd")
 const RideHud := preload("res://src/ui/ride_hud.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
+var track: RingTrack
+var bike: Node3D
+var controller: Node
+var tilt: Node
+var ui: CanvasLayer
+var hud: Control
+
 
 func _ready() -> void:
-	var track := RingTrack.new()
+	track = RingTrack.new()
 	_build_environment()
 	var arena := RingArena.new()
 	add_child(arena)
 	arena.build(track)
 
-	var tilt := TiltReader.new()
+	tilt = TiltReader.new()
 	add_child(tilt)
-	var ui := CanvasLayer.new()
+	ui = CanvasLayer.new()
 	add_child(ui)
 	var pads := TouchPads.new()
 	ui.add_child(pads)
-	var controller := PlayerInput.new()
+	controller = PlayerInput.new()
 	controller.touch_pads = pads
 	controller.tilt_reader = tilt
 	add_child(controller)
 
-	var bike := Bike.new()
+	bike = Bike.new()
 	bike.stats = BIKE_STATS
 	add_child(bike)
 	bike.setup(track, controller, 0.0, -4.0)
 
-	var hud := RideHud.new()
+	hud = RideHud.new()
 	hud.bike = bike
 	hud.tilt_reader = tilt
 	ui.add_child(hud)
