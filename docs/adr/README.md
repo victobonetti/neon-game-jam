@@ -22,6 +22,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [11](ADR-11-politica-de-assets.md) | Política de assets: arte importada, fontes embutidas, licenças rastreadas | Proposto |
 | [12](ADR-12-arquitetura.md) | Arquitetura: composição, sinais, Resources e um único modelo de veículo | Aceito |
 | [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Proposto |
+| [14](ADR-14-pressao-e-vetorizacao-organicas.md) | Pressão e Vetorização emergem da pilotagem, sem botão dedicado | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
