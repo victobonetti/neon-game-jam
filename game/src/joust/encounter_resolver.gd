@@ -1,52 +1,32 @@
 class_name EncounterResolver
 extends RefCounted
-## Resolve um encontro de justa no instante em que dois pilotos se cruzam de frente (ADR-17).
-## Função pura: recebe o estado dos dois e devolve o que acontece com cada um.
-##
-## Regras (pedra, papel e tesoura):
-## - ataque contra nada: acerta o piloto (dano cresce com a velocidade; crítico com linha perfeita);
-## - ataque contra escudo: a lança ricocheteia e danifica a moto de quem atacou (APARADO);
-## - escudo contra nada: nada acontece (quem freou só perdeu velocidade);
-## - perto demais: colisão, as duas motos tomam dano; longe demais: sem golpe;
-## - rival do lado direito: sem golpe (a lança fica na esquerda, ADR-20).
+## Efeito de cada golpe e de cada choque (ADR-17, ADR-27). Puro e testável.
+## O ONDE vem da física (HitZones + LanceState); aqui se decide o QUE acontece.
 
 enum Stance { NONE, ATTACK, SHIELD }
 
-enum Outcome { NONE, HIT, CRIT, PARRIED, TOO_FAR, WRONG_SIDE, COLLISION }
-
-const LABELS := {
-	Outcome.NONE: "",
-	Outcome.HIT: "ACERTO",
-	Outcome.CRIT: "CRÍTICO!",
-	Outcome.PARRIED: "APARADO",
-	Outcome.TOO_FAR: "LONGE DEMAIS",
-	Outcome.WRONG_SIDE: "LADO ERRADO",
-	Outcome.COLLISION: "COLISÃO",
-}
+enum Outcome { NONE, CRIT, CHEST, ARM, BIKE, WHEEL, SHAFT, PARRIED, PERFECT_PARRY, COLLISION }
 
 
-## Estado de um piloto no contato.
-class Rider:
-	var speed_ratio: float  ## 0 a 1 da velocidade máxima
-	var stance: int  ## Stance
-	func _init(p_speed_ratio: float = 0.0, p_stance: int = Stance.NONE) -> void:
-		speed_ratio = p_speed_ratio
-		stance = p_stance
-
-
-## O que acontece com um lado: o golpe que ele deu e o dano que levou.
+## Consequências para um dos lados.
 class Effect:
-	var outcome: int = Outcome.NONE  ## resultado do golpe DESTE piloto
-	var rider_damage: float = 0.0  ## dano recebido no piloto
-	var bike_damage: float = 0.0  ## dano recebido na moto
+	var outcome: int = Outcome.NONE  ## o que este lado CAUSOU (atacante) ou SOFREU (alvo)
+	var rider_damage := 0.0
+	var bike_damage := 0.0
+	var stagger := 0.0  ## s com a direção sem resposta total
+	var wobble := 0.0  ## rad de balanço da moto
+	var push := 0.0  ## m/s de empurrão lateral, para longe do outro
+	var knockback := 0.0  ## 0 a 1: piloto jogado para trás (animação)
+	var lance_breaks := false
+	var speed_keep := 1.0  ## fração da velocidade mantida
 
 
 class Result:
-	var a := Effect.new()
-	var b := Effect.new()
+	var attacker := Effect.new()
+	var defender := Effect.new()
 
 
-## Postura a partir do que o piloto está fazendo (ADR-17: acelerar = ataque, frear = escudo).
+## Postura a partir dos comandos (ADR-17: acelerar = ataque, frear = escudo; o freio vence).
 static func stance_from(throttle: float, brake: float, rules: JoustRules) -> int:
 	if brake >= rules.shield_brake:
 		return Stance.SHIELD
@@ -55,55 +35,76 @@ static func stance_from(throttle: float, brake: float, rules: JoustRules) -> int
 	return Stance.NONE
 
 
-## `lateral_left`: distância lateral do rival medida para a ESQUERDA de A (m).
-## Num cruzamento de frente a geometria é simétrica: se B está à esquerda de A, A está à esquerda de B.
-static func resolve(a: Rider, b: Rider, lateral_left: float, rules: JoustRules) -> Result:
-	var result := Result.new()
-	var distance := absf(lateral_left)
-	if distance < rules.collision_distance:
-		var closing := clampf((a.speed_ratio + b.speed_ratio) * 0.5, 0.0, 1.0)
-		var damage := rules.collision_base + rules.collision_speed_bonus * closing
-		for side: Effect in [result.a, result.b]:
-			side.outcome = Outcome.COLLISION
-			side.bike_damage = damage
-		return result
-	if lateral_left < 0.0:
-		_mark_attack(a, result.a, Outcome.WRONG_SIDE)
-		_mark_attack(b, result.b, Outcome.WRONG_SIDE)
-		return result
-	if distance > rules.max_reach:
-		_mark_attack(a, result.a, Outcome.TOO_FAR)
-		_mark_attack(b, result.b, Outcome.TOO_FAR)
-		return result
-	var aligned := absf(distance - rules.ideal_distance) <= rules.crit_tolerance
-	_strike(a, b, result.a, result.b, aligned, rules)
-	_strike(b, a, result.b, result.a, aligned, rules)
-	return result
+## Golpe da lança do atacante que tocou `zone` do alvo.
+## `shaft`: tocou com o meio da lança, não com a ponta. `shield_time`: s com a aura acesa (0 = sem escudo).
+static func strike(zone: int, shaft: bool, attacker_speed_ratio: float, shield_time: float, rules: JoustRules) -> Result:
+	var r := Result.new()
+	if zone == HitZones.Zone.NONE:
+		return r
+	if shield_time > 0.0:
+		var perfect := shield_time <= rules.perfect_parry_window
+		r.attacker.outcome = Outcome.PERFECT_PARRY if perfect else Outcome.PARRIED
+		r.defender.outcome = r.attacker.outcome
+		r.attacker.bike_damage = rules.perfect_parry_damage if perfect else rules.ricochet_bike_damage
+		r.attacker.wobble = 0.35 if perfect else 0.15
+		r.attacker.stagger = 0.7 if perfect else 0.25
+		r.attacker.push = 3.0 if perfect else 1.2
+		return r
+	if shaft:
+		r.attacker.outcome = Outcome.SHAFT
+		r.defender.outcome = Outcome.SHAFT
+		r.attacker.wobble = 0.12
+		r.defender.wobble = 0.12
+		r.defender.push = 1.5
+		return r
+	var power := rules.hit_base + rules.hit_speed_bonus * clampf(attacker_speed_ratio, 0.0, 1.0)
+	match zone:
+		HitZones.Zone.HELMET:
+			r.attacker.outcome = Outcome.CRIT
+			r.defender.rider_damage = power * rules.crit_multiplier
+			r.defender.knockback = 1.0
+			r.defender.wobble = 0.25
+			r.defender.stagger = 1.2
+			r.defender.speed_keep = 0.6
+			r.attacker.lance_breaks = true
+		HitZones.Zone.CHEST:
+			r.attacker.outcome = Outcome.CHEST
+			r.defender.rider_damage = power
+			r.defender.knockback = 0.6
+			r.defender.wobble = 0.22
+			r.defender.stagger = 0.4
+			r.defender.speed_keep = 0.85
+			r.attacker.lance_breaks = true
+		HitZones.Zone.ARM:
+			r.attacker.outcome = Outcome.ARM
+			r.defender.rider_damage = power * rules.arm_multiplier
+			r.defender.knockback = 0.25
+			r.defender.wobble = 0.1
+		HitZones.Zone.BIKE:
+			r.attacker.outcome = Outcome.BIKE
+			r.defender.bike_damage = power * rules.bike_hit_multiplier
+			r.defender.wobble = 0.25
+			r.defender.push = 2.0
+		HitZones.Zone.WHEEL:
+			r.attacker.outcome = Outcome.WHEEL
+			r.defender.bike_damage = power * rules.wheel_multiplier
+			r.defender.wobble = 0.35
+			r.defender.stagger = 0.8
+			r.defender.push = 4.0
+			r.defender.speed_keep = 0.8
+	r.defender.outcome = r.attacker.outcome
+	return r
 
 
-## Verdadeiro quando, nesta linha e velocidade, um ataque seria crítico (para o ✦ dourado, ADR-19).
-static func would_crit(speed_ratio: float, lateral_left: float, rules: JoustRules) -> bool:
-	return lateral_left > 0.0 and absf(lateral_left - rules.ideal_distance) <= rules.crit_tolerance \
-			and speed_ratio >= rules.crit_min_speed_ratio
-
-
-static func _strike(attacker: Rider, defender: Rider, attacker_side: Effect, defender_side: Effect,
-		aligned: bool, rules: JoustRules) -> void:
-	if attacker.stance != Stance.ATTACK:
-		return
-	if defender.stance == Stance.SHIELD:
-		attacker_side.outcome = Outcome.PARRIED
-		attacker_side.bike_damage += rules.ricochet_bike_damage
-		return
-	var damage := rules.hit_base + rules.hit_speed_bonus * clampf(attacker.speed_ratio, 0.0, 1.0)
-	if aligned and attacker.speed_ratio >= rules.crit_min_speed_ratio:
-		attacker_side.outcome = Outcome.CRIT
-		damage *= rules.crit_multiplier
-	else:
-		attacker_side.outcome = Outcome.HIT
-	defender_side.rider_damage += damage
-
-
-static func _mark_attack(rider: Rider, side: Effect, outcome: int) -> void:
-	if rider.stance == Stance.ATTACK:
-		side.outcome = outcome
+## Choque entre as motos: dano nas duas, cada uma jogada para um lado, controle perdido.
+static func collision(speed_ratio_a: float, speed_ratio_b: float, rules: JoustRules) -> Result:
+	var r := Result.new()
+	var closing := clampf((speed_ratio_a + speed_ratio_b) * 0.5, 0.0, 1.0)
+	for e: Effect in [r.attacker, r.defender]:
+		e.outcome = Outcome.COLLISION
+		e.bike_damage = rules.collision_base + rules.collision_speed_bonus * closing
+		e.push = 5.0 + 6.0 * closing
+		e.wobble = 0.3 + 0.2 * closing
+		e.stagger = 0.6 + 0.5 * closing
+		e.speed_keep = 0.5
+	return r

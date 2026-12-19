@@ -1,28 +1,40 @@
 class_name RivalBrain
 extends RefCounted
-## Bot simples de justa (M2; regras da IA completas ficam para o ADR-25).
-## Controlador intercambiável (ADR-12): lê o estado e devolve um BikeIntent, como o jogador.
+## Bot de justa (M2; regras completas da IA ficam para o ADR-25).
+## Controlador intercambiável (ADR-12): lê o estado e devolve um BikeIntent, como o jogador,
+## mais os dois comandos de combate (ADR-27): baixar a lança e acender a aura.
 ##
 ## Ciclo: vem de frente → alinha para passar com o jogador à SUA esquerda, perto da linha
-## ideal → ao entrar na distância de decisão escolhe ataque, escudo ou nada e mantém
-## (telegrafando de forma honesta, ADR-17) → cruza → depois de um tempo faz meia-volta.
+## ideal (às vezes finta e troca de linha) → escolhe um plano: baixar a lança cedo (peito),
+## no tempo do capacete, cedo demais (cansa e cai na moto) ou escudo em algum momento →
+## cruza → depois de um tempo faz meia-volta. Com a lança quebrada vai ao escudeiro.
+
+enum Plan { NONE, CHEST, HELMET, EARLY, SHIELD }
 
 var me: BikeSim
 var target: BikeSim
 var rules: JoustRules
+var lance: LanceState  ## a própria lança (para saber se quebrou); pode ser null nos testes
+var target_lance: LanceState  ## a lança do jogador: lê o telegrafar (baixada cedo = escudo)
 var rng := RandomNumberGenerator.new()
 
-## Chances de cada postura no encontro (ataque, escudo, nada).
-var attack_weight := 0.55
-var shield_weight := 0.3
-var none_weight := 0.15
+## Peso de cada plano no encontro.
+var weights := {Plan.CHEST: 0.4, Plan.HELMET: 0.15, Plan.EARLY: 0.1, Plan.SHIELD: 0.25, Plan.NONE: 0.1}
 var cruise_ratio := 0.8  ## fração da velocidade máxima na aproximação
-var line_error := 0.5  ## m de erro na linha escolhida (habilidade)
+var line_error := 0.35  ## m de erro na linha escolhida (habilidade)
+var feint_chance := 0.2
+var read_chance := 0.5  ## chance de responder com a aura a uma lança baixada cedo
 
-var stance: int = EncounterResolver.Stance.NONE
+var plan: int = Plan.NONE
 var decided := false
+var lance_down := false
+var shield_up := false
 
 var _line_offset := 0.0
+var _lower_at := 1.0  ## s antes do contato para começar a baixar
+var _shield_at := 0.3  ## s antes do contato para acender a aura
+var _feinted := false
+var _read := false
 var _turn_cooldown := 0.0
 var _intent := BikeIntent.new()
 
@@ -46,16 +58,41 @@ func head_on() -> bool:
 	return me.direction != target.direction
 
 
+## Postura visível agora (para o chevron e testes).
+func stance() -> int:
+	if shield_up:
+		return EncounterResolver.Stance.SHIELD
+	if lance_down:
+		return EncounterResolver.Stance.ATTACK
+	return EncounterResolver.Stance.NONE
+
+
 func think(dt: float) -> BikeIntent:
 	_turn_cooldown = maxf(0.0, _turn_cooldown - dt)
 	_intent.throttle = 0.0
 	_intent.brake = 0.0
 	_intent.steer = 0.0
+	lance_down = false
+	shield_up = false
 	if me.is_u_turning():
 		return _intent
+	var broken := lance != null and lance.broken
 	var ahead := along_distance(me, target)
+	if broken:
+		# Sem lança: corre rente ao muro externo até o escudeiro; se cruzar com o jogador
+		# no caminho, acende a aura perto do contato.
+		_cruise(me.track.half_width - 1.5)
+		if head_on() and ahead > 0.0:
+			if not decided:
+				decided = true
+				plan = Plan.SHIELD
+				_shield_at = rng.randf_range(0.12, 0.6)
+			shield_up = JoustRules.time_to_contact(ahead, me.speed + target.speed) <= _shield_at
+		else:
+			_reset_encounter()
+		return _intent
 	if not head_on() or ahead < -2.0:
-		# Mesmo sentido, ou já cruzou: segue um pouco e dá meia-volta para o próximo encontro.
+		# Mesmo sentido, ou já cruzou: segue e dá meia-volta para o próximo encontro.
 		_reset_encounter()
 		if _turn_cooldown <= 0.0 and me.speed > 8.0 and (not head_on() or ahead < -25.0):
 			_intent.brake = 1.0
@@ -64,46 +101,72 @@ func think(dt: float) -> BikeIntent:
 			return _intent
 		_cruise(target.x)
 		return _intent
+	var ttc := JoustRules.time_to_contact(ahead, me.speed + target.speed)
+	if not _feinted and ttc < 1.7 and ttc > 1.0:
+		_feinted = true
+		if rng.randf() < feint_chance:
+			_line_offset = clampf(_line_offset + rng.randf_range(-0.8, 0.8), -1.0, 1.0)
 	# De frente: alinha para o alvo passar à minha esquerda (esquerda = −x no meu sentido).
-	var desired_x := target.x + me.direction * (rules.ideal_distance + _line_offset)
-	_cruise(desired_x)
-	if rules.in_decision(ahead, me.speed + target.speed):
-		if not decided:
-			stance = _choose_stance()
-			decided = true
-		match stance:
-			EncounterResolver.Stance.ATTACK:
-				_intent.throttle = 1.0
-			EncounterResolver.Stance.SHIELD:
-				_intent.throttle = 0.0
-				_intent.brake = 0.6  # abaixo de 0,8: escudo sem disparar a meia-volta
-			_:
-				_intent.throttle = 0.0
+	_cruise(target.x + me.direction * (rules.ideal_distance + _line_offset))
+	if not decided and ttc <= 3.2:
+		_decide()
+	# Lê o jogador (ADR-17: telegrafar honesto): lança já baixada a 1,2-1,5 s do contato pede a
+	# aura. Baixar mais tarde não dá tempo de reagir.
+	if not _read and ttc < 1.5 and ttc > 1.2:
+		_read = true
+		if target_lance != null and target_lance.is_lowered() and rng.randf() < read_chance:
+			plan = Plan.SHIELD
+	match plan:
+		Plan.CHEST, Plan.HELMET, Plan.EARLY:
+			lance_down = ttc <= _lower_at
+		Plan.SHIELD:
+			shield_up = ttc <= _shield_at
 	return _intent
 
 
+func _decide() -> void:
+	decided = true
+	plan = _roll_plan()
+	match plan:
+		Plan.CHEST:
+			_lower_at = rng.randf_range(0.75, 1.4)
+		Plan.HELMET:
+			_lower_at = rng.randf_range(0.36, 0.45)
+		Plan.EARLY:
+			_lower_at = rng.randf_range(2.4, 3.1)
+	# Às vezes acende cedo demais (aparada comum), às vezes no tempo (aparada perfeita).
+	_shield_at = rng.randf_range(0.12, 0.7)
+
+
+func _roll_plan() -> int:
+	var total := 0.0
+	for w: float in weights.values():
+		total += w
+	var roll := rng.randf() * total
+	for key: int in weights:
+		roll -= float(weights[key])
+		if roll <= 0.0:
+			return key
+	return Plan.NONE
+
+
 func _cruise(desired_x: float) -> void:
-	var limit := me.track.half_width - 2.0
+	var limit := me.track.half_width - 1.2
 	var goal := clampf(desired_x, -limit, limit)
 	var error_right := (goal - me.x) * me.direction
-	_intent.steer = clampf(error_right * 0.3 - me.heading * 2.5, -1.0, 1.0)
+	# Velocidade lateral desejada → rumo desejado → direção (sem oscilar perto da linha).
+	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
+	var desired_heading := asin(clampf(lateral_speed / maxf(me.speed, 1.0), -0.9, 0.9))
+	_intent.steer = clampf((desired_heading - me.heading) * 5.0, -1.0, 1.0)
 	_intent.throttle = 1.0 if me.speed < me.stats.max_speed * cruise_ratio else 0.3
-
-
-func _choose_stance() -> int:
-	var total := attack_weight + shield_weight + none_weight
-	var roll := rng.randf() * total
-	if roll < attack_weight:
-		return EncounterResolver.Stance.ATTACK
-	if roll < attack_weight + shield_weight:
-		return EncounterResolver.Stance.SHIELD
-	return EncounterResolver.Stance.NONE
 
 
 func _reset_encounter() -> void:
 	if decided:
 		decided = false
-		stance = EncounterResolver.Stance.NONE
+		plan = Plan.NONE
+		_feinted = false
+		_read = false
 		_pick_line()
 
 

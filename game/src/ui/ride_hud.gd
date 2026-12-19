@@ -4,7 +4,7 @@ extends Control
 
 var bike: Node3D
 var tilt_reader: Node
-var compact := false  ## na justa: só a velocidade, sem a linha de depuração
+var compact := false  ## na justa: só os botões, sem texto (ADR-27)
 
 var _speed_label: Label
 var _info_label: Label
@@ -48,6 +48,7 @@ func _process(_delta: float) -> void:
 		tilt += "   tela: %s" % lock
 	var state := "MEIA-VOLTA" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
 	_info_label.visible = not compact
+	_speed_label.visible = not compact
 	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção toda = meia-volta" % [
 		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
 

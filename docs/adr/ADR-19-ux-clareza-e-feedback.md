@@ -45,3 +45,6 @@ Playtest com jogador novo, sem instrução: depois de 2 batalhas, ele sabe expli
 
 ## 7. Quando revisitar
 A cada playtest; o catálogo é atualizado continuamente, e este ADR só muda se os princípios mudarem.
+
+## 8. Revisões
+- **2026-12-19 — revisado pelo ADR-27.** Sem texto de jogo na luta: o resultado se lê pela física (empurrão, piloto jogado para trás, lança que estoura, faíscas), vida em medidores no painel, dano do piloto na vinheta que pulsa, dano da moto em fumaça e faíscas, armadura do rival que cai. Câmera lenta só com o capacete na mira.

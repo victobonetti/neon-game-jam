@@ -5,4 +5,4 @@ HUD, menus, telas de resultado, garagem. Construída com nós Control e temas, n
 Legado equivalente: `painel.gd`, `cabine.gd`.
 
 - `ride_hud.gd`: HUD provisório do M1 (velocidade, sentido, fonte da inclinação, calibrar/inverter/menu).
-- `joust_hud.gd`: HUD da justa (ADR-19).
+- `joust_hud.gd`: camada de tela da justa sem texto: chevron do rival, vinheta de dano, clarões, revanche (ADR-19, ADR-27).

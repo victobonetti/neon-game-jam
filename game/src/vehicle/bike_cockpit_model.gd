@@ -13,6 +13,18 @@ const GLASS := Color(0.42, 0.3, 0.62, 0.38)
 const AMBER := Color(1.0, 0.66, 0.24)
 const CYAN := Color(0.3, 0.95, 0.9)
 const GOLD := Color(0.86, 0.68, 0.28)
+const METER_WIDTH := 0.21
+
+var _face: Node3D
+var _rider_meter: Node3D
+var _bike_meter: Node3D
+var _led_left: MeshInstance3D
+var _led_right: MeshInstance3D
+var _led_mat: StandardMaterial3D
+var _rider_ratio := 1.0
+var _bike_ratio := 1.0
+var _leds := Vector2.ZERO  ## (esquerda, direita) ligados
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -67,14 +79,17 @@ func _cockpit(steel: Material, steel_dark: Material, rubber: Material) -> void:
 	# Painel inclinado para o piloto, com conta-giros âmbar e barra de velocidade ciano.
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-35.0))
 	LowPoly.part(self, LowPoly.box(Vector3(0, 1.06, -0.72), Vector3(0.26, 0.09, 0.05), tilt), rubber, "Dash")
-	var face := tilt * Vector3(0, 0, 0.026)
-	var amber := LowPoly.material(AMBER, 0.0, 1.6)
-	var cyan := LowPoly.material(CYAN, 0.0, 1.6)
-	var normal := tilt * Vector3(0, 0, 1)
-	for x: float in [-0.065, 0.065]:
-		var center := Vector3(x, 1.06, -0.72) + face
-		LowPoly.part(self, LowPoly.frustum(center, center + normal * 0.004, 0.033, 0.033, 10, Vector3.UP), amber if x < 0.0 else steel_dark)
-	LowPoly.part(self, LowPoly.box(Vector3(0.065, 1.062, -0.72) + face * 1.25, Vector3(0.05, 0.012, 0.004), tilt), cyan)
+	# Face do painel (ADR-27): barra âmbar = piloto, barra ciano = moto; LEDs vermelhos nas
+	# bordas acendem quando o rival está fora da visão daquele lado. Sem texto.
+	_face = Node3D.new()
+	_face.name = "DashFace"
+	_face.position = Vector3(0, 1.06, -0.72) + tilt * Vector3(0, 0, 0.026)
+	_face.basis = tilt
+	add_child(_face)
+	_rider_meter = _meter(AMBER, 0.018)
+	_bike_meter = _meter(CYAN, -0.018)
+	_led_left = _led(-1.0)
+	_led_right = _led(1.0)
 	# Mesa superior e topo dos garfos.
 	LowPoly.part(self, LowPoly.box(Vector3(0, 0.975, -0.64), Vector3(0.34, 0.03, 0.1)), steel_dark)
 	for side: float in [-1.0, 1.0]:
@@ -104,3 +119,48 @@ func _mirrors(red: Material, rubber: Material, steel_dark: Material) -> void:
 		var basis := Basis(Vector3.UP, side * deg_to_rad(-18.0))
 		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0), Vector3(0.13, 0.065, 0.03), basis), red)
 		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0.016), Vector3(0.11, 0.05, 0.004), basis), rubber)
+
+
+## Vida (0 a 1): barras esvaziam da direita para a esquerda; abaixo de 25% piscam.
+func set_meters(rider_ratio: float, bike_ratio: float) -> void:
+	_rider_ratio = clampf(rider_ratio, 0.0, 1.0)
+	_bike_ratio = clampf(bike_ratio, 0.0, 1.0)
+
+
+func set_leds(left: bool, right: bool, color: Color) -> void:
+	_leds = Vector2(1.0 if left else 0.0, 1.0 if right else 0.0)
+	if _led_mat != null:
+		_led_mat.albedo_color = color
+		_led_mat.emission = color
+
+
+func _process(delta: float) -> void:
+	if _face == null:
+		return
+	_time += delta
+	var blink := sin(_time * 14.0) > 0.0
+	_rider_meter.scale.x = maxf(0.001, _rider_ratio)
+	_bike_meter.scale.x = maxf(0.001, _bike_ratio)
+	_rider_meter.visible = _rider_ratio > 0.25 or blink
+	_bike_meter.visible = _bike_ratio > 0.25 or blink
+	var led_blink := sin(_time * 20.0) > -0.3
+	_led_left.visible = _leds.x > 0.0 and led_blink
+	_led_right.visible = _leds.y > 0.0 and led_blink
+
+
+## Barra ancorada na borda esquerda da face, com fundo apagado.
+func _meter(color: Color, y: float) -> Node3D:
+	LowPoly.part(_face, LowPoly.box(Vector3(0, y, 0.001), Vector3(METER_WIDTH + 0.01, 0.022, 0.002)), LowPoly.material(Color(color * 0.18, 1.0)))
+	var anchor := Node3D.new()
+	anchor.position = Vector3(-METER_WIDTH * 0.5, y, 0.003)
+	_face.add_child(anchor)
+	LowPoly.part(anchor, LowPoly.box(Vector3(METER_WIDTH * 0.5, 0, 0), Vector3(METER_WIDTH, 0.014, 0.003)), LowPoly.material(color, 0.0, 1.8))
+	return anchor
+
+
+func _led(side: float) -> MeshInstance3D:
+	if _led_mat == null:
+		_led_mat = LowPoly.material(Color(1.0, 0.2, 0.15), 0.0, 3.0)
+	var led := LowPoly.part(_face, LowPoly.box(Vector3(side * 0.122, 0, 0.004), Vector3(0.012, 0.05, 0.006)), _led_mat)
+	led.visible = false
+	return led

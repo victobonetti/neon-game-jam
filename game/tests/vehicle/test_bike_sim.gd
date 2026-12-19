@@ -174,3 +174,34 @@ func test_rider_head_never_goes_through_the_walls() -> void:
 				sim.step(BikeIntent.new(1.0, 0.0, side * dir), DT)
 				worst = maxf(worst, absf(sim.head_x()))
 			assert_true(worst <= limit + 0.001, "cabeça dentro do anel (lado %+d, sentido %+d: %.2f m de %.2f)" % [side, dir, worst, limit])
+
+
+func test_impact_pushes_sideways_then_settles() -> void:
+	# ADR-27: choques e golpes jogam a moto para o lado; o empurrão some sozinho.
+	var sim := _new_sim()
+	sim.speed = 30.0
+	sim.apply_impact(5.0, 0.3, 0.0)
+	_run(sim, BikeIntent.new(), 0.3)
+	assert_true(sim.x > 0.6, "foi empurrada para +x (%.2f m)" % sim.x)
+	var x_after := sim.x
+	_run(sim, BikeIntent.new(), 2.0)
+	assert_true(sim.x - x_after < 1.0 and absf(sim.lateral_velocity) < 0.1, "o empurrão se esgota")
+	assert_true(absf(sim.wobble_angle()) < 0.01, "o balanço some")
+
+
+func test_stagger_dulls_the_steering() -> void:
+	var steady := _new_sim()
+	var dazed := _new_sim()
+	steady.speed = 30.0
+	dazed.speed = 30.0
+	dazed.apply_impact(0.0, 0.2, 1.0)
+	_run(steady, BikeIntent.new(0.0, 0.0, 1.0), 0.5)
+	_run(dazed, BikeIntent.new(0.0, 0.0, 1.0), 0.5)
+	assert_true(dazed.heading < steady.heading * 0.5, "desequilibrada quase não vira (%.3f vs %.3f)" % [dazed.heading, steady.heading])
+
+
+func test_impact_can_cost_speed() -> void:
+	var sim := _new_sim()
+	sim.speed = 30.0
+	sim.apply_impact(0.0, 0.0, 0.0, 0.5)
+	assert_almost_eq(sim.speed, 15.0, 0.001)

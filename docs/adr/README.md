@@ -33,12 +33,12 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [22](ADR-22-camera.md) | Câmera em terceira pessoa, atrás e baixa; sem cockpit | Substituído por ADR-24 |
 | [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
 | [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Aceito |
+| [27](ADR-27-mira-fisica-e-impacto.md) | Mira física da lança, impacto percebido e jogo sem texto | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
-- Condição exata de crítico e tamanho da janela de decisão (calibração no protótipo, dentro do ADR-17).
 - IA dos rivais (ADR-25, M3).
 - Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (ADR-26, M5).
 - Releases desktop (Windows, Linux, macOS).
