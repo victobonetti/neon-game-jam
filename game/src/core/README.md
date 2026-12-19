@@ -1,0 +1,6 @@
+# core
+
+Fluxo de jogo, máquina de estados de alto nível, salvamento, configurações e serviços globais (autoloads).
+Ver ADR-06 (estrutura) e ADR-12 (arquitetura em componentes e sinais).
+
+Legado equivalente: `arena.gd` (estados HOME/READY/LIVE/...), `records.cfg`.

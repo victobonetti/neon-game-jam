@@ -1,0 +1,29 @@
+# Deploy web (GitHub Pages)
+
+A decisão completa está em [ADR-08](../adr/ADR-08-deploy-web-github-pages.md).
+
+## Como funciona
+O workflow `.github/workflows/deploy-web.yml`:
+
+| Evento | O que acontece |
+|---|---|
+| Push em `main` (mudanças em `game/**` ou no workflow) | exporta e **publica** no Pages |
+| Pull request | exporta (valida que o build não quebrou), **não publica** |
+| *Run workflow* manual (aba Actions) | exporta; publica se for em `main` |
+
+O Godot e os templates web ficam em cache entre execuções. A primeira execução baixa cerca de 1,4 GB; as seguintes usam o cache.
+
+## Ativação (uma vez só)
+1. No GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Faça merge na `main` (ou rode o workflow manualmente a partir dela).
+3. A URL aparece no job `deploy` e em *Settings → Pages*: `https://<usuario>.github.io/<repositorio>/`.
+
+## Limitações conhecidas
+- **Sem threads:** o GitHub Pages não envia os cabeçalhos COOP/COEP, então o build usa a variante single-thread.
+- **Navegadores:** é preciso WebGL 2. Navegadores desktop atuais funcionam; no mobile, o desempenho varia.
+- **Primeiro carregamento:** cerca de 32 MB de `.wasm` (comprimido pelo servidor do Pages).
+
+## Trocar a versão do Godot
+1. Escreva um ADR (ADR-03 exige).
+2. Atualize `GODOT_VERSION` no workflow e `config/features` em `game/project.godot`.
+3. A chave do cache muda sozinha com a versão.
