@@ -25,7 +25,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [14](ADR-14-pressao-e-vetorizacao-organicas.md) | Pressão e Vetorização emergem da pilotagem, sem botão dedicado | Aceito |
 | [15](ADR-15-estetica-ps1-lofi.md) | Estética lo-fi de PS1, fiel aos esboços, com áudio condizente | Aceito |
 | [16](ADR-16-coliseu-em-anel.md) | Coliseu em anel, batalha contínua, último de pé, até 4 oponentes | Aceito |
-| [17](ADR-17-combate-simplificado.md) | Combate com três comandos: acelerar = ataque, frear = escudo de energia | Proposto |
+| [17](ADR-17-combate-simplificado.md) | Combate com três comandos: acelerar = ataque, frear = escudo de energia | Aceito |
 | [18](ADR-18-celular-como-alvo.md) | Jogável no celular: três comandos (acelerar, frear, direção) | Aceito |
 | [19](ADR-19-ux-clareza-e-feedback.md) | UX: clareza acima de complexidade; toda mecânica tem feedback visível | Aceito |
 | [20](ADR-20-pose-do-piloto-e-lanca.md) | Pose do piloto: uma mão no guidão, a outra na lança | Aceito |
@@ -35,7 +35,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
 - Modelo de pilotagem: cinemático, corpo rígido ou híbrido; parede inclinada do anel; escala de velocidade (ADR-16 sugere 120 a 250 km/h).
-- Design do combate: aceitar ou ajustar o ADR-17.
+- Condição exata de crítico e tamanho da janela de decisão (calibração no protótipo, dentro do ADR-17).
 - Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08).
 - Câmera: cockpit, terceira pessoa ou ambas.
 - Modos de jogo do primeiro vertical slice.

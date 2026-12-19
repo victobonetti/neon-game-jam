@@ -17,7 +17,7 @@ Justas medievais disputadas em motocicletas, num viaduto-arena de uma metrópole
 - Estética lo-fi de PS1, fiel aos esboços (ADR-15).
 - Coliseu em anel, batalha contínua, último de pé, até 4 oponentes, campanha como sequência de coliseus (ADR-16).
 - Jogável no celular com 3 comandos: acelerar, frear, direção (ADR-18).
-- Em proposta: acelerar = ataque com a lança, frear = escudo de energia (ADR-17).
+- Combate: acelerar = ataque com a lança, frear = escudo de energia (ADR-17).
 - Pose: mão direita no guidão, esquerda na lança (ADR-20).
 
 ## Perguntas abertas (viram ADRs)

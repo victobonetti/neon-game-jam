@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Proposto |
+| **Status** | Aceito |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-14, ADR-16, ADR-18, ADR-20, docs/legado/mapa-de-features.md (§4, L-02 a L-08, L-10, L-11) |
 
@@ -18,7 +18,7 @@ O legado tem mais de 25 comandos. O projeto definitivo deve ser jogável no celu
 | R-04 | Não funcional | Regras entendidas pelo feedback, sem números no manual | Must |
 | R-05 | Não funcional | Cada encontro tem uma decisão clara e um resultado legível | Must |
 
-## 3. Proposta (em discussão)
+## 3. Proposta
 **Ideia central:** a lança fica sempre apontada para o rival que vem de frente, automaticamente. **O que o jogador faz nos últimos metros define o golpe:**
 
 | Nos últimos metros antes do contato | Resultado |
@@ -42,10 +42,10 @@ Isso forma um "pedra, papel e tesoura" com leitura do rival: atacar vence quem n
 | Energia | Removida |
 
 ## 4. Decisão
-**Pendente.** Passa a *Aceito* (com ajustes) depois de validação com o responsável pelo projeto e do protótipo cinza (ADR-16 §6).
+**A proposta da seção 3 foi aceita integralmente** pelo responsável pelo projeto (2026-12-19). Os valores numéricos (tamanho da janela, dano, velocidade mínima para crítico) são calibrados no protótipo cinza (ADR-16 §6), sem mudar as regras.
 
-## 5. Consequências (se aceito)
-- O InputMap fica com `accelerate`, `brake`, `steer_left` e `steer_right` (mais as ações de UI).
+## 5. Consequências
+- O InputMap fica com `accelerate`, `brake`, `steer_left` e `steer_right`, mais `pause`. As ações `brake_rear`, `shift_up`, `shift_down`, `lance_attack` e `lance_parry` foram removidas do `project.godot`.
 - O minigame de câmbio (L-10) e a mira livre saem. Ficam registrados como perdas conscientes.
 - O feedback precisa mostrar claramente "você está atacando" (lança baixada, vermelha) e "você está com escudo" (aura ciano sob a moto) na aproximação.
 

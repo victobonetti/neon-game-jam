@@ -1,7 +1,7 @@
 # Catálogo de feedback ao jogador (game UX)
 
 > **Status:** documento vivo. Os princípios estão no [ADR-19](../adr/ADR-19-ux-clareza-e-feedback.md). Cada mecânica nova entra aqui **antes** de ser implementada.
-> **Base:** mecânicas dos ADR-14, ADR-16, ADR-17 (proposto) e ADR-18. Itens marcados com **(P)** dependem do ADR-17 ser aceito.
+> **Base:** mecânicas dos ADR-14, ADR-16, ADR-17 (proposto) e ADR-18. (Os itens marcados com **(P)** vinham do ADR-17, hoje aceito.)
 
 ## Como ler
 Cada interação tem três tempos e vários canais:
