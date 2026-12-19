@@ -28,3 +28,14 @@ static func steer(roll_deg: float, center_deg: float, max_tilt_deg: float, dead_
 	var magnitude := maxf(0.0, absf(delta) - dead_zone_deg)
 	var span := maxf(0.001, max_tilt_deg - dead_zone_deg)
 	return clampf(signf(delta) * magnitude / span, -1.0, 1.0)
+
+
+## Curva de resposta: perto do centro a direção é fina, no fim do curso chega a 1.
+## `exponent` 1 = linear; 2 = metade da inclinação dá um quarto da direção.
+static func response_curve(steer_value: float, exponent: float) -> float:
+	return signf(steer_value) * pow(absf(steer_value), exponent)
+
+
+## Filtro passa-baixa exponencial para tirar o tremor do sensor (independe da taxa de quadros).
+static func smooth(previous: float, target: float, rate: float, dt: float) -> float:
+	return lerpf(previous, target, 1.0 - exp(-rate * dt))

@@ -158,3 +158,19 @@ func test_releasing_steering_straightens_out() -> void:
 	_run(sim, BikeIntent.new(), 2.0)
 	assert_true(absf(sim.heading) < 0.05, "volta ao rumo da pista (%.3f rad)" % sim.heading)
 	assert_true(absf(sim.lean) < deg_to_rad(2.0), "volta a ficar em pé")
+
+
+func test_rider_head_never_goes_through_the_walls() -> void:
+	# Playtest 2026-12-19: inclinada contra o muro, a câmera atravessava a parede.
+	for side: float in [-1.0, 1.0]:
+		for dir: int in [1, -1]:
+			var sim := _new_sim()
+			sim.direction = dir
+			sim.speed = sim.stats.max_speed
+			var limit := sim.track.half_width - sim.stats.head_margin
+			var worst := 0.0
+			for i in 360:
+				sim.speed = sim.stats.max_speed
+				sim.step(BikeIntent.new(1.0, 0.0, side * dir), DT)
+				worst = maxf(worst, absf(sim.head_x()))
+			assert_true(worst <= limit + 0.001, "cabeça dentro do anel (lado %+d, sentido %+d: %.2f m de %.2f)" % [side, dir, worst, limit])

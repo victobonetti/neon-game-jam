@@ -1,0 +1,106 @@
+extends Node3D
+## Frente da moto vista pelo piloto (ADR-24): tanque, carenagem, para-brisa, painel, guidão
+## e retrovisores. Paleta da Ren (Legado/ren.webp): vermelho, faixas brancas, vidro roxo.
+## Coordenadas da moto: origem no chão, −Z à frente, +X à direita.
+
+const RED := Color(0.56, 0.1, 0.12)
+const RED_DARK := Color(0.36, 0.06, 0.08)
+const STRIPE := Color(0.91, 0.86, 0.76)
+const RUBBER := Color(0.07, 0.07, 0.09)
+const STEEL := Color(0.62, 0.64, 0.7)
+const STEEL_DARK := Color(0.3, 0.31, 0.36)
+const GLASS := Color(0.42, 0.3, 0.62, 0.38)
+const AMBER := Color(1.0, 0.66, 0.24)
+const CYAN := Color(0.3, 0.95, 0.9)
+const GOLD := Color(0.86, 0.68, 0.28)
+
+
+func _ready() -> void:
+	var red := LowPoly.material(RED)
+	var red_dark := LowPoly.material(RED_DARK)
+	var stripe := LowPoly.material(STRIPE)
+	var rubber := LowPoly.material(RUBBER)
+	var steel := LowPoly.material(STEEL, 0.8)
+	var steel_dark := LowPoly.material(STEEL_DARK, 0.6)
+	_tank(red, stripe, steel)
+	_fairing(red, red_dark, stripe)
+	_cockpit(steel, steel_dark, rubber)
+	_bars(rubber, steel, steel_dark)
+	_mirrors(red, rubber, steel_dark)
+
+
+func _tank(red: Material, stripe: Material, steel: Material) -> void:
+	var points := PackedVector3Array([Vector3(0, 0.86, 0.18), Vector3(0, 0.94, 0.02), Vector3(0, 0.97, -0.24),
+			Vector3(0, 0.96, -0.48), Vector3(0, 0.93, -0.62)])
+	var radii := PackedVector2Array([Vector2(0.15, 0.06), Vector2(0.2, 0.1), Vector2(0.22, 0.11),
+			Vector2(0.19, 0.1), Vector2(0.14, 0.08)])
+	LowPoly.part(self, LowPoly.tube(points, radii, 12, 2.6), red, "Tank")
+	# Faixas brancas duplas sobre o tanque, como na carenagem da Ren.
+	for side: float in [-1.0, 1.0]:
+		var stripe_points := PackedVector3Array()
+		var stripe_radii := PackedVector2Array()
+		for i in points.size():
+			stripe_points.append(points[i] + Vector3(side * 0.055, radii[i].y * 0.97, 0))
+			stripe_radii.append(Vector2(0.018, 0.006))
+		LowPoly.part(self, LowPoly.tube(stripe_points, stripe_radii, 4, 3.0), stripe)
+	# Tampa do combustível.
+	LowPoly.part(self, LowPoly.frustum(Vector3(0, 1.065, -0.36), Vector3(0, 1.085, -0.36), 0.045, 0.04, 8), steel)
+
+
+func _fairing(red: Material, red_dark: Material, stripe: Material) -> void:
+	var points := PackedVector3Array([Vector3(0, 0.92, -0.64), Vector3(0, 0.93, -0.84), Vector3(0, 0.88, -1.04),
+			Vector3(0, 0.8, -1.16)])
+	var radii := PackedVector2Array([Vector2(0.27, 0.12), Vector2(0.31, 0.14), Vector2(0.25, 0.12), Vector2(0.12, 0.07)])
+	LowPoly.part(self, LowPoly.tube(points, radii, 12, 2.4), red, "Fairing")
+	# Abas laterais escuras (entradas de ar) e friso branco no alto.
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.3, 0.9, -0.86), Vector3(0.03, 0.05, 0.22)), red_dark)
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.2, 1.045, -0.66), Vector3(side * 0.23, 1.06, -0.84),
+				Vector3(side * 0.17, 0.99, -1.04)]), PackedVector2Array([Vector2(0.025, 0.006), Vector2(0.025, 0.006),
+				Vector2(0.02, 0.006)]), 4, 3.0), stripe)
+	# Para-brisa roxo translúcido, abaixo da linha dos olhos.
+	var glass := LowPoly.material(GLASS)
+	LowPoly.part(self, LowPoly.curved_panel(Vector3(0, 1.055, -0.74), Vector3(0, 1.17, -0.98), 0.25, 0.17, 0.07, 8), glass, "Windscreen")
+
+
+func _cockpit(steel: Material, steel_dark: Material, rubber: Material) -> void:
+	# Painel inclinado para o piloto, com conta-giros âmbar e barra de velocidade ciano.
+	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-35.0))
+	LowPoly.part(self, LowPoly.box(Vector3(0, 1.06, -0.72), Vector3(0.26, 0.09, 0.05), tilt), rubber, "Dash")
+	var face := tilt * Vector3(0, 0, 0.026)
+	var amber := LowPoly.material(AMBER, 0.0, 1.6)
+	var cyan := LowPoly.material(CYAN, 0.0, 1.6)
+	var normal := tilt * Vector3(0, 0, 1)
+	for x: float in [-0.065, 0.065]:
+		var center := Vector3(x, 1.06, -0.72) + face
+		LowPoly.part(self, LowPoly.frustum(center, center + normal * 0.004, 0.033, 0.033, 10, Vector3.UP), amber if x < 0.0 else steel_dark)
+	LowPoly.part(self, LowPoly.box(Vector3(0.065, 1.062, -0.72) + face * 1.25, Vector3(0.05, 0.012, 0.004), tilt), cyan)
+	# Mesa superior e topo dos garfos.
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.975, -0.64), Vector3(0.34, 0.03, 0.1)), steel_dark)
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 1.0, -0.64), Vector3(side * 0.13, 0.62, -0.84), 0.03, 0.03, 8), steel)
+		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 0.995, -0.64), Vector3(side * 0.13, 1.01, -0.64), 0.022, 0.018, 6), steel_dark)
+
+
+func _bars(rubber: Material, steel: Material, steel_dark: Material) -> void:
+	for side: float in [-1.0, 1.0]:
+		var clamp_point := Vector3(side * 0.13, 0.975, -0.64)
+		var bar_end := Vector3(side * 0.3, 0.955, -0.58)
+		var grip_end := Vector3(side * 0.42, 0.945, -0.555)
+		LowPoly.part(self, LowPoly.frustum(clamp_point, bar_end, 0.017, 0.017, 6), steel_dark)
+		LowPoly.part(self, LowPoly.frustum(bar_end, grip_end, 0.021, 0.021, 8), rubber)
+		LowPoly.part(self, LowPoly.frustum(grip_end, grip_end + (grip_end - bar_end).normalized() * 0.02, 0.019, 0.016, 8), steel)
+		# Manete (freio à direita, embreagem à esquerda) e reservatório.
+		var lever_basis := Basis(Vector3.UP, side * deg_to_rad(-14.0))
+		LowPoly.part(self, LowPoly.box(bar_end.lerp(grip_end, 0.55) + Vector3(0, 0.01, -0.045), Vector3(0.13, 0.012, 0.018), lever_basis), steel)
+		LowPoly.part(self, LowPoly.box(bar_end + Vector3(-side * 0.02, 0.03, 0), Vector3(0.045, 0.03, 0.035)), steel_dark)
+
+
+func _mirrors(red: Material, rubber: Material, steel_dark: Material) -> void:
+	for side: float in [-1.0, 1.0]:
+		var base := Vector3(side * 0.27, 1.0, -0.84)
+		var head := Vector3(side * 0.37, 1.09, -0.8)
+		LowPoly.part(self, LowPoly.frustum(base, head, 0.01, 0.008, 5), steel_dark)
+		var basis := Basis(Vector3.UP, side * deg_to_rad(-18.0))
+		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0), Vector3(0.13, 0.065, 0.03), basis), red)
+		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0.016), Vector3(0.11, 0.05, 0.004), basis), rubber)

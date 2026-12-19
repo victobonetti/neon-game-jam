@@ -38,3 +38,6 @@ Nenhum `SystemFont` em `game/`. Todo asset de terceiros aparece em `CREDITS.md`.
 
 ## 7. Quando revisitar
 Na entrada do primeiro modelo 3D ou quando o repositório passar de 500 MB.
+
+## 8. Revisões
+- **2026-12-19:** enquanto não há modelos feitos à mão, os placeholders 3D do M1 são malhas procedurais em código (`src/fx/low_poly.gd`), sem arquivos de asset. Ver ADR-20 §8.

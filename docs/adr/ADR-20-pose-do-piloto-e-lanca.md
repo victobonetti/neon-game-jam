@@ -45,3 +45,6 @@ Revisão do protótipo: em qualquer captura de tela, dá para dizer em que postu
 
 ## 7. Quando revisitar
 Se o responsável preferir a lança na mão direita, ou se o playtest mostrar que o lado fixo atrapalha.
+
+## 8. Revisões
+- **2026-12-19 — view model detalhado.** Pedido do responsável pelo projeto: formas que remetam a corpo e moto reais, apesar do lo-fi, como na arte conceitual. Implementado com malhas procedurais facetadas (`src/fx/low_poly.gd`) na paleta da Ren: frente da moto (`bike_cockpit_model.gd`: tanque com faixas, carenagem, para-brisa roxo, painel, guidão com manetes, retrovisores), braços (`rider_arms_model.gd`: manga vermelha com faixas e luva preta no guidão direito; braço de armadura com cotoveleira, braçal em lâminas, luz âmbar e manopla articulada) e lança (`lance_model.gd`: vamplate, faixas vermelhas e brancas, ponta de aço). A lança fica **na mão esquerda, ao lado da moto**, num pivô que balança com inércia (curva, aceleração e tremor de velocidade), presa à moto e não à câmera. O punho esquerdo do guidão fica livre.

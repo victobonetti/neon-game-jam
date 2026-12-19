@@ -46,3 +46,6 @@ O objetivo da simplificação é permitir que o jogo seja jogado **até no celul
 
 ## 7. Quando revisitar
 Se o playtest mostrar que 3 comandos não sustentam profundidade suficiente, ou se o sensor se mostrar inviável no navegador.
+
+## 8. Revisões
+- **2026-12-19 — sensibilidade da inclinação.** No playtest em celular a direção ficou sensível demais. O curso foi de 30° para **40°**, a zona morta de 2° para **3°**, entrou uma **curva de resposta** (expoente 1,7: metade do curso dá menos de um terço da direção, fina perto do centro) e um **filtro passa-baixa** de 10/s no sensor para tirar o tremor. Código em `tilt_steering.gd` (`response_curve`, `smooth`) e `tilt_reader.gd`; testes em `tests/controls/`.
