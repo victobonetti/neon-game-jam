@@ -87,10 +87,10 @@ func _climb_and_descend(descent_bonus: float) -> Array[float]:
 	sim.x = sim.track.bank_start
 	var start := sim.speed
 	var lowest := sim.speed
-	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.45)  # sobe a parede (direita = externo)
+	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.8)  # sobe a parede (direita = externo)
 	assert_false(sim.hit_wall, "não encosta no muro ao subir")
 	lowest = minf(lowest, sim.speed)
-	_run(sim, BikeIntent.new(0.0, 0.0, -1.0), 1.5)  # desce de volta ao plano
+	_run(sim, BikeIntent.new(0.0, 0.0, -1.0), 2.0)  # desce de volta ao plano
 	return [start, lowest, sim.speed, sim.x]
 
 
@@ -114,10 +114,47 @@ func test_same_inputs_give_the_same_state() -> void:
 	assert_eq([a.s, a.x, a.speed, a.heading, a.direction], [b.s, b.x, b.speed, b.heading, b.direction], "determinismo")
 
 
-func test_lean_follows_steering_quickly_even_when_stopped() -> void:
-	# ADR-24 R-07: inclinar o celular inclina a moto na hora, mesmo parado.
+func test_lean_grows_with_speed() -> void:
+	# Legado (bank_max): parada a moto fica em pé; na máxima inclina bastante.
 	var sim := _new_sim()
-	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.15)
-	assert_true(sim.lean > 0.95, "segue a direção em 0,15 s (lean=%.2f)" % sim.lean)
-	_run(sim, BikeIntent.new(0.0, 0.0, -0.5), 0.2)
-	assert_almost_eq(sim.lean, -0.5, 0.001, "acompanha a direção parcial")
+	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 1.0)
+	assert_true(sim.lean < deg_to_rad(1.0), "parada não inclina (%.1f°)" % rad_to_deg(sim.lean))
+	var fast := _new_sim()
+	fast.speed = fast.stats.max_speed
+	_run(fast, BikeIntent.new(1.0, 0.0, 1.0), 1.5)
+	assert_true(fast.lean > deg_to_rad(35.0), "na máxima inclina mais de 35° (%.1f°)" % rad_to_deg(fast.lean))
+	var mid := _new_sim()
+	mid.speed = mid.stats.max_speed * 0.3
+	_run(mid, BikeIntent.new(0.0, 0.0, 1.0), 1.5)
+	assert_true(mid.lean > sim.lean and mid.lean < fast.lean, "intermediária fica no meio")
+
+
+func test_steering_is_smooth_at_speed() -> void:
+	# Na máxima o guidão é pesado: nada de virar de uma vez (ADR-21 revisão).
+	var sim := _new_sim()
+	sim.speed = sim.stats.max_speed
+	_run(sim, BikeIntent.new(1.0, 0.0, 1.0), 0.1)
+	assert_true(sim.steering < 0.4, "guidão leva tempo para chegar ao fim (%.2f em 0,1 s)" % sim.steering)
+	assert_true(sim.lean < deg_to_rad(10.0), "inclinação cresce aos poucos (%.1f° em 0,1 s)" % rad_to_deg(sim.lean))
+	_run(sim, BikeIntent.new(1.0, 0.0, 1.0), 2.0)
+	var lateral := sim.speed * sin(sim.heading)
+	assert_true(lateral < 12.0, "deriva lateral contida na máxima (%.1f m/s)" % lateral)
+
+
+func test_turns_tighter_when_slow() -> void:
+	var slow := _new_sim()
+	slow.speed = 10.0
+	var fast := _new_sim()
+	fast.speed = fast.stats.max_speed
+	_run(slow, BikeIntent.new(0.0, 0.0, 1.0), 0.3)
+	_run(fast, BikeIntent.new(0.0, 0.0, 1.0), 0.3)
+	assert_true(slow.heading > fast.heading * 2.0, "devagar aponta mais rápido (%.2f vs %.2f rad)" % [slow.heading, fast.heading])
+
+
+func test_releasing_steering_straightens_out() -> void:
+	var sim := _new_sim()
+	sim.speed = 30.0
+	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.8)
+	_run(sim, BikeIntent.new(), 2.0)
+	assert_true(absf(sim.heading) < 0.05, "volta ao rumo da pista (%.3f rad)" % sim.heading)
+	assert_true(absf(sim.lean) < deg_to_rad(2.0), "volta a ficar em pé")

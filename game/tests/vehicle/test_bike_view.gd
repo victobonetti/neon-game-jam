@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-24 R-07: a moto e a visão inclinam para o lado da curva, 1:1 com o celular.
+## ADR-24 R-07: a moto e a visão inclinam para o lado da curva.
 
 const Bike := preload("res://src/vehicle/bike.gd")
 
@@ -12,7 +12,7 @@ func _bike_with_lean(lean: float) -> Node3D:
 	bike.call("setup", RingTrack.new(), null, 0.0, -4.0)
 	var sim: BikeSim = bike.get("sim")
 	sim.lean = lean
-	bike.call("_apply_transform")
+	bike.call("sync_visuals", 0.0)
 	return bike
 
 
@@ -23,15 +23,15 @@ func _camera_basis(bike: Node3D) -> Basis:
 
 
 func test_steering_right_leans_bike_and_camera_to_the_right() -> void:
-	var bike := _bike_with_lean(1.0)
+	var bike := _bike_with_lean(deg_to_rad(40.0))
 	var right := _camera_basis(bike).x
 	assert_true(right.dot(Vector3.UP) < 0.0, "lado direito da visão desce ao virar à direita")
 	var roll := rad_to_deg(asin(-right.dot(Vector3.UP)))
-	assert_almost_eq(roll, 30.0, 0.5, "visão inclina 30° com direção toda (1:1 com o celular)")
+	assert_almost_eq(roll, 32.0, 0.5, "visão acompanha 80%% de 40° de inclinação")
 	bike.free()
 
 
 func test_steering_left_leans_to_the_left() -> void:
-	var bike := _bike_with_lean(-1.0)
+	var bike := _bike_with_lean(deg_to_rad(-40.0))
 	assert_true(_camera_basis(bike).x.dot(Vector3.UP) > 0.0, "lado direito da visão sobe ao virar à esquerda")
 	bike.free()
