@@ -38,9 +38,9 @@ func test_lines_up_to_pass_player_on_its_left_within_reach() -> void:
 			break
 		last = now
 	assert_true(crossed, "os dois se cruzam de frente")
-	assert_true(lateral > rules.collision_distance and lateral < rules.max_reach,
-			"jogador passa à esquerda do rival, no alcance (%.2f m)" % lateral)
-	assert_true(brain.decided, "escolheu a postura antes do contato")
+	assert_true(absf(lateral - rules.ideal_distance) < brain.line_error + 0.25,
+			"jogador passa à esquerda do rival, perto da linha ideal (%.2f m)" % lateral)
+	assert_true(brain.decided, "escolheu o plano antes do contato")
 
 
 func test_turns_around_after_crossing_for_another_encounter() -> void:

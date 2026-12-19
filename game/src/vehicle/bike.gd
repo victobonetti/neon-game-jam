@@ -1,13 +1,14 @@
 extends Node3D
 ## Moto do jogador em primeira pessoa (ADR-21, ADR-24, ADR-20).
 ## Avança a simulação pura (BikeSim) no tick de física e posiciona câmera e view model.
-## O view model é um placeholder cinza: guidão, mão direita no guidão, lança na mão esquerda.
+## View model: guidão, mão direita no guidão, lança física na mão esquerda (ADR-27).
+## Na justa (`combat`): acelerar baixa a lança, frear acende a aura; impactos sacodem a câmera
+## e jogam o piloto para trás; a vida aparece no painel (âmbar = piloto, ciano = moto).
 
 const CockpitModel := preload("res://src/vehicle/bike_cockpit_model.gd")
 const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
-const LANCE_RAISED := deg_to_rad(20.0)  ## fora do ataque a lança fica erguida (ADR-17, ADR-19)
 
 @export var stats: BikeStats
 
@@ -24,10 +25,21 @@ var _last_heading := 0.0
 var _last_speed := 0.0
 var _lance: Node3D
 var _aura: Node3D
-var _aim := Vector2(LANCE_RAISED, 0.0)  ## (arfagem, guinada) da postura/mira, sem o balanço
-var _aim_target := Vector2(LANCE_RAISED, 0.0)
+var _cockpit: Node3D
+var rules := JoustRules.new()
+var lance_state := LanceState.new()
+var combat := false  ## justa: comandos movem lança e aura
+var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai passar (correção do braço)
+var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
+var _shake := 0.0
+var _knock := 0.0
+var _fall := 0.0
+var _fallen := false
+var _smoke: CPUParticles3D
+var _sparks: CPUParticles3D
+var _rng := RandomNumberGenerator.new()
 
-const EYE_HEIGHT := 1.25
+const EYE_HEIGHT := 1.42  ## dentro do capacete (HitZones.HELMET_CENTER)
 const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o tanque
 const LANCE_SWAY_STIFFNESS := 90.0
 const LANCE_SWAY_DAMPING := 11.0
@@ -63,9 +75,16 @@ func _physics_process(delta: float) -> void:
 	if sim == null or intent_source == null:
 		return
 	var intent: BikeIntent = intent_source.call("get_intent")
+	if _fallen:
+		intent = BikeIntent.new(0.0, 1.0, 0.0)
+	if combat:
+		lance_state.step(intent.throttle >= rules.attack_throttle and not _fallen,
+				intent.brake >= rules.shield_brake and not _fallen, delta, rules)
+		lance_state.aim_assist(aim_lateral, rules, delta)
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
+	_update_camera_fx(delta)
 
 
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
@@ -80,7 +99,7 @@ func _apply_transform() -> void:
 	var forward := sim.forward_vector()
 	var up := sim.track.surface_normal(sim.s, sim.x)
 	var look := Basis.looking_at(forward, up)
-	var lean := _visual_lean  # positivo em volta de forward baixa o lado direito
+	var lean := _visual_lean + sim.wobble_angle()  # positivo em volta de forward baixa o lado direito
 	global_transform = Transform3D(look.rotated(forward, lean), sim.track.to_world(sim.s, sim.x))
 	if camera != null:
 		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
@@ -92,36 +111,68 @@ func _apply_transform() -> void:
 ## View model (ADR-24, ADR-20): frente da moto, braços e lança presos à moto, não à câmera,
 ## para inclinarem com ela. A lança fica num pivô na mão esquerda e balança com inércia.
 func _build_view_model() -> void:
-	add_child(CockpitModel.new())
+	_cockpit = CockpitModel.new()
+	add_child(_cockpit)
 	var arms: Node3D = RiderArmsModel.new()
 	add_child(arms)
 	_lance_pivot = Node3D.new()
 	_lance_pivot.name = "LancePivot"
 	_lance_pivot.position = RiderArmsModel.LANCE_GRIP
-	_lance_rest = Basis.looking_at(RiderArmsModel.LANCE_DIRECTION.normalized(), Vector3.UP)
+	_lance_rest = lance_state.basis(rules, 0.0)
 	_lance_pivot.basis = _lance_rest
 	add_child(_lance_pivot)
 	_lance = LanceModel.new()
 	_lance_pivot.add_child(_lance)
 	_aura = ShieldAura.new()
 	add_child(_aura)
+	_smoke = ImpactFx.smoke(self, Vector3(0, 0.95, -1.0))
+	_sparks = ImpactFx.sparks(self, Vector3(0.2, 0.7, -0.9))
 
 
-## Postura de combate visível (ADR-17): ataque = lança baixada, vermelha e mirando o rival;
-## escudo = aura ciano; nada = lança erguida. `aim_world`: peito do rival (ou null).
-func show_combat(stance: int, aim_world: Variant) -> void:
-	var attacking := stance == EncounterResolver.Stance.ATTACK
-	_lance.call("set_attacking", attacking)
-	_aura.call("set_active", stance == EncounterResolver.Stance.SHIELD)
-	_aim_target = Vector2(LANCE_RAISED, 0.0)
-	if attacking:
-		_aim_target = Vector2(0.0, 0.0)
-		if aim_world is Vector3:
-			# Mira automática no rival que vem de frente, dentro de um cone (ADR-17).
-			var local := _lance_rest.inverse() * (to_local(aim_world) - RiderArmsModel.LANCE_GRIP)
-			var yaw := clampf(atan2(-local.x, -local.z), -0.3, 0.3)
-			var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.15, 0.15)
-			_aim_target = Vector2(pitch, yaw)
+## Impacto sofrido (ADR-27): câmera treme, piloto é jogado para trás, vibração no celular.
+func on_impact(effect: EncounterResolver.Effect) -> void:
+	_shake = maxf(_shake, clampf(effect.wobble * 0.5 + (effect.rider_damage + effect.bike_damage) * 0.006, 0.03, 0.25))
+	_knock = maxf(_knock, effect.knockback)
+	var ms := int(40 + (effect.rider_damage + effect.bike_damage) * 3.0)
+	Input.vibrate_handheld(clampi(ms, 30, 220))
+
+
+## Golpe dado: o tranco volta pelo braço (tremor curto).
+func feel_strike(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+	Input.vibrate_handheld(clampi(int(amount * 600.0), 25, 120))
+
+
+## Vida no painel (0 a 1) e fumaça/faíscas na frente da moto.
+func set_health(rider_ratio: float, bike_ratio: float) -> void:
+	if _cockpit != null:
+		_cockpit.call("set_meters", rider_ratio, bike_ratio)
+	_smoke.emitting = bike_ratio < 0.7
+	_sparks.emitting = bike_ratio < 0.4
+
+
+## LEDs do painel: rival fora da visão à esquerda/direita.
+func set_rival_leds(left: bool, right: bool, color: Color) -> void:
+	if _cockpit != null:
+		_cockpit.call("set_leds", left, right, color)
+
+
+## Derrota: a moto deita e a câmera cai junto.
+func fall() -> void:
+	_fallen = true
+
+
+func _update_camera_fx(dt: float) -> void:
+	if camera == null or dt <= 0.0:
+		return
+	_shake = maxf(0.0, _shake - dt * 0.6)
+	_knock = maxf(0.0, _knock - dt * 2.2)
+	if _fallen:
+		_fall = minf(1.0, _fall + dt * 1.2)
+	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * _shake * 0.25
+	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter
+	camera.rotation.x = _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5
+	camera.rotation.z += _fall * 1.3 + jitter.x * 0.4
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -141,6 +192,12 @@ func _update_lance_sway(dt: float) -> void:
 	var force := (target - _sway) * LANCE_SWAY_STIFFNESS - _sway_velocity * LANCE_SWAY_DAMPING
 	_sway_velocity += force * dt
 	_sway += _sway_velocity * dt
-	_aim = _aim.lerp(_aim_target, 1.0 - exp(-8.0 * dt))
-	var angles := _aim + _sway
-	_lance_pivot.basis = _lance_rest * Basis.from_euler(Vector3(angles.x, angles.y, 0.0))
+	_lance_pivot.basis = lance_state.basis(rules, ratio) * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
+	_lance.call("set_broken", lance_state.broken)
+	var glow := Color(0, 0, 0, 0)
+	if helmet_line:
+		glow = Color(1.0, 0.82, 0.3, 0.55)
+	elif lance_state.lowered > 0.3 and not lance_state.broken:
+		glow = Color(1.0, 0.15, 0.1, 0.4 * lance_state.lowered)
+	_lance.call("set_glow", glow)
+	_aura.call("set_active", lance_state.shielding)

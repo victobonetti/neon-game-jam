@@ -44,5 +44,5 @@ extends Resource
 @export_group("Muros")
 @export var wall_margin: float = 0.6  ## m
 @export var wall_scrape_deceleration: float = 18.0  ## m/s² raspando no muro
-@export var head_height: float = 1.35  ## m: do chão ao topo do capacete (olho a 1,25)
+@export var head_height: float = 1.6  ## m: do chão ao topo do capacete (olho a 1,42; ADR-27)
 @export var head_margin: float = 0.3  ## m: o capacete nunca chega mais perto que isso do muro

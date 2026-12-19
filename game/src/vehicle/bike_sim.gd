@@ -17,6 +17,10 @@ var heading: float = 0.0
 var steering: float = 0.0  ## −1 a 1: posição do guidão, atrás do intent (suaviza)
 var lean: float = 0.0  ## rad; positivo = inclinada para a direita
 var hit_wall: bool = false
+var lateral_velocity: float = 0.0  ## m/s de empurrão lateral (colisões e golpes, ADR-27); +x
+var stagger: float = 0.0  ## s com a direção sem resposta total
+var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
+var _wobble_time := 0.0
 
 var _u_turn_left: float = 0.0
 var _u_turn_sign: int = 0
@@ -31,8 +35,21 @@ func is_u_turning() -> bool:
 	return _u_turn_left > 0.0
 
 
+## Impacto físico (ADR-27): empurrão lateral em +x, balanço, perda de controle e velocidade.
+func apply_impact(push_x: float, wobble_amount: float, stagger_time: float, speed_keep: float = 1.0) -> void:
+	lateral_velocity += push_x
+	wobble = maxf(wobble, wobble_amount)
+	stagger = maxf(stagger, stagger_time)
+	speed *= speed_keep
+
+
 func step(intent: BikeIntent, dt: float) -> void:
 	hit_wall = false
+	if stagger > 0.0:
+		# Desequilibrada: a direção do piloto quase não responde.
+		stagger = maxf(0.0, stagger - dt)
+		var control := 0.25
+		intent = BikeIntent.new(intent.throttle * control, intent.brake, intent.steer * control)
 	if is_u_turning():
 		_step_u_turn(dt)
 	elif intent.brake >= 0.8 and absf(intent.steer) >= 0.8:
@@ -121,11 +138,15 @@ func _move(dt: float) -> void:
 	s = track.wrap_s(s + direction * speed * cos(heading) * dt)
 	# Na meia-volta a moto derrapa quase no lugar: o deslocamento lateral é reduzido.
 	var lateral_scale := 0.25 if is_u_turning() else 1.0
-	var new_x := x + direction * speed * sin(heading) * dt * lateral_scale
+	var new_x := x + direction * speed * sin(heading) * dt * lateral_scale + lateral_velocity * dt
+	lateral_velocity *= exp(-3.0 * dt)
+	_wobble_time += dt
+	wobble *= exp(-2.5 * dt)
 	var limit := track.half_width - stats.wall_margin
 	if absf(new_x) > limit:
 		new_x = signf(new_x) * limit
 		hit_wall = true
+		lateral_velocity = -lateral_velocity * 0.3  # quica no muro
 		if not is_u_turning():
 			heading = 0.0
 		speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
@@ -155,3 +176,33 @@ func _keep_head_inside() -> void:
 ## Posição lateral da cabeça do piloto (para testes e câmera).
 func head_x() -> float:
 	return x + stats.head_height * sin(direction * lean - atan(track.slope(x)))
+
+
+## Balanço atual (rad) para o visual: oscila e decai depois de um impacto.
+func wobble_angle() -> float:
+	return wobble * sin(_wobble_time * 16.0)
+
+
+## Posição e orientação da moto no mundo (inclinação + balanço do impacto).
+## `lean_override`: inclinação a usar no lugar da simulada (o visual suaviza a dele).
+func pose(lean_override: float = NAN) -> Transform3D:
+	var forward := forward_vector()
+	var look := Basis.looking_at(forward, track.surface_normal(s, x))
+	var roll := (lean if is_nan(lean_override) else lean_override) + wobble_angle()
+	return Transform3D(look.rotated(forward, roll), track.to_world(s, x))
+
+
+## Pose prevista daqui a `ahead` s, mantendo a linha (previsão do golpe). O rumo de correção
+## é ignorado: perto do contato o piloto segura a linha que escolheu.
+func pose_ahead(ahead: float) -> Transform3D:
+	var keep_s := s
+	var keep_x := x
+	var keep_heading := heading
+	s = track.wrap_s(s + direction * speed * cos(heading) * ahead)
+	x = clampf(x + lateral_velocity * ahead, -track.half_width, track.half_width)
+	heading = 0.0
+	var result := pose()
+	s = keep_s
+	x = keep_x
+	heading = keep_heading
+	return result
