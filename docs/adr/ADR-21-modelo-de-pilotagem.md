@@ -1,0 +1,50 @@
+# ADR-21 — Modelo de pilotagem cinemático em coordenadas do anel
+
+| Campo | Valor |
+|---|---|
+| **Status** | Aceito |
+| **Data** | 2026-12-19 |
+| **Relacionados** | ADR-05, ADR-12, ADR-16, ADR-17, ADR-18, plano de implementação (M1) |
+
+## 1. Contexto
+O legado tem três modelos de pilotagem diferentes, cinemáticos, com centenas de constantes calibradas à mão e velocidades até 900 km/h. O projeto definitivo roda num **anel** (ADR-16), com **3 comandos** (ADR-18), até **5 motos** na web (ADR-16 R-07), e precisa de um encontro resolvido de forma **testável e determinística** (ADR-10, ADR-17).
+
+## 2. Análise de requisitos
+| ID | Tipo | Requisito | Prioridade |
+|---|---|---|---|
+| R-01 | Funcional | Pilotar com `throttle`, `brake` e `steer` (de −1 a 1) | Must |
+| R-02 | Funcional | Correr nos dois sentidos do anel e dar meia-volta (freio forte + direção toda) | Must |
+| R-03 | Funcional | Parede externa inclinada: subir guarda velocidade, descer dá impulso | Must |
+| R-04 | Não funcional | **Um único modelo** para jogador, bots e testes (ADR-12) | Must |
+| R-05 | Não funcional | Determinístico e testável sem renderização | Must |
+| R-06 | Não funcional | Barato o bastante para 5 motos na web single-thread | Must |
+| R-07 | Não funcional | "Peso" e sensação de velocidade (aceleração, frenagem e inclinação legíveis), sem simulação realista | Should |
+| R-08 | Funcional | Facilita calcular distância lateral, lado e alinhamento no encontro (ADR-17) | Must |
+
+## 3. Opções consideradas
+- **A. Corpo rígido (Jolt) com forças de roda:** realista e emergente, mas difícil de calibrar, não determinístico entre plataformas e caro. Moto em corpo rígido exige estabilização artificial.
+- **B. Cinemático livre no plano (x, z):** simples, mas encontros e "ficar no anel" viram geometria em toda parte.
+- **C. Cinemático em coordenadas do anel `(s, x)`:** a moto vive na superfície do anel.
+  - `s` = distância percorrida ao longo da linha central (envolve o comprimento do anel);
+  - `x` = posição lateral, do interior para o exterior; a parte externa sobe pela parede inclinada;
+  - estado: `s`, `x`, velocidade escalar `v ≥ 0`, sentido `dir ∈ {+1, −1}`, ângulo de rumo relativo `heading` (pequeno, para trocar de faixa e para a meia-volta).
+
+## 4. Decisão
+**Opção C.**
+- A simulação fica numa **classe pura** (sem nós), que recebe `intent` e `dt` e atualiza o estado. Uma cena `Bike` só converte `(s, x)` em transformação 3D via `RingTrack` e anima.
+- **Parede inclinada:** a altura `h(x)` da faixa externa entra como energia (`v² ≈ v₀² − 2·g·Δh`, com fator de jogo). Descer converte altura em velocidade.
+- **Meia-volta:** freio forte + direção toda acima de uma velocidade mínima gira o `heading` 180° numa derrapagem curta e inverte `dir`.
+- **Escala inicial:** velocidade máxima entre 200 e 250 km/h, raio do anel entre 80 e 120 m. São valores **de calibração** em `bike_stats.tres`/`ring_track`, sem mudar a decisão.
+- **Física Jolt** só para queda e ragdoll (ADR-05); o encontro é resolvido pelo `encounter_resolver` (ADR-17) com o estado `(s, x)` dos dois pilotos.
+- Integração em `_physics_process` a 120 Hz (ADR-05). A câmera e o visual são interpolados em `_process`.
+
+## 5. Consequências
+- **Positivas:** testes simples ("dá a volta", "inverte o sentido", "parede devolve velocidade"); encontros triviais de calcular (`Δs` e `Δx`); custo mínimo por moto.
+- **Negativas:** sem física emergente (saltos, colisões complexas). Colisões entre motos são **regras** (empurrão lateral, dano à moto), não física.
+- **Risco:** sensação "sobre trilhos". **Mitigação:** inércia lateral, inclinação visual proporcional à curva, derrapagem, tremor e FOV (catálogo A1 a A5).
+
+## 6. Como verificar
+Testes do M1: aceleração e frenagem atingem os alvos de `bike_stats`, `s` envolve o comprimento, a meia-volta inverte `dir`, a parede converte altura em velocidade, e o mesmo `intent` + seed produz o mesmo estado.
+
+## 7. Quando revisitar
+Se o playtest do M1 apontar que a pilotagem parece trilho, ou se a arena deixar de ser um anel.

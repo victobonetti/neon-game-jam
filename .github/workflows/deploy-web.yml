@@ -1,5 +1,5 @@
 # Exporta o projeto Godot para Web e publica no GitHub Pages.
-# Decisão registrada em docs/adr/ADR-08-deploy-web-github-pages.md
+# Decisões: docs/adr/ADR-08-deploy-web-github-pages.md (deploy) e ADR-10 (testes)
 
 name: Deploy Web
 
@@ -30,7 +30,7 @@ env:
 
 jobs:
   export:
-    name: Exportar build web
+    name: Testar e exportar build web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +68,10 @@ jobs:
 
       - name: Importar recursos
         run: ~/godot/godot --headless --path game --import
+
+      # ADR-10: uma falha aqui interrompe o job, e nada é exportado nem publicado.
+      - name: Testes
+        run: ~/godot/godot --headless --path game --script res://tests/run_all.gd
 
       - name: Exportar (Web)
         run: |
