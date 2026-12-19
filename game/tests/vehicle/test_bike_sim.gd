@@ -112,3 +112,12 @@ func test_same_inputs_give_the_same_state() -> void:
 		a.step(intent, DT)
 		b.step(intent, DT)
 	assert_eq([a.s, a.x, a.speed, a.heading, a.direction], [b.s, b.x, b.speed, b.heading, b.direction], "determinismo")
+
+
+func test_lean_follows_steering_quickly_even_when_stopped() -> void:
+	# ADR-24 R-07: inclinar o celular inclina a moto na hora, mesmo parado.
+	var sim := _new_sim()
+	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.15)
+	assert_true(sim.lean > 0.95, "segue a direção em 0,15 s (lean=%.2f)" % sim.lean)
+	_run(sim, BikeIntent.new(0.0, 0.0, -0.5), 0.2)
+	assert_almost_eq(sim.lean, -0.5, 0.001, "acompanha a direção parcial")

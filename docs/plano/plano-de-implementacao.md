@@ -62,7 +62,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 
 **Andamento (2026-12-19, versão 0.1.0):**
 - feito: `RingTrack` + greybox `ring_arena.gd`; `BikeIntent`, `BikeStats` (`bike_stats_default.tres`), `BikeSim` puro; `bike.gd` em primeira pessoa com *view model*; `TiltReader`, `TouchPads` e `PlayerInput`; HUD com calibrar/inverter; cena `core/ride_session.tscn` no botão "PILOTAR NO ANEL (M1)"; 12 testes novos (20 no total);
-- ajustes de verificação: parede com altura 4 m (7 m deixava o horizonte quase vertical na primeira pessoa); a câmera compensa metade da inclinação da parede e 70% da inclinação da moto (ADR-24 R-05); o leitor de inclinação ignora eventos `devicemotion` com valores nulos (navegadores de desktop disparam um);
+- ajustes de verificação: parede com altura 4 m (7 m deixava o horizonte quase vertical na primeira pessoa); a câmera compensa metade da inclinação da parede e inclina junto com a moto, 1:1 com o celular (ADR-24 R-07); o leitor de inclinação ignora eventos `devicemotion` com valores nulos (navegadores de desktop disparam um);
 - falta: direção por toque como alternativa (ADR-18 R-03), som de motor, rastro e faixa de impulso (A2 a A5), medir fps no celular, calibrar a sensibilidade da direção em alta velocidade no playtest.
 
 ---
