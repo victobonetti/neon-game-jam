@@ -1,0 +1,53 @@
+extends Control
+## HUD mínima do protótipo de pilotagem (M1): velocidade, sentido, fonte da direção.
+## Placeholder: o desenho final segue o catálogo de feedback (ADR-19) e a fonte bitmap (ADR-15).
+
+var bike: Node3D
+var tilt_reader: Node
+
+var _speed_label: Label
+var _info_label: Label
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_label = Label.new()
+	_speed_label.add_theme_font_size_override("font_size", 24)
+	_speed_label.add_theme_color_override("font_color", Color(1.0, 0.76, 0.34))
+	_speed_label.position = Vector2(12, 6)
+	add_child(_speed_label)
+	_info_label = Label.new()
+	_info_label.add_theme_font_size_override("font_size", 10)
+	_info_label.position = Vector2(12, 40)
+	add_child(_info_label)
+	var buttons := HBoxContainer.new()
+	buttons.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	buttons.position = Vector2(-200, 6)
+	buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_child(buttons)
+	buttons.add_child(_button("CALIBRAR", func() -> void: tilt_reader.call("calibrate")))
+	buttons.add_child(_button("INVERTER", func() -> void: tilt_reader.set("invert", not bool(tilt_reader.get("invert")))))
+	buttons.add_child(_button("MENU", func() -> void: get_tree().change_scene_to_file("res://src/boot/boot.tscn")))
+
+
+func _process(_delta: float) -> void:
+	if bike == null:
+		return
+	var sim: BikeSim = bike.get("sim")
+	if sim == null:
+		return
+	_speed_label.text = "%d km/h" % roundi(sim.speed * 3.6)
+	var tilt := "inclinação: %s" % tilt_reader.get("source") if tilt_reader != null else ""
+	var state := "MEIA-VOLTA" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
+	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção toda = meia-volta" % [
+		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
+
+
+func _button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 10)
+	button.pressed.connect(action)
+	return button

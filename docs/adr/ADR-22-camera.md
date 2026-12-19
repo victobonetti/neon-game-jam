@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Substituído por ADR-24 |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-16, ADR-18, ADR-19, ADR-20, docs/legado/mapa-de-features.md (L-18) |
 

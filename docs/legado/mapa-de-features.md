@@ -212,7 +212,7 @@ Usada para garantir que nenhum conceito se perca. A coluna "Destino" é preenchi
 | L-15 | Represa (pilotagem livre + trânsito) | `pista.gd`, `transito.gd` | Perde o papel central (ADR-16); backlog |
 | L-16 | Arena Véspera | `vespera.gd` | Substituída pelo Coliseu em anel (ADR-16); estética reaproveitada |
 | L-17 | Garagem / showroom | `arena.gd` | a definir |
-| L-18 | Cockpit com retrovisores | `cabine.gd` | a definir |
+| L-18 | Cockpit com retrovisores | `cabine.gd` | Primeira pessoa enxuta em 3D, sem cockpit 2D; retrovisores a avaliar no M3 (ADR-24) |
 | L-19 | Personagens Ren e Aoi + heráldica | `detalhe.gd`, `*.webp` | Mantidos, lo-fi PS1 fiel aos esboços (ADR-15) |
 | L-20 | Capacete opcional (rosto anime) | `arena.gd` (tecla V) | a definir |
 | L-21 | Testes headless | `testes/` | ADR-10 |
