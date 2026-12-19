@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Proposto |
+| **Status** | Substituído por ADR-15 |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-04, ADR-11, docs/visao/visao-do-jogo.md |
 

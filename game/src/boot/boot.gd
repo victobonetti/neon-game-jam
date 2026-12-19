@@ -1,5 +1,5 @@
 extends Control
-## Cena de entrada provisória (ADR-09).
+## Cena de entrada provisória (ADR-09; resolução 640×360 pelo ADR-15).
 ## Existe apenas para o build web publicado mostrar que o pipeline funciona.
 ## Será substituída pelo fluxo real de menus quando o núcleo do jogo existir.
 

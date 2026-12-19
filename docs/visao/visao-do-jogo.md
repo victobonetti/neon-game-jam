@@ -12,6 +12,13 @@ Justas medievais disputadas em motocicletas, num viaduto-arena de uma metrópole
 4. **Identidade heráldica.** Cada piloto é uma casa: cor, brasão, moto, estilo de luta.
 5. **Chuva e neon.** O clima é atmosfera e também regra.
 
+## Já decidido
+- Pressão e Vetorização sem botão (ADR-14).
+- Estética lo-fi de PS1, fiel aos esboços (ADR-15).
+- Coliseu em anel, batalha contínua, último de pé, até 4 oponentes, campanha como sequência de coliseus (ADR-16).
+- Jogável no celular com 3 comandos: acelerar, frear, direção (ADR-18).
+- Em proposta: a lança obedece ao acelerar (golpe alto) e ao frear (guarda/baixo) (ADR-17).
+
 ## Perguntas abertas (viram ADRs)
 - Quantos comandos o jogador deve ter no momento do contato? O legado tem mais de 10 relevantes.
 - A aproximação deve oferecer escolhas reais (traçado, ritmo, obstáculos) ou é uma preparação curta?

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; resolução e stretch substituídos por ADR-15 |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-04, ADR-08 |
 

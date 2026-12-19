@@ -15,23 +15,27 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [04](ADR-04-renderer.md) | Renderer GL Compatibility (web-first) | Aceito |
 | [05](ADR-05-fisica.md) | Jolt Physics a 120 Hz | Aceito |
 | [06](ADR-06-estrutura-e-convencoes.md) | Estrutura de pastas por feature e convenções de código | Aceito |
-| [07](ADR-07-entrada-e-controles.md) | Entrada via InputMap, com gamepad de primeira classe | Aceito |
+| [07](ADR-07-entrada-e-controles.md) | Entrada via InputMap, com gamepad de primeira classe | Aceito (ações restringidas por ADR-18) |
 | [08](ADR-08-deploy-web-github-pages.md) | Build web automático e deploy no GitHub Pages | Aceito |
-| [09](ADR-09-resolucao-e-cena-inicial.md) | Resolução base 1920×1080 com stretch "expand" e cena inicial provisória | Aceito |
+| [09](ADR-09-resolucao-e-cena-inicial.md) | Resolução base 1920×1080 com stretch "expand" e cena inicial provisória | Aceito (resolução substituída por ADR-15) |
 | [10](ADR-10-testes-automatizados.md) | Testes automatizados headless executados no CI | Proposto |
 | [11](ADR-11-politica-de-assets.md) | Política de assets: arte importada, fontes embutidas, licenças rastreadas | Proposto |
 | [12](ADR-12-arquitetura.md) | Arquitetura: composição, sinais, Resources e um único modelo de veículo | Aceito |
-| [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Proposto |
+| [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Substituído por ADR-15 |
 | [14](ADR-14-pressao-e-vetorizacao-organicas.md) | Pressão e Vetorização emergem da pilotagem, sem botão dedicado | Aceito |
+| [15](ADR-15-estetica-ps1-lofi.md) | Estética lo-fi de PS1, fiel aos esboços, com áudio condizente | Aceito |
+| [16](ADR-16-coliseu-em-anel.md) | Coliseu em anel, batalha contínua, último de pé, até 4 oponentes | Aceito |
+| [17](ADR-17-combate-simplificado.md) | Combate com três comandos: a lança obedece ao acelerar e ao frear | Proposto |
+| [18](ADR-18-celular-como-alvo.md) | Jogável no celular: três comandos (acelerar, frear, direção) | Aceito |
+| [19](ADR-19-ux-clareza-e-feedback.md) | UX: clareza acima de complexidade; toda mecânica tem feedback visível | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
-- Modelo de pilotagem: cinemático, corpo rígido ou híbrido; escala de velocidade (o legado chega a 900 km/h).
-- Design do combate: quais mecânicas do legado (L-02 a L-08) ficam e como reduzir os comandos.
-- Estrutura da campanha e progressão (L-01, L-08).
+- Modelo de pilotagem: cinemático, corpo rígido ou híbrido; parede inclinada do anel; escala de velocidade (ADR-16 sugere 120 a 250 km/h).
+- Design do combate: aceitar ou ajustar o ADR-17.
+- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08).
 - Câmera: cockpit, terceira pessoa ou ambas.
 - Modos de jogo do primeiro vertical slice.
-- Áudio: música, motor procedural ou por samples, barramentos.
 - Fluxo de branches e versionamento (SemVer, tags, releases desktop).
