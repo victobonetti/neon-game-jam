@@ -1,6 +1,6 @@
 # Plano de implementação
 
-> **Status:** aprovado (2026-12-19). Marco atual: **M0 concluído** → próximo: **M1**.
+> **Status:** aprovado (2026-12-19). Marco atual: **M1 em andamento** (spike de inclinação publicado, aguardando teste em celular real).
 > **Princípio:** validar **diversão e clareza** com protótipos cinza antes de produzir arte. Cada marco termina com um build publicado no GitHub Pages e um playtest, **inclusive no celular**.
 > Decisões citadas como "ADR a escrever" são tomadas **no início** do marco, antes do código (ADR-01).
 
@@ -129,4 +129,4 @@ M0 ──► M1 ──► M2 ──► M3 ──► M5
 | Produção de arte (modelos e texturas) | M4 | estilo lo-fi; começar só por Ren e por um trecho da arena |
 
 ## Próximo passo
-Iniciar o **M1**, começando pelo *spike* de inclinação do celular no navegador.
+Testar o spike em celulares reais (`docs/playtests/2026-12-19-m1-spike-inclinacao.md`) e registrar o resultado no ADR-18. Em paralelo: anel paramétrico e modelo de pilotagem (ADR-21).
