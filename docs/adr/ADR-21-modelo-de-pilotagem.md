@@ -48,3 +48,11 @@ Testes do M1: aceleração e frenagem atingem os alvos de `bike_stats`, `s` envo
 
 ## 7. Quando revisitar
 Se o playtest do M1 apontar que a pilotagem parece trilho, ou se a arena deixar de ser um anel.
+
+## 8. Revisões
+- **2026-12-19 — direção e inclinação dependentes da velocidade.** No playtest em celular, virar ficou brusco: o rumo mudava até 34° em qualquer velocidade e a inclinação seguia o celular na hora. Foram adotadas as curvas do legado (`freios.gd`: `control`, `bank_max`, `yaw_rate`; `arena.gd::dynamics`), adaptadas para m/s e para o anel, com `pace` = velocidade / máxima:
+  - **guidão com tempo de resposta:** o guidão (`steering`) persegue o intent a 9,8/s parado e 2,65/s na máxima (curva em √pace); volta a 6/s ao soltar;
+  - **taxa de curva:** limitada pela geometria em baixa (`v·tan 35° / entre-eixos 2,12 m`) e por 1,63 → 0,3 rad/s com a velocidade (curva em pace^0,52);
+  - **rumo máximo:** 0,6 rad devagar → 0,18 rad na máxima (deriva lateral de ~11 m/s); ao soltar, volta ao rumo do anel de forma exponencial;
+  - **inclinação:** alvo = guidão × inclinação máxima da velocidade (quase zero parada, 40° na máxima, curva em pace^0,68), seguida de forma exponencial (12,5/s devagar, 6/s na máxima). O visual tem mais uma suavização de 10/s.
+  - Números em `bike_stats.gd`; testes em `tests/vehicle/test_bike_sim.gd` (inclinação cresce com a velocidade, guidão suave em alta, curva mais fechada devagar, volta ao rumo ao soltar).

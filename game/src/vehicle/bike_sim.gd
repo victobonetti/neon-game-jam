@@ -14,7 +14,8 @@ var x: float = 0.0
 var speed: float = 0.0
 var direction: int = 1
 var heading: float = 0.0
-var lean: float = 0.0  ## −1 a 1, só para o visual
+var steering: float = 0.0  ## −1 a 1: posição do guidão, atrás do intent (suaviza)
+var lean: float = 0.0  ## rad; positivo = inclinada para a direita
 var hit_wall: bool = false
 
 var _u_turn_left: float = 0.0
@@ -60,14 +61,40 @@ func _step_ride(intent: BikeIntent, dt: float) -> void:
 		accel -= stats.overspeed_decay * (speed - stats.max_speed)
 	speed = maxf(0.0, speed + accel * dt)
 
-	var turn_rate := lerpf(stats.turn_rate_low, stats.turn_rate_high, ratio)
-	if absf(intent.steer) > 0.01:
-		heading += intent.steer * turn_rate * dt
+	_steer_and_lean(intent.steer, ratio, dt)
+
+
+## Guidão, rumo e inclinação dependem da velocidade (curvas do legado, ADR-21 revisão).
+## Devagar: guidão rápido, curva fechada, moto quase em pé. Rápido: guidão pesado,
+## curva aberta, moto bem inclinada.
+func _steer_and_lean(input: float, ratio: float, dt: float) -> void:
+	var holding := absf(input) > 0.01
+	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
+	steering = move_toward(steering, input, response * dt)
+
+	var turn_cap := minf(speed * tan(stats.max_steer_angle) / stats.wheelbase,
+			lerpf(stats.turn_rate_slow, stats.turn_rate_fast, pow(ratio, 0.52)))
+	if absf(steering) > 0.02:
+		heading += steering * turn_cap * dt
 	else:
-		heading = move_toward(heading, 0.0, stats.heading_return * dt)
-	heading = clampf(heading, -stats.max_heading, stats.max_heading)
-	# Segue a direção quase sem atraso: com a inclinação do celular, a moto acompanha a mão (ADR-24 R-07).
-	lean = move_toward(lean, intent.steer, dt * 12.0)
+		heading *= exp(-lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio) * dt)
+	var limit := max_heading()
+	heading = clampf(heading, -limit, limit)
+
+	var target := steering * max_lean_at(speed)
+	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
+	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
+
+
+## Inclinação máxima na velocidade dada (legado: freios.gd::bank_max).
+func max_lean_at(v: float) -> float:
+	var ratio := clampf(v / stats.max_speed, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, v) * lerpf(stats.min_lean, stats.max_lean, pow(ratio, stats.lean_speed_curve))
+
+
+## Quanto o piloto pode apontar para os lados agora: menos em alta (deriva lateral contida).
+func max_heading() -> float:
+	return lerpf(stats.max_heading_slow, stats.max_heading_fast, clampf(speed / stats.max_speed, 0.0, 1.0))
 
 
 func _start_u_turn(intent: BikeIntent) -> void:
@@ -80,11 +107,12 @@ func _step_u_turn(dt: float) -> void:
 	var used := minf(dt, _u_turn_left)
 	heading += _u_turn_sign * PI * used / stats.u_turn_duration
 	_u_turn_left -= used
-	lean = move_toward(lean, float(_u_turn_sign), dt * 8.0)
+	lean = lerpf(lean, _u_turn_sign * stats.max_lean * 0.6, 1.0 - exp(-10.0 * dt))
 	if _u_turn_left <= 0.0:
 		# Fim do giro: inverte o sentido; o rumo volta a ser relativo ao novo sentido.
 		direction = -direction
-		heading = clampf(wrapf(heading - _u_turn_sign * PI, -PI, PI), -stats.max_heading, stats.max_heading)
+		heading = clampf(wrapf(heading - _u_turn_sign * PI, -PI, PI), -max_heading(), max_heading())
+		steering = 0.0
 		_u_turn_sign = 0
 
 

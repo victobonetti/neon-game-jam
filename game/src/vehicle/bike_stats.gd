@@ -11,10 +11,27 @@ extends Resource
 @export var overspeed_decay: float = 0.8  ## quanto o excesso acima da máxima se dissipa por segundo
 
 @export_group("Direção")
-@export var turn_rate_low: float = 2.4  ## rad/s de mudança de rumo em baixa
-@export var turn_rate_high: float = 1.1  ## rad/s de mudança de rumo na velocidade máxima
-@export var max_heading: float = 0.6  ## rad: o quanto o piloto pode apontar para os lados
-@export var heading_return: float = 1.6  ## rad/s de volta ao rumo da pista sem direção
+## Curvas herdadas do legado (freios.gd: control, bank_max, yaw_rate), em m/s e com
+## `pace` = velocidade / máxima. Ver ADR-21, seção de revisões.
+@export var steer_response_slow: float = 9.8  ## por segundo: guidão responde rápido parado
+@export var steer_response_fast: float = 2.65  ## por segundo: e devagar na máxima (suave)
+@export var steer_release: float = 6.0  ## por segundo: volta do guidão ao soltar
+@export var turn_rate_slow: float = 1.63  ## rad/s de mudança de rumo em baixa
+@export var turn_rate_fast: float = 0.3  ## rad/s de mudança de rumo na máxima
+@export var wheelbase: float = 2.12  ## m: limita a curva em velocidade muito baixa
+@export var max_steer_angle: float = 0.611  ## rad (35°): ângulo máximo do guidão parado
+@export var max_heading_slow: float = 0.6  ## rad: o quanto o piloto pode apontar para os lados em baixa
+@export var max_heading_fast: float = 0.18  ## rad na máxima (~11 m/s de deriva lateral)
+@export var heading_return_slow: float = 3.0  ## 1/s: volta exponencial ao rumo da pista em baixa
+@export var heading_return_fast: float = 1.2  ## 1/s na máxima
+
+@export_group("Inclinação")
+@export var max_lean: float = 0.7  ## rad (40°) com direção toda na máxima
+@export var min_lean: float = 0.05  ## rad: o pouco que a moto inclina devagar
+@export var lean_speed_curve: float = 0.68  ## expoente: a inclinação cresce rápido no começo
+@export var lean_rate_slow: float = 12.5  ## 1/s: acompanhamento da inclinação em baixa
+@export var lean_rate_fast: float = 6.0  ## 1/s na máxima (a moto pesa)
+@export var lean_rate_release: float = 9.0  ## 1/s ao soltar a direção
 
 @export_group("Meia-volta")
 @export var u_turn_duration: float = 0.55  ## s
