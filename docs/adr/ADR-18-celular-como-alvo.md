@@ -35,6 +35,7 @@ O objetivo da simplificação é permitir que o jogo seja jogado **até no celul
 - **Positivas:** alcance enorme (link aberto no celular), aprendizado imediato, design forçado à clareza.
 - **Negativas:** profundidade tem que vir de posicionamento, ritmo e timing, não de comandos.
 - **Riscos:**
+  - **navegador gira junto (playtest 2026-12-19):** ao inclinar o aparelho para virar, o sistema troca a orientação e o navegador gira. **Mitigação:** no primeiro toque o jogo pede tela cheia e trava em paisagem (`screen.orientation.lock`), o que funciona no Chrome Android; no iOS não há trava pela web, então o jogador precisa desligar a rotação automática (ver docs/guias/deploy.md, seção do celular);
   - **sensores na web:** o iOS Safari exige permissão explícita (gesto do usuário) para movimento do aparelho, e o suporte do Godot web ao acelerômetro precisa ser validado. **Mitigação:** a alternativa por toque (R-03) e uma tela de permissão no início;
   - **desempenho no celular** single-thread. **Mitigação:** ADR-15 e o limite de 5 motos (ADR-16);
   - **calor e bateria:** limitar fps a 30 como opção.

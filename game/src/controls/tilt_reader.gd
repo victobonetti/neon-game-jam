@@ -21,6 +21,31 @@ const PERMISSION_JS := """
 })();
 """
 
+## Trava a tela em paisagem para o navegador não girar junto ao inclinar (ADR-18 R-06).
+## Android (Chrome): só funciona em tela cheia, pedida no primeiro toque. iOS não oferece a trava.
+const ORIENTATION_LOCK_JS := """
+(function () {
+	if (!('ontouchstart' in window) || window.__orientationLock) return;
+	window.__orientationLock = 'tentando';
+	var lock = function () {
+		var o = screen.orientation;
+		var el = document.documentElement;
+		var full = document.fullscreenElement ? Promise.resolve()
+			: (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : Promise.reject('sem tela cheia'));
+		full.then(function () { return o && o.lock ? o.lock('landscape') : Promise.reject('sem trava'); })
+			.then(function () { window.__orientationLock = 'travada'; })
+			.catch(function (e) { window.__orientationLock = 'indisponível'; });
+	};
+	document.addEventListener('touchend', lock, { once: true });
+	document.addEventListener('fullscreenchange', function () {
+		if (!document.fullscreenElement) {
+			window.__orientationLock = 'solta';
+			document.addEventListener('touchend', lock, { once: true });
+		}
+	});
+})();
+"""
+
 @export var max_tilt_degrees: float = 30.0
 @export var dead_zone_degrees: float = 2.0
 
@@ -33,6 +58,14 @@ var source: String = "nenhuma"
 var _js_callback: JavaScriptObject
 var _js_gravity := Vector3.ZERO
 var _js_events := 0
+
+
+## Estado da trava de paisagem no navegador ("travada", "indisponível", ...); vazio fora da web.
+func orientation_lock_state() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var state: Variant = JavaScriptBridge.eval("window.__orientationLock || ''")
+	return state if state is String else ""
 
 
 ## Verdadeiro quando há leitura de sensor de verdade.
@@ -50,6 +83,7 @@ func _ready() -> void:
 		_js_callback = JavaScriptBridge.create_callback(_on_js_motion)
 		window.call("addEventListener", "devicemotion", _js_callback)
 		JavaScriptBridge.eval(PERMISSION_JS, true)
+		JavaScriptBridge.eval(ORIENTATION_LOCK_JS, true)
 
 
 func _process(_delta: float) -> void:

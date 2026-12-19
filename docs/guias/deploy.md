@@ -23,6 +23,14 @@ O Godot e os templates web ficam em cache entre execuções. A primeira execuç�
 - **Navegadores:** é preciso WebGL 2. Navegadores desktop atuais funcionam; no mobile, o desempenho varia.
 - **Primeiro carregamento:** cerca de 32 MB de `.wasm` (comprimido pelo servidor do Pages).
 
+## Jogar no celular: a tela gira ao inclinar
+
+A direção por inclinação faz o sistema achar que o aparelho mudou de orientação (ADR-18).
+
+- **Android (Chrome):** toque uma vez na tela do jogo. O jogo entra em tela cheia e trava em paisagem; o HUD mostra `tela: travada`. Se mostrar `indisponível`, use a rotação automática como abaixo.
+- **iPhone (Safari):** a web não pode travar a orientação. Vire o aparelho em paisagem e depois ative o **Bloqueio de Rotação** na Central de Controle. Num iPhone esse bloqueio só segura o retrato; se o jogo voltar para retrato, deixe a rotação ligada e incline menos (a direção máxima chega com 30°, longe dos ~45° em que o sistema gira).
+- **Android sem tela cheia:** desligue a **Rotação automática** nas configurações rápidas; com o aparelho deitado, toque no ícone de girar que aparece no canto da barra de navegação para fixar em paisagem.
+
 ## Trocar a versão do Godot
 1. Escreva um ADR (ADR-03 exige).
 2. Atualize `GODOT_VERSION` no workflow e `config/features` em `game/project.godot`.
