@@ -29,6 +29,14 @@ O legado tem mais de 25 comandos. O projeto definitivo deve ser jogável no celu
 
 Isso forma um "pedra, papel e tesoura" com leitura do rival: atacar vence quem não fez nada, o escudo vence o ataque, e atacar vence o escudo sem custo, porque quem freou à toa perde velocidade e posição. O escudo é **uma aura, não uma postura da lança**, para ser entendido à primeira vista (decisão do responsável pelo projeto, 2026-12-19).
 
+**Mira: "mirar é pilotar".** O jogador não controla a lança diretamente. O alvo é automático (o rival que vem de frente) e a altura também (peito/piloto). A habilidade de mira é a **linha de passagem**, controlada pela direção:
+- a lança tem **alcance lateral limitado** e fica do lado esquerdo (ADR-20). Perto demais é colisão (os dois tomam dano); longe demais não há golpe ("LONGE DEMAIS"); na faixa certa, o golpe entra. Referência do legado: de 1,14 m a 3,45 m no Confronto Livre;
+- o **crítico** exige alinhamento fino dentro dessa faixa, além de ataque e velocidade alta (telegrafado pelo ponto dourado, ADR-19);
+- a **Vetorização** (ADR-14) é a correção ou finta de linha nos últimos metros;
+- se o rival vem pelo lado direito, não há golpe ("LADO ERRADO").
+
+Uma correção fina da lança pela inclinação no último instante foi considerada e **descartada**: mistura dirigir com mirar justamente no momento mais tenso.
+
 | Conceito do legado | Como fica |
 |---|---|
 | Mira alto/baixo (L-03) | Simplificada: o ataque acerta o **piloto**; o dano na **moto** vem do ricochete no escudo do rival (aparar), de colisões e de quedas |
