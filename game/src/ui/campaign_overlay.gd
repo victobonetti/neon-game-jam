@@ -69,11 +69,12 @@ func _draw() -> void:
 		var a := clampf(_intro_t / 0.25, 0.0, 1.0) * (1.0 - smoothstep(INTRO_TIME - 0.6, INTRO_TIME, _intro_t))
 		var data := run.level_data()
 		var boss := run.is_boss()
-		draw_rect(Rect2(0, view.y * 0.24, view.x, 74), Color(0, 0, 0, 0.55 * a))
+		draw_rect(Rect2(0, view.y * 0.24, view.x, 96), Color(0, 0, 0, 0.55 * a))
 		_center(font, "LUTA %d / %d%s" % [run.level + 1, CampaignRun.LEVELS.size(), "  •  CHEFE" if boss else ""],
 				view.y * 0.24 + 16, 11, Color(CYAN, a))
 		_center(font, data.name, view.y * 0.24 + 44, 26, Color(RED if boss else INK, a))
 		_center(font, data.hint, view.y * 0.24 + 64, 11, Color(INK, 0.85 * a))
+		_center(font, "CÓDIGO DESTA LUTA: %s" % data.code, view.y * 0.24 + 88, 10, Color(GOLD, 0.9 * a))
 	if _banner_t >= 0.0:
 		var a := clampf(_banner_t / 0.12, 0.0, 1.0) * (1.0 - smoothstep(BANNER_TIME - 0.5, BANNER_TIME, _banner_t))
 		var pop := 1.0 + 0.4 * exp(-_banner_t * 10.0)

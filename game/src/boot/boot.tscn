@@ -28,9 +28,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -300.0
-offset_top = -60.0
+offset_top = -80.0
 offset_right = 300.0
-offset_bottom = 60.0
+offset_bottom = 80.0
 grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
@@ -63,3 +63,29 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 16
 text = "CAMPANHA: 8 LUTAS"
+
+[node name="CodeRow" type="HBoxContainer" parent="Center"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="CodeEdit" type="LineEdit" parent="Center/CodeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+placeholder_text = "código da luta"
+max_length = 16
+keep_editing_on_text_submit = true
+
+[node name="CodeButton" type="Button" parent="Center/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "IR"
+
+[node name="CodeStatus" type="Label" parent="Center"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.337, 0.239, 1)
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1

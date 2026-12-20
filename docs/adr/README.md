@@ -53,6 +53,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [44](ADR-44-campanha-roguelite-proposta.md) | Campanha roguelite: níveis, 2 chefes, melhorias e armas | Proposto (base do ADR-45) |
 | [45](ADR-45-modo-campanha.md) | Dois modos: arena e campanha roguelite (primeira versão) | Aceito (revisado pelo ADR-46) |
 | [46](ADR-46-armas-de-fogo.md) | Armas de fogo: pistola na mão da lança e tiros aparáveis | Aceito |
+| [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
