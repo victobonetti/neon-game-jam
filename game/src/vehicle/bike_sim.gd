@@ -19,6 +19,8 @@ var lean: float = 0.0  ## rad; positivo = inclinada para a direita
 var hit_wall: bool = false
 var lateral_velocity: float = 0.0  ## m/s de empurrão lateral (colisões e golpes, ADR-27); +x
 var stagger: float = 0.0  ## s com a direção sem resposta total
+var boost_speed: float = 0.0  ## m/s; > 0 = boost ligado (ADR-48): acelera até ela, sem frear
+var boost_accel: float = 30.0
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
@@ -76,7 +78,11 @@ func _step_ride(intent: BikeIntent, dt: float) -> void:
 	accel -= stats.brake_deceleration * intent.brake
 	if speed > stats.max_speed:
 		accel -= stats.overspeed_decay * (speed - stats.max_speed)
+	if boost_speed > 0.0:
+		accel = maxf(accel, 0.0)  # no boost não freia nem perde embalo
 	speed = maxf(0.0, speed + accel * dt)
+	if boost_speed > 0.0 and speed < boost_speed:
+		speed = minf(boost_speed, speed + boost_accel * dt)
 
 	_steer_and_lean(intent.steer, ratio, dt)
 

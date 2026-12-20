@@ -59,6 +59,10 @@ func _ready() -> void:
 		if referee.has_signal("shot_hit"):
 			referee.connect("shot_hit", _on_shot_hit)
 			referee.connect("shot_parried", _on_shot_parried)
+		if referee.has_signal("rammed"):
+			referee.connect("rammed", func(a: int, b: int, _p: Vector3) -> void:
+				if a == 0:
+					_add_label(b, "ATROPELADO!", GOLD, 16))
 
 
 func _process(_delta: float) -> void:

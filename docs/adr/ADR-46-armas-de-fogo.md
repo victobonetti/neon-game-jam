@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-48) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-44 (etapa 3: armas de fogo), ADR-45 (níveis e chefes da campanha) |
 | **Relacionados** | ADR-17, ADR-41, ADR-42, ADR-43 |

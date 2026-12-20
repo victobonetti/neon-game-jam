@@ -8,6 +8,8 @@ extends Node
 
 signal struck(attacker: int, defender: int, result: EncounterResolver.Result, world_point: Vector3)
 signal collided(a: int, b: int, world_point: Vector3)
+signal boost_changed(index: int, on: bool)  ## ADR-48
+signal rammed(a: int, b: int, world_point: Vector3)  ## a, de boost, atropelou b
 signal rearmed(index: int, world_point: Vector3)
 signal eliminated(index: int)
 signal finished(player_won: bool)
@@ -48,6 +50,10 @@ class Fighter:
 	var counter_until := -1.0
 	var adrenaline := false  ## +30% de dano com menos de 30% de vida no piloto
 	var titanium := false  ## metade das quebras de lança não acontece
+	var boost_until := -1.0  ## s de relógio do árbitro até o fim do boost (ADR-48)
+
+	func boosted(clock: float) -> bool:
+		return clock < boost_until
 
 	## Multiplicador do dano causado agora (`clock`: s de jogo do árbitro).
 	func out_mult(clock: float) -> float:
@@ -213,7 +219,7 @@ func _physics_process(delta: float) -> void:
 			energy = minf(1.0, energy + rules.focus_passive_gain * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
 			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
-			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0:
+			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.boosted(clock):
 				f.machine -= rules.wall_damage_per_second * delta
 	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
@@ -228,10 +234,35 @@ func _physics_process(delta: float) -> void:
 		_hit_stop()
 	_check_collisions(delta)
 	_step_bullets(delta)
+	_step_boosts()
 	for i in fighters.size():
 		_check_racks(i)
 	_push_health()
 	_check_end()
+
+
+## Boost (ADR-48): velocidade extra, imortal, choque que machuca quem leva; sem armas.
+func grant_boost(index: int) -> void:
+	var f := fighters[index]
+	if f.down or over:
+		return
+	var was := f.boosted(clock)
+	f.boost_until = clock + rules.boost_time
+	f.sim.boost_speed = f.sim.stats.max_speed * rules.boost_speed_factor
+	f.sim.boost_accel = rules.boost_accel
+	f.node.set("boosting", true)
+	if not was:
+		boost_changed.emit(index, true)
+
+
+func _step_boosts() -> void:
+	for i in fighters.size():
+		var f := fighters[i]
+		if f.boost_until > 0.0 and (not f.boosted(clock) or f.down or over):
+			f.boost_until = -1.0
+			f.sim.boost_speed = 0.0
+			f.node.set("boosting", false)
+			boost_changed.emit(i, false)
 
 
 ## Dispara uma bala de `owner` (ADR-46). `direction` no mundo, normalizada.
@@ -278,6 +309,9 @@ func _step_bullets(delta: float) -> void:
 			continue
 		var point := from.lerp(to, best_t)
 		var def := fighters[best_i]
+		if def.boosted(clock):
+			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
+			continue
 		var shield_time := def.lance.shield_time
 		if shield_time > 0.0 and def.parry_bonus > 0.0:
 			shield_time = maxf(0.0001, shield_time - def.parry_bonus)
@@ -306,7 +340,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
-	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered:
+	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.boosted(clock):
 		_prev.erase(key)
 		_struck.erase(key)
 		return
@@ -420,7 +454,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var def := fighters[d]
 	var atk := fighters[a]
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
-	if impact >= rules.unseat_threshold and not def.down:
+	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock):
 		def.unseated = true
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
@@ -451,8 +485,15 @@ func _check_collisions(delta: float) -> void:
 			var fb := fighters[b]
 			if over or cool > 0.0 or fa.down or fb.down:
 				continue
-			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < 1.4 and absf(fa.sim.x - fb.sim.x) < rules.collision_distance:
+			var ram_a := fa.boosted(clock)
+			var ram_b := fb.boosted(clock)
+			var reach := rules.collision_distance * (rules.boost_collision_scale if ram_a or ram_b else 1.0)
+			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) and absf(fa.sim.x - fb.sim.x) < reach:
 				_collision_cooldown[key] = COLLISION_COOLDOWN
+				var point := (fa.node.global_position + fb.node.global_position) * 0.5 + Vector3.UP * 0.8
+				if ram_a != ram_b:
+					_ram(a if ram_a else b, b if ram_a else a, point)
+					continue
 				var result := EncounterResolver.collision(fa.sim.speed / fa.sim.stats.max_speed,
 						fb.sim.speed / fb.sim.stats.max_speed, rules)
 				_apply_effect(result.attacker, a, b)
@@ -461,10 +502,37 @@ func _check_collisions(delta: float) -> void:
 				_hit_stop()
 
 
+## Choque de quem está de boost (ADR-48): só quem leva sofre, e sofre muito, no piloto e na moto.
+func _ram(a: int, b: int, point: Vector3) -> void:
+	var atk := fighters[a]
+	var e := EncounterResolver.Effect.new()
+	e.outcome = EncounterResolver.Outcome.COLLISION
+	e.bike_damage = rules.boost_ram_bike
+	e.rider_damage = rules.boost_ram_rider
+	e.push = rules.boost_ram_push
+	e.wobble = 0.6
+	e.stagger = 1.2
+	e.speed_keep = 0.4
+	e.knockback = 1.0
+	_apply_effect(e, b, a)
+	var def := fighters[b]
+	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.4 + atk.sim.forward_vector() * atk.sim.speed * 0.5 + Vector3.UP * 4.0
+	var impact := EncounterResolver.unseat_impact(1.0, atk.sim.speed / atk.sim.stats.max_speed, maxf(0.0, def.rider) / def.max_rider, rules)
+	if impact >= rules.unseat_threshold:
+		def.unseated = true
+	if a == 0:
+		energy = minf(1.0, energy + 0.1)
+	collided.emit(a, b, point)
+	rammed.emit(a, b, point)
+	_hit_stop()
+
+
 ## Dano, empurrão para longe do outro e aviso ao visual de quem sofreu.
 func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int) -> void:
 	var me := fighters[me_index]
 	var other := fighters[other_index]
+	if me.boosted(clock):
+		return  # imortal no boost (ADR-48)
 	var mult := other.out_mult(clock) * me.dmg_in
 	me.rider -= e.rider_damage * mult * other.rider_dmg_out
 	me.machine -= e.bike_damage * mult

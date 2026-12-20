@@ -11,12 +11,18 @@ const ControlHints := preload("res://src/ui/control_hints.gd")
 const CombatFeedback := preload("res://src/ui/combat_feedback.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const BulletFx := preload("res://src/weapons/bullet_fx.gd")
+const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 var player_gun := true
 var bullet_fx: Node3D
+## Esferas de boost (ADR-48): na campanha, a partir da segunda luta.
+var orb_enabled := false
+var orb: Node3D
+var _orb_timer := 0.0
+var _orb_rng := RandomNumberGenerator.new()
 var _hints: Node
 
 ## Rivais no anel (ADR-16: até 4 oponentes). Cada um: fração do anel, x, sentido.
@@ -58,6 +64,10 @@ func _ready() -> void:
 	referee.connect("struck", _on_struck)
 	referee.connect("collided", _on_collided)
 	referee.connect("rearmed", _on_rearmed)
+	referee.connect("boost_changed", _on_boost_changed)
+	referee.connect("rammed", _on_rammed)
+	_orb_rng.randomize()
+	_orb_timer = rules.orb_first_delay
 	_build_racks()
 	controller.get("touch_controls").set("slow_available", true)
 	var joust_hud := JoustHud.new()
@@ -159,6 +169,48 @@ func _physics_process(_delta: float) -> void:
 	for rack in racks:
 		rack.set("highlight", broken)
 	_update_leds()
+	_update_orb(_delta)
+
+
+## Esfera de boost (ADR-48): aparece longe do jogador, em ponto sorteado do anel; passar por
+## ela liga o boost. Depois de pega, outra só volta em `orb_respawn` s.
+func _update_orb(delta: float) -> void:
+	if not orb_enabled or bool(referee.get("over")):
+		return
+	var p: BikeSim = bike.get("sim")
+	if orb == null:
+		_orb_timer -= delta
+		if _orb_timer > 0.0:
+			return
+		var length := track.length()
+		var s_at := wrapf(p.s + length * _orb_rng.randf_range(0.25, 0.75), 0.0, length)
+		var x_at := _orb_rng.randf_range(-track.half_width * 0.55, track.half_width * 0.55)
+		orb = BoostOrb.new()
+		add_child(orb)
+		orb.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.3
+		return
+	var chest: Vector3 = p.pose() * Vector3(0, 1.0, 0)
+	if chest.distance_to(orb.global_position) < rules.orb_pickup_radius and not bool(referee.call("player").get("down")):
+		Sfx.play_at(self, &"pickup", orb.global_position, -4.0)
+		ImpactFx.light_flash(self, orb.global_position, Color(1.0, 0.75, 0.3), 6.0, 10.0, 0.25)
+		orb.queue_free()
+		orb = null
+		_orb_timer = rules.orb_respawn
+		referee.call("grant_boost", 0)
+
+
+func _on_boost_changed(index: int, on: bool) -> void:
+	if index != 0:
+		return
+	if on:
+		Sfx.play(self, &"boost", -6.0)
+	else:
+		Sfx.play(self, &"slow_out", -14.0, 1.3)
+
+
+func _on_rammed(_a: int, _b: int, point: Vector3) -> void:
+	ImpactFx.light_flash(self, point, Color(1.0, 0.7, 0.25), 5.0, 9.0, 0.15)
+	Sfx.play_at(self, &"crit", point, -2.0, 0.8)
 
 
 ## LEDs do painel: o rival vivo mais perto, se estiver fora da visão (cor = postura dele).

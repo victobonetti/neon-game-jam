@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost"]
 
 static var _cache := {}
 
@@ -52,6 +52,14 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _crush(_mix([_noise(rng, 0.18, 30.0, 1.0), _thump(110.0, 0.16, 18.0, 0.8)]), 4)
 		&"ricochet":  # bala desviada pela aura: assobio metálico descendo
 			return _mix([_sweep(2600.0, 900.0, 0.32, 9.0, false), _bell([1900.0, 3100.0], 0.25, 14.0), _noise(rng, 0.04, 80.0, 0.4)])
+		&"mag_out":  # pente saindo (ADR-48): clique metálico curto e agudo
+			return _mix([_bell([2300.0, 3400.0], 0.14, 40.0), _noise(rng, 0.04, 90.0, 0.4)])
+		&"mag_in":  # pente entrando e ferrolho batendo: dois estalos
+			return _mix([_thump(160.0, 0.08, 30.0, 0.7), _bell([1500.0, 2600.0], 0.12, 30.0), _noise(rng, 0.05, 70.0, 0.5)])
+		&"pickup":  # esfera de boost pega: arpejo subindo
+			return _mix([_sweep(300.0, 1400.0, 0.35, 5.0, true), _bell([880.0, 1320.0, 1760.0], 0.5, 6.0)])
+		&"boost":  # boost ligando: rugido grave subindo
+			return _mix([_crush(_sweep(70.0, 260.0, 1.2, 1.5, true), 5), _lowpass(_noise(rng, 1.0, 2.5, 0.5, true), 0.2)])
 	return PackedFloat32Array()
 
 
