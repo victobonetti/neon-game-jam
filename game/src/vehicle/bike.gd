@@ -49,7 +49,9 @@ var boosting := false
 var _boost_fx := 0.0
 var _throttle := 0.0
 var _reload_events := 0  ## quantos eventos da recarga já tocaram (pente sai, entra, ferrolho)
-const ADS_OFFSET := Vector3(-0.05, -0.17, -0.58)  ## pistola mirando, no espaço do olhar
+const ADS_DISTANCE := 0.56  ## m do olho até a pistola mirando (miras no centro da tela, ADR-49)
+var _recoil := 0.0  ## coice do tiro: 1 no disparo, some rápido; levado pelo braço
+var _brake := 0.0
 ## Recarga com uma mão (ADR-48): [progresso, deslocamento, giro (pitch, yaw, roll)] da pistola.
 const RELOAD_KEYS := [
 	[0.0, Vector3.ZERO, Vector3.ZERO],
@@ -86,7 +88,9 @@ var _smoke: CPUParticles3D
 var _sparks: CPUParticles3D
 var _rng := RandomNumberGenerator.new()
 
-const EYE_HEIGHT := 1.42  ## dentro do capacete (HitZones.HELMET_CENTER)
+const EYE_HEIGHT := 1.38  ## dentro do capacete, um pouco abaixo do centro (ADR-49)
+## O piloto olha um pouco para baixo (ADR-49): as mãos no guidão e na lança entram embaixo da tela.
+const CAMERA_PITCH := -0.1
 const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o tanque
 const LANCE_SWAY_STIFFNESS := 90.0
 const LANCE_SWAY_DAMPING := 11.0
@@ -134,6 +138,7 @@ func _physics_process(delta: float) -> void:
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
 		var shield := intent.shield  # só no comando de aparar (ADR-43), nunca no freio
 		_throttle = intent.throttle
+		_brake = intent.brake
 		if boosting:
 			attack = false  # sem armas no boost (ADR-48)
 			shield = false
@@ -186,7 +191,7 @@ func _fire_gun() -> void:
 	var muzzle: Vector3 = _gun.to_global(GunModel.MUZZLE) if _gun != null and _gun.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.3))
 	var aim_point: Vector3
 	if free_aim and camera != null:
-		aim_point = camera.global_position - camera.global_transform.basis.z * 40.0
+		aim_point = camera.global_position - camera.global_transform.basis.z * 60.0
 	elif gun_target is Vector3:
 		aim_point = gun_target
 	else:
@@ -196,6 +201,8 @@ func _fire_gun() -> void:
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
 	if _gun != null:
 		_gun.call("kick")
+	_recoil = 1.0
+	_arms.call("impulse", Vector3(1.2, 0.4, 0.0))
 	_shake = maxf(_shake, 0.15)
 	Sfx.play_at(self, &"shot", muzzle, -4.0)
 	ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 5.0, 0.06)
@@ -252,7 +259,7 @@ func look_direction() -> Vector3:
 
 
 func look_basis() -> Basis:
-	return Basis.from_euler(Vector3(look.y, look.x, 0.0))
+	return Basis.from_euler(Vector3(look.y + CAMERA_PITCH, look.x, 0.0))
 
 
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
@@ -305,7 +312,6 @@ func _build_view_model() -> void:
 	add_child(_gun_pivot)
 	_gun = GunModel.new()
 	_gun.set("accent", Color(1.0, 0.45, 0.35))
-	_gun.scale = Vector3.ONE * 1.25
 	_gun_pivot.add_child(_gun)
 	_aura = ShieldAura.new()
 	add_child(_aura)
@@ -331,6 +337,10 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 		_fov_punch = maxf(_fov_punch, clampf((effect.rider_damage + effect.bike_damage) * 0.4, 3.0, 14.0))
 	_shake = maxf(_shake, clampf(effect.wobble * 0.5 + (effect.rider_damage + effect.bike_damage) * 0.006, 0.03, 0.25))
 	_knock = maxf(_knock, effect.knockback)
+	if _arms != null:
+		# O corpo leva o tranco: joga para trás e torce para o lado de onde veio.
+		var side := signf((global_transform.affine_inverse() * from).x) if from != Vector3.ZERO else 0.0
+		_arms.call("impulse", Vector3(3.0 + effect.knockback * 6.0, -side * 2.0, side * 2.5))
 	var ms := int(40 + (effect.rider_damage + effect.bike_damage) * 3.0)
 	Input.vibrate_handheld(clampi(ms, 30, 220))
 
@@ -338,6 +348,8 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 ## Golpe dado: o tranco volta pelo braço (tremor curto).
 func feel_strike(amount: float) -> void:
 	_shake = maxf(_shake, amount)
+	if _arms != null:
+		_arms.call("impulse", Vector3(amount * 12.0, amount * 8.0, 0.0))  # o tranco volta pelo braço
 	Input.vibrate_handheld(clampi(int(amount * 600.0), 25, 120))
 
 
@@ -401,7 +413,8 @@ func _update_camera_fx(dt: float) -> void:
 	if _fallen:
 		_fall = minf(1.0, _fall + dt * 1.2)
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * _shake * 0.25
-	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter
+	var head: Vector3 = _arms.get("head_offset") if _arms != null else Vector3.ZERO
+	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter + head
 	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)
 	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick
 
@@ -423,34 +436,52 @@ func _update_lance_sway(dt: float) -> void:
 	var force := (target - _sway) * LANCE_SWAY_STIFFNESS - _sway_velocity * LANCE_SWAY_DAMPING
 	_sway_velocity += force * dt
 	_sway += _sway_velocity * dt
-	_lance_pivot.basis = lance_state.basis(rules, ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
 	_lance.call("set_broken", lance_state.broken)
-	_lance.position = Vector3(0.0, 0.0, -lance_state.thrust)
-	_lance_pivot.visible = not gun.drawn and not _fallen
-	_gun_pivot.visible = gun.drawn and not _fallen
-	_arms.call("set_gun_drawn", gun.drawn)
 	var real_dt := dt / maxf(Engine.time_scale, 0.05)
 	_ads = move_toward(_ads, 1.0 if aiming else 0.0, real_dt * 7.0)
 	_boost_fx = move_toward(_boost_fx, 1.0 if boosting else 0.0, real_dt * (4.0 if boosting else 1.5))
-	if gun.drawn:
-		# A pistola aponta (no espaço da moto) para o ponto mirado; mirando, vem para o centro.
-		var eye := camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD)
-		var hand := RiderArmsModel.GUN_HAND.lerp(eye + look_basis() * ADS_OFFSET, smoothstep(0.0, 1.0, _ads))
+	_recoil = maxf(0.0, _recoil - real_dt * 8.0)
+	# Onde a moto quer a lança (ADR-49): na mão da física, girada pela postura e pela aparada,
+	# com o balanço; a estocada leva a MÃO à frente, não a lança sozinha.
+	var lance_basis := lance_state.basis(rules, ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
+	var lance_want := Transform3D(lance_basis, LanceState.HAND + lance_basis * Vector3(0, 0, -lance_state.thrust))
+	# Onde quer a pistola: no quadril apontando para a mira; mirando, alinhada com o olhar, as
+	# miras no centro da tela. Coice e recarga entram por cima (o braço absorve).
+	var gun_want := Transform3D(Basis.IDENTITY, RiderArmsModel.GUN_HAND)
+	if gun.drawn and camera != null:
+		var eye := camera.position
 		var target_local: Vector3
-		if free_aim and camera != null:
-			target_local = eye + look_direction() * 40.0
+		if free_aim:
+			target_local = eye + look_direction() * 60.0
 		elif gun_target is Vector3:
 			target_local = to_local(gun_target)
 		else:
-			target_local = hand + Vector3(0, 0, -40.0)
-		var to_target := (target_local - hand).normalized()
-		var aim_basis := _gun_aim_basis.slerp(Basis.looking_at(to_target, Vector3.UP), 1.0 - exp(-25.0 * dt))
-		var reload := _reload_pose()
-		_gun_pivot.transform = Transform3D(aim_basis, hand) * reload
-		_gun_aim_basis = aim_basis  # só a mira; a recarga entra por cima a cada quadro
-	var lance_delta := (lance_state.basis(rules, ratio) * lance_state.parry_basis()) * _lance_rest.inverse()
-	var gun_delta := _gun_pivot.transform * Transform3D(Basis.IDENTITY, RiderArmsModel.GUN_HAND).affine_inverse()
-	_arms.call("animate", dt, yaw_rate, accel, ratio, _throttle, lance_delta, gun_delta)
+			target_local = RiderArmsModel.GUN_HAND + Vector3(0, 0, -60.0)
+		var hip_basis := Basis.looking_at((target_local - RiderArmsModel.GUN_HAND).normalized(), Vector3.UP)
+		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(hip_basis, 1.0 - exp(-25.0 * dt))
+		var ads_basis := camera.basis.orthonormalized()
+		var ads_origin := eye + ads_basis * Vector3(0.0, -GunModel.SIGHT_Y, -ADS_DISTANCE)
+		var k := smoothstep(0.0, 1.0, _ads)
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.GUN_HAND.lerp(ads_origin, k))
+		gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.5 * _recoil), Vector3(0, 0.01, 0.06) * _recoil) * _reload_pose()
+	var mode := RiderArmsModel.Mode.LANCE
+	if boosting:
+		mode = RiderArmsModel.Mode.BARS
+	elif gun.drawn:
+		mode = RiderArmsModel.Mode.GUN
+	_arms.set("mode", mode)
+	_arms.call("animate", dt, {
+		"yaw_rate": yaw_rate, "accel": accel, "ratio": ratio, "throttle": _throttle, "brake": _brake,
+		"lean": _visual_lean, "knock": _knock, "look": look, "lance": lance_want, "gun": gun_want,
+		"thrust": clampf(lance_state.thrust / maxf(rules.thrust_reach, 0.01), 0.0, 1.0),
+		"parry": lance_state.parry_swing(), "lowered": lance_state.lowered, "ads": _ads,
+		"trigger": _recoil,
+	})
+	# A arma fica onde a mão a levou.
+	_lance_pivot.transform = _arms.get("lance_xf")
+	_gun_pivot.transform = _arms.get("gun_xf")
+	_lance_pivot.visible = mode == RiderArmsModel.Mode.LANCE and not _fallen
+	_gun_pivot.visible = mode == RiderArmsModel.Mode.GUN and not _fallen
 	var glow := Color(0, 0, 0, 0)
 	if helmet_line:
 		glow = Color(1.0, 0.82, 0.3, 0.55)

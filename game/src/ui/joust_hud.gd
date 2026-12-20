@@ -195,7 +195,9 @@ func _draw_gun_state() -> void:
 	var center := get_viewport_rect().size * 0.5
 	var ink := Color(1.0, 0.95, 0.85, 0.85)
 	var aiming := bool(camera_owner.get("aiming"))
-	if bool(camera_owner.get("free_aim")) or aiming:
+	if aiming:
+		pass  # mirando, a alça e a massa da pistola são a mira (ADR-49): nada por cima
+	elif bool(camera_owner.get("free_aim")):
 		# Mirando (ADR-48): a cruz fecha e ganha um ponto no meio.
 		var gap := 2.0 if aiming else 4.0
 		var arm := 6.0 if aiming else 9.0
