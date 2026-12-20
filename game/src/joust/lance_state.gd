@@ -20,6 +20,12 @@ var shielding := false
 ## Depois ela recarrega por `shield_cooldown` antes de poder acender de novo.
 var shield_cooldown := 0.0
 var _shield_was_held := false
+## ADR-43: a aparada é um golpe da lança para cima e para dentro, como quem rebate a lança do
+## outro. s desde o aperto; < 0 = parada. Só visual: não muda o golpe nem a mira.
+const PARRY_ANIM := 0.5
+const PARRY_RISE := 0.06  ## s até o alto: rápido, um tapa
+const PARRY_HOLD := 0.2  ## s em que segura lá em cima
+var parry_anim := -1.0
 var attack_held := false
 var assist_yaw := 0.0  ## rad: correção lateral do braço, já limitada
 var aim_pitch := 0.0  ## rad: correção vertical (altura escolhida + ímã), já suavizada (ADR-31)
@@ -42,6 +48,7 @@ func clone() -> LanceState:
 	c.shielding = shielding
 	c.shield_cooldown = shield_cooldown
 	c._shield_was_held = _shield_was_held
+	c.parry_anim = parry_anim
 	c.attack_held = attack_held
 	c.assist_yaw = assist_yaw
 	c.aim_pitch = aim_pitch
@@ -64,8 +71,8 @@ func rearm() -> void:
 	fatigue = 0.0
 
 
-## `shield_dt`: relógio da aura, se diferente de `dt` (o braço do jogador corre em tempo real na
-## câmera lenta, mas a aura segue o tempo do jogo: a câmera lenta dá mais tempo para reagir).
+## `shield_dt`: relógio da aura, se diferente de `dt`. O jogador usa o mesmo relógio do braço
+## (tempo real na câmera lenta, ADR-43): a janela é sempre curta; a câmera lenta só ajuda a ver.
 func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules, shield_dt: float = -1.0) -> void:
 	time += dt
 	attack_held = attack
@@ -95,12 +102,38 @@ func _step_shield(held: bool, dt: float, rules: JoustRules) -> void:
 		if pressed and shield_cooldown <= 0.0:
 			shielding = true
 			shield_time = 0.0
+			parry_anim = 0.0
 	if shielding:
 		shield_time += dt
 		if shield_time >= rules.shield_duration:
 			shielding = false
 			shield_time = 0.0
 			shield_cooldown = rules.shield_cooldown
+	if parry_anim >= 0.0:
+		parry_anim += dt
+		if parry_anim > PARRY_ANIM:
+			parry_anim = -1.0
+
+
+## 0 a 1: quanto a lança está no alto do golpe de aparar (sobe num tapa, segura, volta).
+func parry_swing() -> float:
+	if parry_anim < 0.0:
+		return 0.0
+	if parry_anim < PARRY_RISE:
+		return sin(parry_anim / PARRY_RISE * PI * 0.5)
+	if parry_anim < PARRY_HOLD:
+		# Um quique pequeno no alto, como o tranco de bater na lança do outro.
+		return 1.0 - 0.08 * sin((parry_anim - PARRY_RISE) / (PARRY_HOLD - PARRY_RISE) * PI)
+	return 1.0 - smoothstep(PARRY_HOLD, PARRY_ANIM, parry_anim)
+
+
+## Rotação extra da lança no golpe de aparar (local da lança): ponta para cima, para dentro
+## (por cima da moto) e um giro do punho.
+func parry_basis() -> Basis:
+	var s := parry_swing()
+	if s <= 0.0:
+		return Basis.IDENTITY
+	return Basis.from_euler(Vector3(deg_to_rad(55.0) * s, deg_to_rad(-28.0) * s, deg_to_rad(-25.0) * s))
 
 
 ## 0 = pronta, 1 = acabou de apagar (para a interface).

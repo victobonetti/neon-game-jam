@@ -99,11 +99,15 @@ func _physics_process(delta: float) -> void:
 	if combat:
 		var lance_dt := delta * lance_time_boost
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
-		var shield := intent.brake >= rules.shield_brake or intent.shield
+		var shield := intent.shield  # só no comando de aparar (ADR-43), nunca no freio
 		if intent.thrust and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
 			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -8.0)
-		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules, delta)
+		var was_shielding := lance_state.shielding
+		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules)
+		if lance_state.shielding and not was_shielding:
+			# O tapa da aparada (ADR-43): sopro curto e agudo da lança subindo.
+			Sfx.play_at(self, &"whoosh", global_position + Vector3(-0.5, 1.6, -0.6), -10.0, 1.4)
 		if free_aim:
 			aim_choice = 0.0
 			lance_state.free_aim_at(camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD),
@@ -291,7 +295,7 @@ func _update_lance_sway(dt: float) -> void:
 	var force := (target - _sway) * LANCE_SWAY_STIFFNESS - _sway_velocity * LANCE_SWAY_DAMPING
 	_sway_velocity += force * dt
 	_sway += _sway_velocity * dt
-	_lance_pivot.basis = lance_state.basis(rules, ratio) * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
+	_lance_pivot.basis = lance_state.basis(rules, ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
 	_lance.call("set_broken", lance_state.broken)
 	_lance.position = Vector3(0.0, 0.0, -lance_state.thrust)
 	var glow := Color(0, 0, 0, 0)

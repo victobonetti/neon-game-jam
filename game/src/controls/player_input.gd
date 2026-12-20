@@ -119,7 +119,8 @@ func get_intent() -> BikeIntent:
 	var touch_gas := float(touch_controls.get("gas")) if touch_controls != null else 0.0
 	_intent.attack = (_left_down and _intent.free_aim) or Input.is_action_pressed(&"attack") or touch_gas >= 0.5
 	_intent.thrust = (_thrust and _intent.free_aim) or Input.is_action_just_released(&"attack") and _attack_tap()
-	_intent.shield = _right_down and _intent.free_aim
+	# Aparar (ADR-43): clique direito com o mouse preso, F ou LB. Frear não apara mais.
+	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry")
 	_look = Vector2.ZERO
 	_thrust = false
 	return _intent

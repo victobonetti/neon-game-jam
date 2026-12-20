@@ -111,7 +111,7 @@ func flash(color: Color, strength: float = 1.0) -> void:
 func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> void:
 	if rider_pivot == null:
 		return
-	lance_pivot.basis = state.basis(rules, speed_ratio)
+	lance_pivot.basis = state.basis(rules, speed_ratio) * state.parry_basis()  # golpe de aparar (ADR-43)
 	lance.call("set_broken", state.broken)
 	lance.call("set_glow", Color(1.0, 0.15, 0.1, 0.45 * state.lowered) if state.lowered > 0.3 and not state.broken else Color(0, 0, 0, 0))
 	aura.call("set_active", state.shielding)

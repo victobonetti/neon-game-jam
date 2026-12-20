@@ -15,18 +15,19 @@ enum Device { KEYBOARD, GAMEPAD }
 ## [ação ou ações, rótulo]. As teclas vêm do InputMap, para não desencontrar do project.godot.
 const ROWS := [
 	[[&"accelerate"], "acelerar"],
-	[[&"brake"], "frear · aura"],
+	[[&"brake"], "frear"],
 	[[&"steer_left", &"steer_right"], "virar"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
 	[[&"attack"], "lança (segurar) · estocada (toque)"],
+	[[&"parry"], "aparar (bate a lança pra cima)"],
 ]
 ## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
 const MOUSE_ROWS := [
 	[["MOUSE"], "olhar · apontar a lança"],
 	[["ESQ"], "segurar: lança · toque: estocada"],
-	[["DIR"], "aura"],
+	[["DIR", &"parry"], "aparar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
 	[[&"steer_left", &"steer_right"], "virar"],
 	[[&"slow_motion"], "câmera lenta"],
@@ -35,7 +36,7 @@ const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
@@ -92,7 +93,7 @@ func _draw() -> void:
 	var rows: Array = ROWS
 	if device == Device.KEYBOARD:
 		# Sem o mouse preso a lança não baixa (só no clique, ADR-35): mostra só pilotar e o convite.
-		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS.slice(0, 3) + [ROWS[5]]
+		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS.slice(0, 3) + [ROWS[5], ROWS[7]]
 		rows = rows + [MUSIC_ROW]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
