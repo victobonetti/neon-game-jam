@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (volumes dos efeitos revistos pelo ADR-40) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-34 (tempos da lança no mouse), ADR-29 (escala da câmera lenta), ADR-36 (quando a música abafa) |
 | **Relacionados** | ADR-15, ADR-35 |

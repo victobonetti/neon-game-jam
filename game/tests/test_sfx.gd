@@ -25,3 +25,13 @@ func test_strike_is_fast() -> void:
 	var thrust := rules.thrust_out + rules.thrust_hold + rules.thrust_back
 	assert_true(thrust <= 0.25, "estocada inteira em %.2f s" % thrust)
 	assert_true(rules.focus_time_scale <= 0.15, "câmera lenta bem lenta")
+
+
+func test_effects_sit_well_below_the_music() -> void:
+	# ADR-40: o barramento dos efeitos fica bem abaixo da música e nenhum som 3D passa de 0 dB.
+	var music_db: float = load("res://src/audio/music.gd").VOLUME_DB
+	assert_true(Sfx.BUS_DB <= music_db - 10.0, "efeitos a %.0f dB, música a %.0f dB" % [Sfx.BUS_DB, music_db])
+	assert_true(Sfx.MAX_DB <= 0.0, "teto 3D acima de 0 dB")
+	var bus := Sfx._bus()
+	var idx := AudioServer.get_bus_index(bus)
+	assert_true(is_equal_approx(AudioServer.get_bus_volume_db(idx), Sfx.BUS_DB), "barramento sem o volume")

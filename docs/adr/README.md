@@ -46,6 +46,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [37](ADR-37-golpe-rapido-na-camera-lenta-e-efeitos-sonoros.md) | Golpe rápido, braço em tempo real na câmera lenta, música só no Espaço, efeitos sonoros | Aceito |
 | [38](ADR-38-menu-so-com-a-arena.md) | Menu só com a arena de vários rivais | Aceito |
 | [39](ADR-39-retorno-de-combate-explicito.md) | Retorno de combate explícito: números de dano, barras, sangue, faíscas, reação dos atingidos | Aceito |
+| [40](ADR-40-volume-dos-efeitos-abaixo-da-musica.md) | Volume dos efeitos sonoros abaixo da música | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
