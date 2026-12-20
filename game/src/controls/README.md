@@ -5,6 +5,6 @@ Converte tudo num *intent* único (`throttle`, `brake`, `steer`) para os control
 
 - `tilt_steering.gd`: matemática pura de inclinação → direção (testada em `tests/controls/`).
 - `tilt_reader.gd`: lê a inclinação (Godot ou `devicemotion` do navegador), com calibração e inversão.
-- `touch_controls.gd`: controles na tela (ADR-28): volante flutuante no polegar esquerdo, acelerar e frear no direito.
+- `touch_controls.gd`: controles na tela (ADR-28): volante flutuante no polegar esquerdo, acelerar e frear no direito; botão dourado da câmera lenta com anel de energia (ADR-29).
 - `player_input.gd`: junta teclado, gamepad, toque e inclinação (opcional) num `BikeIntent`.
 - `spike/`: **descartável**. Teste de sensor no navegador do M1 (plano de implementação). Sai assim que o resultado for registrado no ADR-18.

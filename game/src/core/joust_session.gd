@@ -1,16 +1,23 @@
 extends "res://src/core/ride_session.gd"
-## Justa 1v1 do M2: a pilotagem do M1 + um rival (Aoi) controlado pelo bot, o árbitro que
-## resolve cada golpe pela física da lança (ADR-27) e a camada de tela sem texto.
-## Último de pé vence (ADR-16).
+## Justa no anel (M2): a pilotagem do M1 + rivais controlados por bots, todos contra todos,
+## o árbitro que resolve cada golpe pela física da lança (ADR-27) e a camada de tela sem texto.
+## Último de pé vence (ADR-16). Câmera lenta do jogador com energia (ADR-29).
 
 const RivalBike := preload("res://src/vehicle/rival_bike.gd")
+const RivalModel := preload("res://src/characters/rival_model.gd")
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const JoustHud := preload("res://src/ui/joust_hud.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
+const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
+
+## Rivais no anel (ADR-16: até 4 oponentes). Cada um: fração do anel, x, sentido.
+const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 1]]
+
+@export var rival_count := 3
 
 var rules := JoustRules.new()
-var rival: Node3D
+var rivals: Array[Node3D] = []
 var referee: Node
 var racks: Array[Node3D] = []
 
@@ -19,20 +26,29 @@ func _ready() -> void:
 	super()
 	bike.set("rules", rules)
 	bike.set("combat", true)
-	rival = RivalBike.new()
-	add_child(rival)
-	rival.setup(track, BIKE_STATS, bike.get("sim"), rules, track.length() * 0.5, 4.0)
-	(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
 	referee = JoustReferee.new()
 	referee.rules = rules
-	referee.player_bike = bike
-	referee.player_input = controller
-	referee.rival = rival
+	referee.call("add_fighter", bike, PLAYER_TEAM)
+	var count := clampi(rival_count, 1, SPAWNS.size())
+	for i in count:
+		var spawn: Array = SPAWNS[i]
+		var rival: Node3D = RivalBike.new()
+		add_child(rival)
+		var palette: Dictionary = RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
+		rival.setup(track, BIKE_STATS, bike.get("sim"), rules, track.length() * float(spawn[0]), float(spawn[1]),
+				int(spawn[2]), palette, 7 + i * 13)
+		(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
+		var index: int = referee.call("add_fighter", rival, palette.blue)
+		rival.set("target_chooser", func() -> Array:
+			var f: Object = referee.call("choose_target", index)
+			return [f.get("sim"), f.get("lance")] if f != null else [])
+		rivals.append(rival)
 	add_child(referee)
 	referee.connect("struck", _on_struck)
 	referee.connect("collided", _on_collided)
 	referee.connect("rearmed", _on_rearmed)
 	_build_racks()
+	controller.get("touch_controls").set("slow_available", true)
 	var joust_hud := JoustHud.new()
 	joust_hud.referee = referee
 	joust_hud.camera_owner = bike
@@ -53,11 +69,29 @@ func _build_racks() -> void:
 		racks.append(rack)
 
 
+func _process(_delta: float) -> void:
+	if referee == null:
+		return
+	if controller.call("take_slow_request"):
+		referee.call("toggle_slow")
+	var touch: Control = controller.get("touch_controls")
+	touch.set("energy", referee.get("energy"))
+	touch.set("slow_active", referee.get("slow_active"))
+	bike.call("set_energy", referee.get("energy"))
+
+
 func _physics_process(_delta: float) -> void:
 	if referee == null:
 		return
-	var head_on: bool = referee.call("in_warning_window")
-	bike.set("aim_lateral", referee.call("lateral_left") if head_on else null)
+	var next: Object = referee.call("next_opponent")
+	var p: BikeSim = bike.get("sim")
+	var aim: Variant = null
+	if next != null:
+		var other: BikeSim = next.get("sim")
+		var d: float = JoustReferee.approach(p, other)
+		if rules.in_warning(d, p.speed + other.speed):
+			aim = JoustReferee.lateral_left_of(p, other)
+	bike.set("aim_lateral", aim)
 	bike.set("helmet_line", referee.get("player_helmet_line"))
 	var broken: bool = (bike.get("lance_state") as LanceState).broken
 	for rack in racks:
@@ -65,27 +99,36 @@ func _physics_process(_delta: float) -> void:
 	_update_leds()
 
 
-## LEDs do painel: rival perto e fora da visão, do lado em que ele está (cor = postura dele).
+## LEDs do painel: o rival vivo mais perto, se estiver fora da visão (cor = postura dele).
 func _update_leds() -> void:
 	var camera: Camera3D = bike.get("camera")
-	if camera == null or bool(referee.get("over")):
+	var nearest: Node3D = null
+	var nearest_d := LED_RANGE
+	if camera != null and not bool(referee.get("over")):
+		for f: Object in referee.call("alive_rivals"):
+			var node: Node3D = f.get("node")
+			var d := camera.global_position.distance_to(node.global_position)
+			if d < nearest_d:
+				nearest_d = d
+				nearest = node
+	if nearest == null:
 		bike.call("set_rival_leds", false, false, Color.RED)
 		return
-	var target := rival.global_position + Vector3.UP
-	var near := camera.global_position.distance_to(target) < LED_RANGE
+	var target := nearest.global_position + Vector3.UP
 	var visible := camera.is_position_in_frustum(target)
 	var side := (camera.global_transform.affine_inverse() * target).x
 	var color := Color(1.0, 0.2, 0.15)
-	match int(rival.call("stance")):
+	match int(nearest.call("stance")):
 		EncounterResolver.Stance.SHIELD:
 			color = Color(0.3, 0.95, 1.0)
 		EncounterResolver.Stance.NONE:
 			color = Color(1.0, 0.95, 0.85)
-	bike.call("set_rival_leds", near and not visible and side < 0.0, near and not visible and side >= 0.0, color)
+	bike.call("set_rival_leds", not visible and side < 0.0, not visible and side >= 0.0, color)
 
 
-func _on_struck(attacker_is_player: bool, result: EncounterResolver.Result, point: Vector3) -> void:
-	var team := Color(0.6, 0.1, 0.12) if attacker_is_player else Color(0.16, 0.18, 0.55)
+func _on_struck(attacker: int, _defender: int, result: EncounterResolver.Result, point: Vector3) -> void:
+	var fighters: Array = referee.get("fighters")
+	var team: Color = fighters[attacker].get("team")
 	match result.attacker.outcome:
 		EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY:
 			ImpactFx.burst(self, point, ImpactFx.PARRY_CYAN, 40, 8.0, 0.04, 0.5, 2.0)
@@ -99,13 +142,13 @@ func _on_struck(attacker_is_player: bool, result: EncounterResolver.Result, poin
 			ImpactFx.burst(self, point, ImpactFx.SPARK, 16, 6.0, 0.03, 0.4)
 	if result.attacker.lance_breaks:
 		ImpactFx.splinters(self, point, team)
-	if attacker_is_player:
+	if attacker == 0:
 		bike.call("feel_strike", 0.12 if result.attacker.lance_breaks else 0.05)
 
 
-func _on_collided(point: Vector3) -> void:
+func _on_collided(_a: int, _b: int, point: Vector3) -> void:
 	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)
 
 
-func _on_rearmed(_is_player: bool, point: Vector3) -> void:
+func _on_rearmed(_index: int, point: Vector3) -> void:
 	ImpactFx.burst(self, point, Color(1.0, 0.66, 0.24), 20, 3.0, 0.04, 0.6, 1.0)

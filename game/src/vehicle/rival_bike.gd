@@ -11,19 +11,30 @@ var model: Node3D
 var lance_state := LanceState.new()
 var intent := BikeIntent.new()
 var eliminated := false
+## Escolhe o alvo a cada tick: Callable() → [BikeSim, LanceState] ou [] (árbitro).
+var target_chooser: Callable
+var _down_time := 0.0
 
 
-func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float) -> void:
+## `palette`: cores da equipe (RivalModel.PALETTES). `seed_value` varia o estilo de cada bot.
+func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
+		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	rules = p_rules
 	sim = BikeSim.new(stats, track)
 	sim.s = start_s
 	sim.x = start_x
-	sim.direction = -1
-	brain = RivalBrain.new(sim, target, rules)
+	sim.direction = direction
+	brain = RivalBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
 	model = RivalModel.new()
+	if not palette.is_empty():
+		model.set("palette", palette)
 	add_child(model)
 	_apply_transform()
+
+
+func team_color() -> Color:
+	return model.get("palette").get("blue", Color.BLUE)
 
 
 func stance() -> int:
@@ -37,7 +48,15 @@ func stance() -> int:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
+	if not eliminated and target_chooser.is_valid():
+		var pick: Array = target_chooser.call()
+		if pick.size() == 2:
+			brain.set_target(pick[0], pick[1])
 	if eliminated:
+		# Caído: escorrega até parar e some depois de um tempo (não atrapalha os outros).
+		_down_time += delta
+		if _down_time > 5.0:
+			visible = false
 		intent.throttle = 0.0
 		intent.brake = 1.0
 		intent.steer = 0.0

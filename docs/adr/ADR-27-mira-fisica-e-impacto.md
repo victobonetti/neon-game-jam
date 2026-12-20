@@ -61,3 +61,6 @@ Primeira versão no protótipo da justa (M2):
 - **Olho do jogador** subiu para 1,42 m, dentro do capacete das zonas; capacete da Aoi baixou para 1,55 m.
 - **Visual:** lança com toco lascado ao quebrar; brilho vermelho ao baixar e dourado com o capacete na mira; painel com barras âmbar e ciano (piscam abaixo de 25%) e LEDs laterais; escudeiros com anel âmbar que pulsa quando a lança do jogador está quebrada; lascas, faíscas e fumaça em `CPUParticles3D`; vinheta com batimento.
 
+
+## 9. Revisões
+- **2026-12-19 — revisado pelo ADR-29.** A câmera lenta automática com o capacete na mira saiu: agora o jogador a liga com um botão e ela gasta energia, que enche acertando e aparando. O brilho dourado da lança continua avisando que o capacete está na mira.

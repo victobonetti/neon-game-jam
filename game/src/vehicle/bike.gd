@@ -151,6 +151,12 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	_sparks.emitting = bike_ratio < 0.4
 
 
+## Energia da câmera lenta no painel (barra dourada do meio).
+func set_energy(ratio: float) -> void:
+	if _cockpit != null:
+		_cockpit.call("set_energy", ratio)
+
+
 ## LEDs do painel: rival fora da visão à esquerda/direita.
 func set_rival_leds(left: bool, right: bool, color: Color) -> void:
 	if _cockpit != null:

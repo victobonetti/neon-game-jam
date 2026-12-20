@@ -1,6 +1,7 @@
 extends Control
 ## Camada de tela da justa (ADR-19 revisado pelo ADR-27): NENHUM texto de jogo.
-## - chevron colorido sobre o rival distante (vermelho = lança baixando, ciano = aura, branco = nada);
+## - chevron colorido sobre cada rival distante (vermelho = lança baixando, ciano = aura, branco = nada);
+## - borda dourada enquanto a câmera lenta do jogador está ligada (ADR-29);
 ## - vinheta vermelho-escura que pulsa como um coração conforme o dano no piloto;
 ## - clarão curto na borda: branco quando o golpe é seu, vermelho quando sofre, ciano na aparada;
 ## - fim: só o botão de revanche, depois de a queda acontecer na pista.
@@ -30,7 +31,8 @@ var _vignette_mat: ShaderMaterial
 var _flash: ColorRect
 var _flash_mat: ShaderMaterial
 var _flash_level := 0.0
-var _chevron: Polygon2D
+var _chevrons: Array[Polygon2D] = []
+var _focus_mat: ShaderMaterial
 var _end_button: Button
 var _beat := 0.0
 var _end_delay := -1.0
@@ -41,12 +43,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vignette_mat = _edge_material(Color(0.45, 0.0, 0.02))
 	_vignette = _full_rect(_vignette_mat)
+	_focus_mat = _edge_material(GOLD)
+	_full_rect(_focus_mat)
 	_flash_mat = _edge_material(Color.WHITE)
 	_flash = _full_rect(_flash_mat)
-	_chevron = Polygon2D.new()
-	_chevron.polygon = PackedVector2Array([Vector2(-9, -6), Vector2(0, 3), Vector2(9, -6), Vector2(9, -1), Vector2(0, 8), Vector2(-9, -1)])
-	_chevron.visible = false
-	add_child(_chevron)
 	_end_button = Button.new()
 	_end_button.text = "↻  REVANCHE"
 	_end_button.focus_mode = Control.FOCUS_NONE
@@ -65,7 +65,9 @@ func _ready() -> void:
 		get_tree().reload_current_scene())
 	add_child(_end_button)
 	referee.connect("struck", _on_struck)
-	referee.connect("collided", func(_p: Vector3) -> void: _flash_now(Color(1.0, 0.55, 0.2), 0.8))
+	referee.connect("collided", func(a: int, b: int, _p: Vector3) -> void:
+		if a == 0 or b == 0:
+			_flash_now(Color(1.0, 0.55, 0.2), 0.8))
 	referee.connect("finished", func(_won: bool) -> void: _end_delay = 2.2)
 
 
@@ -76,7 +78,8 @@ func _process(delta: float) -> void:
 	_update_vignette(real_delta)
 	_flash_level = maxf(0.0, _flash_level - real_delta * 4.0)
 	_flash_mat.set_shader_parameter("amount", _flash_level)
-	_update_chevron()
+	_focus_mat.set_shader_parameter("amount", 0.55 if bool(referee.get("slow_active")) else 0.0)
+	_update_chevrons()
 	if _end_delay > 0.0:
 		_end_delay -= real_delta
 		if _end_delay <= 0.0:
@@ -85,7 +88,7 @@ func _process(delta: float) -> void:
 
 ## Coração: quanto mais dano no piloto, mais forte e mais rápido o pulso nas bordas.
 func _update_vignette(real_delta: float) -> void:
-	var health: float = maxf(0.0, referee.get("player_rider")) / float(referee.get("MAX_HEALTH"))
+	var health: float = maxf(0.0, referee.call("player").rider) / float(referee.get("MAX_HEALTH"))
 	var loss := 1.0 - health
 	_beat += real_delta * lerpf(1.1, 2.6, loss)
 	var phase := fmod(_beat, 1.0)
@@ -94,31 +97,46 @@ func _update_vignette(real_delta: float) -> void:
 	_vignette_mat.set_shader_parameter("amount", amount)
 
 
-func _update_chevron() -> void:
+func _update_chevrons() -> void:
 	var camera: Camera3D = camera_owner.get("camera") if camera_owner != null else null
-	var rival: Node3D = referee.get("rival")
-	if camera == null or rival == null or bool(referee.get("over")):
-		_chevron.visible = false
+	var fighters: Array = referee.get("fighters")
+	while _chevrons.size() < fighters.size() - 1:
+		var chevron := Polygon2D.new()
+		chevron.polygon = PackedVector2Array([Vector2(-9, -6), Vector2(0, 3), Vector2(9, -6), Vector2(9, -1), Vector2(0, 8), Vector2(-9, -1)])
+		chevron.visible = false
+		add_child(chevron)
+		_chevrons.append(chevron)
+	for i in _chevrons.size():
+		_update_chevron(_chevrons[i], fighters[i + 1], camera)
+
+
+func _update_chevron(chevron: Polygon2D, fighter: Object, camera: Camera3D) -> void:
+	var rival: Node3D = fighter.get("node")
+	if camera == null or bool(referee.get("over")) or bool(fighter.get("down")):
+		chevron.visible = false
 		return
 	var target := rival.global_position + Vector3.UP * 2.3
 	var distance := camera.global_position.distance_to(rival.global_position)
 	var screen := camera.unproject_position(target)
 	var on_screen := not camera.is_position_behind(target) and Rect2(Vector2.ZERO, get_viewport_rect().size).grow(-8.0).has_point(screen)
-	_chevron.visible = on_screen and distance > CHEVRON_MIN_DISTANCE
-	if not _chevron.visible:
+	chevron.visible = on_screen and distance > CHEVRON_MIN_DISTANCE
+	if not chevron.visible:
 		return
 	match int(rival.call("stance")):
 		EncounterResolver.Stance.ATTACK:
-			_chevron.color = RED
+			chevron.color = RED
 		EncounterResolver.Stance.SHIELD:
-			_chevron.color = CYAN
+			chevron.color = CYAN
 		_:
-			_chevron.color = Color.WHITE
-	_chevron.position = screen
-	_chevron.scale = Vector2.ONE * clampf(60.0 / distance, 0.6, 1.2)
+			chevron.color = Color.WHITE
+	chevron.position = screen
+	chevron.scale = Vector2.ONE * clampf(60.0 / distance, 0.6, 1.2)
 
 
-func _on_struck(attacker_is_player: bool, result: EncounterResolver.Result, _point: Vector3) -> void:
+func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:
+	if attacker != 0 and defender != 0:
+		return  # golpe entre rivais: só o mundo mostra
+	var attacker_is_player := attacker == 0
 	match result.attacker.outcome:
 		EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY:
 			_flash_now(CYAN, 0.9 if result.attacker.outcome == EncounterResolver.Outcome.PERFECT_PARRY else 0.5)

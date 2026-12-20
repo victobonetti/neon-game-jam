@@ -1,15 +1,16 @@
 extends "res://tests/test_case.gd"
 ## Verifica no código os critérios "Como verificar" dos ADRs de configuração.
 
-const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right"]
+const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion"]
 const UI_ACTIONS: Array[StringName] = [&"pause"]
 const REMOVED_ACTIONS: Array[StringName] = [
 	&"brake_front", &"brake_rear", &"shift_up", &"shift_down", &"lance_attack", &"lance_parry",
 ]
 
 
-## ADR-17 e ADR-18: só três comandos de jogo (acelerar, frear, direção) mais a pausa.
-func test_input_map_has_only_three_command_actions() -> void:
+## ADR-17, ADR-18 e ADR-29: três comandos de pilotagem (acelerar, frear, direção), a câmera
+## lenta (pedida pelo responsável do projeto) e a pausa. Nada além disso.
+func test_input_map_has_only_the_agreed_actions() -> void:
 	for action: StringName in GAMEPLAY_ACTIONS + UI_ACTIONS:
 		assert_true(InputMap.has_action(action), "ação ausente: %s" % action)
 	for action: StringName in REMOVED_ACTIONS:

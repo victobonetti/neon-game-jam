@@ -3,7 +3,8 @@ extends Control
 ## - polegar esquerdo, metade esquerda: direção. O "volante" nasce onde o dedo toca; arrastar
 ##   para os lados vira (posição do dedo = quanto vira). Soltar endireita.
 ## - polegar direito: acelerar (círculo vermelho grande, ▲) e frear/aura (círculo ciano, anel).
-##   Dá para deslizar de um para o outro sem levantar o dedo.
+##   Dá para deslizar de um para o outro sem levantar o dedo. Acima deles, o botão dourado da
+##   câmera lenta (ADR-29): o anel em volta mostra a energia; tocar liga/desliga.
 ## Toques no terço de cima ficam para os botões da interface. Aparece em tela de toque
 ## (ou no primeiro toque, se a detecção falhar).
 
@@ -17,6 +18,8 @@ const STEER_EXPONENT := 1.4  ## fino perto do centro, cheio no fim do curso
 const EDGE := 24.0  ## px de margem das bordas (entalhe do iPhone deitado)
 const GAS_RADIUS := 46.0
 const BRAKE_RADIUS := 36.0
+const SLOW_RADIUS := 24.0
+const GOLD := Color(1.0, 0.82, 0.3)
 
 enum Pedal { NONE, BRAKE, GAS }
 
@@ -24,6 +27,10 @@ var gas := 0.0
 var brake := 0.0
 var steer := 0.0
 var steer_enabled := true  ## desligado quando a direção vem da inclinação
+var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
+var energy := 0.0  ## 0 a 1, só para desenhar
+var slow_active := false
+var _slow_requested := false
 
 var _steer_touch := -1
 var _steer_origin := Vector2.ZERO
@@ -39,6 +46,17 @@ static func steer_from_drag(dx: float) -> float:
 
 static func gas_center(view: Vector2) -> Vector2:
 	return Vector2(view.x - EDGE - GAS_RADIUS - 8.0, view.y - GAS_RADIUS - 22.0)
+
+
+static func slow_center(view: Vector2) -> Vector2:
+	return gas_center(view) + Vector2(-6.0, -GAS_RADIUS - SLOW_RADIUS - 18.0)
+
+
+## Pedido de ligar/desligar a câmera lenta desde a última leitura.
+func take_slow_request() -> bool:
+	var asked := _slow_requested
+	_slow_requested = false
+	return asked
 
 
 static func brake_center(view: Vector2) -> Vector2:
@@ -77,6 +95,8 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 					_steer_touch = touch.index
 					_steer_origin = touch.position
 					_steer_finger = touch.position
+			elif slow_available and touch.position.distance_to(slow_center(view)) < SLOW_RADIUS * 1.4:
+				_slow_requested = true
 			else:
 				_pedals[touch.index] = pedal_at(touch.position, view)
 		else:
@@ -100,6 +120,8 @@ func _process(_delta: float) -> void:
 	if not steer_enabled and _steer_touch != -1:
 		_steer_touch = -1
 		_update()
+	if slow_available and visible:
+		queue_redraw()
 
 
 func _update() -> void:
@@ -113,6 +135,8 @@ func _update() -> void:
 func _draw() -> void:
 	var view := get_viewport_rect().size
 	_draw_pedals(view)
+	if slow_available:
+		_draw_slow(view)
 	if steer_enabled:
 		_draw_wheel(view)
 
@@ -129,6 +153,17 @@ func _draw_pedals(view: Vector2) -> void:
 	draw_arc(b, BRAKE_RADIUS, 0.0, TAU, 32, Color(CYAN, 0.9), 2.0)
 	# Anel: frear (e acender a aura).
 	draw_arc(b, 14.0, 0.0, TAU, 20, Color.WHITE if brake > 0.0 else Color(CYAN, 0.95), 4.0)
+
+
+## Ampulheta dourada; o anel em volta enche com a energia.
+func _draw_slow(view: Vector2) -> void:
+	var c := slow_center(view)
+	var ready := energy >= 0.15
+	draw_circle(c, SLOW_RADIUS, Color(GOLD, 0.5) if slow_active else IDLE)
+	draw_arc(c, SLOW_RADIUS + 4.0, -PI / 2.0, -PI / 2.0 + TAU * energy, 32, Color(GOLD, 0.95 if ready else 0.4), 4.0)
+	var icon := Color.WHITE if slow_active else Color(GOLD, 0.95 if ready else 0.4)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -10), c + Vector2(8, -10), c]), icon)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 10), c, c + Vector2(8, 10)]), icon)
 
 
 func _draw_wheel(view: Vector2) -> void:
