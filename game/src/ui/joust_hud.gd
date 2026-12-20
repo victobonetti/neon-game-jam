@@ -143,6 +143,7 @@ func _update_chevron(chevron: Polygon2D, fighter: Object, camera: Camera3D) -> v
 func _draw() -> void:
 	var camera: Camera3D = camera_owner.get("camera") if camera_owner != null else null
 	_draw_lance_sight(camera)
+	_draw_shield_state()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
 		return
@@ -176,6 +177,26 @@ func _draw() -> void:
 	draw_colored_polygon(filled, color)
 	for i in 4:
 		draw_line(filled[i], filled[(i + 1) % 4], Color(0, 0, 0, 0.6), 1.0)
+
+
+## Aura em pulso (ADR-42): anel ciano em volta da mira. Acesa: o anel se esvazia com o tempo que
+## resta. Recarregando: um anel fino e apagado vai se fechando até ficar pronta.
+func _draw_shield_state() -> void:
+	if camera_owner == null:
+		return
+	var lance: LanceState = camera_owner.get("lance_state")
+	var rules: JoustRules = camera_owner.get("rules")
+	if lance == null or rules == null:
+		return
+	var center := get_viewport_rect().size * 0.5
+	var radius := 30.0
+	if lance.shielding:
+		var left := 1.0 - lance.shield_time / rules.shield_duration
+		draw_arc(center, radius, -PI * 0.5, -PI * 0.5 + TAU * left, 32, Color(0, 0, 0, 0.5), 5.0)
+		draw_arc(center, radius, -PI * 0.5, -PI * 0.5 + TAU * left, 32, Color(0.35, 0.95, 1.0, 0.9), 3.0)
+	elif lance.shield_cooldown > 0.0:
+		var ready := 1.0 - lance.shield_recharge(rules)
+		draw_arc(center, radius, -PI * 0.5, -PI * 0.5 + TAU * ready, 32, Color(0.35, 0.95, 1.0, 0.5), 2.0)
 
 
 ## Modo mouse (ADR-34): ponto no centro (o olhar) e um anel onde está a ponta da lança. A ponta

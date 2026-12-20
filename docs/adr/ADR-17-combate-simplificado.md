@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (aura segurada revista pelo ADR-42: agora é um pulso) |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-14, ADR-16, ADR-18, ADR-20, docs/legado/mapa-de-features.md (§4, L-02 a L-08, L-10, L-11) |
 

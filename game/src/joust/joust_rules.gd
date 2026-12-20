@@ -53,11 +53,13 @@ extends Resource
 @export var warning_time: float = 3.0  ## s até o contato: aproximação (chevron colorido)
 @export var attack_throttle: float = 0.5  ## acelerador mínimo para baixar a lança
 @export var shield_brake: float = 0.5  ## freio mínimo para acender a aura
-@export var perfect_parry_window: float = 0.25  ## s: aura acesa há menos que isso = aparada perfeita
+@export var perfect_parry_window: float = 0.15  ## s: aura acesa há menos que isso = aparada perfeita
+@export var shield_duration: float = 0.45  ## s (tempo do jogo) que a aura fica acesa a cada aperto (ADR-42)
+@export var shield_cooldown: float = 0.6  ## s até poder acender de novo
 @export var slow_motion_lookahead: float = 0.6  ## s: brilho dourado se a ponta vai acertar o capacete
 
 @export_group("Câmera lenta do jogador (ADR-29)")
-@export var focus_time_scale: float = 0.15  ## velocidade do tempo com a câmera lenta ligada
+@export var focus_time_scale: float = 0.07  ## velocidade do tempo com a câmera lenta ligada
 @export var focus_drain_per_second: float = 0.3  ## energia gasta por segundo real (cheia ≈ 3,3 s)
 @export var focus_min_to_start: float = 0.08  ## energia mínima para ligar
 @export var focus_passive_gain: float = 0.35  ## energia por segundo, desligada: recarga quase imediata (ADR-35)

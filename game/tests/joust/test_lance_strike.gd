@@ -21,11 +21,28 @@ func test_lowering_takes_time() -> void:
 
 func test_shield_raises_the_lance_and_counts_time() -> void:
 	var lance := LanceState.new()
-	lance.step(true, true, 0.5, rules)
+	lance.step(true, true, 0.2, rules)
 	assert_eq(lance.lowered, 0.0, "com a aura a lança não baixa")
-	assert_almost_eq(lance.shield_time, 0.5, 0.001)
+	assert_almost_eq(lance.shield_time, 0.2, 0.001)
+
+
+func test_shield_is_a_short_pulse_with_cooldown() -> void:
+	# ADR-42: segurar não mantém a aura; ela apaga sozinha e recarrega.
+	var lance := LanceState.new()
+	var t := 0.0
+	while t < rules.shield_duration - DT:
+		lance.step(false, true, DT, rules)
+		t += DT
+	assert_true(lance.shielding, "acesa durante o pulso")
+	lance.step(false, true, DT * 2.0, rules)
+	assert_false(lance.shielding, "segurando, apaga depois de %.2f s" % rules.shield_duration)
+	assert_true(rules.shield_duration < 1.0, "pulso de menos de um segundo")
 	lance.step(false, false, DT, rules)
-	assert_eq(lance.shield_time, 0.0, "zera ao soltar")
+	lance.step(false, true, DT, rules)
+	assert_false(lance.shielding, "recarregando: apertar de novo não acende")
+	lance.step(false, false, rules.shield_cooldown, rules)
+	lance.step(false, true, DT, rules)
+	assert_true(lance.shielding, "recarregada, acende de novo")
 
 
 func test_level_lance_reaches_chest_at_ideal_line() -> void:

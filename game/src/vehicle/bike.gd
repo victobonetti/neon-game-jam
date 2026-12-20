@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		if intent.thrust and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
 			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -8.0)
-		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules)
+		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules, delta)
 		if free_aim:
 			aim_choice = 0.0
 			lance_state.free_aim_at(camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD),

@@ -143,8 +143,9 @@ func _decide() -> void:
 			_lower_at = rng.randf_range(0.36, 0.45)
 		Plan.EARLY:
 			_lower_at = rng.randf_range(2.4, 3.1)
-	# Às vezes acende cedo demais (aparada comum), às vezes no tempo (aparada perfeita).
-	_shield_at = rng.randf_range(0.12, 0.7)
+	# A aura dura pouco (ADR-42): cedo demais ela apaga antes do contato e o golpe entra;
+	# no tempo, aparada comum ou perfeita.
+	_shield_at = rng.randf_range(0.08, 0.6)
 
 
 func _roll_plan() -> int:
