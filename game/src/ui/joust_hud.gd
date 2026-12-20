@@ -4,6 +4,8 @@ extends Control
 ## - borda dourada enquanto a câmera lenta do jogador está ligada (ADR-29);
 ## - vinheta vermelho-escura que pulsa como um coração conforme o dano no piloto;
 ## - clarão curto na borda: branco quando o golpe é seu, vermelho quando sofre, ciano na aparada;
+## - losango de alvo no rival de frente (ADR-31): cheio onde a ponta vai bater (dourado no
+##   capacete, vermelho no peito/braço, branco na moto); vazado e tremendo se não vai acertar;
 ## - fim: só o botão de revanche, depois de a queda acontecer na pista.
 
 const RED := Color(1.0, 0.32, 0.28)
@@ -80,6 +82,7 @@ func _process(delta: float) -> void:
 	_flash_mat.set_shader_parameter("amount", _flash_level)
 	_focus_mat.set_shader_parameter("amount", 0.55 if bool(referee.get("slow_active")) else 0.0)
 	_update_chevrons()
+	queue_redraw()
 	if _end_delay > 0.0:
 		_end_delay -= real_delta
 		if _end_delay <= 0.0:
@@ -131,6 +134,44 @@ func _update_chevron(chevron: Polygon2D, fighter: Object, camera: Camera3D) -> v
 			chevron.color = Color.WHITE
 	chevron.position = screen
 	chevron.scale = Vector2.ONE * clampf(60.0 / distance, 0.6, 1.2)
+
+
+## Losango de alvo (ADR-31).
+func _draw() -> void:
+	var camera: Camera3D = camera_owner.get("camera") if camera_owner != null else null
+	var target: Object = referee.get("player_aim_target")
+	if camera == null or target == null:
+		return
+	var point: Vector3 = referee.get("player_aim_point")
+	if camera.is_position_behind(point):
+		return
+	var distance := camera.global_position.distance_to(point)
+	if distance < 3.0:
+		return
+	var zone: int = referee.get("player_aim_zone")
+	var screen := camera.unproject_position(point)
+	var r := clampf(140.0 / distance, 4.0, 11.0)
+	var t := Time.get_ticks_msec() / 1000.0
+	var color := Color.WHITE
+	match zone:
+		HitZones.Zone.HELMET:
+			color = GOLD
+		HitZones.Zone.CHEST, HitZones.Zone.ARM:
+			color = RED
+	var pts := PackedVector2Array([Vector2(0, -r), Vector2(r, 0), Vector2(0, r), Vector2(-r, 0)])
+	if zone == HitZones.Zone.NONE:
+		# Não vai acertar: só o contorno, tremendo.
+		screen += Vector2(sin(t * 31.0), cos(t * 27.0)) * 1.5
+		for i in 4:
+			draw_line(screen + pts[i], screen + pts[(i + 1) % 4], Color(1, 1, 1, 0.55), 1.5)
+		return
+	var grow := 1.0 + 0.15 * sin(t * 12.0)
+	var filled := PackedVector2Array()
+	for p in pts:
+		filled.append(screen + p * grow)
+	draw_colored_polygon(filled, color)
+	for i in 4:
+		draw_line(filled[i], filled[(i + 1) % 4], Color(0, 0, 0, 0.6), 1.0)
 
 
 func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:

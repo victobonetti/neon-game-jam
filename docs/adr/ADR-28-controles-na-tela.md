@@ -42,3 +42,6 @@ Testes em `tests/controls/test_touch_controls.gd` (curva do arrasto, posição d
 
 ## 7. Quando revisitar
 Depois do próximo playtest em celular.
+
+## 8. Revisões
+- **2026-12-20 (ADR-31):** o arrasto vertical do polegar esquerdo escolhe a altura da lança (cima = capacete, baixo = moto).

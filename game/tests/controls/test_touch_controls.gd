@@ -55,3 +55,10 @@ func _drag(node: Control, index: int, pos: Vector2) -> void:
 	e.index = index
 	e.position = pos
 	node.call("_handle", e, VIEW)
+
+
+## ADR-31: o mesmo polegar da direção mira a lança na vertical.
+func test_vertical_drag_aims_the_lance() -> void:
+	assert_eq(TouchControls.aim_from_drag(TouchControls.AIM_DEAD - 1.0), 0.0, "zona morta")
+	assert_almost_eq(TouchControls.aim_from_drag(TouchControls.AIM_RANGE), 1.0, 0.001, "para cima: capacete")
+	assert_almost_eq(TouchControls.aim_from_drag(-TouchControls.AIM_RANGE * 2.0), -1.0, 0.001, "para baixo: moto")

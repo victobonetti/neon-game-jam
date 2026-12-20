@@ -25,7 +25,7 @@ O Godot e os templates web ficam em cache entre execuções. A primeira execuç�
 
 ## Jogar no celular
 
-Deite o aparelho em paisagem. **Polegar esquerdo:** toque na metade esquerda e arraste para os lados para virar. **Polegar direito:** o círculo vermelho (▲) acelera e baixa a lança; o ciano (anel) freia e acende a aura (ADR-28). O botão dourado de ampulheta, acima do acelerar, liga e desliga a **câmera lenta**; o anel em volta dele (e a barra dourada do meio no painel) é a energia, que enche quando você acerta ou apara um golpe (ADR-29). No teclado: **Espaço**; no gamepad: **A**.
+Deite o aparelho em paisagem. **Polegar esquerdo:** toque na metade esquerda e arraste para os lados para virar; para cima mira a lança no capacete, para baixo na moto (no meio, peito). O losango no rival mostra onde a ponta vai bater: dourado = capacete, vermelho = peito, branco = moto; vazado = vai errar. **Polegar direito:** o círculo vermelho (▲) acelera e baixa a lança; o ciano (anel) freia e acende a aura (ADR-28). O botão dourado de ampulheta, acima do acelerar, liga e desliga a **câmera lenta**; o anel em volta dele (e a barra dourada do meio no painel) é a energia, que enche quando você acerta ou apara um golpe (ADR-29). No teclado: **Espaço**; no gamepad: **A**. Mira de altura: **↑/↓** no teclado, analógico direito no gamepad (ADR-31).
 
 ### Se ligar a direção por inclinação (botão DIREÇÃO), a tela pode girar
 

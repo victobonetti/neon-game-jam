@@ -15,8 +15,22 @@ extends Resource
 @export var lance_fatigue_span: float = 2.5  ## s até a queda máxima
 @export var lance_max_droop: float = 9.0  ## graus abaixo da linha com fadiga total (acerta a moto/roda)
 @export var lance_wobble: float = 0.5  ## graus de tremor base (cresce com fadiga e velocidade)
-@export var lance_assist: float = 4.0  ## graus que o braço corrige para os lados, mirando o peito
+@export var lance_assist: float = 10.0  ## graus que o ímã corrige para os lados na reta final (jogador, ADR-31)
+@export var ai_lance_assist: float = 4.0  ## graus que o braço do bot corrige para os lados, mirando o peito
 @export var scoring_length: float = 0.8  ## m finais da lança que contam como ponta; o resto é haste
+
+@export_group("Mira e ímã (ADR-31)")
+@export var aim_helmet_height: float = 1.55  ## m: altura-alvo com o polegar para cima (centro do capacete)
+@export var aim_bike_height: float = 0.8  ## m: altura-alvo com o polegar para baixo (moto)
+## Quanto além do centro do corpo a ponta mira, para a haste não bater no braço (m).
+@export var aim_depth := 0.14
+@export var aim_pitch_limit: float = 14.0  ## graus que a mira sobe ou desce a ponta
+@export var magnet_droop_compensation: float = 0.7  ## parte do peso da fadiga que o ímã segura (força 1)
+@export var magnet_wobble_damping: float = 0.6  ## parte do tremor que o ímã tira (força 1)
+@export var magnet_warning: float = 0.5  ## força do ímã na aproximação
+@export var magnet_decision: float = 1.0  ## força do ímã na reta final
+@export var magnet_focus: float = 1.5  ## força do ímã com a câmera lenta ligada
+@export var aim_preview_time: float = 1.4  ## s de previsão do losango de alvo
 
 @export_group("Decisão e leitura")
 @export var decision_time: float = 1.2  ## s até o contato: o rival escolhe a postura

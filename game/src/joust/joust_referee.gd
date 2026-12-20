@@ -44,6 +44,11 @@ var over := false
 var player_won := false
 ## A ponta do jogador vai pegar o capacete de alguém (brilho dourado).
 var player_helmet_line := false
+## Losango de alvo (ADR-31): rival de frente, ponto (mundo) onde a ponta vai bater ou, sem
+## acerto previsto, a zona escolhida; zona prevista (NONE = não acerta).
+var player_aim_target: Fighter = null
+var player_aim_point := Vector3.ZERO
+var player_aim_zone: int = HitZones.Zone.NONE
 ## Câmera lenta do jogador (ADR-29): energia 0 a 1, ganha acertando, gasta enquanto ativa.
 var energy := 0.5
 var slow_active := false
@@ -166,13 +171,11 @@ func _physics_process(delta: float) -> void:
 				f.machine -= rules.wall_damage_per_second * delta
 	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
-	player_helmet_line = false
 	for a in fighters.size():
 		for d in fighters.size():
 			if a != d:
-				var line := _check_lance(a, d, pending)
-				if a == 0 and line:
-					player_helmet_line = true
+				_check_lance(a, d, pending)
+	_predict_player()
 	for hit: Dictionary in pending:
 		_apply_strike(hit.a, hit.d, hit.result)
 		struck.emit(hit.a, hit.d, hit.result, hit.point)
@@ -184,28 +187,27 @@ func _physics_process(delta: float) -> void:
 	_check_end()
 
 
-## Varre a lança de `a` contra `d`; um toque entra em `pending`. Devolve se a ponta vai pegar
-## o capacete.
-func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> bool:
+## Varre a lança de `a` contra `d`; um toque entra em `pending`.
+func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
 	if atk.down or def.down or atk.sim.direction == def.sim.direction:
 		_prev.erase(key)
 		_struck.erase(key)
-		return false
+		return
 	var along := RivalBrain.along_distance(atk.sim, def.sim)
 	if absf(along) > 30.0:
 		_prev.erase(key)
 		_struck.erase(key)
-		return false
+		return
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
 	var def_pose := def.sim.pose()
 	var local := to_defender_space(atk.lance.sample_points(rules, ratio), atk.sim.pose(), def_pose)
 	var prev: PackedVector3Array = _prev.get(key, PackedVector3Array())
 	_prev[key] = local
 	if over or _struck.get(key, false):
-		return false
+		return
 	if prev.size() == local.size():
 		var hit := sweep(prev, local)
 		if hit[0] != HitZones.Zone.NONE:
@@ -215,10 +217,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> bool:
 					def.lance.shield_time, rules)
 			pending.append({"a": a, "d": d, "result": result,
 					"point": def_pose * prev[index].lerp(local[index], hit[2])})
-			return false
-	if a != 0 or atk.lance.broken or atk.lance.lowered <= 0.05 or def.lance.shielding:
-		return false
-	return predicts_helmet(atk.lance, ratio, atk.sim, def.sim)
+			return
 
 
 ## Leva pontos do espaço da moto atacante para o espaço da defensora.
@@ -245,18 +244,55 @@ static func sweep(prev: PackedVector3Array, now: PackedVector3Array) -> Array:
 ## Prevê, com os comandos mantidos e as motos seguindo como estão, se a ponta pega o capacete
 ## em até `slow_motion_lookahead` s (brilho dourado da lança).
 func predicts_helmet(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim) -> bool:
+	return predict_hit(lance, ratio, atk, def, rules.slow_motion_lookahead)[0] == HitZones.Zone.HELMET
+
+
+## Primeira zona que a ponta atravessa em até `horizon` s: [zona, ponto no espaço do defensor, t].
+func predict_hit(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim, horizon: float) -> Array:
 	var ghost := lance.clone()
 	var last := def.pose().affine_inverse() * atk.pose() * ghost.sample_points(rules, ratio)[0]
 	var t := 0.0
-	while t < rules.slow_motion_lookahead:
+	while t < horizon:
 		t += PREDICT_STEP
 		ghost.step(ghost.attack_held, ghost.shielding, PREDICT_STEP, rules)
 		var tip := def.pose_ahead(t).affine_inverse() * atk.pose_ahead(t) * ghost.sample_points(rules, ratio)[0]
 		var hit := HitZones.first_hit(last, tip)
 		if hit[0] != HitZones.Zone.NONE:
-			return hit[0] == HitZones.Zone.HELMET
+			return [hit[0], last.lerp(tip, float(hit[1])), t]
 		last = tip
-	return false
+	return [HitZones.Zone.NONE, Vector3.ZERO, INF]
+
+
+## Losango de alvo e brilho dourado do jogador (ADR-31): só para o rival de frente mais próximo,
+## na aproximação.
+func _predict_player() -> void:
+	player_helmet_line = false
+	player_aim_target = null
+	player_aim_zone = HitZones.Zone.NONE
+	if over or fighters.size() < 2:
+		return
+	var me := fighters[0]
+	var opp := next_opponent()
+	if me.down or me.lance.broken or opp == null:
+		return
+	var d := approach(me.sim, opp.sim)
+	if d == INF or not rules.in_warning(d, me.sim.speed + opp.sim.speed):
+		return
+	if _struck.get("0>%d" % fighters.find(opp), false):
+		return
+	player_aim_target = opp
+	var choice: float = float(me.node.get("aim_choice")) if "aim_choice" in me.node else 0.0
+	player_aim_point = opp.sim.pose() * Vector3(0.0, LanceState.target_height(choice, rules), 0.0)
+	if me.lance.lowered <= 0.05:
+		return
+	var ratio := me.sim.speed / me.sim.stats.max_speed
+	var pred := predict_hit(me.lance, ratio, me.sim, opp.sim, rules.aim_preview_time)
+	if pred[0] == HitZones.Zone.NONE:
+		return
+	player_aim_zone = pred[0]
+	player_aim_point = opp.sim.pose() * (pred[1] as Vector3)
+	player_helmet_line = pred[0] == HitZones.Zone.HELMET and float(pred[2]) <= rules.slow_motion_lookahead \
+			and not opp.lance.shielding
 
 
 func _apply_strike(a: int, d: int, result: EncounterResolver.Result) -> void:

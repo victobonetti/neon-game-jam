@@ -5,6 +5,7 @@ extends RefCounted
 var throttle: float = 0.0  ## 0 a 1
 var brake: float = 0.0  ## 0 a 1
 var steer: float = 0.0  ## −1 (esquerda) a 1 (direita), relativo ao piloto
+var aim: float = 0.0  ## altura da lança: −1 moto, 0 peito, +1 capacete (ADR-31)
 
 
 func _init(p_throttle: float = 0.0, p_brake: float = 0.0, p_steer: float = 0.0) -> void:

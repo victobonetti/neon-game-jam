@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## Verifica no código os critérios "Como verificar" dos ADRs de configuração.
 
-const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion"]
+const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion", &"aim_up", &"aim_down"]
 const UI_ACTIONS: Array[StringName] = [&"pause"]
 const REMOVED_ACTIONS: Array[StringName] = [
 	&"brake_front", &"brake_rear", &"shift_up", &"shift_down", &"lance_attack", &"lance_parry",
