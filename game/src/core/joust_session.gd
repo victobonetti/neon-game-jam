@@ -91,7 +91,7 @@ func _process(_delta: float) -> void:
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
 	var slow: bool = referee.get("slow_active")
 	if slow != _was_slow:
-		Sfx.play(self, &"slow_in" if slow else &"slow_out", -4.0)
+		Sfx.play(self, &"slow_in" if slow else &"slow_out", -6.0)
 		_was_slow = slow
 	var music := get_node_or_null(^"/root/Music")
 	if music != null:
@@ -182,15 +182,15 @@ func _on_struck(attacker: int, _defender: int, result: EncounterResolver.Result,
 func _strike_sound(result: EncounterResolver.Result, point: Vector3) -> void:
 	match result.attacker.outcome:
 		EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY:
-			Sfx.play_at(self, &"zap", point, 2.0)
+			Sfx.play_at(self, &"zap", point, 0.0)
 		EncounterResolver.Outcome.CRIT:
-			Sfx.play_at(self, &"crit", point, 6.0)
+			Sfx.play_at(self, &"crit", point, 0.0)
 		EncounterResolver.Outcome.SHAFT:
-			Sfx.play_at(self, &"clang", point, -4.0, 0.8)
+			Sfx.play_at(self, &"clang", point, -8.0, 0.8)
 		_:
-			Sfx.play_at(self, &"clang", point, 2.0)
+			Sfx.play_at(self, &"clang", point, -3.0)
 	if result.attacker.lance_breaks:
-		Sfx.play_at(self, &"crack", point, 4.0)
+		Sfx.play_at(self, &"crack", point, -2.0)
 
 
 ## Contato bem visível (ADR-39): riscos de faísca e clarão de luz em todo golpe que acerta;
@@ -216,7 +216,7 @@ func _contact_fx(attacker: int, defender: int, result: EncounterResolver.Result,
 
 
 func _on_collided(_a: int, _b: int, point: Vector3) -> void:
-	Sfx.play_at(self, &"crunch", point, 6.0)
+	Sfx.play_at(self, &"crunch", point, 0.0)
 	ImpactFx.streaks(self, point, ImpactFx.SPARK, 60, 14.0, 0.5)
 	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 7.0, 9.0, 0.2)
 	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)

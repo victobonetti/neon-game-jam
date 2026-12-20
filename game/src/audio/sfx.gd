@@ -6,6 +6,12 @@ extends RefCounted
 
 const RATE := 22050
 const BUS := &"Sfx"
+## Volume do barramento (ADR-40). A música toca a −6 dB de uma faixa com média de −21 dBFS
+## (≈ −27 dB no ouvido); os efeitos sintetizados saem quase em 0 dBFS. −18 dB deixa os maiores
+## impactos com pico ≈ −18 dBFS, abaixo dos picos da música (≈ −12,5): soam, mas não a cobrem.
+const BUS_DB := -18.0
+## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
+const MAX_DB := 0.0
 const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out"]
 
 static var _cache := {}
@@ -57,6 +63,7 @@ static func play_at(parent: Node, sound: StringName, where: Vector3, volume_db: 
 	p.unit_size = 8.0
 	p.max_distance = 140.0
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.max_db = MAX_DB
 	parent.add_child(p)
 	p.global_position = where
 	p.finished.connect(p.queue_free)
@@ -87,6 +94,7 @@ static func _bus() -> StringName:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
+		AudioServer.set_bus_volume_db(AudioServer.bus_count - 1, BUS_DB)
 	return BUS
 
 

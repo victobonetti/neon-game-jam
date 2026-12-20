@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 		var shield := intent.brake >= rules.shield_brake or intent.shield
 		if intent.thrust and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
-			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -2.0)
+			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -8.0)
 		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules)
 		if free_aim:
 			aim_choice = 0.0
@@ -243,7 +243,7 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	_spin_rate = lerpf(1.2, 7.5, slow)
 	if is_inside_tree():
-		Sfx.play_at(get_parent(), &"crash", global_position, 6.0)
+		Sfx.play_at(get_parent(), &"crash", global_position, 0.0)
 	if camera == null or get_parent() == null:
 		return
 	if push == Vector3.ZERO:
