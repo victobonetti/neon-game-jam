@@ -12,6 +12,10 @@ run/main_scene="res://src/boot/boot.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Music="*res://src/audio/music.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=1

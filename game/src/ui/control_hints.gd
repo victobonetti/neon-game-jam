@@ -32,6 +32,7 @@ const MOUSE_ROWS := [
 	[[&"slow_motion"], "câmera lenta"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
+const MUSIC_ROW := [["M"], "música"]  ## ADR-36
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
 	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB",
@@ -92,6 +93,7 @@ func _draw() -> void:
 	if device == Device.KEYBOARD:
 		# Sem o mouse preso a lança não baixa (só no clique, ADR-35): mostra só pilotar e o convite.
 		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS.slice(0, 3) + [ROWS[5]]
+		rows = rows + [MUSIC_ROW]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0
