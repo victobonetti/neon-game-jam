@@ -1,12 +1,12 @@
 extends Node
 ## Trilha sonora (ADR-36): uma faixa em loop que atravessa as cenas (autoload `Music`).
-## A câmera lenta deixa a música mais grave e abafada (pitch e passa-baixa seguem a escala de
-## tempo, suavizados para o hit-stop curto quase não mexer). M liga e desliga o som da música.
+## A câmera lenta ligada pelo jogador deixa a música mais grave e abafada (ADR-37: só ela, não o
+## hit-stop nem o fim de batalha). M liga e desliga o som da música.
 
 const TRACK := preload("res://assets/audio/music/synthtrack.mp3")
 const BUS := &"Music"
 const VOLUME_DB := -6.0
-const SLOW_PITCH := 0.78  ## pitch com a câmera lenta (escala de tempo 0,3)
+const SLOW_PITCH := 0.7  ## pitch com a câmera lenta
 const OPEN_CUTOFF := 20000.0
 const SLOW_CUTOFF := 900.0
 const FOLLOW_RATE := 6.0  ## 1/s, em tempo real
@@ -14,6 +14,8 @@ const FOLLOW_RATE := 6.0  ## 1/s, em tempo real
 var player: AudioStreamPlayer
 var _filter: AudioEffectLowPassFilter
 var _slow := 0.0  ## 0 = tempo normal, 1 = câmera lenta cheia
+## Só a câmera lenta ligada pelo jogador (Espaço) desce a música; hit-stop e fim de batalha não (ADR-37).
+var slow_wanted := false
 var _last_usec := 0
 
 
@@ -46,14 +48,14 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var real_dt := clampf((now - _last_usec) / 1e6, 0.0, 0.1)
 	_last_usec = now
-	_slow = lerpf(_slow, slow_amount(Engine.time_scale), 1.0 - exp(-FOLLOW_RATE * real_dt))
+	_slow = lerpf(_slow, slow_target(slow_wanted, Engine.time_scale), 1.0 - exp(-FOLLOW_RATE * real_dt))
 	player.pitch_scale = lerpf(1.0, SLOW_PITCH, _slow)
 	_filter.cutoff_hz = lerpf(OPEN_CUTOFF, SLOW_CUTOFF, _slow * _slow)
 
 
-## Quanto da câmera lenta a música sente para uma escala de tempo (1 = normal, 0,3 = lenta).
-static func slow_amount(time_scale: float) -> float:
-	return clampf((1.0 - time_scale) / 0.7, 0.0, 1.0)
+## Alvo do abafado: só a câmera lenta do jogador, nunca a escala de tempo em si (hit-stop, fim).
+static func slow_target(wanted: bool, _time_scale: float) -> float:
+	return 1.0 if wanted else 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

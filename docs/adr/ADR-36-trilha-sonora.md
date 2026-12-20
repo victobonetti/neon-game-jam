@@ -40,3 +40,6 @@ O responsável pelo projeto enviou uma faixa synthwave (`synthtrack.mp3`, 56 s, 
 
 ## 7. Quando revisitar
 Quando entrarem efeitos sonoros (motor, impacto, torcida): mixagem entre música e efeitos.
+
+## 8. Revisões
+- **2026-12-20 (ADR-37):** a música só abafa com a câmera lenta ligada pelo jogador; hit-stop e fim de batalha não mexem nela. Pitch até 0,7.

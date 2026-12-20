@@ -1,0 +1,222 @@
+class_name Sfx
+extends RefCounted
+## Efeitos sonoros sintetizados em código (ADR-37): ruído e osciladores a 22 kHz, 16 bits, mono.
+## Combinam com o PS1 lo-fi (ADR-15) e não pesam no download. Cada som é gerado uma vez e fica
+## em cache. Tocar: `Sfx.play_at(nó, &"crash", posição)` (3D) ou `Sfx.play(nó, &"slow_in")` (2D).
+
+const RATE := 22050
+const BUS := &"Sfx"
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out"]
+
+static var _cache := {}
+
+
+static func stream(sound: StringName) -> AudioStreamWAV:
+	if not _cache.has(sound):
+		_cache[sound] = _to_wav(generate(sound))
+	return _cache[sound]
+
+
+## Amostras (−1 a 1) de um som. Separado para os testes.
+static func generate(sound: StringName) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(sound)
+	match sound:
+		&"clang":  # lança acertando armadura: metal inarmônico curto
+			return _mix([_bell([620.0, 1310.0, 2050.0], 0.45, 9.0), _noise(rng, 0.06, 60.0, 0.5)])
+		&"crit":  # capacete: pancada grave + metal mais longo
+			return _mix([_thump(70.0, 0.35, 9.0, 1.0), _bell([480.0, 990.0, 1720.0, 2600.0], 0.8, 5.0), _noise(rng, 0.1, 40.0, 0.7)])
+		&"crack":  # lança partindo: estalos secos
+			return _crackle(rng, 0.35)
+		&"thud":  # corpo batendo no chão
+			return _mix([_thump(55.0, 0.25, 14.0, 1.0), _lowpass(_noise(rng, 0.15, 25.0, 0.6), 0.15)])
+		&"crash":  # moto caindo e arrastando: pancada e raspão de metal
+			return _mix([_thump(48.0, 0.4, 7.0, 1.0), _scrape(rng, 1.3)])
+		&"crunch":  # choque entre motos
+			return _mix([_thump(90.0, 0.3, 10.0, 0.9), _lowpass(_noise(rng, 0.4, 9.0, 0.9), 0.35), _bell([340.0, 760.0], 0.3, 12.0)])
+		&"zap":  # aura aparando: zumbido subindo, picotado
+			return _crush(_sweep(380.0, 1700.0, 0.28, 10.0, true), 6)
+		&"whoosh":  # estocada: sopro curto
+			return _lowpass(_noise(rng, 0.16, 0.0, 0.8, true), 0.25)
+		&"slow_in":  # câmera lenta liga: tudo desce
+			return _mix([_sweep(700.0, 90.0, 0.7, 2.5, false), _lowpass(_noise(rng, 0.7, 3.0, 0.4, true), 0.08)])
+		&"slow_out":  # desliga: sobe de volta
+			return _mix([_sweep(110.0, 600.0, 0.45, 4.0, false), _lowpass(_noise(rng, 0.45, 5.0, 0.35, true), 0.12)])
+	return PackedFloat32Array()
+
+
+## Toca um som 3D no mundo e se descarta ao fim. `pitch` < 1 deixa mais grave.
+static func play_at(parent: Node, sound: StringName, where: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream(sound)
+	p.bus = _bus()
+	p.volume_db = volume_db
+	p.pitch_scale = pitch * _slow_pitch()
+	p.unit_size = 8.0
+	p.max_distance = 140.0
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	parent.add_child(p)
+	p.global_position = where
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## Toca um som sem posição (interface, câmera lenta).
+static func play(parent: Node, sound: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = stream(sound)
+	p.bus = _bus()
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	parent.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## Na câmera lenta os golpes soam mais graves.
+static func _slow_pitch() -> float:
+	return lerpf(1.0, 0.7, clampf((1.0 - Engine.time_scale) / 0.85, 0.0, 1.0))
+
+
+static func _bus() -> StringName:
+	if AudioServer.get_bus_index(BUS) == -1:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
+	return BUS
+
+
+# --- Síntese -------------------------------------------------------------------------------------
+
+static func _len(seconds: float) -> int:
+	return int(seconds * RATE)
+
+
+## Ruído branco com envelope exponencial (`decay` 1/s; 0 = envelope em sino se `swell`).
+static func _noise(rng: RandomNumberGenerator, seconds: float, decay: float, amp: float, swell: bool = false) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	for i in out.size():
+		var t := float(i) / RATE
+		var env := sin(PI * t / seconds) if swell else exp(-decay * t)
+		out[i] = rng.randf_range(-1.0, 1.0) * env * amp
+	return out
+
+
+## Pancada grave: seno que cai de frequência.
+static func _thump(freq: float, seconds: float, decay: float, amp: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		phase += TAU * freq * (1.0 + 1.5 * exp(-30.0 * t)) / RATE
+		out[i] = sin(phase) * exp(-decay * t) * amp
+	return out
+
+
+## Metal: senos inarmônicos que somem em tempos diferentes.
+static func _bell(freqs: Array, seconds: float, decay: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	for i in out.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in freqs.size():
+			v += sin(TAU * float(freqs[k]) * t) * exp(-decay * (1.0 + k * 0.6) * t) / (1.0 + k * 0.5)
+		out[i] = v * 0.5
+	return out
+
+
+## Varredura de frequência (zumbido ou queda de tom).
+static func _sweep(from_hz: float, to_hz: float, seconds: float, decay: float, square: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var f := lerpf(from_hz, to_hz, t / seconds)
+		phase += TAU * f / RATE
+		var v := sin(phase)
+		if square:
+			v = signf(v) * 0.6
+		out[i] = v * exp(-decay * t) * minf(1.0, t * 60.0) * 0.6
+	return out
+
+
+## Estalos de madeira partindo: rajadas curtas de ruído.
+static func _crackle(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	var burst := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		if rng.randf() < 0.004 * exp(-6.0 * t) + (0.08 if i < 200 else 0.0):
+			burst = 1.0
+		burst *= 0.993
+		out[i] = rng.randf_range(-1.0, 1.0) * burst * 0.9
+	return out
+
+
+## Raspão de metal no asfalto: ruído com tremido irregular que vai sumindo.
+static func _scrape(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_len(seconds))
+	var grit := 0.0
+	var lp := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		if i % 220 == 0:
+			grit = rng.randf_range(0.3, 1.0)
+		var n := rng.randf_range(-1.0, 1.0) * grit
+		lp += (n - lp) * 0.35
+		out[i] = (lp + sin(TAU * 1900.0 * t) * 0.08 * grit) * exp(-2.2 * t) * 0.8
+	return out
+
+
+## Passa-baixa de um polo (`k` 0 a 1: menor = mais abafado).
+static func _lowpass(src: PackedFloat32Array, k: float) -> PackedFloat32Array:
+	var out := src.duplicate()
+	var y := 0.0
+	for i in out.size():
+		y += (out[i] - y) * k
+		out[i] = y * (1.0 + (1.0 - k) * 2.0)
+	return out
+
+
+## Bitcrush: menos bits, mais lo-fi.
+static func _crush(src: PackedFloat32Array, bits: int) -> PackedFloat32Array:
+	var steps := float(1 << bits)
+	var out := src.duplicate()
+	for i in out.size():
+		out[i] = round(out[i] * steps) / steps
+	return out
+
+
+static func _mix(parts: Array) -> PackedFloat32Array:
+	var size := 0
+	for p: PackedFloat32Array in parts:
+		size = maxi(size, p.size())
+	var out := PackedFloat32Array()
+	out.resize(size)
+	for p: PackedFloat32Array in parts:
+		for i in p.size():
+			out[i] += p[i]
+	return out
+
+
+static func _to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = false
+	wav.data = data
+	return wav

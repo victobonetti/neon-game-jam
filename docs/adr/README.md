@@ -43,6 +43,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [34](ADR-34-modo-mouse-olhar-e-lanca-livre.md) | Modo mouse no PC: câmera gira, lança aponta para o olhar, estocada | Aceito (experimental) |
 | [35](ADR-35-queda-do-piloto-lanca-no-clique-e-cenario-pastel.md) | Piloto arrancado da moto, choque que repele, lança só no clique, câmera lenta quase sem recarga, cenário pastel | Aceito |
 | [36](ADR-36-trilha-sonora.md) | Trilha sonora: faixa synthwave em loop, abafada na câmera lenta | Aceito |
+| [37](ADR-37-golpe-rapido-na-camera-lenta-e-efeitos-sonoros.md) | Golpe rápido, braço em tempo real na câmera lenta, música só no Espaço, efeitos sonoros | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

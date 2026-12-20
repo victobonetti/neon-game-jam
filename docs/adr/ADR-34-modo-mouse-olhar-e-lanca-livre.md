@@ -72,3 +72,4 @@ No próximo playtest no PC: sensibilidade, limites do braço, alcance da estocad
 
 ## 8. Revisões
 - **2026-12-20 (ADR-35):** sem o mouse preso a lança não baixa mais pelo acelerador; RB no gamepad faz o papel do clique.
+- **2026-12-20 (ADR-37):** golpe bem mais rápido (baixa em 0,06 s, estocada em 0,235 s) e, na câmera lenta, o braço anda em tempo real.

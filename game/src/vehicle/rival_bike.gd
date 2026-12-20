@@ -93,6 +93,8 @@ func throw_rider(push: Vector3) -> void:
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 	_spin_rate = side * lerpf(1.2, 7.5, slow)
+	if is_inside_tree():
+		Sfx.play_at(get_parent(), &"crash", global_position, 6.0)
 	var body: Node3D = model.call("detach_rider")
 	if body == null or get_parent() == null:
 		return
