@@ -14,10 +14,13 @@ const AMBER := Color(1.0, 0.66, 0.24)
 const CYAN := Color(0.3, 0.95, 0.9)
 const GOLD := Color(0.86, 0.68, 0.28)
 const METER_WIDTH := 0.21
+const ENERGY_GOLD := Color(1.0, 0.85, 0.3)
 
 var _face: Node3D
 var _rider_meter: Node3D
 var _bike_meter: Node3D
+var _energy_meter: Node3D  ## câmera lenta (ADR-29); só na justa
+var _energy := -1.0
 var _led_left: MeshInstance3D
 var _led_right: MeshInstance3D
 var _led_mat: StandardMaterial3D
@@ -86,8 +89,10 @@ func _cockpit(steel: Material, steel_dark: Material, rubber: Material) -> void:
 	_face.position = Vector3(0, 1.06, -0.72) + tilt * Vector3(0, 0, 0.026)
 	_face.basis = tilt
 	add_child(_face)
-	_rider_meter = _meter(AMBER, 0.018)
-	_bike_meter = _meter(CYAN, -0.018)
+	_rider_meter = _meter(AMBER, 0.024)
+	_energy_meter = _meter(ENERGY_GOLD, 0.0)
+	_energy_meter.visible = false
+	_bike_meter = _meter(CYAN, -0.024)
 	_led_left = _led(-1.0)
 	_led_right = _led(1.0)
 	# Mesa superior e topo dos garfos.
@@ -127,6 +132,11 @@ func set_meters(rider_ratio: float, bike_ratio: float) -> void:
 	_bike_ratio = clampf(bike_ratio, 0.0, 1.0)
 
 
+## Energia da câmera lenta (0 a 1); negativa esconde a barra.
+func set_energy(ratio: float) -> void:
+	_energy = ratio
+
+
 func set_leds(left: bool, right: bool, color: Color) -> void:
 	_leds = Vector2(1.0 if left else 0.0, 1.0 if right else 0.0)
 	if _led_mat != null:
@@ -143,6 +153,8 @@ func _process(delta: float) -> void:
 	_bike_meter.scale.x = maxf(0.001, _bike_ratio)
 	_rider_meter.visible = _rider_ratio > 0.25 or blink
 	_bike_meter.visible = _bike_ratio > 0.25 or blink
+	_energy_meter.visible = _energy >= 0.0
+	_energy_meter.scale.x = maxf(0.001, _energy)
 	var led_blink := sin(_time * 20.0) > -0.3
 	_led_left.visible = _leds.x > 0.0 and led_blink
 	_led_right.visible = _leds.y > 0.0 and led_blink
@@ -150,11 +162,11 @@ func _process(delta: float) -> void:
 
 ## Barra ancorada na borda esquerda da face, com fundo apagado.
 func _meter(color: Color, y: float) -> Node3D:
-	LowPoly.part(_face, LowPoly.box(Vector3(0, y, 0.001), Vector3(METER_WIDTH + 0.01, 0.022, 0.002)), LowPoly.material(Color(color * 0.18, 1.0)))
+	LowPoly.part(_face, LowPoly.box(Vector3(0, y, 0.001), Vector3(METER_WIDTH + 0.01, 0.018, 0.002)), LowPoly.material(Color(color * 0.18, 1.0)))
 	var anchor := Node3D.new()
 	anchor.position = Vector3(-METER_WIDTH * 0.5, y, 0.003)
 	_face.add_child(anchor)
-	LowPoly.part(anchor, LowPoly.box(Vector3(METER_WIDTH * 0.5, 0, 0), Vector3(METER_WIDTH, 0.014, 0.003)), LowPoly.material(color, 0.0, 1.8))
+	LowPoly.part(anchor, LowPoly.box(Vector3(METER_WIDTH * 0.5, 0, 0), Vector3(METER_WIDTH, 0.012, 0.003)), LowPoly.material(color, 0.0, 1.8))
 	return anchor
 
 

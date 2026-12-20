@@ -35,6 +35,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Aceito |
 | [27](ADR-27-mira-fisica-e-impacto.md) | Mira física da lança, impacto percebido e jogo sem texto | Aceito |
 | [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito |
+| [29](ADR-29-camera-lenta-com-energia-e-varios-rivais.md) | Câmera lenta acionada pelo jogador com energia; 3 rivais todos contra todos | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

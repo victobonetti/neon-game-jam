@@ -55,7 +55,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 16
-text = "JUSTA 1v1 CONTRA A AOI (M2)"
+text = "JUSTA NO COLISEU: 3 RIVAIS (M2)"
 
 [node name="RideButton" type="Button" parent="Center"]
 unique_name_in_owner = true

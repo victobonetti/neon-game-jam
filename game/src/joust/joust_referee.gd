@@ -1,86 +1,130 @@
 extends Node
-## Árbitro da justa (ADR-17, ADR-27). A cada tick leva os pontos de cada lança para o espaço
-## da outra moto e varre o movimento contra as zonas de acerto (HitZones): ONDE a ponta pegou
-## decide o golpe (EncounterResolver.strike). Também cuida do choque entre as motos, do escudo,
-## da quebra e da troca de lança nos escudeiros, da câmera lenta (só com o capacete na mira),
-## do hit-stop e do fim. Fica por último na árvore para rodar depois das duas motos.
+## Árbitro da justa (ADR-17, ADR-27, ADR-29). Vários lutadores no anel, todos contra todos,
+## último de pé vence (ADR-16). A cada tick leva os pontos de cada lança para o espaço de cada
+## moto que vem de frente e varre o movimento contra as zonas de acerto (HitZones): ONDE a ponta
+## pegou decide o golpe. Também cuida dos choques, do escudo, da quebra e da troca de lança nos
+## escudeiros, da câmera lenta do jogador (gasta energia, ganha acertando), do hit-stop e do fim.
+## Fica por último na árvore para rodar depois das motos.
 
-signal struck(attacker_is_player: bool, result: EncounterResolver.Result, world_point: Vector3)
-signal collided(world_point: Vector3)
-signal rearmed(is_player: bool, world_point: Vector3)
+signal struck(attacker: int, defender: int, result: EncounterResolver.Result, world_point: Vector3)
+signal collided(a: int, b: int, world_point: Vector3)
+signal rearmed(index: int, world_point: Vector3)
+signal eliminated(index: int)
 signal finished(player_won: bool)
 
 const MAX_HEALTH := 100.0
-const SLOW_MOTION_SCALE := 0.3
 const HIT_STOP_SCALE := 0.03
 const HIT_STOP_MS := 60
 const END_SLOW_MS := 1600
 const PREDICT_STEP := 0.05  ## s entre amostras da previsão do golpe
 const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
+const COLLISION_COOLDOWN := 1.0  ## s entre dois choques do mesmo par
+
+
+## Um piloto no anel: o nó (bike.gd ou rival_bike.gd), a simulação, a lança e a vida dupla.
+class Fighter:
+	var node: Node3D
+	var sim: BikeSim
+	var lance: LanceState
+	var team: Color
+	var rider := MAX_HEALTH
+	var machine := MAX_HEALTH
+	var down := false
+
+	func _init(p_node: Node3D, p_team: Color) -> void:
+		node = p_node
+		team = p_team
+		sim = p_node.get("sim")
+		lance = p_node.get("lance_state")
+
 
 var rules: JoustRules
-var player_bike: Node3D  ## bike.gd (sim, lance_state)
-var player_input: Node  ## player_input.gd
-var rival: Node3D  ## rival_bike.gd (sim, lance_state)
-
-var player_rider := MAX_HEALTH
-var player_machine := MAX_HEALTH
-var rival_rider := MAX_HEALTH
-var rival_machine := MAX_HEALTH
+var fighters: Array[Fighter] = []  ## 0 = jogador
 var over := false
 var player_won := false
-## Previsão: a ponta do jogador vai pegar o capacete do rival (brilho dourado) e vice-versa.
+## A ponta do jogador vai pegar o capacete de alguém (brilho dourado).
 var player_helmet_line := false
-var rival_helmet_line := false
+## Câmera lenta do jogador (ADR-29): energia 0 a 1, ganha acertando, gasta enquanto ativa.
+var energy := 0.5
+var slow_active := false
 
-var _prev := {}  ## "p"/"r" → PackedVector3Array dos pontos da lança no espaço do outro
-var _struck := {"p": false, "r": false}
-var _collided := false
+var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
+var _struck := {}  ## "a>d" → já golpeou neste encontro
+var _collision_cooldown := {}  ## "a<b" → s
 var _hit_stop_until := 0
 var _end_slow_until := 0
 var _time_scale := 1.0
 var _last_usec := 0
 
 
+func add_fighter(node: Node3D, team: Color) -> int:
+	fighters.append(Fighter.new(node, team))
+	return fighters.size() - 1
+
+
+func player() -> Fighter:
+	return fighters[0]
+
+
 func player_sim() -> BikeSim:
-	return player_bike.get("sim")
-
-
-func rival_sim() -> BikeSim:
-	return rival.get("sim")
+	return fighters[0].sim
 
 
 func player_lance() -> LanceState:
-	return player_bike.get("lance_state")
+	return fighters[0].lance
 
 
-func rival_lance() -> LanceState:
-	return rival.get("lance_state")
+func alive_rivals() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for i in range(1, fighters.size()):
+		if not fighters[i].down:
+			out.append(fighters[i])
+	return out
 
 
-## Distância ao rival à frente do jogador (positiva = à frente), só quando de frente.
-func approach_distance() -> float:
-	if player_sim().direction == rival_sim().direction:
+## Distância de `to` à frente de `from` (positiva = à frente), só quando vêm de frente.
+static func approach(from: BikeSim, to: BikeSim) -> float:
+	if from.direction == to.direction:
 		return INF
-	var d := RivalBrain.along_distance(player_sim(), rival_sim())
+	var d := RivalBrain.along_distance(from, to)
 	return d if d > 0.0 else INF
 
 
-## Distância lateral do rival medida para a esquerda do jogador.
-func lateral_left() -> float:
-	return (rival_sim().x - player_sim().x) * -player_sim().direction
+## Rival vivo mais próximo vindo de frente para o jogador (ou null).
+func next_opponent() -> Fighter:
+	var best: Fighter = null
+	var best_d := INF
+	for f: Fighter in alive_rivals():
+		var d := approach(player_sim(), f.sim)
+		if d < best_d:
+			best_d = d
+			best = f
+	return best
 
 
-func closing_speed() -> float:
-	return player_sim().speed + rival_sim().speed
+## Quem o lutador `index` deve enfrentar: o mais próximo vindo de frente; senão, o mais
+## próximo no anel (para dar meia-volta até ele). Todos contra todos, sem preferência.
+func choose_target(index: int) -> Fighter:
+	var me := fighters[index].sim
+	var best: Fighter = null
+	var best_score := INF
+	for i in fighters.size():
+		var f := fighters[i]
+		if i == index or f.down:
+			continue
+		var d := approach(me, f.sim)
+		var score := d if d != INF else 1000.0 + absf(RivalBrain.along_distance(me, f.sim))
+		if score < best_score:
+			best_score = score
+			best = f
+	return best
 
 
-func in_warning_window() -> bool:
-	var d := approach_distance()
-	return d != INF and rules.in_warning(d, closing_speed())
+## Distância lateral, para a esquerda de `from`, em que `to` vai passar.
+static func lateral_left_of(from: BikeSim, to: BikeSim) -> float:
+	return (to.x - from.x) * -from.direction
 
 
-## Posição (s) de cada escudeiro no anel; ficam junto ao muro externo.
 func rack_positions(track: RingTrack) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for i in rules.rack_count:
@@ -90,6 +134,16 @@ func rack_positions(track: RingTrack) -> PackedFloat32Array:
 
 func rack_x(track: RingTrack) -> float:
 	return track.half_width - RACK_X_MARGIN
+
+
+## Liga/desliga a câmera lenta do jogador; só liga com energia mínima.
+func toggle_slow() -> void:
+	if over:
+		return
+	if slow_active:
+		slow_active = false
+	elif energy >= rules.focus_min_to_start:
+		slow_active = true
 
 
 func _ready() -> void:
@@ -102,66 +156,69 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if player_bike == null or rival == null:
+	if fighters.size() < 2:
 		return
-	var p := player_sim()
-	var r := rival_sim()
 	if not over:
-		# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
-		if p.hit_wall and p.speed > 15.0:
-			player_machine -= rules.wall_damage_per_second * delta
-		if r.hit_wall and r.speed > 15.0:
-			rival_machine -= rules.wall_damage_per_second * delta
-	var head_on := p.direction != r.direction
-	var along := RivalBrain.along_distance(p, r)
-	if not head_on or absf(along) > 30.0:
-		# Fora de um encontro: libera um novo golpe de cada lado.
-		_struck["p"] = false
-		_struck["r"] = false
-		_collided = false
-	# Os dois golpes do mesmo tick são decididos antes de aplicar qualquer efeito: o tranco
-	# de um não muda o golpe do outro.
+		energy = minf(1.0, energy + rules.focus_passive_gain * delta)
+		for f: Fighter in fighters:
+			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
+			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0:
+				f.machine -= rules.wall_damage_per_second * delta
+	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
-	player_helmet_line = _check_lance("p", player_lance(), p, r, rival_lance(), true, pending)
-	rival_helmet_line = _check_lance("r", rival_lance(), r, p, player_lance(), false, pending)
+	player_helmet_line = false
+	for a in fighters.size():
+		for d in fighters.size():
+			if a != d:
+				var line := _check_lance(a, d, pending)
+				if a == 0 and line:
+					player_helmet_line = true
 	for hit: Dictionary in pending:
-		_apply_strike(hit.result, hit.attacker_is_player, hit.lance, hit.atk, hit.def)
-		struck.emit(hit.attacker_is_player, hit.result, hit.point)
+		_apply_strike(hit.a, hit.d, hit.result)
+		struck.emit(hit.a, hit.d, hit.result, hit.point)
 		_hit_stop()
-	if not over and head_on and not _collided and absf(along) < 1.4 and absf(p.x - r.x) < rules.collision_distance:
-		_collide(p, r)
-	_check_racks(player_lance(), p, true)
-	_check_racks(rival_lance(), r, false)
+	_check_collisions(delta)
+	for i in fighters.size():
+		_check_racks(i)
 	_push_health()
 	_check_end()
 
 
-## Varre a lança do atacante contra o defensor; um toque entra em `pending`.
-## Devolve se a ponta vai pegar o capacete (câmera lenta).
-func _check_lance(key: String, lance: LanceState, atk: BikeSim, def: BikeSim, def_lance: LanceState,
-		attacker_is_player: bool, pending: Array[Dictionary]) -> bool:
-	var ratio := atk.speed / atk.stats.max_speed
-	var atk_pose := atk.pose()
-	var def_pose := def.pose()
-	var local := to_defender_space(lance.sample_points(rules, ratio), atk_pose, def_pose)
+## Varre a lança de `a` contra `d`; um toque entra em `pending`. Devolve se a ponta vai pegar
+## o capacete.
+func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> bool:
+	var atk := fighters[a]
+	var def := fighters[d]
+	var key := "%d>%d" % [a, d]
+	if atk.down or def.down or atk.sim.direction == def.sim.direction:
+		_prev.erase(key)
+		_struck.erase(key)
+		return false
+	var along := RivalBrain.along_distance(atk.sim, def.sim)
+	if absf(along) > 30.0:
+		_prev.erase(key)
+		_struck.erase(key)
+		return false
+	var ratio := atk.sim.speed / atk.sim.stats.max_speed
+	var def_pose := def.sim.pose()
+	var local := to_defender_space(atk.lance.sample_points(rules, ratio), atk.sim.pose(), def_pose)
 	var prev: PackedVector3Array = _prev.get(key, PackedVector3Array())
 	_prev[key] = local
-	if over or atk.direction == def.direction or local[0].length() > 40.0:
+	if over or _struck.get(key, false):
 		return false
-	if not _struck[key] and prev.size() == local.size():
+	if prev.size() == local.size():
 		var hit := sweep(prev, local)
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
 			var index: int = hit[1]
-			var world_point: Vector3 = def_pose * prev[index].lerp(local[index], hit[2])
-			var result := EncounterResolver.strike(hit[0], not lance.is_tip_sample(index, rules), ratio,
-					def_lance.shield_time, rules)
-			pending.append({"result": result, "attacker_is_player": attacker_is_player, "lance": lance,
-					"atk": atk, "def": def, "point": world_point})
+			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
+					def.lance.shield_time, rules)
+			pending.append({"a": a, "d": d, "result": result,
+					"point": def_pose * prev[index].lerp(local[index], hit[2])})
 			return false
-	if _struck[key] or lance.broken or lance.lowered <= 0.05 or def_lance.shielding:
+	if a != 0 or atk.lance.broken or atk.lance.lowered <= 0.05 or def.lance.shielding:
 		return false
-	return predicts_helmet(lance, ratio, atk, def)
+	return predicts_helmet(atk.lance, ratio, atk.sim, def.sim)
 
 
 ## Leva pontos do espaço da moto atacante para o espaço da defensora.
@@ -186,7 +243,7 @@ static func sweep(prev: PackedVector3Array, now: PackedVector3Array) -> Array:
 
 
 ## Prevê, com os comandos mantidos e as motos seguindo como estão, se a ponta pega o capacete
-## em até `slow_motion_lookahead` s.
+## em até `slow_motion_lookahead` s (brilho dourado da lança).
 func predicts_helmet(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim) -> bool:
 	var ghost := lance.clone()
 	var last := def.pose().affine_inverse() * atk.pose() * ghost.sample_points(rules, ratio)[0]
@@ -202,75 +259,93 @@ func predicts_helmet(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim
 	return false
 
 
-func _apply_strike(result: EncounterResolver.Result, attacker_is_player: bool, lance: LanceState,
-		atk: BikeSim, def: BikeSim) -> void:
-	_apply_effect(result.attacker, atk, def, attacker_is_player)
-	_apply_effect(result.defender, def, atk, not attacker_is_player)
+func _apply_strike(a: int, d: int, result: EncounterResolver.Result) -> void:
+	_apply_effect(result.attacker, a, d)
+	_apply_effect(result.defender, d, a)
 	if result.attacker.lance_breaks:
-		lance.break_lance()
+		fighters[a].lance.break_lance()
+	# Energia da câmera lenta: acertar (e aparar) enche (ADR-29).
+	if a == 0:
+		energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
+	elif d == 0:
+		energy = minf(1.0, energy + float(rules.focus_gain_defend.get(result.defender.outcome, 0.0)))
 
 
-func _collide(p: BikeSim, r: BikeSim) -> void:
-	_collided = true
-	var result := EncounterResolver.collision(p.speed / p.stats.max_speed, r.speed / r.stats.max_speed, rules)
-	_apply_effect(result.attacker, p, r, true)
-	_apply_effect(result.defender, r, p, false)
-	collided.emit((player_bike.global_position + rival.global_position) * 0.5 + Vector3.UP * 0.8)
-	_hit_stop()
+func _check_collisions(delta: float) -> void:
+	for a in fighters.size():
+		for b in range(a + 1, fighters.size()):
+			var key := "%d<%d" % [a, b]
+			var cool: float = maxf(0.0, float(_collision_cooldown.get(key, 0.0)) - delta)
+			_collision_cooldown[key] = cool
+			var fa := fighters[a]
+			var fb := fighters[b]
+			if over or cool > 0.0 or fa.down or fb.down:
+				continue
+			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < 1.4 and absf(fa.sim.x - fb.sim.x) < rules.collision_distance:
+				_collision_cooldown[key] = COLLISION_COOLDOWN
+				var result := EncounterResolver.collision(fa.sim.speed / fa.sim.stats.max_speed,
+						fb.sim.speed / fb.sim.stats.max_speed, rules)
+				_apply_effect(result.attacker, a, b)
+				_apply_effect(result.defender, b, a)
+				collided.emit(a, b, (fa.node.global_position + fb.node.global_position) * 0.5 + Vector3.UP * 0.8)
+				_hit_stop()
 
 
 ## Dano, empurrão para longe do outro e aviso ao visual de quem sofreu.
-func _apply_effect(e: EncounterResolver.Effect, me: BikeSim, other: BikeSim, is_player: bool) -> void:
-	if is_player:
-		player_rider -= e.rider_damage
-		player_machine -= e.bike_damage
-	else:
-		rival_rider -= e.rider_damage
-		rival_machine -= e.bike_damage
-	var away := signf(me.x - other.x)
+func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int) -> void:
+	var me := fighters[me_index]
+	var other := fighters[other_index]
+	me.rider -= e.rider_damage
+	me.machine -= e.bike_damage
+	var away := signf(me.sim.x - other.sim.x)
 	if away == 0.0:
-		away = 1.0 if is_player else -1.0
-	me.apply_impact(away * e.push, e.wobble, e.stagger, e.speed_keep)
-	var node: Node = player_bike if is_player else rival
-	if node.has_method("on_impact"):
-		node.call("on_impact", e)
+		away = 1.0 if me_index < other_index else -1.0
+	me.sim.apply_impact(away * e.push, e.wobble, e.stagger, e.speed_keep)
+	if me.node.has_method("on_impact"):
+		me.node.call("on_impact", e)
 
 
 ## Lança quebrada: passar rente ao escudeiro (muro externo) pega uma nova.
-func _check_racks(lance: LanceState, sim: BikeSim, is_player: bool) -> void:
-	if not lance.broken or over:
+func _check_racks(index: int) -> void:
+	var f := fighters[index]
+	if not f.lance.broken or f.down or over:
 		return
+	var sim := f.sim
 	if sim.x < rack_x(sim.track) - rules.rack_lane:
 		return
 	for s: float in rack_positions(sim.track):
 		var d := absf(wrapf(s - sim.s, -sim.track.length() * 0.5, sim.track.length() * 0.5))
 		if d < rules.rack_reach:
-			lance.rearm()
-			rearmed.emit(is_player, sim.track.to_world(s, rack_x(sim.track)) + Vector3.UP * 1.2)
+			f.lance.rearm()
+			rearmed.emit(index, sim.track.to_world(s, rack_x(sim.track)) + Vector3.UP * 1.2)
 			return
 
 
 func _push_health() -> void:
-	if player_bike.has_method("set_health"):
-		player_bike.call("set_health", maxf(0.0, player_rider) / MAX_HEALTH, maxf(0.0, player_machine) / MAX_HEALTH)
-	if rival.has_method("set_health"):
-		rival.call("set_health", maxf(0.0, rival_rider) / MAX_HEALTH, maxf(0.0, rival_machine) / MAX_HEALTH)
+	for f: Fighter in fighters:
+		if f.node.has_method("set_health"):
+			f.node.call("set_health", maxf(0.0, f.rider) / MAX_HEALTH, maxf(0.0, f.machine) / MAX_HEALTH)
 
 
 func _check_end() -> void:
 	if over:
 		return
-	var player_down := player_rider <= 0.0 or player_machine <= 0.0
-	var rival_down := rival_rider <= 0.0 or rival_machine <= 0.0
-	if not (player_down or rival_down):
+	for i in fighters.size():
+		var f := fighters[i]
+		if not f.down and (f.rider <= 0.0 or f.machine <= 0.0):
+			f.down = true
+			# O fim de cada um é físico: cai na pista.
+			if i == 0:
+				f.node.call("fall")
+			else:
+				f.node.set("eliminated", true)
+			eliminated.emit(i)
+	var player_down := fighters[0].down
+	if not player_down and not alive_rivals().is_empty():
 		return
 	over = true
-	player_won = rival_down and not player_down
-	# O fim é físico: quem perdeu cai, em câmera lenta.
-	if rival_down:
-		rival.set("eliminated", true)
-	if player_down:
-		player_bike.call("fall")
+	slow_active = false
+	player_won = not player_down
 	_end_slow_until = Time.get_ticks_msec() + END_SLOW_MS
 	finished.emit(player_won)
 
@@ -279,20 +354,22 @@ func _hit_stop() -> void:
 	_hit_stop_until = Time.get_ticks_msec() + HIT_STOP_MS
 
 
-## Escala de tempo em tempo real: hit-stop > fim > capacete na mira > normal.
+## Escala de tempo em tempo real: hit-stop > fim > câmera lenta do jogador > normal.
 func _process(_delta: float) -> void:
 	var now_usec := Time.get_ticks_usec()
 	var real_dt := clampf((now_usec - _last_usec) / 1e6, 0.0, 0.1)
 	_last_usec = now_usec
+	if slow_active:
+		energy = maxf(0.0, energy - rules.focus_drain_per_second * real_dt)
+		if energy <= 0.0:
+			slow_active = false
 	var now := Time.get_ticks_msec()
 	if now < _hit_stop_until:
 		Engine.time_scale = HIT_STOP_SCALE
 		return
 	var target := 1.0
-	if now < _end_slow_until:
-		target = SLOW_MOTION_SCALE
-	elif not over and (player_helmet_line or rival_helmet_line):
-		target = SLOW_MOTION_SCALE
+	if now < _end_slow_until or slow_active:
+		target = rules.focus_time_scale
 	var rate := 10.0 if target < _time_scale else 4.0
 	_time_scale = lerpf(_time_scale, target, 1.0 - exp(-rate * real_dt))
 	Engine.time_scale = _time_scale

@@ -54,6 +54,15 @@ static func along_distance(from: BikeSim, to: BikeSim) -> float:
 	return d * from.direction
 
 
+## Troca de alvo (vários rivais no anel, ADR-29). Um alvo novo recomeça o encontro.
+func set_target(p_target: BikeSim, p_lance: LanceState) -> void:
+	if p_target == target:
+		return
+	target = p_target
+	target_lance = p_lance
+	_reset_encounter()
+
+
 func head_on() -> bool:
 	return me.direction != target.direction
 

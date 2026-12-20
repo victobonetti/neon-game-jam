@@ -9,10 +9,13 @@ extends Node3D
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
 
-const WHITE := Color(0.88, 0.85, 0.76)
-const BLUE := Color(0.16, 0.18, 0.55)
-const NAVY := Color(0.08, 0.09, 0.2)
-const GOLD := Color(0.88, 0.7, 0.25)
+## Paletas das equipes (ADR-29): "white" = carenagem e capacete, "blue" = cor da equipe
+## (faixa, roupa, lança), "navy" = calça, "gold" = emblema. A primeira é a da Aoi.
+const PALETTES: Array[Dictionary] = [
+	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.16, 0.18, 0.55), "navy": Color(0.08, 0.09, 0.2), "gold": Color(0.88, 0.7, 0.25)},
+	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.14, 0.5, 0.26), "navy": Color(0.05, 0.07, 0.06), "gold": Color(0.75, 0.78, 0.8)},
+	{"white": Color(0.85, 0.75, 0.3), "blue": Color(0.38, 0.14, 0.5), "navy": Color(0.12, 0.06, 0.16), "gold": Color(0.95, 0.95, 0.9)},
+]
 const RUBBER := Color(0.06, 0.06, 0.08)
 const STEEL := Color(0.68, 0.7, 0.76)
 const YELLOW := Color(1.0, 0.88, 0.35)
@@ -21,6 +24,7 @@ const GLASS := Color(0.25, 0.3, 0.75, 0.5)
 const LANCE_GRIP := LanceState.HAND
 const HIPS := Vector3(0, 1.05, 0.3)
 
+var palette: Dictionary = PALETTES[0]
 var lance_pivot: Node3D
 var lance: Node3D
 var aura: Node3D
@@ -35,10 +39,10 @@ var _fallen := false
 
 
 func _ready() -> void:
-	var white := LowPoly.material(WHITE)
-	var blue := LowPoly.material(BLUE)
-	var navy := LowPoly.material(NAVY)
-	var gold := LowPoly.material(GOLD, 0.6)
+	var white := LowPoly.material(palette.white)
+	var blue := LowPoly.material(palette.blue)
+	var navy := LowPoly.material(palette.navy)
+	var gold := LowPoly.material(palette.gold, 0.6)
 	var rubber := LowPoly.material(RUBBER)
 	var steel := LowPoly.material(STEEL, 0.85)
 	_bike(white, blue, gold, rubber, steel)
@@ -53,8 +57,8 @@ func _ready() -> void:
 	lance_pivot.position = LANCE_GRIP
 	_rider_body.add_child(lance_pivot)
 	lance = LanceModel.new()
-	lance.set("primary", BLUE)
-	lance.set("secondary", WHITE)
+	lance.set("primary", palette.blue)
+	lance.set("secondary", palette.white)
 	lance_pivot.add_child(lance)
 	aura = ShieldAura.new()
 	add_child(aura)

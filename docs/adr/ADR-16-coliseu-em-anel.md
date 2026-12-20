@@ -55,3 +55,6 @@ Decisões do responsável pelo projeto (2026-12-19):
 
 ## 7. Quando revisitar
 Depois do protótipo cinza: diâmetro do anel, velocidade e a possibilidade de mais oponentes.
+
+## 8. Revisões
+- **2026-12-19 — ADR-29.** O protótipo da justa passou a ter 3 rivais por padrão (até 4 no código), todos contra todos; vence o último de pé.

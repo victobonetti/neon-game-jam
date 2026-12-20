@@ -26,3 +26,11 @@ func get_intent() -> BikeIntent:
 	_intent.brake = brake
 	_intent.steer = steer
 	return _intent
+
+
+## O jogador pediu para ligar/desligar a câmera lenta (ADR-29): tecla, botão ou toque.
+func take_slow_request() -> bool:
+	var asked := Input.is_action_just_pressed(&"slow_motion")
+	if touch_controls != null and bool(touch_controls.call("take_slow_request")):
+		asked = true
+	return asked

@@ -25,7 +25,21 @@ extends Resource
 @export var attack_throttle: float = 0.5  ## acelerador mínimo para baixar a lança
 @export var shield_brake: float = 0.5  ## freio mínimo para acender a aura
 @export var perfect_parry_window: float = 0.25  ## s: aura acesa há menos que isso = aparada perfeita
-@export var slow_motion_lookahead: float = 0.6  ## s: câmera lenta se a ponta vai acertar o capacete
+@export var slow_motion_lookahead: float = 0.6  ## s: brilho dourado se a ponta vai acertar o capacete
+
+@export_group("Câmera lenta do jogador (ADR-29)")
+@export var focus_time_scale: float = 0.3  ## velocidade do tempo com a câmera lenta ligada
+@export var focus_drain_per_second: float = 0.3  ## energia gasta por segundo real (cheia ≈ 3,3 s)
+@export var focus_min_to_start: float = 0.15  ## energia mínima para ligar
+@export var focus_passive_gain: float = 0.01  ## energia por segundo de jogo, sem fazer nada
+## Energia ganha por golpe dado (resultado do atacante) e por defesa (resultado do defensor).
+@export var focus_gain_attack := {
+	EncounterResolver.Outcome.CRIT: 0.45, EncounterResolver.Outcome.CHEST: 0.3, EncounterResolver.Outcome.ARM: 0.12,
+	EncounterResolver.Outcome.BIKE: 0.15, EncounterResolver.Outcome.WHEEL: 0.15, EncounterResolver.Outcome.SHAFT: 0.03,
+}
+@export var focus_gain_defend := {
+	EncounterResolver.Outcome.PARRIED: 0.2, EncounterResolver.Outcome.PERFECT_PARRY: 0.4,
+}
 
 @export_group("Dano")
 @export var hit_base: float = 16.0  ## no piloto (peito)
