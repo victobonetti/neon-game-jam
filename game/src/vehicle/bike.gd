@@ -64,7 +64,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, EYE_HEIGHT, EYE_FORWARD)
 	camera.near = 0.05
-	camera.far = 600.0
+	camera.far = 900.0
 	camera.fov = FOV_MIN
 	add_child(camera)
 	camera.make_current()

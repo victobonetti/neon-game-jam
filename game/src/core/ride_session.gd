@@ -8,6 +8,7 @@ const PlayerInput := preload("res://src/controls/player_input.gd")
 const TiltReader := preload("res://src/controls/tilt_reader.gd")
 const TouchControls := preload("res://src/controls/touch_controls.gd")
 const RideHud := preload("res://src/ui/ride_hud.gd")
+const PsxPost := preload("res://src/fx/psx_post.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
 var track: RingTrack
@@ -53,20 +54,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_environment() -> void:
+	# Noite de chuva sob o teto de ferro (ADR-30): fundo azul-petróleo escuro, névoa fria ao longe
+	# e luz quente vinda dos painéis do teto para as motos e pilotos (o cenário tem luz pintada).
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.04, 0.05, 0.11)
+	env.background_color = Color(0.035, 0.05, 0.085)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.5, 0.7)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.5, 0.45, 0.55)
+	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.2, 0.12, 0.25)
-	env.fog_density = 0.006
+	env.fog_light_color = Color(0.09, 0.12, 0.18)
+	env.fog_density = 0.0042
+	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
-	sun.light_color = Color(1.0, 0.85, 0.7)
-	sun.light_energy = 0.9
-	add_child(sun)
+	var ceiling := DirectionalLight3D.new()
+	ceiling.rotation_degrees = Vector3(-75.0, -20.0, 0.0)
+	ceiling.light_color = Color(1.0, 0.66, 0.4)
+	ceiling.light_energy = 0.95
+	add_child(ceiling)
+	var city := DirectionalLight3D.new()
+	city.rotation_degrees = Vector3(-15.0, 140.0, 0.0)
+	city.light_color = Color(0.35, 0.65, 0.75)
+	city.light_energy = 0.35
+	add_child(city)
+	add_child(PsxPost.new())
