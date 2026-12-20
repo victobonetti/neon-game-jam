@@ -61,7 +61,7 @@ func test_assist_is_limited() -> void:
 	var lance := _level_lance()
 	for i in 240:
 		lance.aim_assist(6.0, rules, DT)
-	assert_almost_eq(absf(lance.assist_yaw), deg_to_rad(rules.lance_assist), 0.01, "no máximo %.0f°" % rules.lance_assist)
+	assert_almost_eq(absf(lance.assist_yaw), deg_to_rad(rules.ai_lance_assist), 0.01, "bot: no máximo %.0f°" % rules.ai_lance_assist)
 
 
 func test_zones() -> void:

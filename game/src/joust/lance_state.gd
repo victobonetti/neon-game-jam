@@ -18,6 +18,8 @@ var shield_time := 0.0  ## s com a aura acesa (para a aparada perfeita)
 var shielding := false
 var attack_held := false
 var assist_yaw := 0.0  ## rad: correção lateral do braço, já limitada
+var aim_pitch := 0.0  ## rad: correção vertical (altura escolhida + ímã), já suavizada (ADR-31)
+var magnet := 0.0  ## força do ímã na ponta: 0 longe, 1 na reta final, mais na câmera lenta
 
 
 ## Cópia para prever o golpe sem mexer no estado real.
@@ -31,6 +33,8 @@ func clone() -> LanceState:
 	c.shielding = shielding
 	c.attack_held = attack_held
 	c.assist_yaw = assist_yaw
+	c.aim_pitch = aim_pitch
+	c.magnet = magnet
 	return c
 
 
@@ -76,6 +80,7 @@ func angles(rules: JoustRules, speed_ratio: float) -> Vector2:
 	var raised := (1.0 - _ease(lowered)) * rules.lance_raised_angle
 	var droop := tired * rules.lance_max_droop
 	var shake := rules.lance_wobble * (0.4 + tired * 3.0 + speed_ratio * 0.6) * lowered
+	shake *= 1.0 - rules.magnet_wobble_damping * clampf(magnet, 0.0, 1.0)
 	var pitch := raised - droop + sin(time * 9.3) * shake + sin(time * 23.1) * shake * 0.4
 	var yaw := sin(time * 7.7 + 1.1) * shake * 0.7
 	return Vector2(deg_to_rad(pitch), deg_to_rad(yaw))
@@ -89,27 +94,71 @@ static func level_direction(rules: JoustRules) -> Vector3:
 	return Vector3(dx, dy, -dz).normalized()
 
 
-## Correção leve do braço (ADR-27): gira a lança no máximo `lance_assist` graus para o peito
-## do alvo que vem de frente. `lateral_left`: a quantos m à esquerda ele vai passar (medido no
-## anel, não no espaço local: na curva um rival distante parece estar de lado), ou null.
-## Só age com a lança descendo.
-func aim_assist(lateral_left: Variant, rules: JoustRules, dt: float) -> void:
-	var goal := 0.0
-	if lateral_left is float and lowered > 0.0 and not broken:
-		# Só o desvio lateral importa: o alvo vem de frente até a ponta. Compara onde a ponta
-		# nivelada passa com onde o alvo vai passar, no plano da ponta.
+## Altura-alvo (m, no espaço do rival) para a escolha do piloto: −1 moto, 0 peito, +1 capacete.
+## A escolha encaixa em três faixas: o polegar não precisa ser preciso (ADR-31).
+static func target_height(choice: float, rules: JoustRules) -> float:
+	if choice > 0.4:
+		return rules.aim_helmet_height
+	if choice < -0.4:
+		return rules.aim_bike_height
+	return CHEST_HEIGHT
+
+
+## Mira da lança (ADR-27 revisado pelo ADR-31). Gira a lança para que a ponta passe pela zona
+## escolhida (`choice`: −1 moto, 0 peito, +1 capacete) do alvo que vem de frente.
+## `lateral_left`: a quantos m à esquerda ele vai passar (medido no anel), ou null.
+## `strength`: força do ímã (0 longe, 1 na reta final, mais na câmera lenta); limita a correção
+## lateral a `yaw_limit` graus × força, compensa parte do peso da fadiga e amortece o tremor.
+## `vertical` = false mantém a altura nivelada (bot: mira pelo tempo de descida).
+## `own_roll` e `target_lean` (rad, positivo = inclinado para a própria direita): a moto de quem
+## ataca leva a lança junto quando inclina, e o rival inclinado desloca o peito para o lado.
+func aim(lateral_left: Variant, choice: float, strength: float, yaw_limit: float, rules: JoustRules, dt: float,
+		vertical: bool = true, own_roll: float = 0.0, target_lean: float = 0.0) -> void:
+	magnet = strength if lateral_left is float else 0.0
+	var yaw_goal := 0.0
+	var pitch_goal := 0.0
+	if lowered > 0.0 and not broken:
+		var lateral: float = float(lateral_left) if lateral_left is float else rules.ideal_distance
 		var l := level_direction(rules)
-		var t := Vector3(-float(lateral_left) - HAND.x, 0.0, l.z * rules.lance_length)
-		var limit := deg_to_rad(rules.lance_assist)
-		goal = clampf(atan2(-t.x, -t.z) - atan2(-l.x, -l.z), -limit, limit) * lowered
-	assist_yaw = lerpf(assist_yaw, goal, 1.0 - exp(-6.0 * dt))
+		var height := target_height(choice, rules) if vertical else CHEST_HEIGHT
+		# A lança chega na diagonal: mirar o centro faz a haste bater antes no braço do rival,
+		# que fica à frente do peito. Mira um palmo mais fundo, para o lado de lá do corpo.
+		if lateral_left is float and height > rules.aim_bike_height:
+			lateral += signf(lateral) * rules.aim_depth
+		# Alvo de pé no anel → espaço da moto inclinada. O rival vem de frente: a direita dele é
+		# a nossa esquerda.
+		var upright := Vector3(-(lateral + sin(target_lean) * height), cos(target_lean) * height, 0.0)
+		var p := Basis(Vector3.FORWARD, -own_roll) * upright
+		var tx := p.x - HAND.x
+		var ty := p.y - HAND.y
+		var tz := -sqrt(maxf(0.01, rules.lance_length * rules.lance_length - tx * tx - ty * ty))
+		if lateral_left is float:
+			var limit := deg_to_rad(yaw_limit) * clampf(strength, 0.4, 1.5)
+			yaw_goal = clampf(atan2(-tx, -tz) - atan2(-l.x, -l.z), -limit, limit)
+		if vertical:
+			var pitch_of := func(x: float, y: float, z: float) -> float: return atan2(y, Vector2(x, z).length())
+			pitch_goal = float(pitch_of.call(tx, ty, tz)) - float(pitch_of.call(l.x, l.y, l.z))
+			# O ímã segura parte do peso do braço cansado.
+			pitch_goal += deg_to_rad(fatigue_ratio(rules) * rules.lance_max_droop) * rules.magnet_droop_compensation * clampf(magnet, 0.0, 1.5)
+			var vlimit := deg_to_rad(rules.aim_pitch_limit)
+			pitch_goal = clampf(pitch_goal, -vlimit, vlimit)
+		yaw_goal *= lowered
+		pitch_goal *= lowered
+	var rate := 6.0 + 4.0 * clampf(magnet, 0.0, 1.5)
+	assist_yaw = lerpf(assist_yaw, yaw_goal, 1.0 - exp(-rate * dt))
+	aim_pitch = lerpf(aim_pitch, pitch_goal, 1.0 - exp(-rate * dt))
+
+
+## Correção leve do braço do bot (ADR-27): só para os lados, mirando o peito.
+func aim_assist(lateral_left: Variant, rules: JoustRules, dt: float) -> void:
+	aim(lateral_left, 0.0, 1.0, rules.ai_lance_assist, rules, dt, false)
 
 
 ## Base da lança (−Z = para onde aponta) no espaço da moto, com postura e correção do braço.
 func basis(rules: JoustRules, speed_ratio: float) -> Basis:
 	var rest := Basis.looking_at(level_direction(rules), Vector3.UP)
 	var a := angles(rules, speed_ratio)
-	return rest * Basis.from_euler(Vector3(a.x, a.y + assist_yaw, 0.0))
+	return rest * Basis.from_euler(Vector3(a.x + aim_pitch, a.y + assist_yaw, 0.0))
 
 
 ## Pontos da lança no espaço da moto, da ponta para trás: [ponta, …, início da haste].

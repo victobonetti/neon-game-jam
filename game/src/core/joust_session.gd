@@ -86,12 +86,19 @@ func _physics_process(_delta: float) -> void:
 	var next: Object = referee.call("next_opponent")
 	var p: BikeSim = bike.get("sim")
 	var aim: Variant = null
+	var strength := 0.0
 	if next != null:
 		var other: BikeSim = next.get("sim")
 		var d: float = JoustReferee.approach(p, other)
 		if rules.in_warning(d, p.speed + other.speed):
 			aim = JoustReferee.lateral_left_of(p, other)
+			bike.set("aim_target_lean", other.lean + other.wobble_angle())
+			# Ímã na ponta (ADR-31): fraco na aproximação, forte na reta final e mais ainda na câmera lenta.
+			strength = rules.magnet_decision if rules.in_decision(d, p.speed + other.speed) else rules.magnet_warning
+			if bool(referee.get("slow_active")):
+				strength = rules.magnet_focus
 	bike.set("aim_lateral", aim)
+	bike.set("aim_strength", strength)
 	bike.set("helmet_line", referee.get("player_helmet_line"))
 	var broken: bool = (bike.get("lance_state") as LanceState).broken
 	for rack in racks:

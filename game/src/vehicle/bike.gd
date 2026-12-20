@@ -30,6 +30,9 @@ var rules := JoustRules.new()
 var lance_state := LanceState.new()
 var combat := false  ## justa: comandos movem lança e aura
 var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai passar (correção do braço)
+var aim_strength := 0.0  ## força do ímã na ponta (ADR-31), dada pela sessão
+var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
+var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _shake := 0.0
 var _knock := 0.0
@@ -80,7 +83,9 @@ func _physics_process(delta: float) -> void:
 	if combat:
 		lance_state.step(intent.throttle >= rules.attack_throttle and not _fallen,
 				intent.brake >= rules.shield_brake and not _fallen, delta, rules)
-		lance_state.aim_assist(aim_lateral, rules, delta)
+		aim_choice = intent.aim
+		lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
+				sim.lean + sim.wobble_angle(), aim_target_lean)
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)

@@ -37,6 +37,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito |
 | [29](ADR-29-camera-lenta-com-energia-e-varios-rivais.md) | Câmera lenta acionada pelo jogador com energia; 3 rivais todos contra todos | Aceito |
 | [30](ADR-30-cenario-do-coliseu.md) | Cenário do coliseu fiel à concept art, gerado em código com luz pintada | Aceito |
+| [31](ADR-31-mira-de-altura-e-ima.md) | Mira de altura da lança no polegar esquerdo, ímã na reta final e losango de alvo | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

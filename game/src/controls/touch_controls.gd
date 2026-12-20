@@ -1,7 +1,9 @@
 extends Control
 ## Controles na tela (ADR-28), para os dois polegares, sem texto:
 ## - polegar esquerdo, metade esquerda: direção. O "volante" nasce onde o dedo toca; arrastar
-##   para os lados vira (posição do dedo = quanto vira). Soltar endireita.
+##   para os lados vira (posição do dedo = quanto vira). Soltar endireita. O mesmo dedo
+##   arrastado para cima mira a lança no capacete (losango dourado) e para baixo, na moto;
+##   no meio, peito (ADR-31).
 ## - polegar direito: acelerar (círculo vermelho grande, ▲) e frear/aura (círculo ciano, anel).
 ##   Dá para deslizar de um para o outro sem levantar o dedo. Acima deles, o botão dourado da
 ##   câmera lenta (ADR-29): o anel em volta mostra a energia; tocar liga/desliga.
@@ -15,6 +17,8 @@ const ZONE_TOP := 0.3  ## fração da altura: acima disso o toque é da interfac
 const STEER_RANGE := 56.0  ## px de arrasto para virar tudo
 const STEER_DEAD := 5.0  ## px sem efeito no centro
 const STEER_EXPONENT := 1.4  ## fino perto do centro, cheio no fim do curso
+const AIM_RANGE := 40.0  ## px de arrasto vertical para mirar no capacete (ou na moto)
+const AIM_DEAD := 10.0  ## px sem efeito: virar sem querer não muda a mira
 const EDGE := 24.0  ## px de margem das bordas (entalhe do iPhone deitado)
 const GAS_RADIUS := 46.0
 const BRAKE_RADIUS := 36.0
@@ -26,6 +30,7 @@ enum Pedal { NONE, BRAKE, GAS }
 var gas := 0.0
 var brake := 0.0
 var steer := 0.0
+var aim := 0.0  ## −1 moto, 0 peito, +1 capacete
 var steer_enabled := true  ## desligado quando a direção vem da inclinação
 var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
 var energy := 0.0  ## 0 a 1, só para desenhar
@@ -42,6 +47,12 @@ var _pedals := {}  ## índice do toque → Pedal
 static func steer_from_drag(dx: float) -> float:
 	var past := maxf(0.0, absf(dx) - STEER_DEAD) / (STEER_RANGE - STEER_DEAD)
 	return signf(dx) * pow(minf(past, 1.0), STEER_EXPONENT)
+
+
+## Altura da mira a partir do deslocamento vertical do dedo para cima (px), de −1 a 1.
+static func aim_from_drag(dy_up: float) -> float:
+	var past := maxf(0.0, absf(dy_up) - AIM_DEAD) / (AIM_RANGE - AIM_DEAD)
+	return signf(dy_up) * minf(past, 1.0)
 
 
 static func gas_center(view: Vector2) -> Vector2:
@@ -111,6 +122,9 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 			var dx := _steer_finger.x - _steer_origin.x
 			if absf(dx) > STEER_RANGE:
 				_steer_origin.x = _steer_finger.x - signf(dx) * STEER_RANGE
+			var dy := _steer_finger.y - _steer_origin.y
+			if absf(dy) > AIM_RANGE:
+				_steer_origin.y = _steer_finger.y - signf(dy) * AIM_RANGE
 		elif _pedals.has(drag.index):
 			_pedals[drag.index] = pedal_at(drag.position, view)
 	_update()
@@ -126,6 +140,7 @@ func _process(_delta: float) -> void:
 
 func _update() -> void:
 	steer = steer_from_drag(_steer_finger.x - _steer_origin.x) if _steer_touch != -1 else 0.0
+	aim = aim_from_drag(_steer_origin.y - _steer_finger.y) if _steer_touch != -1 else 0.0
 	gas = 1.0 if _pedals.values().has(Pedal.GAS) else 0.0
 	brake = 1.0 if _pedals.values().has(Pedal.BRAKE) else 0.0
 	if is_inside_tree():
@@ -174,6 +189,7 @@ func _draw_wheel(view: Vector2) -> void:
 		draw_arc(hint, 30.0, 0.0, TAU, 24, Color(1, 1, 1, 0.25), 2.0)
 		_arrow(hint + Vector2(-44, 0), -1.0, Color(1, 1, 1, 0.3))
 		_arrow(hint + Vector2(44, 0), 1.0, Color(1, 1, 1, 0.3))
+		_diamond(hint + Vector2(0, -42), 6.0, Color(GOLD, 0.35))
 		return
 	var origin := _steer_origin
 	var dx := clampf(_steer_finger.x - origin.x, -STEER_RANGE, STEER_RANGE)
@@ -181,7 +197,15 @@ func _draw_wheel(view: Vector2) -> void:
 	draw_arc(origin, 30.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
 	_arrow(origin + Vector2(-STEER_RANGE - 12, 0), -1.0, white if steer < -0.05 else Color(1, 1, 1, 0.3))
 	_arrow(origin + Vector2(STEER_RANGE + 12, 0), 1.0, white if steer > 0.05 else Color(1, 1, 1, 0.3))
-	draw_circle(origin + Vector2(dx, 0), 20.0, Color(1, 1, 1, 0.55))
+	# Mira: losango dourado em cima (capacete), traço embaixo (moto).
+	_diamond(origin + Vector2(0, -AIM_RANGE - 12), 7.0, GOLD if aim > 0.4 else Color(GOLD, 0.35))
+	draw_line(origin + Vector2(-7, AIM_RANGE + 12), origin + Vector2(7, AIM_RANGE + 12),
+			white if aim < -0.4 else Color(1, 1, 1, 0.3), 3.0)
+	draw_circle(origin + Vector2(dx, -aim * AIM_RANGE), 20.0, Color(1, 1, 1, 0.55))
+
+
+func _diamond(c: Vector2, r: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), color)
 
 
 func _arrow(tip_base: Vector2, side: float, color: Color) -> void:
