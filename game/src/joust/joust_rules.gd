@@ -23,6 +23,18 @@ extends Resource
 @export var aim_helmet_height: float = 1.55  ## m: altura-alvo com o polegar para cima (centro do capacete)
 @export var aim_bike_height: float = 0.8  ## m: altura-alvo com o polegar para baixo (moto)
 ## Quanto além do centro do corpo a ponta mira, para a haste não bater no braço (m).
+## Mira livre com o mouse (ADR-34).
+@export var free_lower_time := 0.2  ## s para baixar (no mouse a lança responde rápido)
+@export var free_aim_rate := 14.0  ## 1/s: quão rápido o braço segue o olhar
+@export var free_yaw_left := 110.0  ## graus que a lança vai para a esquerda (lado da mão)
+@export var free_yaw_right := 30.0  ## graus para a direita, cruzando o corpo
+@export var free_pitch_up := 35.0
+@export var free_pitch_down := 12.0  ## mais que isso a ponta raspa no chão
+@export var thrust_reach := 0.7  ## m que a estocada avança
+@export var thrust_out := 0.08  ## s
+@export var thrust_hold := 0.12  ## s
+@export var thrust_back := 0.25  ## s
+@export var thrust_fatigue := 0.6  ## s de fadiga por estocada
 ## Quanto Q/E viram a ponta para os lados, além do ímã (graus, ADR-33).
 @export var aim_side_range := 8.0
 @export var aim_depth := 0.14

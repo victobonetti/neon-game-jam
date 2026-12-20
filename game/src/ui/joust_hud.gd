@@ -87,6 +87,8 @@ func _process(delta: float) -> void:
 		_end_delay -= real_delta
 		if _end_delay <= 0.0:
 			_end_button.visible = true
+			# Modo mouse (ADR-34): solta o cursor para clicar na revanche.
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## Coração: quanto mais dano no piloto, mais forte e mais rápido o pulso nas bordas.
@@ -139,6 +141,7 @@ func _update_chevron(chevron: Polygon2D, fighter: Object, camera: Camera3D) -> v
 ## Losango de alvo (ADR-31).
 func _draw() -> void:
 	var camera: Camera3D = camera_owner.get("camera") if camera_owner != null else null
+	_draw_lance_sight(camera)
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
 		return
@@ -172,6 +175,26 @@ func _draw() -> void:
 	draw_colored_polygon(filled, color)
 	for i in 4:
 		draw_line(filled[i], filled[(i + 1) % 4], Color(0, 0, 0, 0.6), 1.0)
+
+
+## Modo mouse (ADR-34): ponto no centro (o olhar) e um anel onde está a ponta da lança. A ponta
+## tem peso e alcance de braço, então o anel atrasa e para nos limites; vermelho = baixada.
+func _draw_lance_sight(camera: Camera3D) -> void:
+	if camera == null or not bool(camera_owner.get("free_aim")):
+		return
+	var center := get_viewport_rect().size * 0.5
+	draw_rect(Rect2(center - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.7))
+	var lance: LanceState = camera_owner.get("lance_state")
+	if lance.broken:
+		return
+	var tip: Vector3 = (camera_owner as Node3D).global_transform * lance.sample_points(camera_owner.get("rules"), 0.0)[0]
+	if camera.is_position_behind(tip):
+		return
+	var screen := camera.unproject_position(tip)
+	var color := RED.lerp(Color.WHITE, 1.0 - lance.lowered)
+	color.a = 0.45 + 0.45 * lance.lowered
+	draw_arc(screen, 4.0 + 2.0 * (1.0 - lance.lowered), 0.0, TAU, 12, Color(0, 0, 0, color.a * 0.6), 2.5)
+	draw_arc(screen, 4.0 + 2.0 * (1.0 - lance.lowered), 0.0, TAU, 12, color, 1.0)
 
 
 func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:

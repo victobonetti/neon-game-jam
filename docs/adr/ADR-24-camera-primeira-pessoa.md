@@ -51,3 +51,4 @@ Se o playtest mostrar enjoo persistente ou falta de consciência dos rivais mesm
 ## 8. Revisões
 - **2026-12-19:** a câmera deixou de ter rolagem reduzida (era 30% da inclinação da moto). O responsável pelo projeto pediu que o jogador sinta a rotação: inclinar o celular inclina a moto, em primeira pessoa (R-07). Na mesma revisão foi corrigido o sentido da inclinação, que estava invertido (virar à direita inclinava para a esquerda).
 - **2026-12-19 (2):** no playtest em celular, a inclinação 1:1 e instantânea ficou brusca. A inclinação passou a depender da velocidade e a ser suavizada (curvas do legado, ver ADR-21 §8), e a câmera acompanha 80% dela (`CAMERA_LEAN_FOLLOW` = 0,8).
+- **2026-12-20 (ADR-34):** no modo mouse a câmera gira sobre a moto (até 120° para cada lado).

@@ -36,3 +36,6 @@ Jogando no PC, o responsável pelo projeto perguntou como mover a lança: W só 
 
 ## 7. Quando revisitar
 Se o playtest pedir o mesmo no celular (por exemplo, inclinar o aparelho só para a lança).
+
+## 8. Revisões
+- **2026-12-20 (ADR-34):** no modo mouse Q/E não agem; a lança segue o olhar.

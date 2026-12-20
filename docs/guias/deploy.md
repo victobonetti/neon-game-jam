@@ -25,6 +25,8 @@ O Godot e os templates web ficam em cache entre execuções. A primeira execuç�
 
 ## Jogar no celular
 
+**PC com mouse (ADR-34):** clique no jogo para prender o cursor. O mouse gira a câmera e a lança aponta para onde você olha (o anel mostra a ponta). Segure o clique esquerdo para baixar a lança; um toque rápido dá a estocada. Clique direito acende a aura. W/S aceleram e freiam, A/D viram, Espaço liga a câmera lenta. Esc solta o mouse.
+
 Deite o aparelho em paisagem. **Polegar esquerdo:** toque na metade esquerda e arraste para os lados para virar; para cima mira a lança no capacete, para baixo na moto (no meio, peito). O losango no rival mostra onde a ponta vai bater: dourado = capacete, vermelho = peito, branco = moto; vazado = vai errar. **Polegar direito:** o círculo vermelho (▲) acelera e baixa a lança; o ciano (anel) freia e acende a aura (ADR-28). O botão dourado de ampulheta, acima do acelerar, liga e desliga a **câmera lenta**; o anel em volta dele (e a barra dourada do meio no painel) é a energia, que enche quando você acerta ou apara um golpe (ADR-29). No teclado: **Espaço**; no gamepad: **A**. Lança: **↑/↓** escolhem a altura e **Q/E** movem para os lados; no gamepad, o analógico direito faz os dois (ADR-31, ADR-33). No PC, a legenda no canto inferior esquerdo lembra todas as teclas; a da câmera lenta fica dourada quando há energia (ADR-32).
 
 ### Se ligar a direção por inclinação (botão DIREÇÃO), a tela pode girar

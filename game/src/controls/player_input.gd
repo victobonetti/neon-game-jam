@@ -8,6 +8,75 @@ extends Node
 
 var _intent := BikeIntent.new()
 
+## Modo mouse (ADR-34): clicar no jogo prende o cursor; o mouse gira a câmera e aponta a lança.
+## Clique esquerdo seguro baixa a lança; um toque rápido dá a estocada; o direito acende a aura.
+const MOUSE_SENSITIVITY := 0.0024  ## rad por pixel
+const THRUST_TAP := 0.22  ## s: soltar antes disso é estocada
+var _look := Vector2.ZERO
+var _left_down := false
+var _left_since := 0.0
+var _thrust := false
+var _right_down := false
+var _captured_at := -1.0
+const CAPTURE_SETTLE := 0.15  ## s: o navegador manda um salto falso logo depois de prender o mouse
+const MAX_JUMP := 250.0  ## px num só evento: descartado como salto falso
+
+
+static func mouse_captured() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func _input(event: InputEvent) -> void:
+	if not mouse_captured():
+		_captured_at = -1.0
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if _captured_at < 0.0:
+		_captured_at = now
+	if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+		# Esc primeiro solta o mouse; só um segundo Esc volta ao menu.
+		release_mouse()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		if now - _captured_at < CAPTURE_SETTLE or motion.relative.length() > MAX_JUMP:
+			return
+		_look += Vector2(-motion.relative.x, -motion.relative.y) * MOUSE_SENSITIVITY
+	elif event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT:
+			if button.pressed:
+				_left_down = true
+				_left_since = Time.get_ticks_msec() / 1000.0
+			elif _left_down:
+				_left_down = false
+				if Time.get_ticks_msec() / 1000.0 - _left_since < THRUST_TAP:
+					_thrust = true
+		elif button.button_index == MOUSE_BUTTON_RIGHT:
+			_right_down = button.pressed
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Clique no jogo (fora dos botões) prende o mouse. Toques emulados como mouse não contam.
+	if mouse_captured() or not (event is InputEventMouseButton):
+		return
+	var button := event as InputEventMouseButton
+	if button.pressed and button.device != InputEvent.DEVICE_ID_EMULATION:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_captured_at = Time.get_ticks_msec() / 1000.0
+		get_viewport().set_input_as_handled()
+
+
+func release_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_left_down = false
+	_right_down = false
+
+
+func _exit_tree() -> void:
+	if mouse_captured():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 
 func get_intent() -> BikeIntent:
 	var throttle := Input.get_action_strength(&"accelerate")
@@ -30,6 +99,13 @@ func get_intent() -> BikeIntent:
 	_intent.steer = steer
 	_intent.aim = aim
 	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
+	_intent.free_aim = mouse_captured()
+	_intent.look = _look
+	_intent.attack = _left_down and _intent.free_aim
+	_intent.thrust = _thrust and _intent.free_aim
+	_intent.shield = _right_down and _intent.free_aim
+	_look = Vector2.ZERO
+	_thrust = false
 	return _intent
 
 

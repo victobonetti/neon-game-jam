@@ -33,7 +33,10 @@ var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai p
 var aim_strength := 0.0  ## força do ímã na ponta (ADR-31), dada pela sessão
 var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
 var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
+var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
+var free_aim := false  ## modo mouse ativo neste tick
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
+var _camera_roll := 0.0
 var _shake := 0.0
 var _knock := 0.0
 var _fall := 0.0
@@ -49,6 +52,10 @@ const LANCE_SWAY_DAMPING := 11.0
 const VISUAL_LEAN_RATE := 10.0  ## 1/s: suavização extra só no visual (legado: visual_lean)
 const CAMERA_LEAN_FOLLOW := 0.8  ## fração da inclinação da moto que a câmera acompanha (ADR-24 R-05, R-07)
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
+const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cada lado
+const LOOK_PITCH_UP := deg_to_rad(50.0)
+const LOOK_PITCH_DOWN := deg_to_rad(55.0)
+const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
 
@@ -80,16 +87,46 @@ func _physics_process(delta: float) -> void:
 	var intent: BikeIntent = intent_source.call("get_intent")
 	if _fallen:
 		intent = BikeIntent.new(0.0, 1.0, 0.0)
+	_update_look(intent, delta)
 	if combat:
-		lance_state.step(intent.throttle >= rules.attack_throttle and not _fallen,
-				intent.brake >= rules.shield_brake and not _fallen, delta, rules)
-		aim_choice = intent.aim
-		lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
-				sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
+		var attack := intent.attack if free_aim else intent.throttle >= rules.attack_throttle
+		var shield := intent.brake >= rules.shield_brake or intent.shield
+		if free_aim and intent.thrust and not _fallen:
+			lance_state.start_thrust(rules)
+		lance_state.step(attack and not _fallen, shield and not _fallen, delta, rules)
+		if free_aim:
+			aim_choice = 0.0
+			lance_state.free_aim_at(camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD),
+					look_direction(), rules, delta)
+		else:
+			lance_state.free_aim = false
+			aim_choice = intent.aim
+			lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
+					sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
 	_update_camera_fx(delta)
+
+
+## Olhar com o mouse (ADR-34): a câmera gira sobre a moto; sem o mouse preso, volta à frente.
+func _update_look(intent: BikeIntent, delta: float) -> void:
+	free_aim = intent.free_aim and not _fallen
+	if free_aim:
+		look += intent.look
+	else:
+		look = look.lerp(Vector2.ZERO, 1.0 - exp(-LOOK_RECENTER_RATE * delta))
+	look.x = clampf(look.x, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
+	look.y = clampf(look.y, -LOOK_PITCH_DOWN, LOOK_PITCH_UP)
+
+
+## Para onde o piloto olha, no espaço da moto.
+func look_direction() -> Vector3:
+	return look_basis() * Vector3.FORWARD
+
+
+func look_basis() -> Basis:
+	return Basis.from_euler(Vector3(look.y, look.x, 0.0))
 
 
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
@@ -109,7 +146,9 @@ func _apply_transform() -> void:
 	if camera != null:
 		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
 		var bank_roll := Vector3.UP.signed_angle_to(up, forward)
-		camera.rotation = Vector3(0.0, 0.0, lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR))
+		var roll := lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
+		_camera_roll = roll
+		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
 		camera.fov = lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2))
 
 
@@ -182,8 +221,8 @@ func _update_camera_fx(dt: float) -> void:
 		_fall = minf(1.0, _fall + dt * 1.2)
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * _shake * 0.25
 	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter
-	camera.rotation.x = _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5
-	camera.rotation.z += _fall * 1.3 + jitter.x * 0.4
+	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)
+	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -205,6 +244,7 @@ func _update_lance_sway(dt: float) -> void:
 	_sway += _sway_velocity * dt
 	_lance_pivot.basis = lance_state.basis(rules, ratio) * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
 	_lance.call("set_broken", lance_state.broken)
+	_lance.position = Vector3(0.0, 0.0, -lance_state.thrust)
 	var glow := Color(0, 0, 0, 0)
 	if helmet_line:
 		glow = Color(1.0, 0.82, 0.3, 0.55)

@@ -20,6 +20,11 @@ var attack_held := false
 var assist_yaw := 0.0  ## rad: correção lateral do braço, já limitada
 var aim_pitch := 0.0  ## rad: correção vertical (altura escolhida + ímã), já suavizada (ADR-31)
 var magnet := 0.0  ## força do ímã na ponta: 0 longe, 1 na reta final, mais na câmera lenta
+## Mira livre (ADR-34): a lança aponta para `free_dir` (espaço da moto), sem ímã.
+var free_aim := false
+var free_dir := Vector3.FORWARD
+var thrust := 0.0  ## m que a estocada leva a lança à frente
+var thrust_time := -1.0  ## s desde o início da estocada; < 0 = parada
 
 
 ## Cópia para prever o golpe sem mexer no estado real.
@@ -35,6 +40,10 @@ func clone() -> LanceState:
 	c.assist_yaw = assist_yaw
 	c.aim_pitch = aim_pitch
 	c.magnet = magnet
+	c.free_aim = free_aim
+	c.free_dir = free_dir
+	c.thrust = thrust
+	c.thrust_time = thrust_time
 	return c
 
 
@@ -54,9 +63,14 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules) -> void
 	attack_held = attack
 	shielding = shield_held
 	shield_time = shield_time + dt if shield_held else 0.0
-	var wants_down := attack and not shield_held and not broken
+	_step_thrust(dt, rules)
+	var thrusting := thrust_time >= 0.0
+	var wants_down := (attack or thrusting) and not shield_held and not broken
+	var lower_time := rules.free_lower_time if free_aim else rules.lance_lower_time
+	if thrusting:
+		lower_time = rules.thrust_out
 	if wants_down:
-		lowered = minf(1.0, lowered + dt / rules.lance_lower_time)
+		lowered = minf(1.0, lowered + dt / lower_time)
 	else:
 		lowered = maxf(0.0, lowered - dt / rules.lance_raise_time)
 	# Cansa nivelada; erguida, o braço descansa rápido (soltar antes do encontro recupera).
@@ -64,6 +78,58 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules) -> void
 		fatigue = minf(fatigue + dt, rules.lance_fatigue_start + rules.lance_fatigue_span)
 	elif lowered < 0.5:
 		fatigue = maxf(0.0, fatigue - dt * 6.0)
+
+
+## Estocada (ADR-34): a lança dispara à frente, segura um instante e volta. Cansa o braço.
+func start_thrust(rules: JoustRules) -> void:
+	if broken or thrust_time >= 0.0:
+		return
+	thrust_time = 0.0
+	fatigue = minf(fatigue + rules.thrust_fatigue, rules.lance_fatigue_start + rules.lance_fatigue_span)
+
+
+func _step_thrust(dt: float, rules: JoustRules) -> void:
+	if thrust_time < 0.0:
+		thrust = 0.0
+		return
+	thrust_time += dt
+	var t := thrust_time
+	if t < rules.thrust_out:
+		thrust = rules.thrust_reach * t / rules.thrust_out
+	elif t < rules.thrust_out + rules.thrust_hold:
+		thrust = rules.thrust_reach
+	elif t < rules.thrust_out + rules.thrust_hold + rules.thrust_back:
+		thrust = rules.thrust_reach * (1.0 - (t - rules.thrust_out - rules.thrust_hold) / rules.thrust_back)
+	else:
+		thrust = 0.0
+		thrust_time = -1.0
+	if broken:
+		thrust = 0.0
+		thrust_time = -1.0
+
+
+## Mira livre (ADR-34): `look_from` e `look_dir` (espaço da moto) são o olho e o olhar do piloto.
+## A ponta vai para o ponto do olhar a um comprimento de lança da mão, dentro do alcance do braço
+## esquerdo; o braço tem peso, então a lança segue com algum atraso.
+func free_aim_at(look_from: Vector3, look_dir: Vector3, rules: JoustRules, dt: float) -> void:
+	free_aim = true
+	magnet = 0.0
+	assist_yaw = 0.0
+	aim_pitch = 0.0
+	free_dir = free_dir.slerp(free_target(look_from, look_dir, rules), 1.0 - exp(-rules.free_aim_rate * dt)).normalized()
+
+
+## Direção da mão até onde o olhar cruza a esfera do comprimento da lança, limitada pelo braço.
+static func free_target(look_from: Vector3, look_dir: Vector3, rules: JoustRules) -> Vector3:
+	var d := look_dir.normalized()
+	var m := look_from - HAND
+	var b := d.dot(m)
+	var c := m.length_squared() - rules.lance_length * rules.lance_length
+	var t := -b + sqrt(maxf(0.0, b * b - c))
+	var dir := (m + d * t).normalized()
+	var yaw := clampf(atan2(-dir.x, -dir.z), -deg_to_rad(rules.free_yaw_right), deg_to_rad(rules.free_yaw_left))
+	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -deg_to_rad(rules.free_pitch_down), deg_to_rad(rules.free_pitch_up))
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
 func is_lowered() -> bool:
@@ -161,7 +227,14 @@ func aim_assist(lateral_left: Variant, rules: JoustRules, dt: float) -> void:
 func basis(rules: JoustRules, speed_ratio: float) -> Basis:
 	var rest := Basis.looking_at(level_direction(rules), Vector3.UP)
 	var a := angles(rules, speed_ratio)
-	return rest * Basis.from_euler(Vector3(a.x + aim_pitch, a.y + assist_yaw, 0.0))
+	if not free_aim:
+		return rest * Basis.from_euler(Vector3(a.x + aim_pitch, a.y + assist_yaw, 0.0))
+	# Mira livre: erguida na postura de sempre; baixando, gira para onde o piloto olha.
+	var k := _ease(lowered)
+	var raised := deg_to_rad((1.0 - k) * rules.lance_raised_angle)
+	var up_pose := rest * Basis.from_euler(Vector3(deg_to_rad(rules.lance_raised_angle), 0.0, 0.0))
+	var aimed := Basis.looking_at(free_dir, Vector3.UP) * Basis.from_euler(Vector3(a.x - raised, a.y, 0.0))
+	return Basis(up_pose.get_rotation_quaternion().slerp(aimed.get_rotation_quaternion(), k))
 
 
 ## Pontos da lança no espaço da moto, da ponta para trás: [ponta, …, início da haste].
@@ -173,7 +246,7 @@ func sample_points(rules: JoustRules, speed_ratio: float) -> PackedVector3Array:
 		points.append(HAND + forward * BROKEN_LENGTH)
 		return points
 	for along: float in SAMPLE_ALONG:
-		points.append(HAND + forward * (rules.lance_length - along))
+		points.append(HAND + forward * (rules.lance_length + thrust - along))
 	return points
 
 
