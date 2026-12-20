@@ -59,3 +59,6 @@ Até aqui a ponta só seguia a moto: a altura era fixa no peito e a correção d
 
 ## 7. Quando revisitar
 No próximo playtest no celular: alcance do arrasto vertical, força do ímã e se ±10° deixa fácil demais.
+
+## 8. Revisões
+- **2026-12-20 (ADR-33):** no PC e no gamepad, Q/E e o analógico direito (horizontal) movem a ponta até 8° para os lados, somados ao ímã.

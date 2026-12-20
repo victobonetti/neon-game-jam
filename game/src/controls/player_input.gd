@@ -29,6 +29,7 @@ func get_intent() -> BikeIntent:
 	_intent.brake = brake
 	_intent.steer = steer
 	_intent.aim = aim
+	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
 	return _intent
 
 

@@ -110,10 +110,11 @@ static func target_height(choice: float, rules: JoustRules) -> float:
 ## `strength`: força do ímã (0 longe, 1 na reta final, mais na câmera lenta); limita a correção
 ## lateral a `yaw_limit` graus × força, compensa parte do peso da fadiga e amortece o tremor.
 ## `vertical` = false mantém a altura nivelada (bot: mira pelo tempo de descida).
+## `side` (−1..1): Q/E ou analógico direito, ponta para a esquerda/direita (ADR-33).
 ## `own_roll` e `target_lean` (rad, positivo = inclinado para a própria direita): a moto de quem
 ## ataca leva a lança junto quando inclina, e o rival inclinado desloca o peito para o lado.
 func aim(lateral_left: Variant, choice: float, strength: float, yaw_limit: float, rules: JoustRules, dt: float,
-		vertical: bool = true, own_roll: float = 0.0, target_lean: float = 0.0) -> void:
+		vertical: bool = true, own_roll: float = 0.0, target_lean: float = 0.0, side: float = 0.0) -> void:
 	magnet = strength if lateral_left is float else 0.0
 	var yaw_goal := 0.0
 	var pitch_goal := 0.0
@@ -142,6 +143,8 @@ func aim(lateral_left: Variant, choice: float, strength: float, yaw_limit: float
 			pitch_goal += deg_to_rad(fatigue_ratio(rules) * rules.lance_max_droop) * rules.magnet_droop_compensation * clampf(magnet, 0.0, 1.5)
 			var vlimit := deg_to_rad(rules.aim_pitch_limit)
 			pitch_goal = clampf(pitch_goal, -vlimit, vlimit)
+		# Q/E (ADR-33): o piloto empurra a ponta para os lados, por cima do ímã. Yaw positivo = esquerda.
+		yaw_goal -= deg_to_rad(rules.aim_side_range) * clampf(side, -1.0, 1.0)
 		yaw_goal *= lowered
 		pitch_goal *= lowered
 	var rate := 6.0 + 4.0 * clampf(magnet, 0.0, 1.5)

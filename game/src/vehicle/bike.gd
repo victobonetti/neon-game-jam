@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 				intent.brake >= rules.shield_brake and not _fallen, delta, rules)
 		aim_choice = intent.aim
 		lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
-				sim.lean + sim.wobble_angle(), aim_target_lean)
+				sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)

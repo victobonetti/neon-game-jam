@@ -23,6 +23,8 @@ extends Resource
 @export var aim_helmet_height: float = 1.55  ## m: altura-alvo com o polegar para cima (centro do capacete)
 @export var aim_bike_height: float = 0.8  ## m: altura-alvo com o polegar para baixo (moto)
 ## Quanto além do centro do corpo a ponta mira, para a haste não bater no braço (m).
+## Quanto Q/E viram a ponta para os lados, além do ímã (graus, ADR-33).
+@export var aim_side_range := 8.0
 @export var aim_depth := 0.14
 @export var aim_pitch_limit: float = 14.0  ## graus que a mira sobe ou desce a ponta
 @export var magnet_droop_compensation: float = 0.7  ## parte do peso da fadiga que o ímã segura (força 1)
