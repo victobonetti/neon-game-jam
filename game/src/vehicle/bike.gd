@@ -39,6 +39,7 @@ var free_aim := false  ## modo mouse ativo neste tick
 var lance_time_boost := 1.0
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
+var _fov_punch := 0.0  ## graus a mais de FOV logo depois de levar um golpe (ADR-39)
 var _arms: Node3D
 var _head: RiderTumble  ## câmera voando depois de cair (ADR-35)
 var _spin := 0.0
@@ -160,7 +161,7 @@ func _apply_transform() -> void:
 		var roll := lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
-		camera.fov = lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2))
+		camera.fov = lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2)) + _fov_punch
 
 
 ## View model (ADR-24, ADR-20): frente da moto, braços e lança presos à moto, não à câmera,
@@ -186,7 +187,16 @@ func _build_view_model() -> void:
 
 
 ## Impacto sofrido (ADR-27): câmera treme, piloto é jogado para trás, vibração no celular.
-func on_impact(effect: EncounterResolver.Effect) -> void:
+## `from`: de onde veio o golpe (mundo), para o indicador de direção do dano (ADR-39).
+var hit_from := Vector3.ZERO
+var hit_time := -10.0
+
+
+func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -> void:
+	if effect.rider_damage + effect.bike_damage > 0.0:
+		hit_from = from
+		hit_time = Time.get_ticks_msec() / 1000.0
+		_fov_punch = maxf(_fov_punch, clampf((effect.rider_damage + effect.bike_damage) * 0.4, 3.0, 14.0))
 	_shake = maxf(_shake, clampf(effect.wobble * 0.5 + (effect.rider_damage + effect.bike_damage) * 0.006, 0.03, 0.25))
 	_knock = maxf(_knock, effect.knockback)
 	var ms := int(40 + (effect.rider_damage + effect.bike_damage) * 3.0)
@@ -254,6 +264,7 @@ func _update_camera_fx(dt: float) -> void:
 	if _head != null:
 		return
 	_shake = maxf(0.0, _shake - dt * 0.6)
+	_fov_punch = maxf(0.0, _fov_punch - dt * 30.0)
 	_knock = maxf(0.0, _knock - dt * 2.2)
 	if _fallen:
 		_fall = minf(1.0, _fall + dt * 1.2)

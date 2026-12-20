@@ -103,8 +103,18 @@ func throw_rider(push: Vector3) -> void:
 	RiderTumble.throw(body, get_parent(), sim.track, push, backflip)
 
 
-func on_impact(effect: EncounterResolver.Effect) -> void:
-	model.call("knock", effect.knockback)
+func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -> void:
+	# Lado do golpe no espaço da moto (+x = direita do piloto).
+	var side := 0.0
+	if from != Vector3.ZERO and is_inside_tree():
+		side = signf((global_transform.affine_inverse() * from).x)
+	model.call("knock", maxf(effect.knockback, 0.2 if effect.rider_damage + effect.bike_damage > 0.0 else 0.0), side)
+	if effect.outcome == EncounterResolver.Outcome.PARRIED or effect.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+		model.call("flash", Color(0.35, 0.95, 1.0), 0.8)
+	elif effect.rider_damage > 0.0:
+		model.call("flash", Color(1.0, 0.15, 0.1), 1.0)
+	elif effect.bike_damage > 0.0:
+		model.call("flash", Color(1.0, 0.95, 0.85), 0.8)
 
 
 func set_health(rider_ratio: float, bike_ratio: float) -> void:

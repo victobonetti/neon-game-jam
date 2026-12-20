@@ -9,6 +9,8 @@ const SPARK := Color(1.0, 0.7, 0.3)
 const CRIT_GOLD := Color(1.0, 0.85, 0.35)
 const PARRY_CYAN := Color(0.35, 0.95, 1.0)
 const SMOKE := Color(0.18, 0.18, 0.2, 0.75)
+const BLOOD := Color(0.55, 0.02, 0.03)
+const BLOOD_DARK := Color(0.3, 0.0, 0.02, 0.85)
 
 
 ## Estouro único no ponto `at` (mundo). Some sozinho.
@@ -33,6 +35,69 @@ static func burst(parent: Node, at: Vector3, color: Color, amount: int = 24, spe
 	p.emitting = true
 	p.finished.connect(p.queue_free)
 	return p
+
+
+## Faíscas em risco (ADR-39): partículas alongadas que apontam para onde voam.
+static func streaks(parent: Node, at: Vector3, color: Color, amount: int = 30, speed: float = 12.0, lifetime: float = 0.4) -> CPUParticles3D:
+	var p := burst(parent, at, color, amount, speed, 0.02, lifetime, 6.0)
+	(p.mesh as BoxMesh).size = Vector3(0.018, 0.16, 0.018)
+	p.particle_flag_align_y = true
+	p.angular_velocity_min = 0.0
+	p.angular_velocity_max = 0.0
+	return p
+
+
+## Clarão de luz curto no ponto do impacto (ADR-39).
+static func light_flash(parent: Node, at: Vector3, color: Color, energy: float = 4.0, light_range: float = 6.0, seconds: float = 0.15) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = light_range
+	light.shadow_enabled = false
+	parent.add_child(light)
+	light.global_position = at
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 0.0, seconds)
+	tween.tween_callback(light.queue_free)
+
+
+## Sangue (ADR-39): jato no sentido do golpe e gotas que caem; poças no chão que somem.
+static func blood(parent: Node, at: Vector3, direction: Vector3, strength: float, ground_y: float) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var amount := int(lerpf(10.0, 40.0, clampf(strength, 0.0, 1.0)))
+	var p := burst(parent, at, BLOOD, amount, lerpf(3.0, 7.0, strength), 0.045, 0.9, 14.0)
+	p.direction = (direction.normalized() + Vector3.UP * 0.4).normalized()
+	p.spread = 35.0
+	burst(parent, at, BLOOD_DARK, amount / 2, 2.5, 0.07, 0.7, 12.0)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in int(lerpf(1.0, 4.0, strength)):
+		var drop := at + direction.normalized() * rng.randf_range(0.4, 2.2) + Vector3(rng.randf_range(-0.4, 0.4), 0.0, rng.randf_range(-0.4, 0.4))
+		blood_pool(parent, Vector3(drop.x, ground_y + 0.02, drop.z), rng.randf_range(0.18, 0.45) * (0.6 + strength))
+
+
+## Poça de sangue chapada no chão, que esmaece em alguns segundos.
+static func blood_pool(parent: Node, at: Vector3, radius: float, seconds: float = 8.0) -> void:
+	var quad := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(radius * 2.0, radius * 1.6)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = BLOOD_DARK
+	mesh.material = mat
+	quad.mesh = mesh
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(quad)
+	quad.global_position = at
+	quad.rotate_y(randf() * TAU)
+	var tween := quad.create_tween()
+	tween.tween_interval(seconds * 0.6)
+	tween.tween_property(mat, "albedo_color:a", 0.0, seconds * 0.4)
+	tween.tween_callback(quad.queue_free)
 
 
 ## Lança que estoura: lascas nas cores da equipe e da madeira, mais faíscas.

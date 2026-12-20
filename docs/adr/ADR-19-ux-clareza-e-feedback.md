@@ -48,3 +48,4 @@ A cada playtest; o catálogo é atualizado continuamente, e este ADR só muda se
 
 ## 8. Revisões
 - **2026-12-19 — revisado pelo ADR-27.** Sem texto de jogo na luta: o resultado se lê pela física (empurrão, piloto jogado para trás, lança que estoura, faíscas), vida em medidores no painel, dano do piloto na vinheta que pulsa, dano da moto em fumaça e faíscas, armadura do rival que cai. Câmera lenta só com o capacete na mira.
+- **2026-12-20 (ADR-39):** retorno de combate explícito: números, barras, seta de dano, sangue, faíscas em risco, clarão de luz e reação dos atingidos.

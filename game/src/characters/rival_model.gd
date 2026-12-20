@@ -34,6 +34,9 @@ var _plates: Array[Node3D] = []  ## placas de armadura, na ordem em que caem
 var _smoke: CPUParticles3D
 var _sparks: CPUParticles3D
 var _knock := 0.0
+var _hit_amp := 0.0
+var _hit_side := 0.0
+var _hit_t := 10.0
 var _fall := 0.0
 var _fallen := false
 
@@ -64,6 +67,44 @@ func _ready() -> void:
 	add_child(aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.9, -0.6))
 	_sparks = ImpactFx.sparks(self, Vector3(0, 0.6, 0.5))
+	_add_flash_overlay(self)
+
+
+## Pisca de golpe (ADR-39): uma camada sem luz por cima de toda a malha (menos a aura).
+const FLASH_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float amount = 0.0;
+void fragment() {
+	ALBEDO = tint.rgb * amount;
+	ALPHA = amount;
+}
+"""
+var _flash_mat: ShaderMaterial
+var _flash := 0.0
+
+
+func _add_flash_overlay(node: Node) -> void:
+	if _flash_mat == null:
+		var shader := Shader.new()
+		shader.code = FLASH_SHADER
+		_flash_mat = ShaderMaterial.new()
+		_flash_mat.shader = shader
+	for child in node.get_children():
+		if child == aura:
+			continue
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).material_overlay = _flash_mat
+		_add_flash_overlay(child)
+
+
+## Golpe recebido: pisca na cor (vermelho no piloto, branco na moto, ciano na aparada).
+func flash(color: Color, strength: float = 1.0) -> void:
+	if _flash_mat == null:
+		return
+	_flash_mat.set_shader_parameter("tint", color)
+	_flash = maxf(_flash, strength)
 
 
 ## Lança e aura a partir do estado físico (o mesmo que o árbitro usa para o golpe).
@@ -76,9 +117,13 @@ func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> voi
 	aura.call("set_active", state.shielding)
 
 
-## Golpe recebido: o piloto é jogado para trás (0 a 1).
-func knock(amount: float) -> void:
+## Golpe recebido: o piloto é jogado para trás (0 a 1) e torce para o lado do golpe
+## (`side`: +1 golpe vindo da direita dele, −1 da esquerda), balançando como mola (ADR-39).
+func knock(amount: float, side: float = 0.0) -> void:
 	_knock = maxf(_knock, amount)
+	_hit_amp = maxf(amount, 0.25)
+	_hit_side = side
+	_hit_t = 0.0
 
 
 ## Dano acumulado (0 a 1) no piloto e na moto.
@@ -107,13 +152,22 @@ func detach_rider() -> Node3D:
 
 
 func _process(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta * 4.0)
+	if _flash_mat != null:
+		_flash_mat.set_shader_parameter("amount", _flash * 0.85)
 	if rider_pivot == null:
 		return
 	_knock = maxf(0.0, _knock - delta * 1.8)
+	_hit_t += delta
 	if _fallen:
 		_fall = minf(1.0, _fall + delta * 1.5)
 	var back := _knock * 0.9 + _fall * 1.3
-	rider_pivot.rotation = Vector3(back, 0.0, -_fall * 0.4)
+	# Mola amortecida: o tronco torce e volta, balançando algumas vezes.
+	var spring := _hit_amp * exp(-5.0 * _hit_t) * cos(17.0 * _hit_t)
+	var twist := -_hit_side * spring * 0.6
+	var roll := -_hit_side * spring * 0.45
+	rider_pivot.rotation = Vector3(back + absf(spring) * 0.15, twist, roll - _fall * 0.4)
+	position.y = absf(spring) * 0.06
 	rotation.z = _fall * 1.2
 
 
