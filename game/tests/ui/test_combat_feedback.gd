@@ -76,3 +76,31 @@ func test_small_scrapes_add_up() -> void:
 		fb.call("_track_damage", 0.05)
 	assert_eq((fb.get("_floaters") as Array).size(), 1, "raspões viram um número só")
 	_cleanup(pair)
+
+
+func test_damage_you_deal_is_confirmed_at_the_sight_and_totaled() -> void:
+	# ADR-41: depois do seu golpe, a perda do rival conta como sua.
+	var pair := _setup()
+	var fb: Control = pair[0]
+	fb.call("_track_damage", 0.016)
+	fb.call("_on_struck", 0, 1, EncounterResolver.Result.new(), Vector3.ZERO)
+	assert_true(fb.call("is_marked", 1), "rival marcado como seu alvo")
+	pair[1].fighters[1].rider -= 22.0
+	pair[1].fighters[1].machine -= 9.0
+	fb.call("_track_damage", 0.016)
+	assert_eq(roundi(fb.get("dealt_total")), 31, "total causado na batalha")
+	var center: Array = (fb.get("_floaters") as Array).filter(func(f: Dictionary) -> bool: return f.screen)
+	assert_eq(center.size(), 2, "número grande e a divisão logo acima da mira")
+	assert_eq(center[0].text, "31", "total do golpe")
+	assert_eq(center[1].text, "PILOTO 22  MOTO 9", "divisão piloto / moto")
+	_cleanup(pair)
+
+
+func test_damage_between_rivals_is_not_yours() -> void:
+	var pair := _setup()
+	var fb: Control = pair[0]
+	fb.call("_track_damage", 0.016)
+	pair[1].fighters[1].rider -= 20.0
+	fb.call("_track_damage", 0.016)
+	assert_eq(fb.get("dealt_total"), 0.0, "sem golpe seu, não soma")
+	_cleanup(pair)

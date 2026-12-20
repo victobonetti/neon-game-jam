@@ -9,6 +9,9 @@ extends Control
 ## - seta vermelha na borda de um anel mostrando de onde veio o golpe que você levou;
 ## - respingos de sangue nas bordas da tela quando o golpe pega você.
 ## O dano vem da diferença de vida a cada quadro: pega golpes, choques e raspões no muro.
+## ADR-41: o dano que VOCÊ causa ganha destaque: número grande logo acima da mira com a divisão
+## piloto/moto, números maiores e mais demorados sobre o rival, vida em número na barra de quem
+## você acabou de acertar e o total causado na batalha no alto da tela.
 
 const AMBER := Color(1.0, 0.72, 0.25)
 const CYAN := Color(0.35, 0.95, 1.0)
@@ -20,6 +23,10 @@ const BAR_RANGE := 45.0  ## m: barras sobre rivais mais perto que isso
 const LABEL_RANGE := 50.0  ## m: textos de golpes entre rivais
 const GHOST_DELAY := 0.45  ## s antes da parte perdida começar a escorrer
 const ARROW_LIFE := 1.2
+const MARK_TIME := 0.35  ## s depois do seu golpe/choque em que a perda do rival conta como sua
+const FOCUS_TIME := 3.0  ## s com a vida em número na barra do rival que você acertou
+const TOTAL_FLASH := 0.6
+const WHITE := Color(1.0, 0.97, 0.9)
 
 var referee: Node  ## joust_referee.gd
 var camera_owner: Node3D  ## bike.gd
@@ -32,6 +39,11 @@ var _pending_t: Array[float] = []
 var _ghost: Array[Vector2] = []  ## barras brancas que escorrem
 var _ghost_hold: Array[float] = []
 var _rng := RandomNumberGenerator.new()
+var _mark_until: Array[float] = []  ## s (tempo real): até quando a perda deste rival é sua
+var _focus_until: Array[float] = []
+## Dano total que você causou nesta batalha (piloto + moto).
+var dealt_total := 0.0
+var _total_flash := 0.0
 var _last_usec := 0
 
 
@@ -43,6 +55,7 @@ func _ready() -> void:
 	if referee != null:
 		referee.connect("struck", _on_struck)
 		referee.connect("eliminated", _on_eliminated)
+		referee.connect("collided", _on_collided)
 
 
 func _process(_delta: float) -> void:
@@ -55,6 +68,7 @@ func _process(_delta: float) -> void:
 	for f in _floaters:
 		f.t += dt
 	_floaters = _floaters.filter(func(f: Dictionary) -> bool: return f.t < f.life)
+	_total_flash = maxf(0.0, _total_flash - dt)
 	for s in _splats:
 		s.t += dt
 	_splats = _splats.filter(func(s: Dictionary) -> bool: return s.t < s.life)
@@ -72,6 +86,8 @@ func _track_damage(dt: float) -> void:
 		_pending_t.append(0.0)
 		_ghost.append(_last[-1])
 		_ghost_hold.append(0.0)
+		_mark_until.append(-1.0)
+		_focus_until.append(-1.0)
 	for i in fighters.size():
 		var f: Object = fighters[i]
 		var now := Vector2(maxf(0.0, f.get("rider")), maxf(0.0, f.get("machine")))
@@ -94,8 +110,26 @@ func _track_damage(dt: float) -> void:
 		_ghost[i] = _ghost[i].max(now)
 
 
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## A perda deste rival veio de você? (golpe da sua lança ou choque com a sua moto há pouco)
+func is_marked(index: int) -> bool:
+	return index > 0 and index < _mark_until.size() and _now() <= _mark_until[index]
+
+
+func _mark(index: int) -> void:
+	if index > 0 and index < _mark_until.size():
+		_mark_until[index] = _now() + MARK_TIME
+		_focus_until[index] = _now() + FOCUS_TIME
+
+
 func _damage_numbers(index: int, loss: Vector2) -> void:
 	var player := index == 0
+	if is_marked(index):
+		_dealt_numbers(index, loss)
+		return
 	var big := loss.x + loss.y >= 25.0
 	if loss.x >= 1.0:
 		_add_number(index, "-%d" % roundi(loss.x), AMBER, 22 if player else (16 if big else 13), -0.35)
@@ -105,12 +139,37 @@ func _damage_numbers(index: int, loss: Vector2) -> void:
 		_add_splats(clampi(int(loss.x / 8.0) + 2, 2, 7))
 
 
+## O dano que você causou: grande sobre o rival e logo acima da mira, com o total da batalha.
+func _dealt_numbers(index: int, loss: Vector2) -> void:
+	var total := loss.x + loss.y
+	dealt_total += total
+	_total_flash = TOTAL_FLASH
+	_focus_until[index] = _now() + FOCUS_TIME
+	var big := total >= 25.0
+	if loss.x >= 1.0:
+		_add_number(index, "-%d" % roundi(loss.x), AMBER, 22 if big else 19, -0.35)
+		_floaters[-1]["life"] = 1.6
+	if loss.y >= 1.0:
+		_add_number(index, "-%d" % roundi(loss.y), CYAN, 19 if big else 16, 0.35)
+		_floaters[-1]["life"] = 1.6
+	# Confirmação no centro: total do golpe e, embaixo, a divisão piloto / moto.
+	var parts: Array[String] = []
+	if loss.x >= 1.0:
+		parts.append("PILOTO %d" % roundi(loss.x))
+	if loss.y >= 1.0:
+		parts.append("MOTO %d" % roundi(loss.y))
+	_floaters.append({"text": "%d" % roundi(total), "color": GOLD if big else WHITE, "size": 34 if big else 28,
+		"t": 0.0, "life": 1.3, "screen": true, "anchor": Vector2(0.5, 0.34), "jitter": Vector2.ZERO, "node": null})
+	_floaters.append({"text": "  ".join(parts), "color": Color(1, 1, 1, 0.9), "size": 12,
+		"t": 0.0, "life": 1.3, "screen": true, "anchor": Vector2(0.5, 0.34), "jitter": Vector2(0, 16), "node": null, "still": true})
+
+
 ## Número ou palavra: preso ao rival no mundo, ou no meio da tela para o jogador.
 func _add_number(index: int, text: String, color: Color, size: int, side: float) -> void:
 	var fighters: Array = referee.get("fighters")
 	var node: Node3D = fighters[index].get("node")
 	var entry := {"text": text, "color": color, "size": size, "t": 0.0, "life": FLOAT_LIFE,
-		"screen": index == 0, "node": node, "jitter": Vector2(_rng.randf_range(-4, 4) + side * (90.0 if index == 0 else 22.0), _rng.randf_range(-3, 3) + absf(side) * (8.0 if index == 0 else 0.0))}
+		"screen": index == 0, "node": node, "jitter": Vector2(_rng.randf_range(-4, 4) + side * (90.0 if index == 0 else 80.0), _rng.randf_range(-3, 3) + absf(side) * (8.0 if index == 0 else 0.0))}
 	if index != 0:
 		entry["offset"] = Vector3(side * 0.5, 2.15, 0.0)
 		entry["pos"] = node.global_position if node.is_inside_tree() else node.position
@@ -135,6 +194,8 @@ func _distance_to(index: int) -> float:
 
 func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:
 	var mine := attacker == 0 or defender == 0
+	if attacker == 0:
+		_mark(defender)
 	match result.attacker.outcome:
 		EncounterResolver.Outcome.CRIT:
 			_add_label(defender, "CRÍTICO!", GOLD, 20 if mine else 14)
@@ -142,6 +203,13 @@ func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, 
 			_add_label(defender, "APARADA PERFEITA!", CYAN, 18 if mine else 12)
 		EncounterResolver.Outcome.PARRIED:
 			_add_label(defender, "APARADO", CYAN, 16 if mine else 12)
+
+
+func _on_collided(a: int, b: int, _point: Vector3) -> void:
+	if a == 0:
+		_mark(b)
+	elif b == 0:
+		_mark(a)
 
 
 func _on_eliminated(index: int) -> void:
@@ -176,6 +244,22 @@ func _draw() -> void:
 	_draw_bars(camera)
 	_draw_hit_arrow(camera)
 	_draw_floaters(camera)
+	_draw_total()
+
+
+## Total que você causou na batalha, no alto da tela; pulsa a cada dano novo.
+func _draw_total() -> void:
+	if dealt_total < 1.0:
+		return
+	var font := ThemeDB.fallback_font
+	var view := get_viewport_rect().size
+	var pulse := _total_flash / TOTAL_FLASH
+	var size := int(13.0 + 5.0 * pulse)
+	var text := "DANO CAUSADO  %d" % roundi(dealt_total)
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var origin := Vector2(view.x * 0.5 - width * 0.5, 22.0)
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.85))
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, WHITE.lerp(GOLD, pulse))
 
 
 func _draw_floaters(camera: Camera3D) -> void:
@@ -190,7 +274,9 @@ func _draw_floaters(camera: Camera3D) -> void:
 		if f.screen:
 			# Os seus: grandes, abaixo da mira, tremendo no começo.
 			var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 3.0 * exp(-f.t * 6.0)
-			at = Vector2(view.x * 0.5, view.y * 0.62) + f.jitter + shake - Vector2(0, 26.0 * k)
+			var anchor: Vector2 = f.get("anchor", Vector2(0.5, 0.62))
+			var rise := 0.0 if f.get("still", false) else 26.0 * k
+			at = Vector2(view.x * anchor.x, view.y * anchor.y) + f.jitter + shake - Vector2(0, rise)
 		else:
 			var node: Node3D = f.node
 			if is_instance_valid(node) and node.is_inside_tree() and node.visible:
@@ -226,6 +312,17 @@ func _draw_bars(camera: Camera3D) -> void:
 		var team: Color = f.get("team")
 		_bar(at + Vector2(-w * 0.5, 0.0), w, maxf(0.0, f.get("rider")) / max_health, _ghost[i].x / max_health, AMBER, team, alpha)
 		_bar(at + Vector2(-w * 0.5, 4.0), w, maxf(0.0, f.get("machine")) / max_health, _ghost[i].y / max_health, CYAN, team, alpha)
+		if i < _focus_until.size() and _now() <= _focus_until[i]:
+			# Quem você acabou de acertar: quanto resta, em número, ao lado das barras.
+			var font := ThemeDB.fallback_font
+			var left := Vector2(at.x + w * 0.5 + 4.0, at.y + 3.0)
+			_hp_text(font, left, "%d" % ceili(maxf(0.0, f.get("rider"))), AMBER, alpha)
+			_hp_text(font, left + Vector2(0, 9), "%d" % ceili(maxf(0.0, f.get("machine"))), CYAN, alpha)
+
+
+func _hp_text(font: Font, origin: Vector2, text: String, color: Color, alpha: float) -> void:
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0, 0, 0, 0.85 * alpha))
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(color, alpha))
 
 
 func _bar(origin: Vector2, width: float, value: float, ghost: float, color: Color, team: Color, alpha: float) -> void:
