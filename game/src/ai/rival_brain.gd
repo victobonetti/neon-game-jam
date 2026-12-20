@@ -24,6 +24,8 @@ var cruise_ratio := 0.8  ## fração da velocidade máxima na aproximação
 var line_error := 0.35  ## m de erro na linha escolhida (habilidade)
 var feint_chance := 0.2
 var read_chance := 0.5  ## chance de responder com a aura a uma lança baixada cedo
+## s antes do contato em que acende a aura (mín, máx). Faixa estreita e curta = apara melhor.
+var shield_timing := Vector2(0.08, 0.6)
 
 var plan: int = Plan.NONE
 var decided := false
@@ -95,7 +97,7 @@ func think(dt: float) -> BikeIntent:
 			if not decided:
 				decided = true
 				plan = Plan.SHIELD
-				_shield_at = rng.randf_range(0.12, 0.6)
+				_shield_at = rng.randf_range(shield_timing.x, shield_timing.y)
 			shield_up = JoustRules.time_to_contact(ahead, me.speed + target.speed) <= _shield_at
 		else:
 			_reset_encounter()
@@ -145,7 +147,7 @@ func _decide() -> void:
 			_lower_at = rng.randf_range(2.4, 3.1)
 	# A aura dura pouco (ADR-42): cedo demais ela apaga antes do contato e o golpe entra;
 	# no tempo, aparada comum ou perfeita.
-	_shield_at = rng.randf_range(0.08, 0.6)
+	_shield_at = rng.randf_range(shield_timing.x, shield_timing.y)
 
 
 func _roll_plan() -> int:

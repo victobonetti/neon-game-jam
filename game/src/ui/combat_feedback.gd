@@ -310,8 +310,10 @@ func _draw_bars(camera: Camera3D) -> void:
 		var w := clampf(420.0 / distance, 16.0, 40.0)
 		var alpha := clampf((BAR_RANGE - distance) / 10.0, 0.0, 1.0)
 		var team: Color = f.get("team")
-		_bar(at + Vector2(-w * 0.5, 0.0), w, maxf(0.0, f.get("rider")) / max_health, _ghost[i].x / max_health, AMBER, team, alpha)
-		_bar(at + Vector2(-w * 0.5, 4.0), w, maxf(0.0, f.get("machine")) / max_health, _ghost[i].y / max_health, CYAN, team, alpha)
+		var max_r: float = float(f.get("max_rider")) if f.get("max_rider") != null else max_health
+		var max_m: float = float(f.get("max_machine")) if f.get("max_machine") != null else max_health
+		_bar(at + Vector2(-w * 0.5, 0.0), w, maxf(0.0, f.get("rider")) / max_r, _ghost[i].x / max_r, AMBER, team, alpha)
+		_bar(at + Vector2(-w * 0.5, 4.0), w, maxf(0.0, f.get("machine")) / max_m, _ghost[i].y / max_m, CYAN, team, alpha)
 		if i < _focus_until.size() and _now() <= _focus_until[i]:
 			# Quem você acabou de acertar: quanto resta, em número, ao lado das barras.
 			var font := ThemeDB.fallback_font

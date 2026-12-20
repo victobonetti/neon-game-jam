@@ -17,6 +17,8 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 1]]
 
 @export var rival_count := 3
+## Cores de cada rival (campanha: chefes com cores próprias). Vazio = paletas padrão.
+var rival_palettes: Array[Dictionary] = []
 
 var rules := JoustRules.new()
 var rivals: Array[Node3D] = []
@@ -34,17 +36,8 @@ func _ready() -> void:
 	var count := clampi(rival_count, 1, SPAWNS.size())
 	for i in count:
 		var spawn: Array = SPAWNS[i]
-		var rival: Node3D = RivalBike.new()
-		add_child(rival)
-		var palette: Dictionary = RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
-		rival.setup(track, BIKE_STATS, bike.get("sim"), rules, track.length() * float(spawn[0]), float(spawn[1]),
-				int(spawn[2]), palette, 7 + i * 13)
-		(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
-		var index: int = referee.call("add_fighter", rival, palette.blue)
-		rival.set("target_chooser", func() -> Array:
-			var f: Object = referee.call("choose_target", index)
-			return [f.get("sim"), f.get("lance")] if f != null else [])
-		rivals.append(rival)
+		var palette: Dictionary = rival_palettes[i] if i < rival_palettes.size() else RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
+		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13)
 	add_child(referee)
 	referee.connect("struck", _on_struck)
 	referee.connect("collided", _on_collided)
@@ -66,6 +59,24 @@ func _ready() -> void:
 	ui.add_child(hints)
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
 	hud.set("compact", true)
+
+
+## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
+## meio da luta (lacaios do chefe, ADR-45).
+func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int) -> int:
+	var rival: Node3D = RivalBike.new()
+	add_child(rival)
+	rival.setup(track, BIKE_STATS, bike.get("sim"), rules, start_s, start_x, direction, palette, seed_value)
+	(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
+	var index: int = referee.call("add_fighter", rival, palette.blue)
+	rival.set("target_chooser", func() -> Array:
+		var f: Object = referee.call("choose_target", index)
+		return [f.get("sim"), f.get("lance")] if f != null else [])
+	rivals.append(rival)
+	if referee.is_inside_tree():
+		# O árbitro roda depois das motos: um rival novo vai para antes dele na árvore.
+		move_child(rival, referee.get_index())
+	return index
 
 
 func _build_racks() -> void:

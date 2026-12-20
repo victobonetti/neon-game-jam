@@ -27,6 +27,8 @@ void fragment() {
 """
 
 var referee: Node  ## joust_referee.gd
+## Botão de revanche no fim; a campanha usa a própria tela entre lutas (ADR-45).
+var end_button_enabled := true
 var camera_owner: Node3D  ## bike.gd (tem `camera`)
 
 var _vignette: ColorRect
@@ -87,7 +89,7 @@ func _process(delta: float) -> void:
 	if _end_delay > 0.0:
 		_end_delay -= real_delta
 		if _end_delay <= 0.0:
-			_end_button.visible = true
+			_end_button.visible = end_button_enabled
 			# Modo mouse (ADR-34): solta o cursor para clicar na revanche.
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
