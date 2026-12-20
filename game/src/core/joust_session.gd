@@ -12,6 +12,7 @@ const CombatFeedback := preload("res://src/ui/combat_feedback.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
+const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
@@ -22,6 +23,8 @@ var bullet_fx: Node3D
 var orb_enabled := false
 var orb: Node3D
 var _orb_timer := 0.0
+var _orb_s := 0.0
+var _orb_x := 0.0
 var _orb_rng := RandomNumberGenerator.new()
 var _hints: Node
 
@@ -70,6 +73,11 @@ func _ready() -> void:
 	_orb_timer = rules.orb_first_delay
 	_build_racks()
 	controller.get("touch_controls").set("slow_available", true)
+	# Visão do boost por baixo de toda a HUD (ADR-49).
+	var boost_view := BoostOverlay.new()
+	boost_view.referee = referee
+	ui.add_child(boost_view)
+	ui.move_child(boost_view, 0)
 	var joust_hud := JoustHud.new()
 	joust_hud.referee = referee
 	joust_hud.camera_owner = bike
@@ -187,20 +195,47 @@ func _update_orb(delta: float) -> void:
 		var x_at := _orb_rng.randf_range(-track.half_width * 0.55, track.half_width * 0.55)
 		orb = BoostOrb.new()
 		add_child(orb)
+		_orb_s = s_at
+		_orb_x = x_at
 		orb.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.3
 		return
-	var chest: Vector3 = p.pose() * Vector3(0, 1.0, 0)
-	if chest.distance_to(orb.global_position) < rules.orb_pickup_radius and not bool(referee.call("player").get("down")):
-		Sfx.play_at(self, &"pickup", orb.global_position, -4.0)
-		ImpactFx.light_flash(self, orb.global_position, Color(1.0, 0.75, 0.3), 6.0, 10.0, 0.25)
-		orb.queue_free()
-		orb = null
-		_orb_timer = rules.orb_respawn
-		referee.call("grant_boost", 0)
+	# Qualquer um pega (ADR-49): o jogador e os rivais.
+	var fighters: Array = referee.get("fighters")
+	for i in fighters.size():
+		var f: Object = fighters[i]
+		if bool(f.get("down")):
+			continue
+		var fs: BikeSim = f.get("sim")
+		if (fs.pose() * Vector3(0, 1.0, 0)).distance_to(orb.global_position) < rules.orb_pickup_radius:
+			Sfx.play_at(self, &"pickup", orb.global_position, -4.0)
+			ImpactFx.light_flash(self, orb.global_position, Color(1.0, 0.75, 0.3), 6.0, 10.0, 0.25)
+			orb.queue_free()
+			orb = null
+			_orb_timer = rules.orb_respawn
+			referee.call("grant_boost", i)
+			_set_orb_seek(null, 0.0)
+			return
+	_set_orb_seek(_orb_s, _orb_x)
+
+
+## Rivais com a esfera logo à frente (até 70 m, no sentido deles) desviam para pegar.
+func _set_orb_seek(s_at: Variant, x_at: float) -> void:
+	for rival in rivals:
+		var brain: RivalBrain = rival.get("brain")
+		brain.seek_x = null
+		if s_at == null or bool(rival.get("eliminated")):
+			continue
+		var rs: BikeSim = rival.get("sim")
+		var ahead := wrapf(float(s_at) - rs.s, -track.length() * 0.5, track.length() * 0.5) * rs.direction
+		if ahead > 5.0 and ahead < 70.0:
+			brain.seek_x = x_at
 
 
 func _on_boost_changed(index: int, on: bool) -> void:
 	if index != 0:
+		if on:
+			var node: Node3D = (referee.get("fighters") as Array)[index].get("node")
+			Sfx.play_at(self, &"boost", node.global_position, -2.0)
 		return
 	if on:
 		Sfx.play(self, &"boost", -6.0)

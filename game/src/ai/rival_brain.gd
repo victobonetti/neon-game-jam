@@ -39,6 +39,10 @@ var plan: int = Plan.NONE
 var decided := false
 var lance_down := false
 var shield_up := false
+## Boost (ADR-49): sem armas, vai para cima do alvo para atropelar.
+var boosting := false
+## x (no anel) de uma esfera de boost logo à frente, para desviar até ela; null = nenhuma.
+var seek_x: Variant = null
 
 var _line_offset := 0.0
 var _lower_at := 1.0  ## s antes do contato para começar a baixar
@@ -95,6 +99,11 @@ func think(dt: float) -> BikeIntent:
 	shield_up = false
 	if me.is_u_turning():
 		return _intent
+	if boosting:
+		# Berserk: mira o x do alvo e acelera tudo; quem estiver na frente leva o choque.
+		_cruise(target.x)
+		_intent.throttle = 1.0
+		return _intent
 	var broken := lance != null and lance.broken
 	var ahead := along_distance(me, target)
 	if broken:
@@ -118,9 +127,12 @@ func think(dt: float) -> BikeIntent:
 			_intent.steer = 1.0 if rng.randf() < 0.5 else -1.0
 			_turn_cooldown = 3.0
 			return _intent
-		_cruise(target.x)
+		_cruise(seek_x if seek_x != null else target.x)
 		return _intent
 	var ttc := JoustRules.time_to_contact(ahead, me.speed + target.speed)
+	if seek_x != null and ttc > 2.6:
+		_cruise(seek_x)  # esfera de boost no caminho, encontro ainda longe: vai pegar
+		return _intent
 	if not _feinted and ttc < 1.7 and ttc > 1.0:
 		_feinted = true
 		if rng.randf() < feint_chance:
@@ -147,6 +159,10 @@ func think(dt: float) -> BikeIntent:
 ## `gun_telegraph` s e atira; de perto (ou dando meia-volta) guarda e volta para a lança.
 func update_gun(dt: float) -> void:
 	fire_now = false
+	if boosting and gun != null:
+		gun.drawn = false
+		_gun_aim = 0.0
+		return
 	if gun == null or not gun.owned:
 		return
 	gun.step(dt, rules)

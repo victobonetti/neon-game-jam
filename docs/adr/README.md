@@ -54,7 +54,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [45](ADR-45-modo-campanha.md) | Dois modos: arena e campanha roguelite (primeira versão) | Aceito (revisado pelo ADR-46) |
 | [46](ADR-46-armas-de-fogo.md) | Armas de fogo: pistola na mão da lança e tiros aparáveis | Aceito (revisado pelo ADR-48) |
 | [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
-| [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito |
+| [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito (revisado pelo ADR-49) |
+| [49](ADR-49-corpo-do-protagonista-e-boost-berserk.md) | Corpo do protagonista refeito, armas presas à mão, mira alinhada e boost berserk | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -70,12 +70,27 @@ func test_sim_accelerates_to_boost_speed() -> void:
 
 func test_arm_ik_reaches_the_hand() -> void:
 	var root := Node3D.new()
-	var rig := RiderArmsModel.Rig.new(root, Vector3(0, 1.2, 0), Vector3(0, 1.0, -0.3), Vector3(0, 1.1, -0.6))
-	var delta := Transform3D(Basis.IDENTITY, Vector3(0.05, 0.05, 0.05))
-	rig.solve(Vector3(0.02, 1.21, 0.0), delta)
-	var wrist_by_fore := rig.fore.transform * rig.w0
-	assert_true(wrist_by_fore.distance_to(delta * rig.w0) < 0.002, "antebraço chega ao punho")
-	var elbow_by_upper := rig.upper.transform * rig.e0
-	var elbow_by_fore := rig.fore.transform * rig.e0
-	assert_true(elbow_by_upper.distance_to(elbow_by_fore) < 0.002, "cotovelo junto")
+	var rig := RiderArmsModel.Rig.new(root, Vector3(0, 1.2, 0), Vector3(0, 1.1, -0.5), 0.33, 0.31, Vector3(0, -1, 0.2))
+	var target := Vector3(0.05, 1.05, -0.45)
+	var reached := rig.solve(Vector3(0.02, 1.21, 0.0), target, Vector3(0, -1, 0.2))
+	assert_true(reached.distance_to(target) < 0.002, "punho chega ao alvo dentro do alcance")
+	assert_true((rig.fore.transform * rig.w0).distance_to(reached) < 0.002, "antebraço termina no punho")
+	assert_true((rig.upper.transform * rig.e0).distance_to(rig.fore.transform * rig.e0) < 0.002, "cotovelo junto")
+	var far := rig.solve(Vector3.ZERO, Vector3(0, 0, -5.0), Vector3.DOWN)
+	assert_true(far.length() <= 0.64 + 0.001, "fora do alcance: para no braço esticado")
 	root.free()
+
+
+func test_weapon_stays_in_the_hand() -> void:
+	var body: Node3D = RiderArmsModel.new()
+	var holder := Node3D.new()
+	holder.add_child(body)
+	body.call("_ready")
+	var want := Transform3D(Basis.IDENTITY, LanceState.HAND + Vector3(0, 0, -3.0))  # longe demais
+	body.call("animate", 0.016, {"lance": want})
+	var got: Transform3D = body.get("lance_xf")
+	assert_true(got.origin.distance_to(want.origin) > 0.5, "não teleporta a lança até onde a mão não chega")
+	var hand: Node3D = body.get("_hand_l")
+	var expected: Transform3D = hand.transform * RiderArmsModel.lance_hand_frame().affine_inverse()
+	assert_true(got.origin.distance_to(expected.origin) < 0.001, "a lança fica presa à mão")
+	holder.free()

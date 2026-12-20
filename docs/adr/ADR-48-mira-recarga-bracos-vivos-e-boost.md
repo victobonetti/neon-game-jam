@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-49) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-46 (armas de fogo), ADR-20/ADR-24 (braços em primeira pessoa) |
 | **Relacionados** | ADR-42, ADR-43, ADR-45 |

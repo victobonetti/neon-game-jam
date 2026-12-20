@@ -103,8 +103,8 @@ extends Resource
 @export var gun_ammo: int = 6  ## balas no pente
 @export var gun_cooldown: float = 0.28  ## s entre tiros
 @export var gun_reload: float = 1.6  ## s para recarregar sozinho quando esvazia
-@export var bullet_speed: float = 320.0  ## m/s (ADR-48: bem mais rápida; quase instantânea)
-@export var bullet_range: float = 140.0  ## m até sumir
+@export var bullet_speed: float = 600.0  ## m/s (ADR-49: ainda mais rápida)
+@export var bullet_range: float = 200.0  ## m até sumir
 @export var gun_damage_rider: float = 8.0  ## peito
 @export var gun_damage_bike: float = 6.0
 @export var gun_helmet_multiplier: float = 1.8
@@ -125,8 +125,8 @@ extends Resource
 @export var boost_ram_rider: float = 22.0  ## dano no piloto de quem leva o choque
 @export var boost_ram_push: float = 9.0  ## m/s de empurrão lateral
 @export var boost_collision_scale: float = 1.6  ## alcance do choque × isso durante o boost
-@export var orb_first_delay: float = 7.0  ## s até a primeira esfera
-@export var orb_respawn: float = 14.0  ## s até a próxima depois de pegar
+@export var orb_first_delay: float = 22.0  ## s até a primeira esfera
+@export var orb_respawn: float = 38.0  ## s até a próxima depois de pegar
 @export var orb_pickup_radius: float = 2.6  ## m
 
 

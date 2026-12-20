@@ -19,6 +19,14 @@ var gun_aim_from := Vector3.ZERO
 var gun_aim_to := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var eliminated := false
+## Boost (ADR-49): o árbitro liga e desliga; esconde as armas e acende a aura dourada.
+var boosting := false:
+	set(value):
+		boosting = value
+		if brain != null:
+			brain.boosting = value
+		_set_boost_look(value)
+var _boost_aura: Node3D
 ## Escolhe o alvo a cada tick: Callable() → [BikeSim, LanceState] ou [] (árbitro).
 var target_chooser: Callable
 var _down_time := 0.0
@@ -91,6 +99,8 @@ func _physics_process(delta: float) -> void:
 	sim.step(intent, delta)
 	_apply_transform()
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
+	if boosting:
+		(model.get("lance_pivot") as Node3D).visible = false
 
 
 ## Dá ao rival uma pistola (ADR-46).
@@ -168,3 +178,16 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 
 func _apply_transform() -> void:
 	global_transform = sim.pose() * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
+
+
+func _set_boost_look(on: bool) -> void:
+	if on and _boost_aura == null:
+		_boost_aura = preload("res://src/fx/shield_aura.gd").new()
+		_boost_aura.set("tint", Color(1.0, 0.7, 0.2))
+		_boost_aura.set("shell_alpha", 0.12)
+		_boost_aura.scale = Vector3(1.15, 1.1, 1.25)
+		add_child(_boost_aura)
+	if _boost_aura != null:
+		_boost_aura.call("set_active", on)
+	if model != null and not on:
+		(model.get("lance_pivot") as Node3D).visible = true
