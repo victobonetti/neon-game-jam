@@ -32,6 +32,7 @@ func _ready() -> void:
 		rival_palettes = [BOSS_PALETTES[boss_id]]
 	rival_count = profiles.size()
 	player_gun = run.weapons.has(&"pistola")
+	orb_enabled = run.level >= 1  # esferas de boost a partir da segunda luta (ADR-48)
 	super()
 	bike.set("gun_ammo_max", int(run.stats.gun_ammo))
 	(bike.get("gun") as GunState).ammo = int(run.stats.gun_ammo)

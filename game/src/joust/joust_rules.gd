@@ -103,8 +103,8 @@ extends Resource
 @export var gun_ammo: int = 6  ## balas no pente
 @export var gun_cooldown: float = 0.28  ## s entre tiros
 @export var gun_reload: float = 1.6  ## s para recarregar sozinho quando esvazia
-@export var bullet_speed: float = 95.0  ## m/s
-@export var bullet_range: float = 90.0  ## m até sumir
+@export var bullet_speed: float = 320.0  ## m/s (ADR-48: bem mais rápida; quase instantânea)
+@export var bullet_range: float = 140.0  ## m até sumir
 @export var gun_damage_rider: float = 8.0  ## peito
 @export var gun_damage_bike: float = 6.0
 @export var gun_helmet_multiplier: float = 1.8
@@ -114,6 +114,20 @@ extends Resource
 @export var gun_telegraph: float = 0.55  ## s de laser antes do tiro do rival
 @export var gun_min_distance: float = 14.0  ## m: mais perto que isso o rival usa a lança
 @export var gun_max_distance: float = 95.0
+@export var ads_spread_scale: float = 0.25  ## mirando (botão de aparar com a pistola, ADR-48): erro × isso
+@export var ads_fov: float = 42.0  ## graus de campo de visão mirando
+
+@export_group("Boost (ADR-48)")
+@export var boost_time: float = 4.0  ## s de boost por esfera
+@export var boost_speed_factor: float = 1.45  ## velocidade-alvo = máxima × isso
+@export var boost_accel: float = 40.0  ## m/s² até a velocidade do boost
+@export var boost_ram_bike: float = 30.0  ## dano na moto de quem leva o choque do boost
+@export var boost_ram_rider: float = 22.0  ## dano no piloto de quem leva o choque
+@export var boost_ram_push: float = 9.0  ## m/s de empurrão lateral
+@export var boost_collision_scale: float = 1.6  ## alcance do choque × isso durante o boost
+@export var orb_first_delay: float = 7.0  ## s até a primeira esfera
+@export var orb_respawn: float = 14.0  ## s até a próxima depois de pegar
+@export var orb_pickup_radius: float = 2.6  ## m
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

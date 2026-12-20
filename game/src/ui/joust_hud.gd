@@ -147,6 +147,7 @@ func _draw() -> void:
 	_draw_lance_sight(camera)
 	_draw_shield_state()
 	_draw_gun_state()
+	_draw_boost()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
 		return
@@ -193,10 +194,16 @@ func _draw_gun_state() -> void:
 	var rules: JoustRules = camera_owner.get("rules")
 	var center := get_viewport_rect().size * 0.5
 	var ink := Color(1.0, 0.95, 0.85, 0.85)
-	if bool(camera_owner.get("free_aim")):
+	var aiming := bool(camera_owner.get("aiming"))
+	if bool(camera_owner.get("free_aim")) or aiming:
+		# Mirando (ADR-48): a cruz fecha e ganha um ponto no meio.
+		var gap := 2.0 if aiming else 4.0
+		var arm := 6.0 if aiming else 9.0
 		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			draw_line(center + d * 4.0, center + d * 9.0, Color(0, 0, 0, 0.6), 3.0)
-			draw_line(center + d * 4.0, center + d * 9.0, ink, 1.0)
+			draw_line(center + d * gap, center + d * arm, Color(0, 0, 0, 0.6), 3.0)
+			draw_line(center + d * gap, center + d * arm, ink, 1.0)
+		if aiming:
+			draw_rect(Rect2(center - Vector2(0.5, 0.5), Vector2(1, 1)), Color(1.0, 0.3, 0.2))
 	var max_ammo: int = int(camera_owner.get("gun_ammo_max"))
 	var origin := center + Vector2(-max_ammo * 2.5, 40.0)
 	if gun.reload_left > 0.0:
@@ -207,6 +214,25 @@ func _draw_gun_state() -> void:
 		var color := Color(1.0, 0.75, 0.3, 0.95) if i < gun.ammo else Color(1, 1, 1, 0.2)
 		draw_rect(Rect2(origin + Vector2(i * 5.0, 0), Vector2(3, 8)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(origin + Vector2(i * 5.0 + 0.5, 0.5), Vector2(2, 7)), color)
+
+
+## Boost (ADR-48): barra dourada que esvazia, embaixo da mira.
+func _draw_boost() -> void:
+	var f: Object = referee.call("player")
+	var clock: float = referee.get("clock")
+	var until: float = f.get("boost_until")
+	if until <= clock:
+		return
+	var rules: JoustRules = referee.get("rules")
+	var k := clampf((until - clock) / rules.boost_time, 0.0, 1.0)
+	var view := get_viewport_rect().size
+	var w := 120.0
+	var origin := Vector2(view.x * 0.5 - w * 0.5, view.y * 0.5 - 46.0)
+	var font := ThemeDB.fallback_font
+	var flash := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 60.0)
+	draw_string(font, origin + Vector2(0, -3), "BOOST", HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(1.0, 0.75, 0.25, flash))
+	draw_rect(Rect2(origin, Vector2(w, 4)), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(origin, Vector2(w * k, 4)), Color(1.0, 0.75, 0.25, 0.95))
 
 
 ## Aura em pulso (ADR-42): anel ciano em volta da mira. Acesa: o anel se esvazia com o tempo que

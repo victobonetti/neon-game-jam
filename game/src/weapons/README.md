@@ -6,3 +6,4 @@ Armas além da lança (ADR-46).
 - `bullet_fx.gd`: rastros das balas (âmbar; ciano quando devolvidas) e laser vermelho de aviso dos rivais pistoleiros.
 
 A lógica (munição, balas, dano) fica em `src/joust/` (`gun_state.gd`, `joust_referee.gd`).
+- `falling_part.gd`: peça solta que cai e some (pente vazio da recarga, ADR-48).

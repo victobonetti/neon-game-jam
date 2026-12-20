@@ -21,13 +21,13 @@ const ROWS := [
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
 	[[&"attack"], "lança (segurar) · estocada (toque)"],
-	[[&"parry"], "aparar (bate a lança pra cima)"],
+	[[&"parry"], "aparar (com a pistola: mirar)"],
 ]
 ## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
 const MOUSE_ROWS := [
 	[["MOUSE"], "olhar · apontar a lança"],
 	[["ESQ"], "segurar: lança · toque: estocada"],
-	[["DIR", &"parry"], "aparar"],
+	[["DIR", &"parry"], "aparar · com a pistola: mirar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
 	[[&"steer_left", &"steer_right"], "virar"],
 	[[&"slow_motion"], "câmera lenta"],
