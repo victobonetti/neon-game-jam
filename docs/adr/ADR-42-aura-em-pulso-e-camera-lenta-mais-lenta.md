@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (comando e relógio da aura revistos pelo ADR-43) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-17 (aura segurada no freio), ADR-37 (escala da câmera lenta) |
 | **Relacionados** | ADR-29, ADR-35 |

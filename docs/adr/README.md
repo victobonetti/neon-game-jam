@@ -49,11 +49,13 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [40](ADR-40-volume-dos-efeitos-abaixo-da-musica.md) | Volume dos efeitos sonoros abaixo da música | Aceito |
 | [41](ADR-41-dano-causado-em-destaque.md) | Dano que você causa em destaque | Aceito |
 | [42](ADR-42-aura-em-pulso-e-camera-lenta-mais-lenta.md) | Aura em pulso curto e câmera lenta mais lenta | Aceito |
+| [43](ADR-43-aparada-com-golpe-da-lanca-e-comando-proprio.md) | Aparada com golpe da lança para cima e comando próprio | Aceito |
+| [44](ADR-44-campanha-roguelite-proposta.md) | Campanha roguelite: níveis, 2 chefes, melhorias e armas | Proposto |
 
 ## Decisões pendentes (ADRs a escrever)
 
 Estas decisões **ainda não foram tomadas**. Elas dependem de discussão de design:
 
 - IA dos rivais (ADR-25, M3).
-- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (ADR-26, M5).
+- Progressão da campanha de coliseus: sequência, oponentes, melhorias (L-01, L-08) (proposta no ADR-44, M5).
 - Releases desktop (Windows, Linux, macOS).

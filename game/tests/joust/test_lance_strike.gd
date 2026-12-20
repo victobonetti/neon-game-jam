@@ -189,3 +189,16 @@ func test_slow_motion_only_when_helmet_strike_is_armed() -> void:
 	var level := _level_lance()
 	assert_false(ref.predicts_helmet(level, 0.5, me, them), "nivelada vai no peito: sem câmera lenta")
 	ref.free()
+
+
+func test_parry_swings_the_lance_up_and_back() -> void:
+	# ADR-43: o aperto dispara o golpe para cima; só visual, sem mexer na mira do golpe.
+	var lance := LanceState.new()
+	var before := lance.sample_points(rules, 0.0)[0]
+	lance.step(false, true, LanceState.PARRY_RISE, rules)
+	assert_true(lance.parry_swing() > 0.95, "no alto logo depois do aperto (%.2f)" % lance.parry_swing())
+	var tip_up := (lance.basis(rules, 0.0) * lance.parry_basis() * Vector3.FORWARD).y
+	assert_true(tip_up > (lance.basis(rules, 0.0) * Vector3.FORWARD).y + 0.4, "a ponta sobe bem")
+	assert_true(lance.sample_points(rules, 0.0)[0].is_equal_approx(before), "não muda o golpe")
+	lance.step(false, true, LanceState.PARRY_ANIM, rules)
+	assert_eq(lance.parry_swing(), 0.0, "volta ao lugar")
