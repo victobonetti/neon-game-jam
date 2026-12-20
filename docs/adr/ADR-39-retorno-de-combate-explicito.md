@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números do dano causado revistos pelo ADR-41) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-27 (nenhum texto de jogo na tela), ADR-19 (lista de sinais ao jogador) |
 | **Relacionados** | ADR-15, ADR-35, ADR-37 |
