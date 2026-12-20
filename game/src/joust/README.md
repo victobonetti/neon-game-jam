@@ -5,7 +5,7 @@ Regras da justa: lança, mira, ataque, aparar, resolução de contato, dano (pil
 Legado equivalente: `arena.gd` (`resolve`, `parry`, `redirect`, `intimidate`, `assist`) e `desafio.gd`.
 
 - `lance_model.gd`: modelo da lança (ADR-17, ADR-20), com toco lascado e brilho.
-- `lance_state.gd`: postura física da lança: baixar, fadiga, tremor, quebra, correção leve do braço (ADR-27); mira de altura e ímã na reta final (ADR-31).
+- `lance_state.gd`: postura física da lança: baixar, fadiga, tremor, quebra, correção leve do braço (ADR-27); mira de altura e ímã na reta final (ADR-31); mira livre pelo olhar e estocada no modo mouse (ADR-34).
 - `hit_zones.gd`: zonas de acerto do conjunto piloto + moto (ADR-27).
 - `encounter_resolver.gd`, `joust_rules.gd`: efeito de cada golpe por zona, escudo, choque; números (ADR-17, ADR-27).
 - `joust_referee.gd`: varre as lanças contra as zonas, choque, escudeiros, câmera lenta do jogador com energia (ADR-29), previsão do losango de alvo do jogador (ADR-31), hit-stop, vida dupla e fim; aceita vários pilotos, todos contra todos.

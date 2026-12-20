@@ -20,3 +20,10 @@ func test_every_row_has_a_label() -> void:
 		for action: StringName in row[0]:
 			assert_true(InputMap.has_action(action), "%s existe" % action)
 			assert_true(Hints.key_label(action, false) != "?", "%s tem tecla" % action)
+
+
+func test_mouse_rows_mix_labels_and_actions() -> void:
+	for row: Array in Hints.MOUSE_ROWS:
+		for key: Variant in row[0]:
+			if key is StringName:
+				assert_true(InputMap.has_action(key), "%s existe" % key)

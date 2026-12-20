@@ -6,6 +6,12 @@ var throttle: float = 0.0  ## 0 a 1
 var brake: float = 0.0  ## 0 a 1
 var steer: float = 0.0  ## −1 (esquerda) a 1 (direita), relativo ao piloto
 var aim_side: float = 0.0  ## lança para os lados à mão: −1 esquerda, +1 direita (ADR-33)
+## Modo mouse (ADR-34): o mouse gira a câmera e a lança aponta para onde se olha.
+var free_aim: bool = false
+var look: Vector2 = Vector2.ZERO  ## rad acumulados neste tick: x = guinada (positivo = esquerda), y = arfagem (positivo = cima)
+var attack: bool = false  ## clique esquerdo seguro: lança baixada
+var thrust: bool = false  ## clique esquerdo rápido: estocada (só neste tick)
+var shield: bool = false  ## clique direito: aura
 var aim: float = 0.0  ## altura da lança: −1 moto, 0 peito, +1 capacete (ADR-31)
 
 

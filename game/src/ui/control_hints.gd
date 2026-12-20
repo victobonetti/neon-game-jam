@@ -8,7 +8,7 @@ const INK := Color(0.93, 0.92, 0.88)
 const FONT_SIZE := 9
 const BRIGHT_TIME := 12.0  ## s de legenda forte no começo
 const DIM := 0.4
-const LABEL_X := 64.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
+const LABEL_X := 60.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
 
 enum Device { KEYBOARD, GAMEPAD }
 
@@ -21,6 +21,16 @@ const ROWS := [
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
 ]
+## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
+const MOUSE_ROWS := [
+	[["MOUSE"], "olhar · apontar a lança"],
+	[["ESQ"], "segurar: lança · toque: estocada"],
+	[["DIR"], "aura"],
+	[[&"accelerate", &"brake"], "acelerar / frear"],
+	[[&"steer_left", &"steer_right"], "virar"],
+	[[&"slow_motion"], "câmera lenta"],
+]
+const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
 	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A",
@@ -76,19 +86,26 @@ func _draw() -> void:
 	var alpha := 1.0 if _time < BRIGHT_TIME else lerpf(1.0, DIM, clampf(_time - BRIGHT_TIME, 0.0, 1.5) / 1.5)
 	var view := get_viewport_rect().size
 	var line := 14.0
-	var y := view.y - 10.0 - line * ROWS.size()
-	for row: Array in ROWS:
+	var rows: Array = ROWS
+	if device == Device.KEYBOARD:
+		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS
+	var y := view.y - 10.0 - line * rows.size()
+	for row: Array in rows:
 		var x := 10.0
 		var tint := INK
 		var row_alpha := alpha
-		if row[0][0] == &"slow_motion" and referee != null:
+		if row == CLICK_ROW:
+			tint = Color(1.0, 0.45, 0.4)
+			row_alpha = maxf(alpha, 0.7 + 0.3 * sin(_time * 5.0))
+		if row[0][0] is StringName and row[0][0] == &"slow_motion" and referee != null:
 			var ready: bool = float(referee.get("energy")) >= float(referee.get("rules").get("focus_min_to_start"))
 			if ready and not referee.get("slow_active"):
 				tint = GOLD
 				if referee.get("player_helmet_line"):
 					row_alpha = 0.6 + 0.4 * sin(_time * 14.0)
-		for action: StringName in row[0]:
-			x = _keycap(font, x, y, key_label(action, device == Device.GAMEPAD), tint, row_alpha) + 3.0
+		for action: Variant in row[0]:
+			var label: String = key_label(action, device == Device.GAMEPAD) if action is StringName else str(action)
+			x = _keycap(font, x, y, label, tint, row_alpha) + 3.0
 		draw_string(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
 				Color(tint, 0.85 * row_alpha))
 		y += line

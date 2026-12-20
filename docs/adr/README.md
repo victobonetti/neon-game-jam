@@ -40,6 +40,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [31](ADR-31-mira-de-altura-e-ima.md) | Mira de altura da lança no polegar esquerdo, ímã na reta final e losango de alvo | Aceito |
 | [32](ADR-32-legenda-de-comandos-e-chao-fosco.md) | Legenda de comandos no PC e chão menos espelhado | Aceito |
 | [33](ADR-33-lanca-para-os-lados-a-mao.md) | Lança para os lados à mão (Q/E e analógico direito) | Aceito |
+| [34](ADR-34-modo-mouse-olhar-e-lanca-livre.md) | Modo mouse no PC: câmera gira, lança aponta para o olhar, estocada | Aceito (experimental) |
 
 ## Decisões pendentes (ADRs a escrever)
 
