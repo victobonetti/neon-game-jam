@@ -14,6 +14,12 @@ var eliminated := false
 ## Escolhe o alvo a cada tick: Callable() → [BikeSim, LanceState] ou [] (árbitro).
 var target_chooser: Callable
 var _down_time := 0.0
+var _spin := 0.0  ## rad: rodopio da moto caída em volta da vertical (ADR-35)
+var _spin_rate := 0.0
+var _tilt := 0.0  ## rad: moto deitando de lado
+var _rider_thrown := false
+const SLIDE_DECEL := 7.0  ## m/s²: moto deitada arrastando no chão
+const HIDE_AFTER := 9.0
 
 
 ## `palette`: cores da equipe (RivalModel.PALETTES). `seed_value` varia o estilo de cada bot.
@@ -53,13 +59,17 @@ func _physics_process(delta: float) -> void:
 		if pick.size() == 2:
 			brain.set_target(pick[0], pick[1])
 	if eliminated:
-		# Caído: escorrega até parar e some depois de um tempo (não atrapalha os outros).
+		# Caído (ADR-35): a moto deita e arrasta; devagar ela rodopia. Some depois de um tempo.
 		_down_time += delta
-		if _down_time > 5.0:
+		if _down_time > HIDE_AFTER:
 			visible = false
 		intent.throttle = 0.0
-		intent.brake = 1.0
+		intent.brake = 0.0
 		intent.steer = 0.0
+		sim.speed = move_toward(sim.speed, 0.0, SLIDE_DECEL * delta)
+		_spin += _spin_rate * delta
+		_spin_rate *= exp(-0.9 * delta)
+		_tilt = move_toward(_tilt, 1.35, delta * 4.0)
 		lance_state.step(false, false, delta, rules)
 	else:
 		intent = brain.think(delta)
@@ -73,15 +83,33 @@ func _physics_process(delta: float) -> void:
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
 
 
+## Piloto arrancado (ADR-35): o corpo voa com `push` (m/s no mundo) e a moto começa a rodopiar,
+## mais rápido quanto mais devagar ela vinha.
+func throw_rider(push: Vector3) -> void:
+	if _rider_thrown:
+		return
+	_rider_thrown = true
+	eliminated = true
+	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
+	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+	_spin_rate = side * lerpf(1.2, 7.5, slow)
+	var body: Node3D = model.call("detach_rider")
+	if body == null or get_parent() == null:
+		return
+	var right := global_transform.basis.x
+	var backflip := right * (4.0 + 3.0 * clampf(push.length() / 15.0, 0.0, 1.0)) + Vector3.UP * side * 1.5
+	RiderTumble.throw(body, get_parent(), sim.track, push, backflip)
+
+
 func on_impact(effect: EncounterResolver.Effect) -> void:
 	model.call("knock", effect.knockback)
 
 
 func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	model.call("set_damage", 1.0 - rider_ratio, 1.0 - bike_ratio)
-	if eliminated:
-		model.call("fall")
+	if eliminated and not _rider_thrown:
+		throw_rider(sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0)
 
 
 func _apply_transform() -> void:
-	global_transform = sim.pose()
+	global_transform = sim.pose() * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)

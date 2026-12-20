@@ -68,6 +68,8 @@ func _ready() -> void:
 
 ## Lança e aura a partir do estado físico (o mesmo que o árbitro usa para o golpe).
 func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> void:
+	if rider_pivot == null:
+		return
 	lance_pivot.basis = state.basis(rules, speed_ratio)
 	lance.call("set_broken", state.broken)
 	lance.call("set_glow", Color(1.0, 0.15, 0.1, 0.45 * state.lowered) if state.lowered > 0.3 and not state.broken else Color(0, 0, 0, 0))
@@ -83,7 +85,9 @@ func knock(amount: float) -> void:
 func set_damage(rider_loss: float, bike_loss: float) -> void:
 	var lost := clampi(floori(rider_loss * (_plates.size() + 1)), 0, _plates.size())
 	for i in _plates.size():
-		_plates[i].visible = i >= lost
+		# O corpo pode já ter voado da moto e sumido (ADR-35).
+		if is_instance_valid(_plates[i]):
+			_plates[i].visible = i >= lost
 	_smoke.emitting = bike_loss > 0.3
 	_sparks.emitting = bike_loss > 0.6
 
@@ -91,6 +95,15 @@ func set_damage(rider_loss: float, bike_loss: float) -> void:
 ## Derrota: o piloto tomba para trás e a moto deita.
 func fall() -> void:
 	_fallen = true
+
+
+## Arrancado da moto (ADR-35): entrega o corpo (com a lança) para voar sozinho; a moto fica.
+func detach_rider() -> Node3D:
+	var body := rider_pivot
+	rider_pivot = null
+	if aura != null:
+		aura.call("set_active", false)
+	return body
 
 
 func _process(delta: float) -> void:

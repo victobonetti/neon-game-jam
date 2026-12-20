@@ -37,6 +37,11 @@ var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = 
 var free_aim := false  ## modo mouse ativo neste tick
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
+var _arms: Node3D
+var _head: RiderTumble  ## câmera voando depois de cair (ADR-35)
+var _spin := 0.0
+var _spin_rate := 0.0
+var _tilt := 0.0
 var _shake := 0.0
 var _knock := 0.0
 var _fall := 0.0
@@ -86,12 +91,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var intent: BikeIntent = intent_source.call("get_intent")
 	if _fallen:
-		intent = BikeIntent.new(0.0, 1.0, 0.0)
+		intent = BikeIntent.new(0.0, 0.0, 0.0)
 	_update_look(intent, delta)
 	if combat:
-		var attack := intent.attack if free_aim else intent.throttle >= rules.attack_throttle
+		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
 		var shield := intent.brake >= rules.shield_brake or intent.shield
-		if free_aim and intent.thrust and not _fallen:
+		if intent.thrust and not _fallen:
 			lance_state.start_thrust(rules)
 		lance_state.step(attack and not _fallen, shield and not _fallen, delta, rules)
 		if free_aim:
@@ -143,7 +148,9 @@ func _apply_transform() -> void:
 	var look := Basis.looking_at(forward, up)
 	var lean := _visual_lean + sim.wobble_angle()  # positivo em volta de forward baixa o lado direito
 	global_transform = Transform3D(look.rotated(forward, lean), sim.track.to_world(sim.s, sim.x))
-	if camera != null:
+	if _fallen:
+		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
+	if camera != null and _head == null:
 		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
 		var bank_roll := Vector3.UP.signed_angle_to(up, forward)
 		var roll := lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
@@ -159,6 +166,7 @@ func _build_view_model() -> void:
 	add_child(_cockpit)
 	var arms: Node3D = RiderArmsModel.new()
 	add_child(arms)
+	_arms = arms
 	_lance_pivot = Node3D.new()
 	_lance_pivot.name = "LancePivot"
 	_lance_pivot.position = RiderArmsModel.LANCE_GRIP
@@ -207,13 +215,37 @@ func set_rival_leds(left: bool, right: bool, color: Color) -> void:
 		_cockpit.call("set_leds", left, right, color)
 
 
-## Derrota: a moto deita e a câmera cai junto.
-func fall() -> void:
+## Derrota (ADR-35): o piloto é arrancado da moto. A câmera (a cabeça) voa com `push`, gira para
+## trás, quica e para olhando o teto; a moto, sem piloto, desliza e rodopia.
+func fall(push: Vector3 = Vector3.ZERO) -> void:
+	if _fallen:
+		return
 	_fallen = true
+	if _arms != null:
+		_arms.visible = false
+	if _lance_pivot != null:
+		_lance_pivot.visible = false
+	_aura.call("set_active", false)
+	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
+	_spin_rate = lerpf(1.2, 7.5, slow)
+	if camera == null or get_parent() == null:
+		return
+	if push == Vector3.ZERO:
+		push = sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0
+	var flip := global_transform.basis.x * 2.2
+	_head = RiderTumble.throw(camera, get_parent(), sim.track, push, flip)
+	_head.lifetime = 0.0
 
 
 func _update_camera_fx(dt: float) -> void:
 	if camera == null or dt <= 0.0:
+		return
+	if _fallen:
+		sim.speed = move_toward(sim.speed, 0.0, 7.0 * dt)
+		_spin += _spin_rate * dt
+		_spin_rate *= exp(-0.9 * dt)
+		_tilt = move_toward(_tilt, 1.35, dt * 4.0)
+	if _head != null:
 		return
 	_shake = maxf(0.0, _shake - dt * 0.6)
 	_knock = maxf(0.0, _knock - dt * 2.2)

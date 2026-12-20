@@ -5,6 +5,21 @@ extends RefCounted
 ## do anel), o brilho azul-petróleo da cidade vindo de fora e luzes pontuais (lâmpadas, neon).
 
 const AMBIENT := Color(0.2, 0.19, 0.27)
+## Cenário pastel (ADR-35): menos saturado e um véu lilás claro, para as cores fortes dos pilotos
+## (vermelho da Ren, azul da Aoi, verde, roxo) saltarem do fundo.
+const PASTEL_TINT := Color(0.74, 0.7, 0.8)
+const PASTEL_DESATURATE := 0.4
+const PASTEL_LIFT := 0.2
+
+
+## Cor do cenário em pastel: tira parte da saturação e clareia na direção de um lilás claro.
+static func pastel(c: Color, amount: float = 1.0) -> Color:
+	var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	var gray := Color(lum, lum, lum, c.a)
+	var soft := c.lerp(gray, PASTEL_DESATURATE * amount)
+	var out := soft.lerp(Color(PASTEL_TINT, c.a), PASTEL_LIFT * amount)
+	out.a = c.a
+	return out
 const CEILING := Color(1.0, 0.56, 0.26)
 const CITY := Color(0.06, 0.14, 0.17)
 const BUCKETS := 72

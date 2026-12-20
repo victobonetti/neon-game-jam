@@ -56,3 +56,6 @@ O ADR-16 já previa até 4 oponentes e o ADR-27 ligava a câmera lenta sozinha q
 
 ## 7. Quando revisitar
 No próximo playtest: duração da câmera lenta, ganhos de energia e número de rivais.
+
+## 8. Revisões
+- **2026-12-20 (ADR-35):** recarga passiva 35%/s em tempo real (antes 1%/s) e mínimo para ligar 8% (antes 15%).

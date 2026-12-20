@@ -30,6 +30,8 @@ class Fighter:
 	var rider := MAX_HEALTH
 	var machine := MAX_HEALTH
 	var down := false
+	var unseated := false  ## arrancado da moto por um golpe (ADR-35)
+	var fall_push := Vector3.ZERO  ## m/s no mundo: para onde o corpo voa ao cair
 
 	func _init(p_node: Node3D, p_team: Color) -> void:
 		node = p_node
@@ -164,7 +166,8 @@ func _physics_process(delta: float) -> void:
 	if fighters.size() < 2:
 		return
 	if not over:
-		energy = minf(1.0, energy + rules.focus_passive_gain * delta)
+		if not slow_active:
+			energy = minf(1.0, energy + rules.focus_passive_gain * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
 			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
 			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0:
@@ -177,7 +180,7 @@ func _physics_process(delta: float) -> void:
 				_check_lance(a, d, pending)
 	_predict_player()
 	for hit: Dictionary in pending:
-		_apply_strike(hit.a, hit.d, hit.result)
+		_apply_strike(hit.a, hit.d, hit.result, float(hit.ratio))
 		struck.emit(hit.a, hit.d, hit.result, hit.point)
 		_hit_stop()
 	_check_collisions(delta)
@@ -215,7 +218,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 			var index: int = hit[1]
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
 					def.lance.shield_time, rules)
-			pending.append({"a": a, "d": d, "result": result,
+			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
 					"point": def_pose * prev[index].lerp(local[index], hit[2])})
 			return
 
@@ -295,9 +298,17 @@ func _predict_player() -> void:
 			and not opp.lance.shielding
 
 
-func _apply_strike(a: int, d: int, result: EncounterResolver.Result) -> void:
+func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: float = 1.0) -> void:
 	_apply_effect(result.attacker, a, d)
 	_apply_effect(result.defender, d, a)
+	# Golpe forte arranca o piloto da moto (ADR-35): o corpo voa no sentido do golpe.
+	var def := fighters[d]
+	var atk := fighters[a]
+	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / MAX_HEALTH, rules)
+	if impact >= rules.unseat_threshold and not def.down:
+		def.unseated = true
+	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
+	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
 	if result.attacker.lance_breaks:
 		fighters[a].lance.break_lance()
 	# Energia da câmera lenta: acertar (e aparar) enche (ADR-29).
@@ -368,13 +379,17 @@ func _check_end() -> void:
 		return
 	for i in fighters.size():
 		var f := fighters[i]
-		if not f.down and (f.rider <= 0.0 or f.machine <= 0.0):
+		if not f.down and (f.unseated or f.rider <= 0.0 or f.machine <= 0.0):
 			f.down = true
-			# O fim de cada um é físico: cai na pista.
+			if f.fall_push == Vector3.ZERO:
+				f.fall_push = f.sim.forward_vector() * f.sim.speed * 0.6 + Vector3.UP * 2.0
+			# O fim de cada um é físico: o piloto voa da moto e a moto desliza ou rodopia (ADR-35).
 			if i == 0:
-				f.node.call("fall")
+				f.node.call("fall", f.fall_push)
 			else:
 				f.node.set("eliminated", true)
+				if f.node.has_method("throw_rider"):
+					f.node.call("throw_rider", f.fall_push)
 			eliminated.emit(i)
 	var player_down := fighters[0].down
 	if not player_down and not alive_rivals().is_empty():

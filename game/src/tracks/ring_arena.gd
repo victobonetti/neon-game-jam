@@ -781,15 +781,15 @@ func _commit() -> void:
 	var shade := light.shade
 	var plain := _material()
 	for i in SECTORS:
-		_add(_sectors[i].commit(shade), plain, "Scenery%d" % i)
-	_add(_fence.commit(shade), _material(ArenaTextures.fence(), true), "Fence")
-	_add(_banners.commit(shade), _material(ArenaTextures.banner_atlas(), true), "Banners")
-	_add(_signs.commit(shade), _material(_sign_atlas.texture), "Signs")
-	_add(_shops.commit(shade), _material(ArenaTextures.shopfront()), "Shopfronts")
+		_add(_sectors[i].commit(shade, 1.0), plain, "Scenery%d" % i)
+	_add(_fence.commit(shade, 1.0), _material(ArenaTextures.fence(), true), "Fence")
+	_add(_banners.commit(shade, 1.0), _material(ArenaTextures.banner_atlas(), true), "Banners")
+	_add(_signs.commit(shade, 1.0), _material(_sign_atlas.texture), "Signs")
+	_add(_shops.commit(shade, 1.0), _material(ArenaTextures.shopfront()), "Shopfronts")
 	var city := _material(ArenaTextures.windows())
 	city.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_add(_windows.commit(shade), city, "CityWindows")
-	_add(_clock.commit(shade), _material(ArenaTextures.clock_face(), true), "Clocks")
+	_add(_windows.commit(shade, 1.0), city, "CityWindows")
+	_add(_clock.commit(shade, 1.0), _material(ArenaTextures.clock_face(), true), "Clocks")
 	_add(_halos.commit(shade), _material(ArenaTextures.halo(), false, true), "Halos")
 	_commit_crowd()
 
@@ -815,7 +815,8 @@ func _commit_crowd() -> void:
 			var l := light.light_at(t.origin + Vector3.UP * 1.3, t.basis.z.normalized())
 			var c: Color = clothes[k]
 			var lum := (l.r + l.g + l.b) / 3.0
-			mm.set_instance_color(k, Color(minf(c.r * l.r * 1.4, 1.0), minf(c.g * l.g * 1.4, 1.0), minf(c.b * l.b * 1.4, 1.0), minf(lum * 0.7, 1.0)))
+			var crowd_col := ArenaLight.pastel(Color(minf(c.r * l.r * 1.4, 1.0), minf(c.g * l.g * 1.4, 1.0), minf(c.b * l.b * 1.4, 1.0)), 0.8)
+			mm.set_instance_color(k, Color(crowd_col, minf(lum * 0.7, 1.0)))
 		var node := MultiMeshInstance3D.new()
 		node.name = "Crowd%d" % i
 		node.multimesh = mm

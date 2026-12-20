@@ -125,5 +125,9 @@ void fragment() {
 	float puddle = smoothstep(0.2, 0.8, texture(noise_tex, world_pos.xz * 0.009 + vec2(0.3, 0.7)).r);
 	float wet = mix(0.15, 1.0, puddle) * (1.0 - bank * 0.6) * (1.0 - paint * 0.5);
 	float fres = mix(0.05, 0.6, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
-	ALBEDO = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
+	vec3 col = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
+	// Pastel (ADR-35, mesmos números de ArenaLight.pastel): menos saturação, véu lilás claro.
+	float lum = dot(col, vec3(0.299, 0.587, 0.114));
+	col = mix(col, vec3(lum), 0.4);
+	ALBEDO = mix(col, vec3(0.74, 0.7, 0.8), 0.2);
 }

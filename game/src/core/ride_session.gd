@@ -58,12 +58,12 @@ func _build_environment() -> void:
 	# e luz quente vinda dos painéis do teto para as motos e pilotos (o cenário tem luz pintada).
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.035, 0.05, 0.085)
+	env.background_color = Color(0.2, 0.19, 0.27)  # céu lilás acinzentado (pastel, ADR-35)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.5, 0.45, 0.55)
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.09, 0.12, 0.18)
+	env.fog_light_color = Color(0.36, 0.34, 0.44)
 	env.fog_density = 0.0042
 	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
