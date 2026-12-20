@@ -19,6 +19,7 @@ var shielding := false
 ## ADR-42: a aura é um pulso. Apertar acende por `shield_duration`; segurar não estende.
 ## Depois ela recarrega por `shield_cooldown` antes de poder acender de novo.
 var shield_cooldown := 0.0
+var shield_cooldown_scale := 1.0  ## melhoria "recarga curta" (ADR-45)
 var _shield_was_held := false
 ## ADR-43: a aparada é um golpe da lança para cima e para dentro, como quem rebate a lança do
 ## outro. s desde o aperto; < 0 = parada. Só visual: não muda o golpe nem a mira.
@@ -47,6 +48,7 @@ func clone() -> LanceState:
 	c.shield_time = shield_time
 	c.shielding = shielding
 	c.shield_cooldown = shield_cooldown
+	c.shield_cooldown_scale = shield_cooldown_scale
 	c._shield_was_held = _shield_was_held
 	c.parry_anim = parry_anim
 	c.attack_held = attack_held
@@ -108,7 +110,7 @@ func _step_shield(held: bool, dt: float, rules: JoustRules) -> void:
 		if shield_time >= rules.shield_duration:
 			shielding = false
 			shield_time = 0.0
-			shield_cooldown = rules.shield_cooldown
+			shield_cooldown = rules.shield_cooldown * shield_cooldown_scale
 	if parry_anim >= 0.0:
 		parry_anim += dt
 		if parry_anim > PARRY_ANIM:
@@ -138,7 +140,7 @@ func parry_basis() -> Basis:
 
 ## 0 = pronta, 1 = acabou de apagar (para a interface).
 func shield_recharge(rules: JoustRules) -> float:
-	return clampf(shield_cooldown / maxf(rules.shield_cooldown, 0.001), 0.0, 1.0)
+	return clampf(shield_cooldown / maxf(rules.shield_cooldown * shield_cooldown_scale, 0.001), 0.0, 1.0)
 
 
 ## Estocada (ADR-34): a lança dispara à frente, segura um instante e volta. Cansa o braço.

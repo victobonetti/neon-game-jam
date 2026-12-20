@@ -32,6 +32,27 @@ class Fighter:
 	var down := false
 	var unseated := false  ## arrancado da moto por um golpe (ADR-35)
 	var fall_push := Vector3.ZERO  ## m/s no mundo: para onde o corpo voa ao cair
+	## Campanha (ADR-45): vida máxima própria e modificadores de melhorias e chefes.
+	var max_rider := MAX_HEALTH
+	var max_machine := MAX_HEALTH
+	var dmg_out := 1.0  ## multiplica todo dano que este lutador causa
+	var rider_dmg_out := 1.0  ## multiplica só o dano no piloto adversário
+	var dmg_in := 1.0  ## multiplica todo dano que este lutador recebe
+	var parry_bonus := 0.0  ## s a mais na janela da aparada perfeita
+	var thorns := 0.0  ## dano no piloto de quem bate na aura deste lutador
+	var counter_time := 0.0  ## s de golpes com dano dobrado depois de uma aparada perfeita
+	var counter_until := -1.0
+	var adrenaline := false  ## +30% de dano com menos de 30% de vida no piloto
+	var titanium := false  ## metade das quebras de lança não acontece
+
+	## Multiplicador do dano causado agora (`clock`: s de jogo do árbitro).
+	func out_mult(clock: float) -> float:
+		var m := dmg_out
+		if clock <= counter_until:
+			m *= 2.0
+		if adrenaline and rider < max_rider * 0.3:
+			m *= 1.3
+		return m
 
 	func _init(p_node: Node3D, p_team: Color) -> void:
 		node = p_node
@@ -54,6 +75,11 @@ var player_aim_zone: int = HitZones.Zone.NONE
 ## Câmera lenta do jogador (ADR-29): energia 0 a 1, ganha acertando, gasta enquanto ativa.
 var energy := 0.5
 var slow_active := false
+## Melhorias de câmera lenta do jogador (ADR-45).
+var focus_drain_scale := 1.0
+var focus_hit_refill := 0.0  ## energia devolvida por golpe dado com a câmera lenta ligada
+var clock := 0.0  ## s de jogo desde o início
+var _rng := RandomNumberGenerator.new()
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
 var _struck := {}  ## "a>d" → já golpeou neste encontro
@@ -67,6 +93,16 @@ var _last_usec := 0
 func add_fighter(node: Node3D, team: Color) -> int:
 	fighters.append(Fighter.new(node, team))
 	return fighters.size() - 1
+
+
+## Vida máxima própria (campanha, ADR-45). `fill`: começa cheio.
+func set_max_health(index: int, rider: float, machine: float, fill: bool = true) -> void:
+	var f := fighters[index]
+	f.max_rider = rider
+	f.max_machine = machine
+	if fill:
+		f.rider = rider
+		f.machine = machine
 
 
 func player() -> Fighter:
@@ -165,6 +201,7 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	if fighters.size() < 2:
 		return
+	clock += delta
 	if not over:
 		if not slow_active:
 			energy = minf(1.0, energy + rules.focus_passive_gain * delta / maxf(Engine.time_scale, 0.01))
@@ -216,8 +253,12 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
 			var index: int = hit[1]
+			# Reflexo (ADR-45): a janela perfeita fica maior para quem tem `parry_bonus`.
+			var shield_time := def.lance.shield_time
+			if shield_time > 0.0 and def.parry_bonus > 0.0:
+				shield_time = maxf(0.0001, shield_time - def.parry_bonus)
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
-					def.lance.shield_time, rules)
+					shield_time, rules)
 			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
 					"point": def_pose * prev[index].lerp(local[index], hit[2])})
 			return
@@ -304,13 +345,21 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	# Golpe forte arranca o piloto da moto (ADR-35): o corpo voa no sentido do golpe.
 	var def := fighters[d]
 	var atk := fighters[a]
-	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / MAX_HEALTH, rules)
+	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
 	if impact >= rules.unseat_threshold and not def.down:
 		def.unseated = true
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
-	if result.attacker.lance_breaks:
+	if result.attacker.lance_breaks and not (atk.titanium and _rng.randf() < 0.5):
 		fighters[a].lance.break_lance()
+	var parried := result.defender.outcome == EncounterResolver.Outcome.PARRIED \
+			or result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY
+	if parried and def.thorns > 0.0:
+		atk.rider -= def.thorns  # aura espinhosa
+	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY and def.counter_time > 0.0:
+		def.counter_until = clock + def.counter_time  # contragolpe
+	if a == 0 and slow_active and result.defender.rider_damage + result.defender.bike_damage > 0.0:
+		energy = minf(1.0, energy + focus_hit_refill)  # tempo faminto
 	# Energia da câmera lenta: acertar (e aparar) enche (ADR-29).
 	if a == 0:
 		energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
@@ -342,8 +391,9 @@ func _check_collisions(delta: float) -> void:
 func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int) -> void:
 	var me := fighters[me_index]
 	var other := fighters[other_index]
-	me.rider -= e.rider_damage
-	me.machine -= e.bike_damage
+	var mult := other.out_mult(clock) * me.dmg_in
+	me.rider -= e.rider_damage * mult * other.rider_dmg_out
+	me.machine -= e.bike_damage * mult
 	var away := signf(me.sim.x - other.sim.x)
 	if away == 0.0:
 		away = 1.0 if me_index < other_index else -1.0
@@ -371,7 +421,7 @@ func _check_racks(index: int) -> void:
 func _push_health() -> void:
 	for f: Fighter in fighters:
 		if f.node.has_method("set_health"):
-			f.node.call("set_health", maxf(0.0, f.rider) / MAX_HEALTH, maxf(0.0, f.machine) / MAX_HEALTH)
+			f.node.call("set_health", maxf(0.0, f.rider) / f.max_rider, maxf(0.0, f.machine) / f.max_machine)
 
 
 func _check_end() -> void:
@@ -411,7 +461,7 @@ func _process(_delta: float) -> void:
 	var real_dt := clampf((now_usec - _last_usec) / 1e6, 0.0, 0.1)
 	_last_usec = now_usec
 	if slow_active:
-		energy = maxf(0.0, energy - rules.focus_drain_per_second * real_dt)
+		energy = maxf(0.0, energy - rules.focus_drain_per_second * focus_drain_scale * real_dt)
 		if energy <= 0.0:
 			slow_active = false
 	var now := Time.get_ticks_msec()

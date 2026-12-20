@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (menu com dois modos pelo ADR-45) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-09 (cena de entrada com botões de teste por marco) |
 | **Relacionados** | ADR-16, ADR-29 |

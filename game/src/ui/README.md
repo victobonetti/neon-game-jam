@@ -8,3 +8,4 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `joust_hud.gd`: camada de tela da justa sem texto: chevron do rival, vinheta de dano, clarões, revanche (ADR-19, ADR-27).
 - `control_hints.gd`: legenda de comandos no PC e no gamepad, com teclas lidas do InputMap; some no celular (ADR-32).
 - `combat_feedback.gd`: números de dano, palavras dos golpes decisivos, barras sobre os rivais, seta de dano e sangue na tela (ADR-39); o dano que você causa aparece grande acima da mira, com o total da batalha no alto (ADR-41).
+- `campaign_overlay.gd`: telas da campanha: abertura da luta, avisos dos chefes, escolha de melhoria, derrota e vitória final (ADR-45).
