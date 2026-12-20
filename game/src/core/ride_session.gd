@@ -12,6 +12,7 @@ const PsxPost := preload("res://src/fx/psx_post.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
 var track: RingTrack
+var arena: Node3D
 var bike: Node3D
 var controller: Node
 var tilt: Node
@@ -20,11 +21,11 @@ var hud: Control
 
 
 func _ready() -> void:
-	track = RingTrack.new()
+	track = _make_track()
 	_build_environment()
-	var arena := RingArena.new()
+	arena = _make_arena()
 	add_child(arena)
-	arena.build(track)
+	arena.call("build", track)
 
 	tilt = TiltReader.new()
 	add_child(tilt)
@@ -46,6 +47,15 @@ func _ready() -> void:
 	hud.bike = bike
 	hud.tilt_reader = tilt
 	ui.add_child(hud)
+
+
+## Mapa da sessão (ADR-50): o anel por padrão; a campanha troca pela Serra.
+func _make_track() -> RingTrack:
+	return RingTrack.new()
+
+
+func _make_arena() -> Node3D:
+	return RingArena.new()
 
 
 func _unhandled_input(event: InputEvent) -> void:

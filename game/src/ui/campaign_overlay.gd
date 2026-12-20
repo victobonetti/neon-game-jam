@@ -70,7 +70,8 @@ func _draw() -> void:
 		var data := run.level_data()
 		var boss := run.is_boss()
 		draw_rect(Rect2(0, view.y * 0.24, view.x, 96), Color(0, 0, 0, 0.55 * a))
-		_center(font, "LUTA %d / %d%s" % [run.level + 1, CampaignRun.LEVELS.size(), "  •  CHEFE" if boss else ""],
+		_center(font, "LUTA %d / %d  •  %s%s" % [run.level + 1, CampaignRun.LEVELS.size(),
+				CampaignRun.MAPS[CampaignRun.map_of(run.level)], "  •  CHEFE" if boss else ""],
 				view.y * 0.24 + 16, 11, Color(CYAN, a))
 		_center(font, data.name, view.y * 0.24 + 44, 26, Color(RED if boss else INK, a))
 		_center(font, data.hint, view.y * 0.24 + 64, 11, Color(INK, 0.85 * a))

@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind"]
 
 static var _cache := {}
 
@@ -60,6 +60,8 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_sweep(300.0, 1400.0, 0.35, 5.0, true), _bell([880.0, 1320.0, 1760.0], 0.5, 6.0)])
 		&"boost":  # boost ligando: rugido grave subindo
 			return _mix([_crush(_sweep(70.0, 260.0, 1.2, 1.5, true), 5), _lowpass(_noise(rng, 1.0, 2.5, 0.5, true), 0.2)])
+		&"wind":  # rajada chegando na Serra (ADR-50): sopro longo que cresce, com assobio
+			return _mix([_lowpass(_noise(rng, 1.8, 0.8, 0.8, true), 0.06), _sweep(500.0, 900.0, 1.7, 1.6, false)])
 	return PackedFloat32Array()
 
 

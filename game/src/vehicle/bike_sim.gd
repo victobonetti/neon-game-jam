@@ -21,6 +21,7 @@ var lateral_velocity: float = 0.0  ## m/s de empurrão lateral (colisões e golp
 var stagger: float = 0.0  ## s com a direção sem resposta total
 var boost_speed: float = 0.0  ## m/s; > 0 = boost ligado (ADR-48): acelera até ela, sem frear
 var boost_accel: float = 30.0
+var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1 tira direção e freio
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
@@ -52,6 +53,9 @@ func step(intent: BikeIntent, dt: float) -> void:
 		stagger = maxf(0.0, stagger - dt)
 		var control := 0.25
 		intent = BikeIntent.new(intent.throttle * control, intent.brake, intent.steer * control)
+	if grip < 1.0:
+		# Gelo: o pneu patina; acelerar, frear e virar respondem pouco (a meia-volta não sai).
+		intent = BikeIntent.new(intent.throttle * lerpf(0.4, 1.0, grip), intent.brake * grip, intent.steer * grip)
 	if is_u_turning():
 		_step_u_turn(dt)
 	elif intent.brake >= 0.8 and absf(intent.steer) >= 0.8:

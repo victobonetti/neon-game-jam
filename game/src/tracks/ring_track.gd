@@ -67,6 +67,11 @@ func outward(s: float) -> Vector3:
 	return Vector3(cos(a), 0.0, sin(a))
 
 
+## Posição do mundo → (s, x) da pista: o inverso de `to_world` no plano (usado pelo piloto caído).
+func project(p: Vector3) -> Vector2:
+	return Vector2(wrap_s(-atan2(p.z, p.x) * radius), Vector2(p.x, p.z).length() - radius)
+
+
 ## Normal da superfície: vertical no plano, inclinada para o centro na parede.
 func surface_normal(s: float, x: float) -> Vector3:
 	return (Vector3.UP - outward(s) * slope(x)).normalized()
