@@ -67,3 +67,6 @@ No navegador, emulando um Pixel 7 em paisagem: comparar com `arena.webp`.
 
 ## 7. Quando revisitar
 Quando entrar a arte feita à mão (ADR-11), quando houver a Serra (`serra.webp`) como segunda arena e no próximo playtest em celular (desempenho).
+
+## 8. Revisões
+- **2026-12-20 (ADR-32):** chão menos espelhado: reflexo 0,8 → 0,35, fresnel limitado a 0,6.

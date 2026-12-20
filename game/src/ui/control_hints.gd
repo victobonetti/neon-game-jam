@@ -1,0 +1,116 @@
+extends Control
+## Legenda dos comandos no PC e no gamepad (ADR-32). No celular os botões já estão na tela, então
+## a legenda some ao primeiro toque. Fica clara no começo da batalha e depois esmaece; a tecla da
+## câmera lenta acende dourada quando dá para usar e pulsa quando o capacete está na mira.
+
+const GOLD := Color(1.0, 0.82, 0.3)
+const INK := Color(0.93, 0.92, 0.88)
+const FONT_SIZE := 9
+const BRIGHT_TIME := 12.0  ## s de legenda forte no começo
+const DIM := 0.4
+const LABEL_X := 64.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
+
+enum Device { KEYBOARD, GAMEPAD }
+
+## [ação ou ações, rótulo]. As teclas vêm do InputMap, para não desencontrar do project.godot.
+const ROWS := [
+	[[&"accelerate"], "acelerar · baixar lança"],
+	[[&"brake"], "frear · aura"],
+	[[&"steer_left", &"steer_right"], "virar"],
+	[[&"aim_up", &"aim_down"], "mira: capacete / moto"],
+	[[&"slow_motion"], "câmera lenta"],
+]
+const GAMEPAD_KEYS := {
+	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"slow_motion": "A",
+}
+const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
+const KEY_NAMES := {"Space": "ESPAÇO", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
+
+var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
+var device := Device.KEYBOARD
+var _time := 0.0
+var _touched := false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_touched = DisplayServer.is_touchscreen_available()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touched = true
+	elif event is InputEventKey:
+		_touched = false
+		device = Device.KEYBOARD
+	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5):
+		_touched = false
+		device = Device.GAMEPAD
+
+
+func _process(delta: float) -> void:
+	_time += delta / maxf(Engine.time_scale, 0.01)
+	visible = not _touched
+	if visible:
+		queue_redraw()
+
+
+## Rótulo da tecla de uma ação (primeira tecla do InputMap).
+static func key_label(action: StringName, on_gamepad: bool) -> String:
+	if on_gamepad:
+		return GAMEPAD_KEYS.get(action, "?")
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key := event as InputEventKey
+			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+			var name := OS.get_keycode_string(code)
+			return KEY_NAMES.get(name, name.to_upper())
+	return "?"
+
+
+func _draw() -> void:
+	var font := ThemeDB.fallback_font
+	var alpha := 1.0 if _time < BRIGHT_TIME else lerpf(1.0, DIM, clampf(_time - BRIGHT_TIME, 0.0, 1.5) / 1.5)
+	var view := get_viewport_rect().size
+	var line := 14.0
+	var y := view.y - 10.0 - line * ROWS.size()
+	for row: Array in ROWS:
+		var x := 10.0
+		var tint := INK
+		var row_alpha := alpha
+		if row[0][0] == &"slow_motion" and referee != null:
+			var ready: bool = float(referee.get("energy")) >= float(referee.get("rules").get("focus_min_to_start"))
+			if ready and not referee.get("slow_active"):
+				tint = GOLD
+				if referee.get("player_helmet_line"):
+					row_alpha = 0.6 + 0.4 * sin(_time * 14.0)
+		for action: StringName in row[0]:
+			x = _keycap(font, x, y, key_label(action, device == Device.GAMEPAD), tint, row_alpha) + 3.0
+		draw_string(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
+				Color(tint, 0.85 * row_alpha))
+		y += line
+
+
+## Desenha uma tecla e devolve onde ela termina. Setas viram triângulos: a fonte da web não
+## tem esses glifos.
+func _keycap(font: Font, x: float, y: float, text: String, tint: Color, alpha: float) -> float:
+	var arrow := ""
+	if text.length() > 0 and ARROWS.has(text[-1]):
+		arrow = text[-1]
+		text = text.left(-1)
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x if text != "" else 0.0
+	var w := maxf(12.0, text_w + (7.0 if arrow != "" else 0.0) + 6.0)
+	var rect := Rect2(x, y, w, 12.0)
+	var color := Color(tint, alpha)
+	draw_rect(rect, Color(0.0, 0.0, 0.0, 0.55 * alpha))
+	draw_rect(rect, color, false, 1.0)
+	if text != "":
+		draw_string(font, Vector2(x + 3.0, y + 9.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, color)
+	if arrow != "":
+		var c := Vector2(x + w - 3.0 - 3.5, y + 6.0)
+		var d: Vector2 = ARROWS[arrow]
+		var side := Vector2(-d.y, d.x)
+		draw_colored_polygon(PackedVector2Array([c + d * 3.0, c - d * 2.5 + side * 3.0, c - d * 2.5 - side * 3.0]), color)
+	return x + w

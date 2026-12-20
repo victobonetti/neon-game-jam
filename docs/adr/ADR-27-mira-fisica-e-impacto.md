@@ -65,3 +65,4 @@ Primeira versão no protótipo da justa (M2):
 ## 9. Revisões
 - **2026-12-19 — revisado pelo ADR-29.** A câmera lenta automática com o capacete na mira saiu: agora o jogador a liga com um botão e ela gasta energia, que enche acertando e aparando. O brilho dourado da lança continua avisando que o capacete está na mira.
 - **2026-12-20 (ADR-31):** a correção leve do braço do jogador sobe de ±4° para ±10° e ganha altura (capacete, peito, moto) com um ímã na reta final. Os bots ficam com ±4° (`ai_lance_assist`).
+- **2026-12-20 (ADR-32):** no PC e no gamepad, uma legenda de comandos no canto é a única exceção ao "nenhum texto na tela".

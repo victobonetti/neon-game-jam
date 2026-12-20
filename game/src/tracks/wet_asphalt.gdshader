@@ -19,7 +19,7 @@ uniform float panel_length = 4.71;
 uniform float facade_x = 32.0;
 uniform float facade_bottom = 12.8;
 uniform float facade_top = 29.0;
-uniform float reflection = 0.8;
+uniform float reflection = 0.35;  // ADR-30 §8: 0.8 → 0.35, chão menos espelhado
 
 varying vec3 world_pos;
 
@@ -123,7 +123,7 @@ void fragment() {
 		refl += facade_color(world_pos, rd);
 	}
 	float puddle = smoothstep(0.2, 0.8, texture(noise_tex, world_pos.xz * 0.009 + vec2(0.3, 0.7)).r);
-	float wet = mix(0.35, 1.0, puddle) * (1.0 - bank * 0.6) * (1.0 - paint * 0.5);
-	float fres = mix(0.1, 1.0, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
-	ALBEDO = lit * (1.0 - 0.35 * puddle) + refl * fres * wet * reflection;
+	float wet = mix(0.15, 1.0, puddle) * (1.0 - bank * 0.6) * (1.0 - paint * 0.5);
+	float fres = mix(0.05, 0.6, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
+	ALBEDO = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
 }
