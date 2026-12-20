@@ -17,12 +17,13 @@ const ROWS := [
 	[[&"accelerate"], "acelerar · baixar lança"],
 	[[&"brake"], "frear · aura"],
 	[[&"steer_left", &"steer_right"], "virar"],
-	[[&"aim_up", &"aim_down"], "mira: capacete / moto"],
+	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
+	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
 ]
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"slow_motion": "A",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const KEY_NAMES := {"Space": "ESPAÇO", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}

@@ -81,3 +81,17 @@ func test_prediction_follows_the_chosen_height() -> void:
 	assert_eq(ref.predict_hit(up, 0.5, me, them, 1.5)[0], HitZones.Zone.HELMET, "mirando em cima: capacete")
 	assert_eq(ref.predict_hit(mid, 0.5, me, them, 1.5)[0], HitZones.Zone.CHEST, "mirando no meio: peito")
 	ref.free()
+
+
+func test_q_and_e_push_the_tip_sideways() -> void:
+	# ADR-33: sem rival à frente, Q/E viram a ponta para os lados; com o ímã, somam por cima.
+	rules.lance_wobble = 0.0
+	var tips := {}
+	for side: float in [-1.0, 0.0, 1.0]:
+		var lance := LanceState.new()
+		lance.step(true, false, 1.0, rules)
+		for i in 240:
+			lance.aim(null, 0.0, 0.0, rules.lance_assist, rules, DT, true, 0.0, 0.0, side)
+		tips[side] = lance.sample_points(rules, 0.0)[0]
+	assert_true(tips[-1.0].x < tips[0.0].x - 0.4, "Q leva a ponta para a esquerda")
+	assert_true(tips[1.0].x > tips[0.0].x + 0.4, "E leva a ponta para a direita")

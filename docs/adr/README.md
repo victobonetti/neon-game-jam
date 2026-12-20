@@ -39,6 +39,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [30](ADR-30-cenario-do-coliseu.md) | Cenário do coliseu fiel à concept art, gerado em código com luz pintada | Aceito |
 | [31](ADR-31-mira-de-altura-e-ima.md) | Mira de altura da lança no polegar esquerdo, ímã na reta final e losango de alvo | Aceito |
 | [32](ADR-32-legenda-de-comandos-e-chao-fosco.md) | Legenda de comandos no PC e chão menos espelhado | Aceito |
+| [33](ADR-33-lanca-para-os-lados-a-mao.md) | Lança para os lados à mão (Q/E e analógico direito) | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

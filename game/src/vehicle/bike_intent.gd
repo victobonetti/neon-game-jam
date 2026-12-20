@@ -5,6 +5,7 @@ extends RefCounted
 var throttle: float = 0.0  ## 0 a 1
 var brake: float = 0.0  ## 0 a 1
 var steer: float = 0.0  ## −1 (esquerda) a 1 (direita), relativo ao piloto
+var aim_side: float = 0.0  ## lança para os lados à mão: −1 esquerda, +1 direita (ADR-33)
 var aim: float = 0.0  ## altura da lança: −1 moto, 0 peito, +1 capacete (ADR-31)
 
 
