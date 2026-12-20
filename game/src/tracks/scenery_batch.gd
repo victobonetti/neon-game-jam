@@ -84,7 +84,8 @@ func pipe(a: Vector3, b: Vector3, radius: float, color: Color, lit: bool = true,
 
 
 ## Grava as cores finais. `shade(center, normal, base) -> Color` pinta a luz nas faces `lit`.
-func commit(shade: Callable) -> ArrayMesh:
+## `pastel` (0 a 1): quanto o cenário vira pastel (ADR-35); 0 deixa a cor como veio.
+func commit(shade: Callable, pastel: float = 0.0) -> ArrayMesh:
 	colors.resize(verts.size())
 	var faces := _face_start.size()
 	for f in faces:
@@ -93,6 +94,8 @@ func commit(shade: Callable) -> ArrayMesh:
 		var c := _face_color[f]
 		if _face_lit[f] == 1 and shade.is_valid():
 			c = shade.call(_face_center[f], _face_normal[f], c)
+		if pastel > 0.0:
+			c = ArenaLight.pastel(c, pastel)
 		for i in range(start, end):
 			colors[i] = c
 	var arrays := []

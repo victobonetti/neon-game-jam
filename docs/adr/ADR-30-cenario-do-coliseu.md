@@ -70,3 +70,4 @@ Quando entrar a arte feita à mão (ADR-11), quando houver a Serra (`serra.webp`
 
 ## 8. Revisões
 - **2026-12-20 (ADR-32):** chão menos espelhado: reflexo 0,8 → 0,35, fresnel limitado a 0,6.
+- **2026-12-20 (ADR-35):** cenário em pastel (menos saturação, véu lilás claro); céu e névoa lilás acinzentados.

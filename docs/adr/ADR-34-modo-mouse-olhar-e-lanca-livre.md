@@ -69,3 +69,6 @@ O responsável pelo projeto pediu um novo teste: **abandonar por enquanto a est�
 
 ## 7. Quando revisitar
 No próximo playtest no PC: sensibilidade, limites do braço, alcance da estocada e se falta um bônus de dano pela velocidade do golpe de varredura.
+
+## 8. Revisões
+- **2026-12-20 (ADR-35):** sem o mouse preso a lança não baixa mais pelo acelerador; RB no gamepad faz o papel do clique.

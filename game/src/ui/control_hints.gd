@@ -14,12 +14,13 @@ enum Device { KEYBOARD, GAMEPAD }
 
 ## [ação ou ações, rótulo]. As teclas vêm do InputMap, para não desencontrar do project.godot.
 const ROWS := [
-	[[&"accelerate"], "acelerar · baixar lança"],
+	[[&"accelerate"], "acelerar"],
 	[[&"brake"], "frear · aura"],
 	[[&"steer_left", &"steer_right"], "virar"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
+	[[&"attack"], "lança (segurar) · estocada (toque)"],
 ]
 ## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
 const MOUSE_ROWS := [
@@ -33,9 +34,10 @@ const MOUSE_ROWS := [
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
+const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
 const KEY_NAMES := {"Space": "ESPAÇO", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
 
 var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
@@ -78,7 +80,7 @@ static func key_label(action: StringName, on_gamepad: bool) -> String:
 			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
 			var name := OS.get_keycode_string(code)
 			return KEY_NAMES.get(name, name.to_upper())
-	return "?"
+	return KEYBOARD_FALLBACK.get(action, "?")
 
 
 func _draw() -> void:
@@ -88,7 +90,8 @@ func _draw() -> void:
 	var line := 14.0
 	var rows: Array = ROWS
 	if device == Device.KEYBOARD:
-		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS
+		# Sem o mouse preso a lança não baixa (só no clique, ADR-35): mostra só pilotar e o convite.
+		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS.slice(0, 3) + [ROWS[5]]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0

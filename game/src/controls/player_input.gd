@@ -67,6 +67,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+var _attack_since := -1.0
+
+
+## RB solto rápido também estoca, como o clique.
+func _attack_tap() -> bool:
+	return _attack_since >= 0.0 and Time.get_ticks_msec() / 1000.0 - _attack_since < THRUST_TAP
+
+
+func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed(&"attack"):
+		_attack_since = Time.get_ticks_msec() / 1000.0
+
+
 func release_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_left_down = false
@@ -101,8 +114,11 @@ func get_intent() -> BikeIntent:
 	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
 	_intent.free_aim = mouse_captured()
 	_intent.look = _look
-	_intent.attack = _left_down and _intent.free_aim
-	_intent.thrust = _thrust and _intent.free_aim
+	# A lança só baixa no clique (ADR-35): botão esquerdo com o mouse preso, RB no gamepad
+	# e, no celular, o acelerar (controles de toque inalterados).
+	var touch_gas := float(touch_controls.get("gas")) if touch_controls != null else 0.0
+	_intent.attack = (_left_down and _intent.free_aim) or Input.is_action_pressed(&"attack") or touch_gas >= 0.5
+	_intent.thrust = (_thrust and _intent.free_aim) or Input.is_action_just_released(&"attack") and _attack_tap()
 	_intent.shield = _right_down and _intent.free_aim
 	_look = Vector2.ZERO
 	_thrust = false

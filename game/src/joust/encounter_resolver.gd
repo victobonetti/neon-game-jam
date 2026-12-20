@@ -103,8 +103,16 @@ static func collision(speed_ratio_a: float, speed_ratio_b: float, rules: JoustRu
 	for e: Effect in [r.attacker, r.defender]:
 		e.outcome = Outcome.COLLISION
 		e.bike_damage = rules.collision_base + rules.collision_speed_bonus * closing
-		e.push = 5.0 + 6.0 * closing
+		e.push = rules.collision_push + rules.collision_push_speed * closing
 		e.wobble = 0.3 + 0.2 * closing
 		e.stagger = 0.6 + 0.5 * closing
-		e.speed_keep = 0.5
+		e.speed_keep = rules.collision_speed_keep
+		e.knockback = 0.3 + 0.4 * closing
 	return r
+
+
+## Força com que um golpe arranca o piloto da moto (ADR-35): passa de `unseat_threshold`, cai.
+## `rider_ratio`: vida que sobrou ao piloto (0 a 1), já com o dano deste golpe.
+static func unseat_impact(knockback: float, attacker_speed_ratio: float, rider_ratio: float, rules: JoustRules) -> float:
+	var speed := rules.unseat_speed_base + rules.unseat_speed_weight * clampf(attacker_speed_ratio, 0.0, 1.0)
+	return knockback * speed + rules.unseat_damage_weight * (1.0 - clampf(rider_ratio, 0.0, 1.0))

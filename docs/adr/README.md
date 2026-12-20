@@ -41,6 +41,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [32](ADR-32-legenda-de-comandos-e-chao-fosco.md) | Legenda de comandos no PC e chão menos espelhado | Aceito |
 | [33](ADR-33-lanca-para-os-lados-a-mao.md) | Lança para os lados à mão (Q/E e analógico direito) | Aceito |
 | [34](ADR-34-modo-mouse-olhar-e-lanca-livre.md) | Modo mouse no PC: câmera gira, lança aponta para o olhar, estocada | Aceito (experimental) |
+| [35](ADR-35-queda-do-piloto-lanca-no-clique-e-cenario-pastel.md) | Piloto arrancado da moto, choque que repele, lança só no clique, câmera lenta quase sem recarga, cenário pastel | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -58,8 +58,8 @@ extends Resource
 @export_group("Câmera lenta do jogador (ADR-29)")
 @export var focus_time_scale: float = 0.3  ## velocidade do tempo com a câmera lenta ligada
 @export var focus_drain_per_second: float = 0.3  ## energia gasta por segundo real (cheia ≈ 3,3 s)
-@export var focus_min_to_start: float = 0.15  ## energia mínima para ligar
-@export var focus_passive_gain: float = 0.01  ## energia por segundo de jogo, sem fazer nada
+@export var focus_min_to_start: float = 0.08  ## energia mínima para ligar
+@export var focus_passive_gain: float = 0.35  ## energia por segundo, desligada: recarga quase imediata (ADR-35)
 ## Energia ganha por golpe dado (resultado do atacante) e por defesa (resultado do defensor).
 @export var focus_gain_attack := {
 	EncounterResolver.Outcome.CRIT: 0.45, EncounterResolver.Outcome.CHEST: 0.3, EncounterResolver.Outcome.ARM: 0.12,
@@ -80,6 +80,15 @@ extends Resource
 @export var perfect_parry_damage: float = 35.0  ## aparada perfeita
 @export var collision_base: float = 10.0  ## na moto, para os dois
 @export var collision_speed_bonus: float = 18.0
+## Choque entre motos (ADR-35): as duas se repelem com força, de lado e para trás.
+@export var collision_push := 9.0  ## m/s de empurrão lateral mínimo
+@export var collision_push_speed := 12.0  ## m/s a mais com a velocidade de aproximação
+@export var collision_speed_keep := 0.35  ## fração da velocidade que sobra num choque de frente
+## Desmontar (ADR-35): impacto = derrubada × (peso base + peso da velocidade) + peso do dano já sofrido.
+@export var unseat_threshold := 0.75
+@export var unseat_speed_base := 0.55
+@export var unseat_speed_weight := 0.45
+@export var unseat_damage_weight := 0.35
 @export var wall_damage_per_second: float = 4.0  ## raspando no muro em velocidade
 
 @export_group("Escudeiros (rearmar)")
