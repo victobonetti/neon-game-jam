@@ -59,3 +59,25 @@ func test_first_boss_gives_the_pistol() -> void:
 	run.win(50.0, 50.0, 0.0)
 	assert_true(run.weapons.has(&"pistola"), "ganhou a pistola")
 	assert_eq(run.last_reward, &"pistola")
+
+
+func test_codes_jump_to_level() -> void:
+	var seen := {}
+	for i in CampaignRun.LEVELS.size():
+		var code: String = CampaignRun.LEVELS[i].code
+		assert_false(seen.has(code), "códigos únicos")
+		seen[code] = true
+		assert_eq(CampaignRun.level_for_code(code), i, "código %s leva à luta %d" % [code, i + 1])
+	assert_eq(CampaignRun.level_for_code("  gatilho "), 4, "minúsculas e espaços")
+	assert_eq(CampaignRun.level_for_code("faísca"), 1, "acento")
+	assert_eq(CampaignRun.level_for_code("xyz"), -1, "inválido")
+
+
+func test_start_at_grants_skipped_rewards() -> void:
+	var run := CampaignRun.start_at(4)
+	assert_eq(run.level, 4, "começa na luta 5")
+	assert_true(run.weapons.has(&"pistola"), "ganha a pistola do Aríete")
+	assert_eq(run.taken.size(), 4, "uma melhoria por luta pulada")
+	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
+	var first := CampaignRun.start_at(0)
+	assert_true(first.weapons.is_empty() and first.taken.is_empty(), "luta 1 sem bônus")

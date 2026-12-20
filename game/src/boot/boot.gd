@@ -8,6 +8,9 @@ extends Control
 @onready var _version_label: Label = %VersionLabel
 @onready var _joust_button: Button = %JoustButton
 @onready var _campaign_button: Button = %CampaignButton
+@onready var _code_edit: LineEdit = %CodeEdit
+@onready var _code_button: Button = %CodeButton
+@onready var _code_status: Label = %CodeStatus
 
 
 func _ready() -> void:
@@ -17,3 +20,17 @@ func _ready() -> void:
 	_campaign_button.pressed.connect(func() -> void:
 		CampaignRun.start()
 		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))
+	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
+	_code_edit.text_submitted.connect(_try_code)
+
+
+## Código de luta (ADR-47): pula direto para aquela luta da campanha.
+func _try_code(text: String) -> void:
+	var level := CampaignRun.level_for_code(text)
+	if level < 0:
+		_code_status.text = "código inválido"
+		_code_edit.select_all()
+		_code_edit.edit()
+		return
+	CampaignRun.start_at(level)
+	get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")

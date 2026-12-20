@@ -11,14 +11,14 @@ const BOSS_HEAL := 50.0  ## depois de um chefe
 
 ## Lutas. `rivals`: lista de perfis (ver `RIVALS`). `boss`: id do chefe, se houver.
 const LEVELS: Array[Dictionary] = [
-	{"name": "AQUECIMENTO", "hint": "Baixe a lança no clique e acerte o rival.", "rivals": [&"novato"]},
-	{"name": "DUPLA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
-	{"name": "ESCUDEIROS", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
-	{"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
-	{"name": "PÓLVORA", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"]},
-	{"name": "VETERANOS", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"]},
-	{"name": "ELITE", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"]},
-	{"name": "A RAINHA DO ANEL", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
+	{"name": "AQUECIMENTO", "code": "NEON", "hint": "Baixe a lança no clique e acerte o rival.", "rivals": [&"novato"]},
+	{"name": "DUPLA", "code": "FAISCA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
+	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
+	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
+	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"]},
+	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"]},
+	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"]},
+	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
 
 ## Perfis de rival: vida, dano e cérebro (pesos de plano, leitura, finta, tempo da aura).
@@ -96,6 +96,37 @@ func is_boss() -> bool:
 
 func is_last() -> bool:
 	return level >= LEVELS.size() - 1
+
+
+## Código de uma luta (ADR-47): aceita minúsculas, espaços e acentos. -1 se não existe.
+static func level_for_code(text: String) -> int:
+	var clean := text.strip_edges().to_upper().replace(" ", "")
+	for pair in [["Á", "A"], ["À", "A"], ["Ã", "A"], ["Â", "A"], ["É", "E"], ["Ê", "E"], ["Í", "I"], ["Ó", "O"], ["Õ", "O"], ["Ô", "O"], ["Ú", "U"], ["Ç", "C"]]:
+		clean = clean.replace(pair[0], pair[1])
+	for i in LEVELS.size():
+		if LEVELS[i].code == clean:
+			return i
+	return -1
+
+
+## Começa uma corrida já na luta `target` (ADR-47). Cada luta pulada conta como vencida: dá a
+## arma de recompensa e uma melhoria sorteada entre as oferecidas, como se o jogador tivesse
+## escolhido. A vida começa cheia.
+static func start_at(target: int) -> CampaignRun:
+	var run := start()
+	target = clampi(target, 0, LEVELS.size() - 1)
+	while run.level < target:
+		var reward: StringName = run.level_data().get("reward", &"")
+		if reward != &"" and not run.weapons.has(reward):
+			run.weapons.append(reward)
+		var choices := run.offer()
+		if not choices.is_empty():
+			run.apply(choices[run.rng.randi() % choices.size()].id)
+		run.level += 1
+	run.last_reward = &""
+	run.rider = run.stats.max_rider
+	run.machine = run.stats.max_machine
+	return run
 
 
 static func upgrade(id: StringName) -> Dictionary:
