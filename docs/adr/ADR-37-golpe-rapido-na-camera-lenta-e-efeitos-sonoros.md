@@ -57,7 +57,7 @@ O responsável pelo projeto pediu:
 - **Riscos:** golpe na câmera lenta forte demais. **Mitigação:** a energia dura ~3,3 s e os tempos estão em `joust_rules.gd`.
 
 ## 6. Como verificar
-`tests/test_sfx.gd` (todos os sons gerados, audíveis, em cache; tempos do golpe e escala da câmera lenta) e `tests/test_music.gd` (só a câmera lenta do jogador abafa). Smoke sem tela de 40 s sem erros. Prévia dos efeitos gerada em WAV e ouvida pelo responsável pelo projeto.
+`tests/test_sfx.gd` (todos os sons gerados, audíveis, em cache; tempos do golpe e escala da câmera lenta) e `tests/test_music.gd` (só a câmera lenta do jogador abafa). Smoke sem tela de 40 s sem erros. Prévia dos efeitos gerada em WAV para o responsável pelo projeto ouvir.
 
 ## 7. Quando revisitar
 Ao adicionar motor, vento e torcida, ou se o golpe em tempo real deixar a câmera lenta forte demais.
