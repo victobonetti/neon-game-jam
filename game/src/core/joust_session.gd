@@ -7,6 +7,7 @@ const RivalBike := preload("res://src/vehicle/rival_bike.gd")
 const RivalModel := preload("res://src/characters/rival_model.gd")
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const JoustHud := preload("res://src/ui/joust_hud.gd")
+const ControlHints := preload("res://src/ui/control_hints.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
@@ -53,6 +54,10 @@ func _ready() -> void:
 	joust_hud.referee = referee
 	joust_hud.camera_owner = bike
 	ui.add_child(joust_hud)
+	# Legenda dos comandos no PC e no gamepad (ADR-32); no celular os botões já estão na tela.
+	var hints := ControlHints.new()
+	hints.referee = referee
+	ui.add_child(hints)
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
 	hud.set("compact", true)
 
