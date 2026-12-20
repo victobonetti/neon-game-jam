@@ -16,6 +16,10 @@ var broken := false
 var time := 0.0
 var shield_time := 0.0  ## s com a aura acesa (para a aparada perfeita)
 var shielding := false
+## ADR-42: a aura é um pulso. Apertar acende por `shield_duration`; segurar não estende.
+## Depois ela recarrega por `shield_cooldown` antes de poder acender de novo.
+var shield_cooldown := 0.0
+var _shield_was_held := false
 var attack_held := false
 var assist_yaw := 0.0  ## rad: correção lateral do braço, já limitada
 var aim_pitch := 0.0  ## rad: correção vertical (altura escolhida + ímã), já suavizada (ADR-31)
@@ -36,6 +40,8 @@ func clone() -> LanceState:
 	c.time = time
 	c.shield_time = shield_time
 	c.shielding = shielding
+	c.shield_cooldown = shield_cooldown
+	c._shield_was_held = _shield_was_held
 	c.attack_held = attack_held
 	c.assist_yaw = assist_yaw
 	c.aim_pitch = aim_pitch
@@ -58,14 +64,15 @@ func rearm() -> void:
 	fatigue = 0.0
 
 
-func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules) -> void:
+## `shield_dt`: relógio da aura, se diferente de `dt` (o braço do jogador corre em tempo real na
+## câmera lenta, mas a aura segue o tempo do jogo: a câmera lenta dá mais tempo para reagir).
+func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules, shield_dt: float = -1.0) -> void:
 	time += dt
 	attack_held = attack
-	shielding = shield_held
-	shield_time = shield_time + dt if shield_held else 0.0
+	_step_shield(shield_held, dt if shield_dt < 0.0 else shield_dt, rules)
 	_step_thrust(dt, rules)
 	var thrusting := thrust_time >= 0.0
-	var wants_down := (attack or thrusting) and not shield_held and not broken
+	var wants_down := (attack or thrusting) and not shielding and not broken
 	var lower_time := rules.free_lower_time if free_aim else rules.lance_lower_time
 	if thrusting:
 		lower_time = rules.thrust_out
@@ -78,6 +85,27 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules) -> void
 		fatigue = minf(fatigue + dt, rules.lance_fatigue_start + rules.lance_fatigue_span)
 	elif lowered < 0.5:
 		fatigue = maxf(0.0, fatigue - dt * 6.0)
+
+
+func _step_shield(held: bool, dt: float, rules: JoustRules) -> void:
+	var pressed := held and not _shield_was_held
+	_shield_was_held = held
+	if not shielding:
+		shield_cooldown = maxf(0.0, shield_cooldown - dt)
+		if pressed and shield_cooldown <= 0.0:
+			shielding = true
+			shield_time = 0.0
+	if shielding:
+		shield_time += dt
+		if shield_time >= rules.shield_duration:
+			shielding = false
+			shield_time = 0.0
+			shield_cooldown = rules.shield_cooldown
+
+
+## 0 = pronta, 1 = acabou de apagar (para a interface).
+func shield_recharge(rules: JoustRules) -> float:
+	return clampf(shield_cooldown / maxf(rules.shield_cooldown, 0.001), 0.0, 1.0)
 
 
 ## Estocada (ADR-34): a lança dispara à frente, segura um instante e volta. Cansa o braço.

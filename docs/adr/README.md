@@ -48,6 +48,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [39](ADR-39-retorno-de-combate-explicito.md) | Retorno de combate explícito: números de dano, barras, sangue, faíscas, reação dos atingidos | Aceito |
 | [40](ADR-40-volume-dos-efeitos-abaixo-da-musica.md) | Volume dos efeitos sonoros abaixo da música | Aceito |
 | [41](ADR-41-dano-causado-em-destaque.md) | Dano que você causa em destaque | Aceito |
+| [42](ADR-42-aura-em-pulso-e-camera-lenta-mais-lenta.md) | Aura em pulso curto e câmera lenta mais lenta | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
