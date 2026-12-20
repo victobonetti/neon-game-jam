@@ -20,6 +20,7 @@ var shielding := false
 ## Depois ela recarrega por `shield_cooldown` antes de poder acender de novo.
 var shield_cooldown := 0.0
 var shield_cooldown_scale := 1.0  ## melhoria "recarga curta" (ADR-45)
+var holstered := false  ## no coldre: a pistola está na mão (ADR-46); não baixa nem golpeia
 var _shield_was_held := false
 ## ADR-43: a aparada é um golpe da lança para cima e para dentro, como quem rebate a lança do
 ## outro. s desde o aperto; < 0 = parada. Só visual: não muda o golpe nem a mira.
@@ -49,6 +50,7 @@ func clone() -> LanceState:
 	c.shielding = shielding
 	c.shield_cooldown = shield_cooldown
 	c.shield_cooldown_scale = shield_cooldown_scale
+	c.holstered = holstered
 	c._shield_was_held = _shield_was_held
 	c.parry_anim = parry_anim
 	c.attack_held = attack_held
@@ -81,7 +83,7 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules, shield_
 	_step_shield(shield_held, dt if shield_dt < 0.0 else shield_dt, rules)
 	_step_thrust(dt, rules)
 	var thrusting := thrust_time >= 0.0
-	var wants_down := (attack or thrusting) and not shielding and not broken
+	var wants_down := (attack or thrusting) and not shielding and not broken and not holstered
 	var lower_time := rules.free_lower_time if free_aim else rules.lance_lower_time
 	if thrusting:
 		lower_time = rules.thrust_out

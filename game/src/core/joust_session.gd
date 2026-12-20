@@ -10,8 +10,14 @@ const JoustHud := preload("res://src/ui/joust_hud.gd")
 const ControlHints := preload("res://src/ui/control_hints.gd")
 const CombatFeedback := preload("res://src/ui/combat_feedback.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
+const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
+
+## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
+var player_gun := true
+var bullet_fx: Node3D
+var _hints: Node
 
 ## Rivais no anel (ADR-16: até 4 oponentes). Cada um: fração do anel, x, sentido.
 const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 1]]
@@ -39,6 +45,16 @@ func _ready() -> void:
 		var palette: Dictionary = rival_palettes[i] if i < rival_palettes.size() else RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
 		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13)
 	add_child(referee)
+	bullet_fx = BulletFx.new()
+	bullet_fx.referee = referee
+	add_child(bullet_fx)
+	for rival in rivals:
+		if (rival.get("brain") as RivalBrain).gun != null:
+			bullet_fx.shooters.append(rival)
+	(bike.get("gun") as GunState).owned = player_gun
+	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
+	referee.connect("shot_hit", _on_shot_hit)
+	referee.connect("shot_parried", _on_shot_parried)
 	referee.connect("struck", _on_struck)
 	referee.connect("collided", _on_collided)
 	referee.connect("rearmed", _on_rearmed)
@@ -56,7 +72,9 @@ func _ready() -> void:
 	ui.add_child(feedback)
 	var hints := ControlHints.new()
 	hints.referee = referee
+	hints.gun_available = player_gun
 	ui.add_child(hints)
+	_hints = hints
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
 	hud.set("compact", true)
 
@@ -72,6 +90,7 @@ func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictio
 	rival.set("target_chooser", func() -> Array:
 		var f: Object = referee.call("choose_target", index)
 		return [f.get("sim"), f.get("lance")] if f != null else [])
+	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", index, origin, dir))
 	rivals.append(rival)
 	if referee.is_inside_tree():
 		# O árbitro roda depois das motos: um rival novo vai para antes dele na árvore.
@@ -130,6 +149,8 @@ func _physics_process(_delta: float) -> void:
 			strength = rules.magnet_decision if rules.in_decision(d, p.speed + other.speed) else rules.magnet_warning
 			if bool(referee.get("slow_active")):
 				strength = rules.magnet_focus
+	# Mira automática da pistola sem o mouse preso: peito do rival de frente (ADR-46).
+	bike.set("gun_target", referee.call("chest_of", fighters_index_of(next)) if next != null else null)
 	bike.set("aim_lateral", aim)
 	bike.set("aim_strength", strength)
 	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") else 1.0)
@@ -231,6 +252,40 @@ func _on_collided(_a: int, _b: int, point: Vector3) -> void:
 	ImpactFx.streaks(self, point, ImpactFx.SPARK, 60, 14.0, 0.5)
 	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 7.0, 9.0, 0.2)
 	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)
+
+
+func fighters_index_of(f: Object) -> int:
+	return (referee.get("fighters") as Array).find(f)
+
+
+## Dá a pistola a um rival já criado e põe o laser dele na tela (ADR-46).
+func arm_rival(rival: Node3D, spread: float, lead: float = 0.7, telegraph_scale: float = 1.0) -> void:
+	rival.call("arm_gun", spread, lead, telegraph_scale)
+	if bullet_fx != null and not bullet_fx.shooters.has(rival):
+		bullet_fx.shooters.append(rival)
+
+
+## Bala acertou (ADR-46): faíscas e estalo; no piloto, um pouco de sangue.
+func _on_shot_hit(owner: int, target: int, result: EncounterResolver.Result, point: Vector3) -> void:
+	var d := result.defender
+	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
+	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, 14, 6.0, 0.03, 0.3)
+	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 2.5, 4.0, 0.08)
+	Sfx.play_at(self, &"crit" if crit else &"clang", point, -6.0 if crit else -9.0, 1.5)
+	if d.rider_damage > 0.0:
+		var victim: Node3D = referee.get("fighters")[target].get("node")
+		var shooter: Node3D = referee.get("fighters")[owner].get("node")
+		ImpactFx.blood(self, point, (point - shooter.global_position).normalized(), clampf(d.rider_damage / 30.0, 0.1, 0.6), victim.global_position.y)
+	if target == 0:
+		bike.call("feel_strike", 0.04)
+
+
+## Bala na aura (ADR-46): ricochete ciano; a perfeita volta para quem atirou.
+func _on_shot_parried(_owner: int, _target: int, perfect: bool, point: Vector3) -> void:
+	Sfx.play_at(self, &"ricochet", point, -4.0)
+	Sfx.play_at(self, &"zap", point, -6.0, 1.3)
+	ImpactFx.streaks(self, point, ImpactFx.PARRY_CYAN, 30 if perfect else 16, 11.0, 0.3)
+	ImpactFx.light_flash(self, point, ImpactFx.PARRY_CYAN, 5.0 if perfect else 3.0, 6.0, 0.15)
 
 
 func _on_rearmed(_index: int, point: Vector3) -> void:

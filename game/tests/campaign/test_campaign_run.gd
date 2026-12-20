@@ -47,3 +47,15 @@ func test_win_keeps_health_and_heals_a_bit() -> void:
 	assert_eq(run.dealt, 55.0, "soma o dano")
 	run.advance()
 	assert_eq(run.level, 1, "próxima luta")
+
+
+func test_first_boss_gives_the_pistol() -> void:
+	# ADR-46: a pistola é o prêmio do Aríete; o pente estendido só aparece depois dela.
+	var run := CampaignRun.start()
+	for k in 30:
+		for u: Dictionary in run.offer():
+			assert_true(u.id != &"pente", "sem pistola, sem pente")
+	run.level = 3
+	run.win(50.0, 50.0, 0.0)
+	assert_true(run.weapons.has(&"pistola"), "ganhou a pistola")
+	assert_eq(run.last_reward, &"pistola")

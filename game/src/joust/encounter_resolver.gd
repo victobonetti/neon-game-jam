@@ -96,6 +96,38 @@ static func strike(zone: int, shaft: bool, attacker_speed_ratio: float, shield_t
 	return r
 
 
+## Bala que acertou `zone` (ADR-46). Desgasta sem derrubar: não joga o piloto para trás.
+## `shield_time` > 0: aura acesa: a bala é desviada (aparada) ou devolvida (perfeita).
+static func shot(zone: int, shield_time: float, rules: JoustRules, reflected: bool = false) -> Result:
+	var r := Result.new()
+	if zone == HitZones.Zone.NONE:
+		return r
+	if shield_time > 0.0:
+		var perfect := shield_time <= rules.perfect_parry_window
+		r.attacker.outcome = Outcome.PERFECT_PARRY if perfect else Outcome.PARRIED
+		r.defender.outcome = r.attacker.outcome
+		return r
+	var k := rules.reflect_multiplier if reflected else 1.0
+	match zone:
+		HitZones.Zone.HELMET:
+			r.attacker.outcome = Outcome.CRIT
+			r.defender.rider_damage = rules.gun_damage_rider * rules.gun_helmet_multiplier * k
+			r.defender.wobble = 0.12
+		HitZones.Zone.CHEST:
+			r.attacker.outcome = Outcome.CHEST
+			r.defender.rider_damage = rules.gun_damage_rider * k
+			r.defender.wobble = 0.06
+		HitZones.Zone.ARM:
+			r.attacker.outcome = Outcome.ARM
+			r.defender.rider_damage = rules.gun_damage_rider * rules.gun_arm_multiplier * k
+		HitZones.Zone.BIKE, HitZones.Zone.WHEEL:
+			r.attacker.outcome = Outcome.BIKE
+			r.defender.bike_damage = rules.gun_damage_bike * k
+			r.defender.wobble = 0.08
+	r.defender.outcome = r.attacker.outcome
+	return r
+
+
 ## Choque entre as motos: dano nas duas, cada uma jogada para um lado, controle perdido.
 static func collision(speed_ratio_a: float, speed_ratio_b: float, rules: JoustRules) -> Result:
 	var r := Result.new()

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-46) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-38 (menu só com a arena), ADR-44 (proposta da campanha) |
 | **Relacionados** | ADR-16, ADR-39, ADR-41, ADR-42, ADR-43 |

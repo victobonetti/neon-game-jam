@@ -9,6 +9,10 @@ const CockpitModel := preload("res://src/vehicle/bike_cockpit_model.gd")
 const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
+const GunModel := preload("res://src/weapons/gun_model.gd")
+
+## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
+signal fired(origin: Vector3, direction: Vector3)
 
 @export var stats: BikeStats
 
@@ -28,6 +32,13 @@ var _aura: Node3D
 var _cockpit: Node3D
 var rules := JoustRules.new()
 var lance_state := LanceState.new()
+var gun := GunState.new()
+var gun_ammo_max := 6
+## Sem o mouse preso: para onde a pistola mira sozinha (peito do rival à frente, mundo) ou null.
+var gun_target: Variant = null
+var _gun_pivot: Node3D
+var _gun: Node3D
+var _attack_was := false
 var combat := false  ## justa: comandos movem lança e aura
 var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai passar (correção do braço)
 var aim_strength := 0.0  ## força do ímã na ponta (ADR-31), dada pela sessão
@@ -100,7 +111,20 @@ func _physics_process(delta: float) -> void:
 		var lance_dt := delta * lance_time_boost
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
 		var shield := intent.shield  # só no comando de aparar (ADR-43), nunca no freio
-		if intent.thrust and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
+		if intent.swap and gun.owned and not _fallen:
+			# Troca de arma na mão da lança (ADR-46): lança no coldre, pistola na mão, e vice-versa.
+			gun.drawn = not gun.drawn
+			lance_state.holstered = gun.drawn
+			Sfx.play_at(self, &"clang", global_position + Vector3.UP * 1.2, -14.0, 1.6)
+		gun.step(lance_dt, rules, gun_ammo_max)
+		if gun.drawn:
+			if attack and not _attack_was and not _fallen:
+				_fire_gun()
+			_attack_was = attack
+			attack = false
+		else:
+			_attack_was = false
+		if intent.thrust and not gun.drawn and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
 			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -8.0)
 		var was_shielding := lance_state.shielding
@@ -121,6 +145,32 @@ func _physics_process(delta: float) -> void:
 	sync_visuals(delta)
 	_update_lance_sway(delta)
 	_update_camera_fx(delta)
+
+
+## Dispara: com o mouse preso, para onde se olha (o ponto 40 m à frente da câmera); sem ele,
+## para `gun_target`, ou reto. Um pouco de erro, tranco na mão, clarão e som.
+func _fire_gun() -> void:
+	if not gun.fire(rules):
+		if gun.ammo <= 0:
+			Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 2.0)  # clique em seco
+		return
+	var muzzle: Vector3 = _gun.to_global(GunModel.MUZZLE) if _gun != null and _gun.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.3))
+	var aim_point: Vector3
+	if free_aim and camera != null:
+		aim_point = camera.global_position - camera.global_transform.basis.z * 40.0
+	elif gun_target is Vector3:
+		aim_point = gun_target
+	else:
+		aim_point = muzzle - global_transform.basis.z * 40.0
+	var dir := (aim_point - muzzle).normalized()
+	var spread := deg_to_rad(rules.player_gun_spread)
+	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
+	if _gun != null:
+		_gun.call("kick")
+	_shake = maxf(_shake, 0.15)
+	Sfx.play_at(self, &"shot", muzzle, -4.0)
+	ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 5.0, 0.06)
+	fired.emit(muzzle, dir)
 
 
 ## Olhar com o mouse (ADR-34): a câmera gira sobre a moto; sem o mouse preso, volta à frente.
@@ -184,6 +234,16 @@ func _build_view_model() -> void:
 	add_child(_lance_pivot)
 	_lance = LanceModel.new()
 	_lance_pivot.add_child(_lance)
+	# Pistola na mesma mão (ADR-46): aparece no lugar da lança e aponta para onde se mira.
+	_gun_pivot = Node3D.new()
+	_gun_pivot.name = "GunPivot"
+	_gun_pivot.position = RiderArmsModel.GUN_HAND
+	_gun_pivot.visible = false
+	add_child(_gun_pivot)
+	_gun = GunModel.new()
+	_gun.set("accent", Color(1.0, 0.45, 0.35))
+	_gun.scale = Vector3.ONE * 1.25
+	_gun_pivot.add_child(_gun)
 	_aura = ShieldAura.new()
 	add_child(_aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.95, -1.0))
@@ -298,6 +358,20 @@ func _update_lance_sway(dt: float) -> void:
 	_lance_pivot.basis = lance_state.basis(rules, ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
 	_lance.call("set_broken", lance_state.broken)
 	_lance.position = Vector3(0.0, 0.0, -lance_state.thrust)
+	_lance_pivot.visible = not gun.drawn and not _fallen
+	_gun_pivot.visible = gun.drawn and not _fallen
+	_arms.call("set_gun_drawn", gun.drawn)
+	if gun.drawn:
+		# A pistola aponta (no espaço da moto) para o ponto mirado.
+		var target_local: Vector3
+		if free_aim and camera != null:
+			target_local = camera.position + look_direction() * 40.0
+		elif gun_target is Vector3:
+			target_local = to_local(gun_target)
+		else:
+			target_local = RiderArmsModel.GUN_HAND + Vector3(0, 0, -40.0)
+		var to_target := (target_local - RiderArmsModel.GUN_HAND).normalized()
+		_gun_pivot.basis = _gun_pivot.basis.slerp(Basis.looking_at(to_target, Vector3.UP), 1.0 - exp(-25.0 * dt))
 	var glow := Color(0, 0, 0, 0)
 	if helmet_line:
 		glow = Color(1.0, 0.82, 0.3, 0.55)

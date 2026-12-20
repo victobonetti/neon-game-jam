@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Proposto; primeira versão implementada pelo ADR-45 (sem armas) |
+| **Status** | Proposto; implementado pelo ADR-45 e, nas armas de fogo, pelo ADR-46 |
 | **Data** | 2026-12-20 |
 | **Substitui** | ADR-26 (planejado no plano de implementação, nunca escrito) |
 | **Relacionados** | ADR-16 (coliseu, campanha roguelite), legado L-08 (melhorias), ADR-35, ADR-42, ADR-43 |

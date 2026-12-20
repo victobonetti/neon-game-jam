@@ -31,7 +31,10 @@ func _ready() -> void:
 		profiles = [boss_id]
 		rival_palettes = [BOSS_PALETTES[boss_id]]
 	rival_count = profiles.size()
+	player_gun = run.weapons.has(&"pistola")
 	super()
+	bike.set("gun_ammo_max", int(run.stats.gun_ammo))
+	(bike.get("gun") as GunState).ammo = int(run.stats.gun_ammo)
 	for i in rivals.size():
 		_configure_rival(i + 1, profiles[i])
 	if boss_id != &"":
@@ -66,6 +69,9 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 	brain.line_error = p.line
 	brain.cruise_ratio = p.cruise
 	brain.shield_timing = p.get("shield_timing", brain.shield_timing)
+	if p.has("gun"):
+		var g: Dictionary = p.gun
+		arm_rival(f.get("node"), g.spread, g.lead, g.telegraph)
 	if p.has("weights"):
 		var w: Dictionary = p.weights
 		brain.weights = {RivalBrain.Plan.CHEST: w.chest, RivalBrain.Plan.HELMET: w.helmet, RivalBrain.Plan.EARLY: w.early,
@@ -121,7 +127,8 @@ func _boss_phase_two(boss: Object) -> void:
 	else:
 		boss.set("dmg_out", float(boss.get("dmg_out")) * 1.35)
 		brain.feint_chance = 0.75
-		overlay.call("banner", "FÚRIA!", "A Rainha acelera e bate mais forte.")
+		arm_rival(boss.get("node"), 1.4, 0.9, 0.75)
+		overlay.call("banner", "ELA SACOU A PISTOLA!", "Aparada perfeita devolve a bala.")
 
 
 func _on_campaign_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:

@@ -99,6 +99,22 @@ extends Resource
 @export var rack_reach: float = 4.0  ## m ao longo do anel
 @export var rack_lane: float = 3.5  ## m a partir do muro externo
 
+@export_group("Armas de fogo (ADR-46)")
+@export var gun_ammo: int = 6  ## balas no pente
+@export var gun_cooldown: float = 0.28  ## s entre tiros
+@export var gun_reload: float = 1.6  ## s para recarregar sozinho quando esvazia
+@export var bullet_speed: float = 95.0  ## m/s
+@export var bullet_range: float = 90.0  ## m até sumir
+@export var gun_damage_rider: float = 8.0  ## peito
+@export var gun_damage_bike: float = 6.0
+@export var gun_helmet_multiplier: float = 1.8
+@export var gun_arm_multiplier: float = 0.6
+@export var reflect_multiplier: float = 1.5  ## bala devolvida pela aparada perfeita
+@export var player_gun_spread: float = 0.6  ## graus de erro do jogador
+@export var gun_telegraph: float = 0.55  ## s de laser antes do tiro do rival
+@export var gun_min_distance: float = 14.0  ## m: mais perto que isso o rival usa a lança
+@export var gun_max_distance: float = 95.0
+
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.
 static func time_to_contact(distance: float, closing_speed: float) -> float:

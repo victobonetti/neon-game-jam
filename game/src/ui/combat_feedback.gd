@@ -56,6 +56,9 @@ func _ready() -> void:
 		referee.connect("struck", _on_struck)
 		referee.connect("eliminated", _on_eliminated)
 		referee.connect("collided", _on_collided)
+		if referee.has_signal("shot_hit"):
+			referee.connect("shot_hit", _on_shot_hit)
+			referee.connect("shot_parried", _on_shot_parried)
 
 
 func _process(_delta: float) -> void:
@@ -203,6 +206,23 @@ func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, 
 			_add_label(defender, "APARADA PERFEITA!", CYAN, 18 if mine else 12)
 		EncounterResolver.Outcome.PARRIED:
 			_add_label(defender, "APARADO", CYAN, 16 if mine else 12)
+
+
+## Balas (ADR-46): o seu tiro marca o rival (o dano conta como seu); na cabeça, rótulo.
+func _on_shot_hit(owner: int, target: int, result: EncounterResolver.Result, _point: Vector3) -> void:
+	if owner == 0:
+		_mark(target)
+	if result.attacker.outcome == EncounterResolver.Outcome.CRIT and (owner == 0 or target == 0):
+		_add_label(target, "NA CABEÇA!", GOLD, 16 if owner == 0 else 14)
+
+
+func _on_shot_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:
+	if target == 0:
+		_add_label(0, "DEVOLVIDA!" if perfect else "DESVIADA", CYAN, 18 if perfect else 14)
+		if perfect:
+			_mark(owner)
+	elif owner == 0:
+		_add_label(target, "DEVOLVIDA!" if perfect else "DESVIADA", CYAN, 13)
 
 
 func _on_collided(a: int, b: int, _point: Vector3) -> void:

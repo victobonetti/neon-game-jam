@@ -146,6 +146,7 @@ func _draw() -> void:
 	var camera: Camera3D = camera_owner.get("camera") if camera_owner != null else null
 	_draw_lance_sight(camera)
 	_draw_shield_state()
+	_draw_gun_state()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
 		return
@@ -179,6 +180,33 @@ func _draw() -> void:
 	draw_colored_polygon(filled, color)
 	for i in 4:
 		draw_line(filled[i], filled[(i + 1) % 4], Color(0, 0, 0, 0.6), 1.0)
+
+
+## Pistola na mão (ADR-46): mira em cruz no centro (modo mouse) e as balas do pente em
+## risquinhos abaixo; recarregando, um arco que se fecha.
+func _draw_gun_state() -> void:
+	if camera_owner == null:
+		return
+	var gun: GunState = camera_owner.get("gun")
+	if gun == null or not gun.drawn:
+		return
+	var rules: JoustRules = camera_owner.get("rules")
+	var center := get_viewport_rect().size * 0.5
+	var ink := Color(1.0, 0.95, 0.85, 0.85)
+	if bool(camera_owner.get("free_aim")):
+		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			draw_line(center + d * 4.0, center + d * 9.0, Color(0, 0, 0, 0.6), 3.0)
+			draw_line(center + d * 4.0, center + d * 9.0, ink, 1.0)
+	var max_ammo: int = int(camera_owner.get("gun_ammo_max"))
+	var origin := center + Vector2(-max_ammo * 2.5, 40.0)
+	if gun.reload_left > 0.0:
+		var k := gun.reload_progress(rules)
+		draw_arc(center + Vector2(0, 44), 6.0, -PI * 0.5, -PI * 0.5 + TAU * k, 16, Color(1.0, 0.75, 0.3, 0.9), 2.0)
+		return
+	for i in max_ammo:
+		var color := Color(1.0, 0.75, 0.3, 0.95) if i < gun.ammo else Color(1, 1, 1, 0.2)
+		draw_rect(Rect2(origin + Vector2(i * 5.0, 0), Vector2(3, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(origin + Vector2(i * 5.0 + 0.5, 0.5), Vector2(2, 7)), color)
 
 
 ## Aura em pulso (ADR-42): anel ciano em volta da mira. Acesa: o anel se esvazia com o tempo que
