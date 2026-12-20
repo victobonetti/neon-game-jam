@@ -8,6 +8,7 @@ const RivalModel := preload("res://src/characters/rival_model.gd")
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const JoustHud := preload("res://src/ui/joust_hud.gd")
 const ControlHints := preload("res://src/ui/control_hints.gd")
+const CombatFeedback := preload("res://src/ui/combat_feedback.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
@@ -55,6 +56,11 @@ func _ready() -> void:
 	joust_hud.camera_owner = bike
 	ui.add_child(joust_hud)
 	# Legenda dos comandos no PC e no gamepad (ADR-32); no celular os botões já estão na tela.
+	# Números, barras de vida, seta de dano e sangue na tela (ADR-39).
+	var feedback := CombatFeedback.new()
+	feedback.referee = referee
+	feedback.camera_owner = bike
+	ui.add_child(feedback)
 	var hints := ControlHints.new()
 	hints.referee = referee
 	ui.add_child(hints)
@@ -167,6 +173,7 @@ func _on_struck(attacker: int, _defender: int, result: EncounterResolver.Result,
 			ImpactFx.burst(self, point, ImpactFx.SPARK, 16, 6.0, 0.03, 0.4)
 	if result.attacker.lance_breaks:
 		ImpactFx.splinters(self, point, team)
+	_contact_fx(attacker, _defender, result, point)
 	if attacker == 0:
 		bike.call("feel_strike", 0.12 if result.attacker.lance_breaks else 0.05)
 
@@ -186,8 +193,32 @@ func _strike_sound(result: EncounterResolver.Result, point: Vector3) -> void:
 		Sfx.play_at(self, &"crack", point, 4.0)
 
 
+## Contato bem visível (ADR-39): riscos de faísca e clarão de luz em todo golpe que acerta;
+## sangue quando o golpe pega o piloto (capacete, peito, braço).
+func _contact_fx(attacker: int, defender: int, result: EncounterResolver.Result, point: Vector3) -> void:
+	var fighters: Array = referee.get("fighters")
+	var d := result.defender
+	var hurt := d.rider_damage + d.bike_damage
+	if hurt <= 0.0:
+		if result.attacker.outcome == EncounterResolver.Outcome.PARRIED or result.attacker.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+			ImpactFx.light_flash(self, point, ImpactFx.PARRY_CYAN, 5.0, 7.0, 0.2)
+			ImpactFx.streaks(self, point, ImpactFx.PARRY_CYAN, 24, 10.0, 0.35)
+		return
+	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
+	var power := clampf(hurt / 40.0, 0.2, 1.0)
+	ImpactFx.streaks(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, int(lerpf(20.0, 60.0, power)), lerpf(9.0, 16.0, power), 0.45)
+	ImpactFx.light_flash(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, lerpf(3.0, 9.0, power), lerpf(5.0, 10.0, power), 0.18)
+	if d.rider_damage > 0.0:
+		var atk: Node3D = fighters[attacker].get("node")
+		var victim: Node3D = fighters[defender].get("node")
+		var forward := -atk.global_transform.basis.z
+		ImpactFx.blood(self, point, forward, clampf(d.rider_damage / 35.0, 0.15, 1.0), victim.global_position.y)
+
+
 func _on_collided(_a: int, _b: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"crunch", point, 6.0)
+	ImpactFx.streaks(self, point, ImpactFx.SPARK, 60, 14.0, 0.5)
+	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 7.0, 9.0, 0.2)
 	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)
 
 

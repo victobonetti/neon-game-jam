@@ -349,7 +349,7 @@ func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int)
 		away = 1.0 if me_index < other_index else -1.0
 	me.sim.apply_impact(away * e.push, e.wobble, e.stagger, e.speed_keep)
 	if me.node.has_method("on_impact"):
-		me.node.call("on_impact", e)
+		me.node.call("on_impact", e, other.node.global_position + Vector3.UP if other.node.is_inside_tree() else Vector3.ZERO)
 
 
 ## Lança quebrada: passar rente ao escudeiro (muro externo) pega uma nova.

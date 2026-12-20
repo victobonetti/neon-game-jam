@@ -7,3 +7,4 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `ride_hud.gd`: HUD provisório do M1 (velocidade, sentido, fonte da inclinação, calibrar/inverter/menu).
 - `joust_hud.gd`: camada de tela da justa sem texto: chevron do rival, vinheta de dano, clarões, revanche (ADR-19, ADR-27).
 - `control_hints.gd`: legenda de comandos no PC e no gamepad, com teclas lidas do InputMap; some no celular (ADR-32).
+- `combat_feedback.gd`: números de dano, palavras dos golpes decisivos, barras sobre os rivais, seta de dano e sangue na tela (ADR-39).

@@ -1,5 +1,6 @@
 extends Control
-## Camada de tela da justa (ADR-19 revisado pelo ADR-27): NENHUM texto de jogo.
+## Camada de tela da justa (ADR-19 revisado pelo ADR-27). Números e palavras de dano ficam em
+## combat_feedback.gd (ADR-39); aqui ficam os sinais sem texto:
 ## - chevron colorido sobre cada rival distante (vermelho = lança baixando, ciano = aura, branco = nada);
 ## - borda dourada enquanto a câmera lenta do jogador está ligada (ADR-29);
 ## - vinheta vermelho-escura que pulsa como um coração conforme o dano no piloto;
