@@ -71,3 +71,6 @@ Decisão do responsável pelo projeto: **gráficos simplificados no estilo PS1, 
 
 ## 7. Quando revisitar
 Depois do protótipo visual: ajustar a resolução, a intensidade dos efeitos e os orçamentos.
+
+## 8. Revisões
+- **2026-12-20 — ADR-30.** Primeiro cenário fiel à concept art: luz pintada nos vértices, texturas pequenas desenhadas em código, halos aditivos no neon e pós-processo de cor com pontilhado. O tremor de vértices e o mapeamento afim continuam pendentes.
