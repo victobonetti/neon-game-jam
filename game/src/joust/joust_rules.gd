@@ -24,16 +24,17 @@ extends Resource
 @export var aim_bike_height: float = 0.8  ## m: altura-alvo com o polegar para baixo (moto)
 ## Quanto além do centro do corpo a ponta mira, para a haste não bater no braço (m).
 ## Mira livre com o mouse (ADR-34).
-@export var free_lower_time := 0.2  ## s para baixar (no mouse a lança responde rápido)
-@export var free_aim_rate := 14.0  ## 1/s: quão rápido o braço segue o olhar
+@export var free_lower_time := 0.06  ## s para baixar (no mouse a lança responde rápido)
+@export var free_raise_time := 0.12  ## s para erguer no modo mouse (ADR-37)
+@export var free_aim_rate := 45.0  ## 1/s: quão rápido o braço segue o olhar
 @export var free_yaw_left := 110.0  ## graus que a lança vai para a esquerda (lado da mão)
 @export var free_yaw_right := 30.0  ## graus para a direita, cruzando o corpo
 @export var free_pitch_up := 35.0
 @export var free_pitch_down := 12.0  ## mais que isso a ponta raspa no chão
 @export var thrust_reach := 0.7  ## m que a estocada avança
-@export var thrust_out := 0.08  ## s
-@export var thrust_hold := 0.12  ## s
-@export var thrust_back := 0.25  ## s
+@export var thrust_out := 0.035  ## s
+@export var thrust_hold := 0.08  ## s
+@export var thrust_back := 0.12  ## s
 @export var thrust_fatigue := 0.6  ## s de fadiga por estocada
 ## Quanto Q/E viram a ponta para os lados, além do ímã (graus, ADR-33).
 @export var aim_side_range := 8.0
@@ -56,7 +57,7 @@ extends Resource
 @export var slow_motion_lookahead: float = 0.6  ## s: brilho dourado se a ponta vai acertar o capacete
 
 @export_group("Câmera lenta do jogador (ADR-29)")
-@export var focus_time_scale: float = 0.3  ## velocidade do tempo com a câmera lenta ligada
+@export var focus_time_scale: float = 0.15  ## velocidade do tempo com a câmera lenta ligada
 @export var focus_drain_per_second: float = 0.3  ## energia gasta por segundo real (cheia ≈ 3,3 s)
 @export var focus_min_to_start: float = 0.08  ## energia mínima para ligar
 @export var focus_passive_gain: float = 0.35  ## energia por segundo, desligada: recarga quase imediata (ADR-35)

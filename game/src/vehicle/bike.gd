@@ -35,6 +35,8 @@ var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
 var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
 var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
 var free_aim := false  ## modo mouse ativo neste tick
+## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
+var lance_time_boost := 1.0
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
 var _arms: Node3D
@@ -94,15 +96,17 @@ func _physics_process(delta: float) -> void:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)
 	_update_look(intent, delta)
 	if combat:
+		var lance_dt := delta * lance_time_boost
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
 		var shield := intent.brake >= rules.shield_brake or intent.shield
-		if intent.thrust and not _fallen:
+		if intent.thrust and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
-		lance_state.step(attack and not _fallen, shield and not _fallen, delta, rules)
+			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -2.0)
+		lance_state.step(attack and not _fallen, shield and not _fallen, lance_dt, rules)
 		if free_aim:
 			aim_choice = 0.0
 			lance_state.free_aim_at(camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD),
-					look_direction(), rules, delta)
+					look_direction(), rules, lance_dt)
 		else:
 			lance_state.free_aim = false
 			aim_choice = intent.aim
@@ -228,6 +232,8 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 	_aura.call("set_active", false)
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	_spin_rate = lerpf(1.2, 7.5, slow)
+	if is_inside_tree():
+		Sfx.play_at(get_parent(), &"crash", global_position, 6.0)
 	if camera == null or get_parent() == null:
 		return
 	if push == Vector3.ZERO:

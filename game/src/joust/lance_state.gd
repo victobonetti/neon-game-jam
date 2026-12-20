@@ -72,7 +72,7 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules) -> void
 	if wants_down:
 		lowered = minf(1.0, lowered + dt / lower_time)
 	else:
-		lowered = maxf(0.0, lowered - dt / rules.lance_raise_time)
+		lowered = maxf(0.0, lowered - dt / (rules.free_raise_time if free_aim else rules.lance_raise_time))
 	# Cansa nivelada; erguida, o braço descansa rápido (soltar antes do encontro recupera).
 	if lowered >= 0.999:
 		fatigue = minf(fatigue + dt, rules.lance_fatigue_start + rules.lance_fatigue_span)

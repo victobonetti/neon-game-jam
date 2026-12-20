@@ -59,3 +59,4 @@ No próximo playtest: duração da câmera lenta, ganhos de energia e número de
 
 ## 8. Revisões
 - **2026-12-20 (ADR-35):** recarga passiva 35%/s em tempo real (antes 1%/s) e mínimo para ligar 8% (antes 15%).
+- **2026-12-20 (ADR-37):** escala da câmera lenta ×0,15 (antes ×0,3); o braço do jogador anda em tempo real nela.

@@ -58,6 +58,8 @@ func step(dt: float) -> void:
 			velocity.y = -velocity.y * BOUNCE
 			spin *= 0.6
 			bounces += 1
+			if is_inside_tree():
+				Sfx.play_at(get_parent(), &"thud", global_position, clampf(velocity.y * 1.2 - 4.0, -8.0, 6.0))
 		else:
 			velocity.y = maxf(velocity.y, 0.0)
 			grounded = true

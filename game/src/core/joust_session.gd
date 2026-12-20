@@ -74,11 +74,22 @@ func _build_racks() -> void:
 		racks.append(rack)
 
 
+var _was_slow := false
+
+
 func _process(_delta: float) -> void:
 	if referee == null:
 		return
 	if controller.call("take_slow_request"):
 		referee.call("toggle_slow")
+	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
+	var slow: bool = referee.get("slow_active")
+	if slow != _was_slow:
+		Sfx.play(self, &"slow_in" if slow else &"slow_out", -4.0)
+		_was_slow = slow
+	var music := get_node_or_null(^"/root/Music")
+	if music != null:
+		music.set("slow_wanted", slow)
 	var touch: Control = controller.get("touch_controls")
 	touch.set("energy", referee.get("energy"))
 	touch.set("slow_active", referee.get("slow_active"))
@@ -104,6 +115,7 @@ func _physics_process(_delta: float) -> void:
 				strength = rules.magnet_focus
 	bike.set("aim_lateral", aim)
 	bike.set("aim_strength", strength)
+	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") else 1.0)
 	bike.set("helmet_line", referee.get("player_helmet_line"))
 	var broken: bool = (bike.get("lance_state") as LanceState).broken
 	for rack in racks:
@@ -140,6 +152,7 @@ func _update_leds() -> void:
 
 func _on_struck(attacker: int, _defender: int, result: EncounterResolver.Result, point: Vector3) -> void:
 	var fighters: Array = referee.get("fighters")
+	_strike_sound(result, point)
 	var team: Color = fighters[attacker].get("team")
 	match result.attacker.outcome:
 		EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY:
@@ -158,7 +171,23 @@ func _on_struck(attacker: int, _defender: int, result: EncounterResolver.Result,
 		bike.call("feel_strike", 0.12 if result.attacker.lance_breaks else 0.05)
 
 
+## Som de cada golpe (ADR-37): metal, crítico, aura aparando, lança partindo.
+func _strike_sound(result: EncounterResolver.Result, point: Vector3) -> void:
+	match result.attacker.outcome:
+		EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY:
+			Sfx.play_at(self, &"zap", point, 2.0)
+		EncounterResolver.Outcome.CRIT:
+			Sfx.play_at(self, &"crit", point, 6.0)
+		EncounterResolver.Outcome.SHAFT:
+			Sfx.play_at(self, &"clang", point, -4.0, 0.8)
+		_:
+			Sfx.play_at(self, &"clang", point, 2.0)
+	if result.attacker.lance_breaks:
+		Sfx.play_at(self, &"crack", point, 4.0)
+
+
 func _on_collided(_a: int, _b: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"crunch", point, 6.0)
 	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)
 
 
