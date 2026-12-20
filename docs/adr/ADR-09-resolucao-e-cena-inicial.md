@@ -35,3 +35,6 @@ Abrir o build web em janelas de proporções diferentes. Não deve aparecer tarj
 
 ## 7. Quando revisitar
 Quando a cena de menu real for implementada (atualizar a seção da cena inicial).
+
+## 8. Revisões
+- **2026-12-20 (ADR-38):** o menu ficou só com o botão da arena de vários rivais.
