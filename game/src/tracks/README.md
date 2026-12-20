@@ -13,4 +13,7 @@ Legado equivalente: `pista.gd` (Represa), `vespera.gd` (Véspera).
 - `arena_textures.gd`: texturas desenhadas em código (leão, sol, katakana, relógio, vitrines, janelas, alambrado).
 - `wet_asphalt.gdshader`: asfalto molhado com pintura da pista e reflexo do teto e da fachada.
 - `crowd.gdshader`: público em `MultiMesh`, pulando.
+- `serra_track.gd`: circuito em estádio da Serra, com duas retas e dois grampos, na mesma interface do anel (ADR-50).
+- `serra_arena.gd`: cenário de `serra.webp` (barragem, represa congelada, galeria vermelha, túnel de pedra, encosta com pinheiros, promontório, mar de nuvens, picos, birutas e neve) e o céu do pôr do sol.
+- `serra_weather.gd`: vento na barragem (aviso e depois rajada) e placas de gelo na encosta, em lógica pura.
 - `lance_rack.gd`: escudeiro com lanças novas junto ao muro externo (ADR-27).

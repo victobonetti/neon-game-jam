@@ -4,6 +4,7 @@ extends "res://src/core/joust_session.gd"
 ## escolha de melhoria (vitória) ou o resumo (derrota) e troca de cena para a próxima luta.
 
 const CampaignOverlay := preload("res://src/ui/campaign_overlay.gd")
+const SerraArena := preload("res://src/tracks/serra_arena.gd")
 const SCENE := "res://src/core/campaign_session.tscn"
 const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
@@ -20,10 +21,13 @@ var boss_id: StringName = &""
 var boss_phase := 1
 var _boss_stun_until := -1.0
 var _feedback: Node
+var weather: SerraWeather  ## vento e gelo da Serra (ADR-50); null no anel
+var _was_warning := false
 
 
 func _ready() -> void:
-	run = CampaignRun.current if CampaignRun.current != null else CampaignRun.start()
+	if run == null:
+		run = CampaignRun.current if CampaignRun.current != null else CampaignRun.start()
 	var data := run.level_data()
 	var profiles: Array = data.rivals
 	if data.has("boss"):
@@ -55,6 +59,48 @@ func _ready() -> void:
 	overlay.connect("restart_pressed", _restart)
 	overlay.connect("menu_pressed", _to_menu)
 	overlay.call("show_intro")
+	if is_serra():
+		weather = SerraWeather.new(track as SerraTrack)
+		arena.set("follow", bike)
+		get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
+			overlay.call("banner", "A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."))
+
+
+func is_serra() -> bool:
+	if run == null:
+		run = CampaignRun.current if CampaignRun.current != null else CampaignRun.start()
+	return CampaignRun.map_of(run.level) == &"serra"
+
+
+func _make_track() -> RingTrack:
+	return SerraTrack.new() if is_serra() else super()
+
+
+func _make_arena() -> Node3D:
+	return SerraArena.new() if is_serra() else super()
+
+
+func _build_environment() -> void:
+	if not is_serra():
+		super()
+		return
+	SerraArena.make_environment(self)
+	add_child(PsxPost.new())
+
+
+## Vento e gelo em todas as motos de pé; aviso (assobio) antes da rajada.
+func _update_weather(delta: float) -> void:
+	if weather == null:
+		return
+	var clock: float = referee.get("clock")
+	for f: Object in referee.get("fighters"):
+		if not f.get("down"):
+			weather.apply(f.get("sim"), clock, delta)
+	arena.call("set_wind", weather.wind_visual(clock))
+	var warn := weather.warning(clock)
+	if warn and not _was_warning:
+		Sfx.play(self, &"wind", -4.0)
+	_was_warning = warn
 
 
 func _configure_rival(index: int, profile_id: StringName) -> void:
@@ -99,6 +145,8 @@ func _configure_player() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if referee != null and not bool(referee.get("over")):
+		_update_weather(delta)
 	if referee == null or boss_index < 0 or bool(referee.get("over")):
 		return
 	var boss: Object = referee.get("fighters")[boss_index]

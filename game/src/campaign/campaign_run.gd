@@ -15,11 +15,14 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "DUPLA", "code": "FAISCA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
 	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
 	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
-	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"]},
-	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"]},
-	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"]},
+	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra"},
+	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"], "map": &"serra"},
+	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"], "map": &"serra"},
 	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
+
+## Mapas (ADR-50). Lutas sem "map" são no anel; a final volta ao anel da Rainha.
+const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA"}
 
 ## Perfis de rival: vida, dano e cérebro (pesos de plano, leitura, finta, tempo da aura).
 const RIVALS := {
@@ -63,6 +66,10 @@ const UPGRADES: Array[Dictionary] = [
 const WEAPON_NAMES := {&"pistola": "PISTOLA"}
 
 static var current: CampaignRun
+
+
+static func map_of(index: int) -> StringName:
+	return LEVELS[clampi(index, 0, LEVELS.size() - 1)].get("map", &"anel")
 
 var level := 0  ## índice em LEVELS
 var rider := BASE_HEALTH

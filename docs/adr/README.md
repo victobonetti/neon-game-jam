@@ -24,7 +24,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Substituído por ADR-15 |
 | [14](ADR-14-pressao-e-vetorizacao-organicas.md) | Pressão e Vetorização emergem da pilotagem, sem botão dedicado | Aceito |
 | [15](ADR-15-estetica-ps1-lofi.md) | Estética lo-fi de PS1, fiel aos esboços, com áudio condizente | Aceito |
-| [16](ADR-16-coliseu-em-anel.md) | Coliseu em anel, batalha contínua, último de pé, até 4 oponentes | Aceito |
+| [16](ADR-16-coliseu-em-anel.md) | Coliseu em anel, batalha contínua, último de pé, até 4 oponentes | Aceito (o ADR-50 traz um segundo formato) |
 | [17](ADR-17-combate-simplificado.md) | Combate com três comandos: acelerar = ataque, frear = escudo de energia | Aceito |
 | [18](ADR-18-celular-como-alvo.md) | Jogável no celular: três comandos (acelerar, frear, direção) | Aceito |
 | [19](ADR-19-ux-clareza-e-feedback.md) | UX: clareza acima de complexidade; toda mecânica tem feedback visível | Aceito |
@@ -56,6 +56,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
 | [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito (revisado pelo ADR-49) |
 | [49](ADR-49-corpo-do-protagonista-e-boost-berserk.md) | Corpo do protagonista refeito, armas presas à mão, mira alinhada e boost berserk | Aceito |
+| [50](ADR-50-mapa-a-serra.md) | Segundo mapa, A SERRA: estádio na barragem, vento, gelo e túnel | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

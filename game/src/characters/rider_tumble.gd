@@ -77,30 +77,30 @@ func step(dt: float) -> void:
 	basis = basis.orthonormalized()
 
 
-## Altura do chão do anel sob um ponto do mundo.
+## Altura do chão da pista sob um ponto do mundo.
 func ground_height(p: Vector3) -> float:
 	if track == null:
 		return 0.0
-	var x := Vector2(p.x, p.z).length() - track.radius
+	var x := track.project(p).y
 	return track.height(clampf(x, -track.half_width, track.half_width))
 
 
-## Muros: o corpo não sai do anel; a componente radial quica.
+## Muros: o corpo não sai da pista; a componente lateral quica.
 func _keep_inside(p: Vector3) -> Vector3:
 	if track == null:
 		return p
-	var flat := Vector2(p.x, p.z)
-	var r := flat.length()
-	var inner := track.radius - track.half_width + 0.3
-	var outer := track.radius + track.half_width - 0.3
-	if r < inner or r > outer:
-		var n := flat / maxf(r, 0.001)
-		var radial := Vector2(velocity.x, velocity.z).dot(n)
-		if (r < inner and radial < 0.0) or (r > outer and radial > 0.0):
-			velocity.x -= n.x * radial * 1.4
-			velocity.z -= n.y * radial * 1.4
-		flat = n * clampf(r, inner, outer)
-	return Vector3(flat.x, p.y, flat.y)
+	var sx := track.project(p)
+	var limit := track.half_width - 0.3
+	if absf(sx.y) <= limit:
+		return p
+	var o := track.outward(sx.x)
+	var n := Vector2(o.x, o.z)
+	var lateral := Vector2(velocity.x, velocity.z).dot(n)
+	if (sx.y < 0.0 and lateral < 0.0) or (sx.y > 0.0 and lateral > 0.0):
+		velocity.x -= n.x * lateral * 1.4
+		velocity.z -= n.y * lateral * 1.4
+	var inside := track.to_world(sx.x, clampf(sx.y, -limit, limit))
+	return Vector3(inside.x, p.y, inside.z)
 
 
 ## Deitado de costas: o "para cima" do corpo fica deitado ao longo do chão e o rosto olha o céu.
