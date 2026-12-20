@@ -11,6 +11,10 @@ signal collided(a: int, b: int, world_point: Vector3)
 signal rearmed(index: int, world_point: Vector3)
 signal eliminated(index: int)
 signal finished(player_won: bool)
+## Armas de fogo (ADR-46).
+signal shot_fired(owner: int, origin: Vector3, direction: Vector3)
+signal shot_hit(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
+signal shot_parried(owner: int, target: int, perfect: bool, world_point: Vector3)
 
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
@@ -80,6 +84,8 @@ var focus_drain_scale := 1.0
 var focus_hit_refill := 0.0  ## energia devolvida por golpe dado com a câmera lenta ligada
 var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
+## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
+var bullets: Array[Dictionary] = []
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
 var _struck := {}  ## "a>d" → já golpeou neste encontro
@@ -221,10 +227,78 @@ func _physics_process(delta: float) -> void:
 		struck.emit(hit.a, hit.d, hit.result, hit.point)
 		_hit_stop()
 	_check_collisions(delta)
+	_step_bullets(delta)
 	for i in fighters.size():
 		_check_racks(i)
 	_push_health()
 	_check_end()
+
+
+## Dispara uma bala de `owner` (ADR-46). `direction` no mundo, normalizada.
+func fire(owner: int, origin: Vector3, direction: Vector3) -> void:
+	if over or fighters[owner].down:
+		return
+	bullets.append({"pos": origin, "vel": direction.normalized() * rules.bullet_speed, "owner": owner,
+			"traveled": 0.0, "reflected": false})
+	shot_fired.emit(owner, origin, direction.normalized())
+
+
+## Peito de um lutador no mundo (alvo das balas devolvidas e da mira automática).
+func chest_of(index: int) -> Vector3:
+	return fighters[index].sim.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
+
+
+## Move as balas e testa cada passo contra as zonas de acerto de todos (menos de quem atirou).
+func _step_bullets(delta: float) -> void:
+	if over:
+		bullets.clear()
+		return
+	var alive: Array[Dictionary] = []
+	for b: Dictionary in bullets:
+		var from: Vector3 = b.pos
+		var to: Vector3 = from + (b.vel as Vector3) * delta
+		var best_t := INF
+		var best_i := -1
+		var best_zone: int = HitZones.Zone.NONE
+		for i in fighters.size():
+			var f := fighters[i]
+			if i == b.owner or f.down:
+				continue
+			var inv := f.sim.pose().affine_inverse()
+			var hit := HitZones.first_hit(inv * from, inv * to)
+			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
+				best_t = hit[1]
+				best_i = i
+				best_zone = hit[0]
+		if best_i < 0:
+			b.pos = to
+			b.traveled += (to - from).length()
+			if b.traveled < rules.bullet_range:
+				alive.append(b)
+			continue
+		var point := from.lerp(to, best_t)
+		var def := fighters[best_i]
+		var shield_time := def.lance.shield_time
+		if shield_time > 0.0 and def.parry_bonus > 0.0:
+			shield_time = maxf(0.0001, shield_time - def.parry_bonus)
+		var result := EncounterResolver.shot(best_zone, shield_time, rules, b.reflected)
+		var outcome := result.defender.outcome
+		if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+			var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
+			if best_i == 0:
+				energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)) * 0.5)
+			shot_parried.emit(b.owner, best_i, perfect, point)
+			if perfect and not fighters[b.owner].down:
+				# Aparada perfeita devolve a bala para o peito de quem atirou.
+				var back := (chest_of(b.owner) - point).normalized()
+				alive.append({"pos": point + back * 0.4, "vel": back * rules.bullet_speed * 1.2, "owner": best_i,
+						"traveled": 0.0, "reflected": true})
+			continue
+		_apply_effect(result.defender, best_i, b.owner)
+		if b.owner == 0:
+			energy = minf(1.0, energy + 0.04)
+		shot_hit.emit(b.owner, best_i, result, point)
+	bullets = alive
 
 
 ## Varre a lança de `a` contra `d`; um toque entra em `pending`.
@@ -232,7 +306,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
-	if atk.down or def.down or atk.sim.direction == def.sim.direction:
+	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered:
 		_prev.erase(key)
 		_struck.erase(key)
 		return

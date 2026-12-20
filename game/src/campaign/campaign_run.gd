@@ -14,11 +14,11 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "AQUECIMENTO", "hint": "Baixe a lança no clique e acerte o rival.", "rivals": [&"novato"]},
 	{"name": "DUPLA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
 	{"name": "ESCUDEIROS", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
-	{"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete"},
-	{"name": "MATILHA", "hint": "Três de uma vez. Use o anel a seu favor.", "rivals": [&"comum", &"comum", &"comum"]},
+	{"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
+	{"name": "PÓLVORA", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"]},
 	{"name": "VETERANOS", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"]},
-	{"name": "ELITE", "hint": "Dois campeões com melhorias.", "rivals": [&"elite", &"elite"]},
-	{"name": "A RAINHA DO ANEL", "hint": "Ela apara quase tudo. Na metade, entra em fúria.", "rivals": [], "boss": &"rainha"},
+	{"name": "ELITE", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"]},
+	{"name": "A RAINHA DO ANEL", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
 
 ## Perfis de rival: vida, dano e cérebro (pesos de plano, leitura, finta, tempo da aura).
@@ -31,6 +31,10 @@ const RIVALS := {
 	&"veterano": {"health": 100.0, "dmg": 1.0, "read": 0.6, "feint": 0.45, "line": 0.25, "cruise": 0.85},
 	&"elite": {"health": 130.0, "dmg": 1.25, "read": 0.8, "feint": 0.4, "line": 0.15, "cruise": 0.9,
 		"shield_timing": Vector2(0.05, 0.35), "weights": {"chest": 0.35, "helmet": 0.3, "early": 0.0, "shield": 0.3, "none": 0.05}},
+	&"pistoleiro": {"health": 70.0, "dmg": 0.9, "read": 0.3, "feint": 0.1, "line": 0.4, "cruise": 0.8,
+		"gun": {"spread": 3.0, "lead": 0.6, "telegraph": 1.0}},
+	&"elite_atirador": {"health": 120.0, "dmg": 1.2, "read": 0.7, "feint": 0.35, "line": 0.2, "cruise": 0.9,
+		"gun": {"spread": 1.8, "lead": 0.85, "telegraph": 0.85}},
 	&"lacaio": {"health": 50.0, "dmg": 0.7, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
@@ -54,7 +58,9 @@ const UPGRADES: Array[Dictionary] = [
 	{"id": &"adrenalina", "name": "ADRENALINA", "desc": "+30% de dano com menos de 30% de vida", "rare": true, "once": true},
 	{"id": &"titanio", "name": "LANÇA DE TITÂNIO", "desc": "A lança quebra metade das vezes", "rare": true, "once": true},
 	{"id": &"placas", "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "rare": true},
+	{"id": &"pente", "name": "PENTE ESTENDIDO", "desc": "+3 balas na pistola", "rare": false, "requires": &"pistola"},
 ]
+const WEAPON_NAMES := {&"pistola": "PISTOLA"}
 
 static var current: CampaignRun
 
@@ -62,11 +68,14 @@ var level := 0  ## índice em LEVELS
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
+var weapons: Array[StringName] = []  ## armas ganhas (ADR-46)
+var last_reward: StringName = &""  ## arma ganha na última vitória (para a tela)
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
 	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "rider_dmg_out": 1.0, "dmg_in": 1.0,
 	"parry_bonus": 0.0, "cooldown_scale": 1.0, "focus_drain_scale": 1.0, "thorns": 0.0,
 	"counter_time": 0.0, "focus_hit_refill": 0.0, "adrenaline": false, "titanium": false,
+	"gun_ammo": 6,
 }
 var rng := RandomNumberGenerator.new()
 
@@ -101,6 +110,8 @@ func offer(count: int = 3) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	for u: Dictionary in UPGRADES:
 		if u.get("once", false) and taken.has(u.id):
+			continue
+		if u.has("requires") and not weapons.has(u.requires):
 			continue
 		pool.append(u)
 	var out: Array[Dictionary] = []
@@ -150,6 +161,8 @@ func apply(id: StringName) -> void:
 			stats.titanium = true
 		&"placas":
 			stats.dmg_in *= 0.8
+		&"pente":
+			stats.gun_ammo += 3
 
 
 func heal(r: float, m: float) -> void:
@@ -163,6 +176,9 @@ func win(rider_left: float, machine_left: float, dealt_in_fight: float) -> void:
 	machine = maxf(1.0, machine_left)
 	dealt += dealt_in_fight
 	var boss := is_boss()
+	last_reward = level_data().get("reward", &"")
+	if last_reward != &"" and not weapons.has(last_reward):
+		weapons.append(last_reward)
 	heal(BOSS_HEAL if boss else HEAL_RIDER, BOSS_HEAL if boss else HEAL_MACHINE)
 
 

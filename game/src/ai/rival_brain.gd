@@ -27,6 +27,14 @@ var read_chance := 0.5  ## chance de responder com a aura a uma lança baixada c
 ## s antes do contato em que acende a aura (mín, máx). Faixa estreita e curta = apara melhor.
 var shield_timing := Vector2(0.08, 0.6)
 
+## Pistoleiro (ADR-46): com a pistola, atira de longe e guarda a lança para perto.
+var gun: GunState = null
+var gun_spread := 2.5  ## graus de erro
+var gun_lead := 0.7  ## quanto adianta a mira no movimento do alvo (0 = mira onde está)
+var gun_telegraph_scale := 1.0  ## < 1 = laser mais curto (mais difícil de reagir)
+var fire_now := false  ## atirar neste tick
+var _gun_aim := 0.0  ## s mirando com o laser; negativo = pausa entre tiros
+
 var plan: int = Plan.NONE
 var decided := false
 var lance_down := false
@@ -133,6 +141,40 @@ func think(dt: float) -> BikeIntent:
 		Plan.SHIELD:
 			shield_up = ttc <= _shield_at
 	return _intent
+
+
+## Depois de `think`: de longe, com o alvo à frente, saca a pistola, mira com o laser por
+## `gun_telegraph` s e atira; de perto (ou dando meia-volta) guarda e volta para a lança.
+func update_gun(dt: float) -> void:
+	fire_now = false
+	if gun == null or not gun.owned:
+		return
+	gun.step(dt, rules)
+	var ahead := along_distance(me, target) if target != null else INF
+	var in_range := ahead >= rules.gun_min_distance and ahead <= rules.gun_max_distance and not me.is_u_turning()
+	if head_on() and in_range:
+		# De frente a aproximação é rápida: atira até ~0,8 s do contato e então troca para a lança.
+		in_range = JoustRules.time_to_contact(ahead, me.speed + target.speed) > 0.8
+	if not in_range:
+		gun.drawn = false
+		_gun_aim = 0.0
+		return
+	gun.drawn = true
+	lance_down = false
+	if gun.reload_left > 0.0:
+		_gun_aim = minf(_gun_aim, 0.0)
+		return
+	_gun_aim += dt
+	if _gun_aim >= rules.gun_telegraph * gun_telegraph_scale:
+		fire_now = gun.fire(rules)
+		_gun_aim = -rng.randf_range(0.15, 0.4)
+
+
+## 0 a 1: quanto falta para o tiro (laser na tela). 0 = não está mirando.
+func gun_aim_ratio() -> float:
+	if gun == null or not gun.drawn or _gun_aim <= 0.0:
+		return 0.0
+	return clampf(_gun_aim / (rules.gun_telegraph * gun_telegraph_scale), 0.0, 1.0)
 
 
 func _decide() -> void:

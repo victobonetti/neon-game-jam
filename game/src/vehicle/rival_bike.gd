@@ -4,12 +4,20 @@ extends Node3D
 
 const RivalModel := preload("res://src/characters/rival_model.gd")
 
+## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
+signal fired(origin: Vector3, direction: Vector3)
+
 var sim: BikeSim
 var brain: RivalBrain
 var rules: JoustRules
 var model: Node3D
 var lance_state := LanceState.new()
 var intent := BikeIntent.new()
+## Mira do pistoleiro para o laser (BulletFx): 0 a 1 até o tiro, e de onde para onde (mundo).
+var gun_aim := 0.0
+var gun_aim_from := Vector3.ZERO
+var gun_aim_to := Vector3.ZERO
+var _rng := RandomNumberGenerator.new()
 var eliminated := false
 ## Escolhe o alvo a cada tick: Callable() → [BikeSim, LanceState] ou [] (árbitro).
 var target_chooser: Callable
@@ -73,6 +81,8 @@ func _physics_process(delta: float) -> void:
 		lance_state.step(false, false, delta, rules)
 	else:
 		intent = brain.think(delta)
+		brain.update_gun(delta)
+		_update_gun()
 		lance_state.step(brain.lance_down, brain.shield_up, delta, rules)
 	var aim: Variant = null
 	if brain.head_on() and RivalBrain.along_distance(sim, brain.target) > 0.0:
@@ -81,6 +91,39 @@ func _physics_process(delta: float) -> void:
 	sim.step(intent, delta)
 	_apply_transform()
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
+
+
+## Dá ao rival uma pistola (ADR-46).
+func arm_gun(spread: float, lead: float = 0.7, telegraph_scale: float = 1.0) -> void:
+	brain.gun = GunState.new(rules)
+	brain.gun.owned = true
+	brain.gun_spread = spread
+	brain.gun_lead = lead
+	brain.gun_telegraph_scale = telegraph_scale
+
+
+func _update_gun() -> void:
+	var drawn := brain.gun != null and brain.gun.drawn and not eliminated
+	lance_state.holstered = drawn
+	gun_aim = brain.gun_aim_ratio() if drawn else 0.0
+	if not drawn or brain.target == null or not is_inside_tree():
+		model.call("show_gun", false, Vector3.FORWARD)
+		return
+	var muzzle: Vector3 = global_transform * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))
+	var chest := brain.target.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
+	var flight := muzzle.distance_to(chest) / rules.bullet_speed
+	var lead := chest + brain.target.forward_vector() * brain.target.speed * flight * brain.gun_lead
+	gun_aim_from = muzzle
+	gun_aim_to = lead
+	model.call("show_gun", true, global_transform.basis.inverse() * (lead - muzzle).normalized())
+	if brain.fire_now:
+		var spread := deg_to_rad(brain.gun_spread)
+		var dir := (lead - muzzle).normalized()
+		dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread))
+		model.call("gun_kick")
+		Sfx.play_at(get_parent(), &"shot", muzzle, -6.0, 0.9)
+		ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 6.0, 0.06)
+		fired.emit(muzzle, dir.normalized())
 
 
 ## Piloto arrancado (ADR-35): o corpo voa com `push` (m/s no mundo) e a moto começa a rodopiar,

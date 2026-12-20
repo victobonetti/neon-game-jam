@@ -110,6 +110,8 @@ func show_upgrades(choices: Array[Dictionary]) -> void:
 			card.add_theme_color_override("font_color", GOLD)
 		card.pressed.connect(_pick.bind(u))
 		row.add_child(card)
+	if run.last_reward != &"":
+		box.add_child(_label("NOVA ARMA: %s   •   R ou roda do mouse troca lança / pistola" % CampaignRun.WEAPON_NAMES.get(run.last_reward, str(run.last_reward)), 12, RED))
 	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
 		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 10, CYAN))
 

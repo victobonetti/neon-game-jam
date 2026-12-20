@@ -9,3 +9,4 @@ Legado equivalente: `arena.gd` (`resolve`, `parry`, `redirect`, `intimidate`, `a
 - `hit_zones.gd`: zonas de acerto do conjunto piloto + moto (ADR-27).
 - `encounter_resolver.gd`, `joust_rules.gd`: efeito de cada golpe por zona, escudo, choque; números (ADR-17, ADR-27).
 - `joust_referee.gd`: varre as lanças contra as zonas, choque, escudeiros, câmera lenta do jogador com energia (ADR-29), previsão do losango de alvo do jogador (ADR-31), hit-stop, vida dupla e fim; aceita vários pilotos, todos contra todos.
+- `gun_state.gd`: pente, cadência e recarga da pistola (ADR-46). O árbitro também move as balas, testa cada uma contra as zonas de acerto e aplica a aparada que desvia ou devolve o tiro.
