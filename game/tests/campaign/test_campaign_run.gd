@@ -41,7 +41,8 @@ func test_later_fights_are_harder() -> void:
 				total += int(CampaignRun.POOL[r].cost)
 			return total
 		assert_true(cost.call(levels[0]) < cost.call(levels[6]), "a luta 7 pesa mais que a 1")
-		assert_true(levels[7].boss_scale > levels[3].boss_scale, "o segundo chefe vem mais forte")
+		assert_true(levels[7].health_scale > levels[3].health_scale, "o segundo chefe vem mais forte")
+		assert_true(levels[7].dmg_scale > levels[3].dmg_scale, "e bate mais")
 
 
 func test_weapons_drop_without_repeating() -> void:
@@ -130,3 +131,20 @@ func test_start_at_grants_skipped_rewards() -> void:
 	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
 	var first := CampaignRun.start_at(0)
 	assert_true(first.weapons.is_empty() and first.taken.is_empty(), "luta 1 sem bônus")
+
+
+## ADR-65: a vida dos rivais varia com a luta. O primeiro chefe vem enfraquecido, o segundo
+## reforçado, qualquer que seja a ordem.
+func test_health_scales_with_the_level() -> void:
+	for i in range(1, CampaignRun.LEVEL_COUNT):
+		if i == 3 or i == 4:
+			continue  # o chefe 1 é enfraquecido; a luta 5 volta a subir a partir dele
+		assert_true(CampaignRun.health_scale(i) > CampaignRun.health_scale(i - 1), "luta %d mais forte que a %d" % [i + 1, i])
+	assert_true(CampaignRun.health_scale(3) < 1.0, "primeiro chefe enfraquecido")
+	assert_true(CampaignRun.health_scale(7) > 1.0, "segundo chefe reforçado")
+	assert_true(CampaignRun.health_scale(4) > CampaignRun.health_scale(2), "a Serra começa acima do Anel")
+	for seed_value in [3, 42]:
+		var levels := CampaignRun.generate(seed_value)
+		var first: float = CampaignRun.RIVALS[levels[3].boss].health * float(levels[3].health_scale)
+		var second: float = CampaignRun.RIVALS[levels[7].boss].health * float(levels[7].health_scale)
+		assert_true(second > first, "o segundo chefe tem mais vida que o primeiro (%.0f > %.0f)" % [second, first])
