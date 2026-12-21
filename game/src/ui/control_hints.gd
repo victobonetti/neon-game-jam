@@ -34,18 +34,18 @@ const MOUSE_ROWS := [
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
-const GUN_ROW := [[&"swap_weapon"], "trocar lança / pistola (ou roda do mouse)"]  ## ADR-46
-const FIRE_ROW := [[&"flame"], "rastro de fogo (segurar)"]  ## ADR-51
+const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda do mouse · 1 2 3)"]  ## ADR-46, ADR-54
+const FIRE_ROW := [[&"attack"], "com o fogo na mão: segurar solta o rastro"]  ## ADR-51, ADR-54
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"flame": "B",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
 const KEY_NAMES := {"Space": "ESPAÇO", "Shift": "SHIFT", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
 
 var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
-var gun_available := false  ## mostra a troca de arma (ADR-46)
+var gun_available := false  ## mostra a troca de arma (ADR-46): qualquer arma além da lança
 var fire_available := false  ## mostra o rastro de fogo (ADR-51)
 var device := Device.KEYBOARD
 var _time := 0.0

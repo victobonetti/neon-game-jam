@@ -18,6 +18,7 @@ var _left_since := 0.0
 var _thrust := false
 var _right_down := false
 var _swap := false
+var _swap_dir := 1
 var _captured_at := -1.0
 const CAPTURE_SETTLE := 0.15  ## s: o navegador manda um salto falso logo depois de prender o mouse
 const MAX_JUMP := 250.0  ## px num só evento: descartado como salto falso
@@ -56,7 +57,8 @@ func _input(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_RIGHT:
 			_right_down = button.pressed
 		elif button.pressed and (button.button_index == MOUSE_BUTTON_WHEEL_UP or button.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			_swap = true  # roda do mouse troca de arma (ADR-46)
+			_swap = true  # roda do mouse troca de arma (ADR-46); para baixo volta (ADR-54)
+			_swap_dir = -1 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else 1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,7 +127,11 @@ func get_intent() -> BikeIntent:
 	# Aparar (ADR-43): clique direito com o mouse preso, F ou LB. Frear não apara mais.
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry")
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
-	_intent.flame = Input.is_action_pressed(&"flame")  # Shift ou B (ADR-51)
+	_intent.swap_dir = _swap_dir if _swap else 1
+	_intent.select = -1
+	for i in 3:  # teclas 1, 2, 3 (ADR-54)
+		if Input.is_action_just_pressed(StringName("weapon_%d" % (i + 1))):
+			_intent.select = i
 	_look = Vector2.ZERO
 	_thrust = false
 	_swap = false

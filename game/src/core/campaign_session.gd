@@ -35,8 +35,7 @@ func _ready() -> void:
 		profiles = [boss_id]
 		rival_palettes = [BOSS_PALETTES[boss_id]]
 	rival_count = profiles.size()
-	player_gun = run.weapons.has(&"pistola")
-	player_fire = run.weapons.has(&"rastro")  # rastro de fogo depois da luta 5 (ADR-51)
+	player_weapons = run.weapons.duplicate()  # coldres da corrida (ADR-54)
 	arena_fire_rival = -1
 	orb_enabled = run.level >= 1  # esferas de boost a partir da segunda luta (ADR-48)
 	super()
@@ -207,6 +206,8 @@ func _on_finished(won: bool) -> void:
 		run.win(float(me.get("rider")), float(me.get("machine")), dealt)
 		if run.is_last():
 			overlay.call("show_victory")
+		elif run.pending_weapon != &"":
+			overlay.call("show_arsenal")  # coldres cheios: escolher o que largar (ADR-54)
 		else:
 			overlay.call("show_upgrades", run.offer())
 	else:

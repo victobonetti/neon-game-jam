@@ -9,6 +9,7 @@ extends Node3D
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
 const GunModel := preload("res://src/weapons/gun_model.gd")
+const TorchModel := preload("res://src/weapons/torch_model.gd")
 
 ## Paletas das equipes (ADR-29): "white" = carenagem e capacete, "blue" = cor da equipe
 ## (faixa, roupa, lança), "navy" = calça, "gold" = emblema. A primeira é a da Aoi.
@@ -31,6 +32,8 @@ var lance: Node3D
 var aura: Node3D
 var _gun_pivot: Node3D
 var _gun: Node3D
+var _torch_pivot: Node3D
+var _torch: Node3D
 var rider_pivot: Node3D  ## no quadril
 var _rider_body: Node3D
 var _plates: Array[Node3D] = []  ## placas de armadura, na ordem em que caem
@@ -74,6 +77,15 @@ func _ready() -> void:
 	_gun.set("accent", palette.gold)
 	_gun.scale = Vector3.ONE * 1.4  # maior que na mão do jogador: precisa ser lida de longe
 	_gun_pivot.add_child(_gun)
+	# Lança-chamas do Incendiário (ADR-54): baixo, bico para o chão do lado esquerdo.
+	_torch_pivot = Node3D.new()
+	_torch_pivot.position = LANCE_GRIP + Vector3(-0.1, -0.15, 0.1)
+	_torch_pivot.basis = Basis.looking_at(Vector3(-0.3, -0.62, -0.72).normalized(), Vector3.UP)
+	_torch_pivot.visible = false
+	_rider_body.add_child(_torch_pivot)
+	_torch = TorchModel.new()
+	_torch.scale = Vector3.ONE * 1.4
+	_torch_pivot.add_child(_torch)
 	aura = ShieldAura.new()
 	add_child(aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.9, -0.6))
@@ -136,6 +148,23 @@ func show_gun(drawn: bool, dir: Vector3) -> void:
 	lance_pivot.visible = not drawn
 	if drawn and dir.length() > 0.01:
 		_gun_pivot.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
+
+
+## Lança-chamas na mão no lugar da lança (ADR-54); `firing` acende a labareda do bico.
+func show_torch(held: bool, firing: bool) -> void:
+	if _torch_pivot == null:
+		return
+	_torch_pivot.visible = held and not _fallen
+	if held:
+		lance_pivot.visible = false
+	_torch.set("firing", firing and held and not _fallen)
+
+
+## Bico do lança-chamas no mundo (de onde sai a labareda).
+func torch_nozzle() -> Vector3:
+	if _torch != null and _torch.is_inside_tree():
+		return _torch.to_global(TorchModel.NOZZLE)
+	return global_position + Vector3.UP
 
 
 func gun_kick() -> void:

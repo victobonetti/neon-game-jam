@@ -16,7 +16,7 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
 	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
 	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra", "reward": &"rastro"},
-	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Shift solta fogo atrás da moto. O Incendiário também.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra"},
+	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Tecla 3: lança-chamas. Segure o clique para soltar fogo. O Incendiário também usa.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra"},
 	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"], "map": &"serra"},
 	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
@@ -64,7 +64,7 @@ const UPGRADES: Array[Dictionary] = [
 	{"id": &"placas", "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "rare": true},
 	{"id": &"pente", "name": "PENTE ESTENDIDO", "desc": "+3 balas na pistola", "rare": false, "requires": &"pistola"},
 ]
-const WEAPON_NAMES := {&"pistola": "PISTOLA", &"rastro": "RASTRO DE FOGO"}
+const WEAPON_NAMES := {&"pistola": "PISTOLA", &"rastro": "RASTRO DE FOGO"}  ## legado; use WeaponCatalog
 
 static var current: CampaignRun
 
@@ -76,8 +76,10 @@ var level := 0  ## índice em LEVELS
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
-var weapons: Array[StringName] = []  ## armas ganhas (ADR-46)
+var weapons: Array[StringName] = []  ## armas nos coldres (ADR-46, ADR-54): no máximo Loadout.MAX_SLOTS
 var last_reward: StringName = &""  ## arma ganha na última vitória (para a tela)
+## Arma ganha com os coldres cheios (ADR-54): espera o jogador escolher o que largar.
+var pending_weapon: StringName = &""
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
 	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "rider_dmg_out": 1.0, "dmg_in": 1.0,
@@ -125,8 +127,8 @@ static func start_at(target: int) -> CampaignRun:
 	target = clampi(target, 0, LEVELS.size() - 1)
 	while run.level < target:
 		var reward: StringName = run.level_data().get("reward", &"")
-		if reward != &"" and not run.weapons.has(reward):
-			run.weapons.append(reward)
+		if run.receive(reward) == &"full":
+			run.pending_weapon = &""  # pulando lutas, fica com o que já tinha
 		var choices := run.offer()
 		if not choices.is_empty():
 			run.apply(choices[run.rng.randi() % choices.size()].id)
@@ -204,6 +206,29 @@ func apply(id: StringName) -> void:
 			stats.gun_ammo += 3
 
 
+## Recebe uma arma (ADR-54): "added" se coube num coldre, "full" se os coldres estão cheios
+## (fica em `pending_weapon` até `keep_weapon`), "" se não há arma ou já tem.
+func receive(id: StringName) -> StringName:
+	if id == &"" or weapons.has(id):
+		return &""
+	if weapons.size() < Loadout.MAX_SLOTS:
+		weapons.append(id)
+		return &"added"
+	pending_weapon = id
+	return &"full"
+
+
+## Resolve a arma pendente: larga `drop` e fica com a nova, ou recusa a nova (`drop` vazio).
+func keep_weapon(drop: StringName) -> void:
+	if pending_weapon == &"":
+		return
+	var i := weapons.find(drop)
+	if i >= 0:
+		weapons[i] = pending_weapon
+		last_reward = pending_weapon
+	pending_weapon = &""
+
+
 func heal(r: float, m: float) -> void:
 	rider = minf(stats.max_rider, rider + r)
 	machine = minf(stats.max_machine, machine + m)
@@ -216,8 +241,8 @@ func win(rider_left: float, machine_left: float, dealt_in_fight: float) -> void:
 	dealt += dealt_in_fight
 	var boss := is_boss()
 	last_reward = level_data().get("reward", &"")
-	if last_reward != &"" and not weapons.has(last_reward):
-		weapons.append(last_reward)
+	if receive(last_reward) != &"added":
+		last_reward = &""  # repetida ou esperando a escolha (pending_weapon)
 	heal(BOSS_HEAL if boss else HEAL_RIDER, BOSS_HEAL if boss else HEAL_MACHINE)
 
 

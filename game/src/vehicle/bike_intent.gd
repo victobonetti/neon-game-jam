@@ -12,8 +12,9 @@ var look: Vector2 = Vector2.ZERO  ## rad acumulados neste tick: x = guinada (pos
 var attack: bool = false  ## clique esquerdo seguro: lança baixada
 var thrust: bool = false  ## clique esquerdo rápido: estocada (só neste tick)
 var shield: bool = false  ## clique direito: aura
-var swap: bool = false  ## troca lança ↔ pistola (só neste tick, ADR-46)
-var flame: bool = false  ## segurando o rastro de fogo (ADR-51)
+var swap: bool = false  ## troca para a próxima arma (só neste tick, ADR-46/54)
+var swap_dir: int = 1  ## +1 próxima, −1 anterior (roda do mouse para baixo)
+var select: int = -1  ## escolhe a arma pela posição: 0 lança, 1 e 2 os coldres (só neste tick, ADR-54)
 var aim: float = 0.0  ## altura da lança: −1 moto, 0 peito, +1 capacete (ADR-31)
 
 
