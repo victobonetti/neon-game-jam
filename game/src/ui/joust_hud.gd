@@ -70,6 +70,8 @@ func _ready() -> void:
 		get_tree().reload_current_scene())
 	add_child(_end_button)
 	referee.connect("struck", _on_struck)
+	if referee.has_signal("slashed"):
+		referee.connect("slashed", _on_struck)  # mesmo clarão do golpe de lança (ADR-63)
 	referee.connect("collided", func(a: int, b: int, _p: Vector3) -> void:
 		if a == 0 or b == 0:
 			_flash_now(Color(1.0, 0.55, 0.2), 0.8))

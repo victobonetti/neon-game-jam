@@ -3,6 +3,7 @@ extends Node3D
 ## controlada pelo RivalBrain, com o modelo 3D da Aoi e a mesma lança física (ADR-27).
 
 const RivalModel := preload("res://src/characters/rival_model.gd")
+const SwordModel := preload("res://src/weapons/sword_model.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
@@ -34,6 +35,12 @@ var boosting := false:
 			brain.boosting = value
 		_set_boost_look(value)
 var _boost_aura: Node3D
+## Espada de neon (ADR-63): só o espadachim tem. `sword_chance`: chance de cortar em cada passada.
+var sword: SwordState = null
+var sword_chance := 0.0
+var _sword: Node3D
+var _sword_roll := false  ## já sorteou se corta nesta passada
+var _sword_go := false
 ## Escolhe o alvo a cada tick: Callable() → [BikeSim, LanceState] ou [] (árbitro).
 var target_chooser: Callable
 var _down_time := 0.0
@@ -107,7 +114,8 @@ func _physics_process(delta: float) -> void:
 		model.call("show_torch", flame_wanted or flame_on, flame_on)
 		if flame_wanted or flame_on:
 			lance_state.holstered = true  # lança no coldre com o lança-chamas na mão (ADR-54)
-		lance_state.step(brain.lance_down, brain.shield_up, delta, rules)
+		_update_sword(delta)
+		lance_state.step(brain.lance_down and sword == null, brain.shield_up, delta, rules)
 	var aim: Variant = null
 	if brain.head_on() and RivalBrain.along_distance(sim, brain.target) > 0.0:
 		aim = (brain.target.x - sim.x) * -sim.direction
@@ -115,8 +123,16 @@ func _physics_process(delta: float) -> void:
 	sim.step(intent, delta)
 	_apply_transform()
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
-	if boosting:
-		(model.get("lance_pivot") as Node3D).visible = false
+	var lance_pivot: Node3D = model.get("lance_pivot")
+	if (boosting or sword != null) and lance_pivot != null:
+		lance_pivot.visible = false
+	if _sword != null:
+		_sword.visible = not eliminated and not boosting
+		var b := sword.blade(rules)
+		_sword.call("pose", b[0], b[1])
+		_sword.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
+		_sword.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+		_sword.set("scraping", sword.scraping and _sword.visible)
 	# Queda do mapa (ADR-62): some no abismo e volta piscando enquanto está imune.
 	(model as Node3D).visible = not (sim.mode == BikeSim.Mode.FALLEN and sim.fall_time > 0.6) \
 			and not (sim.ghost > 0.0 and fmod(sim.ghost, 0.16) < 0.06)
@@ -129,6 +145,46 @@ func arm_gun(spread: float, lead: float = 0.7, telegraph_scale: float = 1.0) -> 
 	brain.gun_spread = spread
 	brain.gun_lead = lead
 	brain.gun_telegraph_scale = telegraph_scale
+
+
+## Dá a espada de neon ao rival (ADR-63): a lança fica no coldre e a lâmina raspa à esquerda.
+func arm_sword(chance: float) -> void:
+	sword = SwordState.new()
+	sword_chance = chance
+	lance_state.holstered = true
+	_sword = SwordModel.new()
+	_sword.set("length", rules.sword_length)
+	var pal: Dictionary = model.get("palette")
+	_sword.set("glow_color", pal.get("blue", Color(0.25, 1.0, 0.95)).lerp(Color(0.3, 1.0, 0.95), 0.4))
+	add_child(_sword)
+
+
+## O espadachim corta quando o alvo vai estar na faixa da esquerda no fim do preparo.
+func _update_sword(delta: float) -> void:
+	if sword == null:
+		return
+	lance_state.holstered = true
+	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
+	sword.step(delta, rules, not boosting, grounded, sim.speed)
+	var t: BikeSim = brain.target
+	if t == null:
+		return
+	var inv := sim.pose().affine_inverse()
+	var local := inv * t.world_position()
+	if local.length() > 40.0:
+		_sword_roll = false  # passada nova
+		return
+	if not _sword_roll:
+		_sword_roll = true
+		_sword_go = _rng.randf() < sword_chance
+	if not _sword_go or not sword.can_swing():
+		return
+	var rel_v := inv.basis * (t.forward_vector() * t.speed - sim.forward_vector() * sim.speed)
+	var ahead := local + rel_v * (rules.sword_windup + rules.sword_active * 0.25)
+	if SwordState.in_reach(ahead, rules, -0.2) and sword.swing():
+		_sword_go = false
+		if is_inside_tree():
+			Sfx.play_at(get_parent(), &"slash", global_position + Vector3.UP * 1.5, -4.0, 0.9)
 
 
 func _update_gun(delta: float) -> void:

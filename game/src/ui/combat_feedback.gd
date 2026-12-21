@@ -63,6 +63,9 @@ func _ready() -> void:
 			referee.connect("burned", _on_burned)
 		if referee.has_signal("blasted"):
 			referee.connect("blasted", _on_blasted)
+		if referee.has_signal("slashed"):
+			referee.connect("slashed", _on_slashed)
+			referee.connect("slash_parried", _on_slash_parried)
 		if referee.has_signal("rammed"):
 			referee.connect("rammed", func(a: int, b: int, _p: Vector3) -> void:
 				if a == 0:
@@ -248,6 +251,28 @@ func _on_blasted(owner: int, target: int, strength: float, _point: Vector3) -> v
 		_add_label(target, "PELOS ARES!" if strength >= 1.0 else "BOOM!", Color(1.0, 0.6, 0.2), 18 if strength >= 1.0 else 15)
 	elif target == 0:
 		_add_label(0, "BOOM!", Color(1.0, 0.6, 0.2), 18)
+
+
+## Espada (ADR-63): o corte conta como dano seu; o nome diz onde pegou.
+func _on_slashed(owner: int, target: int, result: EncounterResolver.Result, _point: Vector3) -> void:
+	if owner == 0:
+		_mark(target)
+	if owner != 0 and target != 0:
+		return
+	var text := "CORTE!"
+	match result.attacker.outcome:
+		EncounterResolver.Outcome.CRIT:
+			text = "NA CABEÇA!"
+		EncounterResolver.Outcome.BIKE:
+			text = "CORTE NA MOTO"
+	_add_label(target, text, Color(0.4, 1.0, 0.95), 17 if owner == 0 else 15)
+
+
+func _on_slash_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:
+	if target == 0:
+		_add_label(0, "APARADA!" if not perfect else "PERFEITA!", CYAN, 16)
+	elif owner == 0:
+		_add_label(0, "APARARAM!" if not perfect else "TRAVADA!", CYAN, 16)
 
 
 func _on_shot_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:

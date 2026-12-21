@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-64) |
 | **Data** | 2026-12-20 |
 | **Relacionados** | ADR-45, ADR-46 |
 

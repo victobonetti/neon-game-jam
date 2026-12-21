@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever"]
 
 static var _cache := {}
 
@@ -80,6 +80,12 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _crush(_mix([_thump(42.0, 1.2, 3.0, 1.0), _noise(rng, 0.12, 25.0, 1.0), _lowpass(_noise(rng, 1.4, 2.2, 0.9), 0.12)]), 5)
 		&"crate":  # caixa de foguete pega: trava metálica e bipe
 			return _mix([_bell([900.0, 1500.0], 0.2, 18.0), _thump(130.0, 0.12, 25.0, 0.6), _sweep(700.0, 1400.0, 0.2, 10.0, true)])
+		&"slash":  # espada de neon (ADR-63): zumbido elétrico que sobe e corta o ar
+			return _mix([_crush(_sweep(160.0, 900.0, 0.32, 6.0, true), 5), _lowpass(_noise(rng, 0.3, 0.0, 0.8, true), 0.35)])
+		&"hum":  # lâmina carregada raspando: zumbido grave com chiado de faísca
+			return _mix([_crush(_sweep(95.0, 120.0, 0.6, 2.0, true), 4), _scrape(rng, 0.6)])
+		&"sever":  # a espada acertou: chiado de plasma, metal e baque
+			return _mix([_thump(80.0, 0.3, 10.0, 0.9), _bell([740.0, 1480.0, 2210.0], 0.5, 8.0), _crush(_noise(rng, 0.25, 12.0, 0.8), 4)])
 	return PackedFloat32Array()
 
 

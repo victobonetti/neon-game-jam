@@ -86,8 +86,11 @@ static func slow_center(view: Vector2) -> Vector2:
 ## Botão da arma `i` de `count`, empilhados acima da câmera lenta (a WeaponBar desenha).
 static func weapon_rect(i: int, count: int, view: Vector2) -> Rect2:
 	var bottom := slow_center(view).y - SLOW_RADIUS - 12.0
-	var y := bottom - (count - i) * (WEAPON_H + WEAPON_GAP) + WEAPON_GAP
-	return Rect2(view.x - EDGE - WEAPON_W, y, WEAPON_W, WEAPON_H)
+	# Com 5 armas (ADR-63) os botões encolhem para não subir no terço de cima.
+	var h := WEAPON_H if count <= 4 else 20.0
+	var gap := WEAPON_GAP if count <= 4 else 3.0
+	var y := bottom - (count - i) * (h + gap) + gap
+	return Rect2(view.x - EDGE - WEAPON_W, y, WEAPON_W, h)
 
 
 static func weapon_at(pos: Vector2, count: int, view: Vector2) -> int:

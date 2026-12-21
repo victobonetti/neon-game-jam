@@ -183,6 +183,27 @@ extends Resource
 @export var crate_max: int = 2  ## caixas na pista ao mesmo tempo
 @export var crate_radius: float = 2.6  ## m para pegar
 
+@export_group("Espada de neon (ADR-63)")
+@export var sword_length: float = 3.2  ## m da mão à ponta: enorme
+@export var sword_charge_time: float = 2.0  ## s raspando no chão para carregar de 0 a 100%
+@export var sword_charge_min_speed: float = 8.0  ## m/s: abaixo disso a ponta não raspa de verdade
+@export var sword_windup: float = 0.16  ## s: a lâmina sobe e passa por cima do ombro
+@export var sword_active: float = 0.2  ## s: desce pela frente, cortando
+@export var sword_recover: float = 0.45  ## s: volta a raspar
+@export var sword_cooldown: float = 0.35  ## s depois de voltar, antes do próximo golpe
+@export var sword_parried_recover: float = 0.9  ## s a mais travado quando a aura apara
+@export var sword_reach_in: float = 0.7  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
+@export var sword_reach_out: float = 3.3  ## m: até aqui à esquerda
+@export var sword_reach_front: float = 3.4  ## m à frente do centro
+@export var sword_reach_back: float = 2.4  ## m atrás do centro
+@export var sword_helmet_rider: float = 38.0
+@export var sword_chest_rider: float = 28.0
+@export var sword_chest_machine: float = 6.0
+@export var sword_bike_machine: float = 24.0
+@export var sword_charge_min_mult: float = 0.7  ## dano sem carga
+@export var sword_charge_max_mult: float = 1.3  ## dano com a lâmina cheia
+@export var sword_push: float = 5.0  ## m/s: o golpe empurra a moto para fora
+
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.
 static func time_to_contact(distance: float, closing_speed: float) -> float:

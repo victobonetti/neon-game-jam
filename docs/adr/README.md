@@ -51,9 +51,9 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [42](ADR-42-aura-em-pulso-e-camera-lenta-mais-lenta.md) | Aura em pulso curto e câmera lenta mais lenta | Aceito |
 | [43](ADR-43-aparada-com-golpe-da-lanca-e-comando-proprio.md) | Aparada com golpe da lança para cima e comando próprio | Aceito |
 | [44](ADR-44-campanha-roguelite-proposta.md) | Campanha roguelite: níveis, 2 chefes, melhorias e armas | Proposto (base do ADR-45) |
-| [45](ADR-45-modo-campanha.md) | Dois modos: arena e campanha roguelite (primeira versão) | Aceito (revisado pelo ADR-46) |
+| [45](ADR-45-modo-campanha.md) | Dois modos: arena e campanha roguelite (primeira versão) | Aceito (revisado pelos ADR-46 e ADR-64) |
 | [46](ADR-46-armas-de-fogo.md) | Armas de fogo: pistola na mão da lança e tiros aparáveis | Aceito (revisado pelos ADR-48, ADR-53 e ADR-54) |
-| [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
+| [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito (revisado pelo ADR-64) |
 | [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito (revisado pelo ADR-49) |
 | [49](ADR-49-corpo-do-protagonista-e-boost-berserk.md) | Corpo do protagonista refeito, armas presas à mão, mira alinhada e boost berserk | Aceito |
 | [50](ADR-50-mapa-a-serra.md) | Segundo mapa, A SERRA: estádio na barragem, vento, gelo e túnel | Aceito (revisado pelo ADR-52) |
@@ -67,8 +67,10 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [58](ADR-58-celular-acertar-mais-facil.md) | Celular: zonas do rival maiores para os seus golpes e tiros, lança baixa sozinha na reta final, ímã máximo, tiro mais preciso | Aceito |
 | [59](ADR-59-bazuca-explosao-e-animacoes.md) | Bazuca: explosão em camadas coloridas e mais ampla, onda de choque, tremor de câmera, foguete a 140 m/s com mira reta, modelo detalhado, coice e recarga com o foguete entrando | Aceito |
 | [60](ADR-60-lanca-chamas-jato-e-ux.md) | Lança-chamas: jato para a frente que queima no cone, tanque de 8 s, solte para recarregar, mira que acende ao pegar, faixa de combustível no tanque | Aceito |
-| [61](ADR-61-arena-com-arsenal-completo.md) | Arena com o arsenal completo: pistola, bazuca e lança-chamas; tecla 4; quatro botões no celular | Aceito |
+| [61](ADR-61-arena-com-arsenal-completo.md) | Arena com o arsenal completo: pistola, bazuca e lança-chamas; tecla 4; quatro botões no celular | Aceito (revisado pelo ADR-63) |
 | [62](ADR-62-serra-miolo-livre-e-queda.md) | Serra: miolo de neve livre (borda de dentro aberta), fenda de través com cristas naturais de salto; cair do mapa custa 25 na moto e volta à pista, com partículas e aviso na tela | Aceito |
+| [63](ADR-63-espada-de-neon.md) | Espada de neon: lâmina enorme raspando à esquerda carrega o golpe; clique dá um corte vertical com rastro de luz; aparável, corta balas | Aceito |
+| [64](ADR-64-roguelike.md) | Roguelike substitui a campanha: 8 lutas sorteadas por semente (4 no Anel, 4 na Serra), chefe na 4ª de cada mapa, orçamento de ameaça, código PALAVRA-SEMENTE | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

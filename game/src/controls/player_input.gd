@@ -145,7 +145,7 @@ func get_intent() -> BikeIntent:
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
 	_intent.swap_dir = _swap_dir if _swap else 1
 	_intent.select = touch_select
-	for i in 4:  # teclas 1 a 4 (ADR-54, ADR-61)
+	for i in 5:  # teclas 1 a 5 (ADR-54, ADR-61, ADR-63)
 		if Input.is_action_just_pressed(StringName("weapon_%d" % (i + 1))):
 			_intent.select = i
 	_look = Vector2.ZERO

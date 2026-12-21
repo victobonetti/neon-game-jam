@@ -25,7 +25,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas mais
 ## novas (ADR-55: bazuca e rastro de fogo).
-var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE]  ## arena: arsenal completo (ADR-61)
+var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE, WeaponCatalog.SWORD]  ## arena: arsenal completo (ADR-61, ADR-63)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -105,6 +105,9 @@ func _ready() -> void:
 	referee.connect("rearmed", _on_rearmed)
 	referee.connect("boost_changed", _on_boost_changed)
 	referee.connect("rammed", _on_rammed)
+	referee.connect("slashed", _on_slashed)
+	referee.connect("slash_parried", _on_slash_parried)
+	referee.connect("bullet_cut", _on_bullet_cut)
 	_orb_rng.randomize()
 	_orb_timer = rules.orb_first_delay
 	_build_racks()
@@ -137,6 +140,7 @@ func _ready() -> void:
 	hints.gun_available = not player_weapons.is_empty()
 	hints.fire_available = player_weapons.has(WeaponCatalog.FIRE)
 	hints.bazooka_available = player_weapons.has(WeaponCatalog.BAZOOKA)
+	hints.sword_available = player_weapons.has(WeaponCatalog.SWORD)
 	ui.add_child(hints)
 	# Arsenal na tela: lança e coldres, a arma na mão acesa (ADR-54).
 	var weapon_bar := WeaponBar.new()
@@ -311,6 +315,12 @@ func _update_orb(delta: float) -> void:
 
 
 ## Dá o rastro de fogo a um lutador rival (ADR-51); `chance`: quanto o cérebro usa.
+func arm_sword(index: int, chance: float) -> void:
+	var node: Node3D = referee.get("fighters")[index].get("node")
+	node.call("arm_sword", chance)
+	referee.get("fighters")[index].set("sword", node.get("sword"))
+
+
 func arm_fire(index: int, chance: float) -> void:
 	var f: Object = referee.get("fighters")[index]
 	f.set("fire_owned", true)
@@ -484,6 +494,35 @@ func _contact_fx(attacker: int, defender: int, result: EncounterResolver.Result,
 		var victim: Node3D = fighters[defender].get("node")
 		var forward := -atk.global_transform.basis.z
 		ImpactFx.blood(self, point, forward, clampf(d.rider_damage / 35.0, 0.15, 1.0), victim.global_position.y)
+
+
+## Espada de neon (ADR-63): chiado de plasma, faíscas ciano e o clarão do corte.
+const SWORD_GLOW := Color(0.35, 1.0, 0.95)
+
+
+func _on_slashed(attacker: int, defender: int, result: EncounterResolver.Result, point: Vector3) -> void:
+	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
+	Sfx.play_at(self, &"sever", point, 0.0 if crit else -3.0, 0.9 if crit else 1.0)
+	if crit:
+		Sfx.play_at(self, &"crit", point, -4.0)
+	ImpactFx.streaks(self, point, SWORD_GLOW, 50, 14.0, 0.45)
+	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else SWORD_GLOW, 36, 8.0, 0.04, 0.6, 1.5)
+	ImpactFx.light_flash(self, point, SWORD_GLOW, 8.0, 9.0, 0.2)
+	_contact_fx(attacker, defender, result, point)
+	if attacker == 0:
+		bike.call("feel_strike", 0.08)
+
+
+func _on_slash_parried(_attacker: int, _defender: int, perfect: bool, point: Vector3) -> void:
+	Sfx.play_at(self, &"clang", point, -2.0, 0.7)
+	Sfx.play_at(self, &"zap", point, -3.0, 1.2 if perfect else 1.0)
+	ImpactFx.streaks(self, point, ImpactFx.PARRY_CYAN, 40 if perfect else 24, 12.0, 0.4)
+	ImpactFx.light_flash(self, point, ImpactFx.PARRY_CYAN, 7.0 if perfect else 4.0, 8.0, 0.2)
+
+
+func _on_bullet_cut(_owner: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"sizzle", point, -6.0, 1.4)
+	ImpactFx.streaks(self, point, SWORD_GLOW, 14, 8.0, 0.25)
 
 
 func _on_collided(_a: int, _b: int, point: Vector3) -> void:

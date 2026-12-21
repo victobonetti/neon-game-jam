@@ -3,7 +3,7 @@ extends Control
 ## Existe apenas para o build web publicado mostrar que o pipeline funciona.
 ## Será substituída pelo fluxo real de menus quando o núcleo do jogo existir.
 ## Só a arena com vários rivais fica no menu (ADR-38); pilotagem livre e teste de inclinação saíram.
-## Dois modos (ADR-45): a arena com 3 rivais e a campanha roguelite.
+## Dois modos: a arena com 3 rivais e o roguelike (ADR-64, no lugar da campanha do ADR-45).
 
 @onready var _version_label: Label = %VersionLabel
 @onready var _joust_button: Button = %JoustButton
@@ -24,13 +24,13 @@ func _ready() -> void:
 	_code_edit.text_submitted.connect(_try_code)
 
 
-## Código de luta (ADR-47): pula direto para aquela luta da campanha.
+## Código de luta (ADR-47, ADR-64): pula direto para aquela luta; com o número, a mesma corrida.
 func _try_code(text: String) -> void:
-	var level := CampaignRun.level_for_code(text)
-	if level < 0:
+	var code := CampaignRun.parse_code(text)
+	if code.is_empty():
 		_code_status.text = "código inválido"
 		_code_edit.select_all()
 		_code_edit.edit()
 		return
-	CampaignRun.start_at(level)
+	CampaignRun.start_at(int(code.level), int(code.seed))
 	get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")

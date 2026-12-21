@@ -12,6 +12,7 @@ const ShieldAura := preload("res://src/fx/shield_aura.gd")
 const GunModel := preload("res://src/weapons/gun_model.gd")
 const TorchModel := preload("res://src/weapons/torch_model.gd")
 const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
+const SwordModel := preload("res://src/weapons/sword_model.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
@@ -51,6 +52,13 @@ var bazooka := BazookaState.new()
 var _bazooka_pivot: Node3D
 var _bazooka: Node3D
 var _trigger_was := false
+## Espada de neon (ADR-63): raspa à esquerda carregando, clique corta.
+var sword := SwordState.new()
+var sword_charge_scale := 1.0  ## melhoria LÂMINA FAMINTA (ADR-64)
+var _sword_pivot: Node3D
+var _sword: Node3D
+var _sword_full := false
+var _hum_left := 0.0
 var gun_ammo_max := 6
 ## Sem o mouse preso: para onde a pistola mira sozinha (peito do rival à frente, mundo) ou null.
 var gun_target: Variant = null
@@ -177,6 +185,7 @@ func _physics_process(delta: float) -> void:
 		if not loadout.holding(WeaponCatalog.LANCE):
 			shield = false  # sem a lança não há aparada; com a pistola, aparar vira mirar (ADR-48)
 		bazooka.step(lance_dt, rules, loadout.holding(WeaponCatalog.BAZOOKA) and not boosting and not _fallen)
+		_step_sword(lance_dt)
 		gun.step(lance_dt, rules, gun_ammo_max)
 		if gun.drawn:
 			if attack and not _attack_was and not _fallen:
@@ -236,8 +245,31 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 				Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 1.5)
 		_trigger_was = attack
 		return false
+	if loadout.holding(WeaponCatalog.SWORD):
+		# Espada (ADR-63): um clique, um corte vertical pela esquerda.
+		if attack and not _trigger_was and not _fallen and not boosting and sword.swing() and is_inside_tree():
+			Sfx.play_at(self, &"slash", global_position + Vector3(-1.0, 1.4, -0.5), -6.0 + 4.0 * sword.swing_charge,
+					1.1 - 0.2 * sword.swing_charge)
+			_arms.call("impulse", Vector3(-1.5, 2.0, 0.0))
+		_trigger_was = attack
+		return false
 	_trigger_was = false
 	return attack
+
+
+func _step_sword(dt: float) -> void:
+	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
+	var holding := loadout.holding(WeaponCatalog.SWORD) and not boosting and not _fallen
+	sword.step(dt, rules, holding, grounded, sim.speed, sword_charge_scale)
+	if not is_inside_tree():
+		return
+	if sword.charge >= 1.0 and not _sword_full:
+		Sfx.play_at(self, &"zap", global_position + Vector3(-1.2, 0.3, 1.0), -10.0, 1.6)  # lâmina cheia
+	_sword_full = sword.charge >= 1.0
+	_hum_left -= dt
+	if sword.scraping and _hum_left <= 0.0:
+		_hum_left = 0.55
+		Sfx.play_at(self, &"hum", global_position + Vector3(-1.5, 0.1, 1.5), -22.0 + 8.0 * sword.charge, 0.8 + 0.4 * sword.charge)
 
 
 ## Troca o arsenal (ADR-54): a lança volta para a mão.
@@ -472,6 +504,15 @@ func _build_view_model() -> void:
 	_bazooka.scale = Vector3.ONE * 0.72  # menor que no mundo: colada no olho ela tomaria meia tela
 	_bazooka.set("back_blast", false)  # o jato de trás passaria pela câmera
 	_bazooka_pivot.add_child(_bazooka)
+	# Espada de neon (ADR-63): mão esquerda, lâmina enorme raspando no chão.
+	_sword_pivot = Node3D.new()
+	_sword_pivot.name = "SwordPivot"
+	_sword_pivot.visible = false
+	add_child(_sword_pivot)
+	_sword = SwordModel.new()
+	_sword.set("length", rules.sword_length)
+	_sword.set("trail_scale", 0.8)
+	_sword_pivot.add_child(_sword)
 	_aura = ShieldAura.new()
 	add_child(_aura)
 	_boost_aura = ShieldAura.new()
@@ -662,10 +703,14 @@ func _update_lance_sway(dt: float) -> void:
 		var nozzle_dir := Vector3(-0.07, -0.12, -0.99).normalized()
 		gun_want = Transform3D(Basis.looking_at(nozzle_dir, Vector3.UP) * Basis(Vector3.RIGHT, 0.05 * firing),
 				TORCH_HAND + shake + Vector3(0, 0, 0.04 * firing))
+	var blade := loadout.holding(WeaponCatalog.SWORD)
+	if blade:
+		var b := sword.blade(rules)
+		gun_want = Transform3D(SwordModel.basis_for(b[1]), b[0])
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn or torch or tube:
+	elif gun.drawn or torch or tube or blade:
 		mode = RiderArmsModel.Mode.GUN
 	_arms.set("mode", mode)
 	_arms.call("animate", dt, {
@@ -684,6 +729,11 @@ func _update_lance_sway(dt: float) -> void:
 	_torch_pivot.visible = mode == RiderArmsModel.Mode.GUN and torch and not _fallen
 	_bazooka_pivot.transform = _arms.get("gun_xf")
 	_bazooka_pivot.visible = mode == RiderArmsModel.Mode.GUN and tube and not _fallen
+	_sword_pivot.transform = gun_want if blade else _arms.get("gun_xf")  # a lâmina segue a pose; a mão vai atrás
+	_sword_pivot.visible = mode == RiderArmsModel.Mode.GUN and blade and not _fallen
+	_sword.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
+	_sword.set("swinging", blade and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+	_sword.set("scraping", blade and sword.scraping and _sword_pivot.visible)
 	_torch.set("firing", flame_on and torch and not _fallen)
 	_torch.set("fuel", fire_fuel)
 	var glow := Color(0, 0, 0, 0)

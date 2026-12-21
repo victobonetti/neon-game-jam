@@ -37,6 +37,7 @@ func test_right_column_layout() -> void:
 	var last := TouchControls.weapon_rect(2, 3, VIEW)
 	assert_true(last.end.y < slow.y - TouchControls.SLOW_RADIUS, "armas acima da câmera lenta")
 	assert_true(TouchControls.weapon_rect(0, 4, VIEW).position.y > VIEW.y * TouchControls.ZONE_TOP, "quatro botões (ADR-61) fora do terço de cima")
+	assert_true(TouchControls.weapon_rect(0, 5, VIEW).position.y > VIEW.y * TouchControls.ZONE_TOP, "cinco botões (ADR-63) fora do terço de cima")
 	assert_eq(TouchControls.weapon_at(TouchControls.weapon_rect(1, 3, VIEW).get_center(), 3, VIEW), 1)
 	assert_eq(TouchControls.weapon_at(Vector2(VIEW.x * 0.6, VIEW.y * 0.6), 3, VIEW), -1)
 

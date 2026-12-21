@@ -112,13 +112,11 @@ func test_thrown_bike_lands_back_on_the_ring() -> void:
 
 
 func test_bazooka_reward_fills_the_holsters_and_asks() -> void:
-	var run := CampaignRun.start_at(5)
-	assert_eq(run.weapons, [WeaponCatalog.GUN, WeaponCatalog.FIRE] as Array[StringName], "luta 6: pistola e fogo")
+	var run := CampaignRun.start(3)
+	run.weapons = [WeaponCatalog.GUN, WeaponCatalog.FIRE] as Array[StringName]
+	run.levels[run.level].reward = WeaponCatalog.BAZOOKA
 	run.win(80.0, 80.0, 0.0)
 	assert_eq(run.pending_weapon, WeaponCatalog.BAZOOKA, "a bazuca pede lugar: ARSENAL CHEIO")
-	var skip := CampaignRun.start_at(6)
-	assert_true(skip.weapons.has(WeaponCatalog.BAZOOKA) and skip.weapons.has(WeaponCatalog.FIRE), "pelo código, a mais nova entra")
-	assert_false(skip.weapons.has(WeaponCatalog.GUN), "no lugar da mais velha")
 
 
 ## ADR-59: foguete mais rápido, explosão maior e tremor que cai com a distância.
