@@ -57,6 +57,11 @@ class Fighter:
 	var rider_dmg_out := 1.0  ## multiplica só o dano no piloto adversário
 	var dmg_in := 1.0  ## multiplica todo dano que este lutador recebe
 	var parry_bonus := 0.0  ## s a mais na janela da aparada perfeita
+	## Ajuda do celular (ADR-57), à parte dos modificadores da campanha.
+	var assist_in := 1.0
+	var assist_out := 1.0
+	var assist_parry := 0.0
+	var assist_unseat := 1.0
 	var thorns := 0.0  ## dano no piloto de quem bate na aura deste lutador
 	var counter_time := 0.0  ## s de golpes com dano dobrado depois de uma aparada perfeita
 	var counter_until := -1.0
@@ -342,8 +347,8 @@ func _step_bullets(delta: float) -> void:
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
 		var shield_time := def.lance.shield_time
-		if shield_time > 0.0 and def.parry_bonus > 0.0:
-			shield_time = maxf(0.0001, shield_time - def.parry_bonus)
+		if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
+			shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
 		var result := EncounterResolver.shot(best_zone, shield_time, rules, b.reflected)
 		var outcome := result.defender.outcome
 		if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
@@ -393,8 +398,8 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 			var index: int = hit[1]
 			# Reflexo (ADR-45): a janela perfeita fica maior para quem tem `parry_bonus`.
 			var shield_time := def.lance.shield_time
-			if shield_time > 0.0 and def.parry_bonus > 0.0:
-				shield_time = maxf(0.0001, shield_time - def.parry_bonus)
+			if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
+				shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
 					shield_time, rules)
 			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
@@ -484,6 +489,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var def := fighters[d]
 	var atk := fighters[a]
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
+	impact *= def.assist_unseat
 	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock):
 		def.unseated = true
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
@@ -634,10 +640,10 @@ func _extinguish(index: int) -> void:
 
 func _fire_damage(index: int, owner: int, rider_damage: float, machine_damage: float) -> void:
 	var me := fighters[index]
-	var mult := me.dmg_in
+	var mult := me.dmg_in * me.assist_in
 	var rider_mult := 1.0
 	if owner >= 0 and owner < fighters.size():
-		mult *= fighters[owner].out_mult(clock)
+		mult *= fighters[owner].out_mult(clock) * fighters[owner].assist_out
 		rider_mult = fighters[owner].rider_dmg_out
 	me.rider -= rider_damage * mult * rider_mult
 	me.machine -= machine_damage * mult
@@ -768,7 +774,7 @@ func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int)
 	var other := fighters[other_index]
 	if me.boosted(clock):
 		return  # imortal no boost (ADR-48)
-	var mult := other.out_mult(clock) * me.dmg_in
+	var mult := other.out_mult(clock) * other.assist_out * me.dmg_in * me.assist_in
 	me.rider -= e.rider_damage * mult * other.rider_dmg_out
 	me.machine -= e.bike_damage * mult
 	var away := signf(me.sim.x - other.sim.x)
