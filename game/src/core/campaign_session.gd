@@ -46,11 +46,10 @@ func _ready() -> void:
 		_configure_rival(i + 1, profiles[i])
 	if boss_id != &"":
 		boss_index = 1
-		# O segundo chefe da corrida vem mais forte (ADR-64).
-		var scale: float = data.get("boss_scale", 1.0)
+		# Dano do chefe pela luta (ADR-65): o primeiro bate menos, o segundo mais. A vida já
+		# veio escalada em `_configure_rival`.
 		var bf: Object = referee.get("fighters")[boss_index]
-		referee.call("set_max_health", boss_index, float(bf.get("max_rider")) * scale, float(bf.get("max_machine")) * scale)
-		bf.set("dmg_out", float(bf.get("dmg_out")) * scale)
+		bf.set("dmg_out", float(bf.get("dmg_out")) * float(data.get("dmg_scale", 1.0)))
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -115,7 +114,8 @@ func _update_weather(delta: float) -> void:
 
 func _configure_rival(index: int, profile_id: StringName) -> void:
 	var p: Dictionary = CampaignRun.RIVALS[profile_id]
-	var health: float = p.health
+	# A vida varia com a luta da corrida (ADR-65): mais fracos no começo, mais fortes no fim.
+	var health: float = p.health * float(run.level_data().get("health_scale", CampaignRun.health_scale(run.level)))
 	referee.call("set_max_health", index, health, health)
 	var f: Object = referee.get("fighters")[index]
 	f.set("dmg_out", p.dmg)

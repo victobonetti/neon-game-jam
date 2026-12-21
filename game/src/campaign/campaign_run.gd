@@ -14,7 +14,11 @@ const BOSS_HEAL := 50.0  ## depois de um chefe
 const LEVEL_COUNT := 8
 const PER_MAP := 4  ## lutas por mapa; a última de cada mapa é o chefe
 const MAX_RIVALS := 3
-const SECOND_BOSS_SCALE := 1.25  ## vida e dano do chefe da luta 8
+## Vida dos rivais por luta (ADR-65): sobe ao longo da corrida. O primeiro chefe vem enfraquecido
+## (×0,75) e o segundo reforçado (×1,3), seja ele a Rainha ou o Aríete.
+const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3]
+## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
+const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15}
 
 ## Mapas (ADR-50): lutas 1–4 no Anel, 5–8 na Serra.
 const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA"}
@@ -97,6 +101,11 @@ const UPGRADES: Array[Dictionary] = [
 static var current: CampaignRun
 
 
+## Multiplicador da vida dos rivais na luta `index` (ADR-65).
+static func health_scale(index: int) -> float:
+	return HEALTH_SCALE[clampi(index, 0, HEALTH_SCALE.size() - 1)]
+
+
 static func map_of(index: int) -> StringName:
 	return &"anel" if index < PER_MAP else &"serra"
 
@@ -146,11 +155,12 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 			data.rivals = [] as Array[StringName]
 			data.name = BOSSES[boss].name
 			data.hint = BOSSES[boss].hint
-			data.boss_scale = 1.0 if i < PER_MAP else SECOND_BOSS_SCALE
+			data.dmg_scale = BOSS_DAMAGE_SCALE.get(i, 1.0)
 		else:
 			data.rivals = _pick_rivals(r, i)
 			data.name = names.pop_at(r.randi() % names.size())
 			data.hint = _hint_for(data.rivals)
+		data.health_scale = health_scale(i)
 		if WEAPON_LEVELS.has(i) and not weapons.is_empty():
 			data.reward = weapons.pop_at(r.randi() % weapons.size())
 		out.append(data)
