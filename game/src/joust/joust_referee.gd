@@ -30,6 +30,10 @@ signal respawned(index: int, world_point: Vector3)  ## voltou à pista depois da
 signal rocket_fired(owner: int, origin: Vector3, direction: Vector3)
 signal exploded(owner: int, world_point: Vector3)
 signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
+## Espada de neon (ADR-63)
+signal slashed(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
+signal slash_parried(owner: int, target: int, perfect: bool, world_point: Vector3)
+signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala com a lâmina
 
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
@@ -45,6 +49,7 @@ class Fighter:
 	var node: Node3D
 	var sim: BikeSim
 	var lance: LanceState
+	var sword: SwordState  ## null para quem não tem espada (ADR-63)
 	var team: Color
 	var rider := MAX_HEALTH
 	var machine := MAX_HEALTH
@@ -100,6 +105,7 @@ class Fighter:
 		team = p_team
 		sim = p_node.get("sim")
 		lance = p_node.get("lance_state")
+		sword = p_node.get("sword")
 
 
 var rules: JoustRules
@@ -267,6 +273,7 @@ func _physics_process(delta: float) -> void:
 		_apply_strike(hit.a, hit.d, hit.result, float(hit.ratio))
 		struck.emit(hit.a, hit.d, hit.result, hit.point)
 		_hit_stop()
+	_step_swords()
 	_check_collisions(delta)
 	_step_bullets(delta)
 	_step_rockets(delta)
@@ -347,6 +354,9 @@ func _step_bullets(delta: float) -> void:
 			continue
 		var point := from.lerp(to, best_t)
 		var def := fighters[best_i]
+		if def.sword != null and def.sword.is_active() and (def.sim.pose().affine_inverse() * point).x < 0.1:
+			bullet_cut.emit(best_i, point)  # a lâmina descendo pela esquerda corta a bala (ADR-63)
+			continue
 		if def.boosted(clock):
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
@@ -692,6 +702,94 @@ func _fire_damage(index: int, owner: int, rider_damage: float, machine_damage: f
 		rider_mult = fighters[owner].rider_dmg_out
 	me.rider -= rider_damage * mult * rider_mult
 	me.machine -= machine_damage * mult
+
+
+# --- Espada de neon (ADR-63) ------------------------------------------------------------------
+
+## Corte ativo: quem estiver na faixa à esquerda leva (uma vez por golpe). A zona sai do momento
+## do corte (alto → capacete, meio → peito, fim → moto). A aura apara e trava o atacante.
+func _step_swords() -> void:
+	if over:
+		return
+	for a in fighters.size():
+		var atk := fighters[a]
+		if atk.sword == null or not atk.sword.is_active() or atk.down or atk.sim.untouchable():
+			continue
+		var inv := atk.sim.pose().affine_inverse()
+		for d in fighters.size():
+			var def := fighters[d]
+			if d == a or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
+				continue
+			var local := inv * def.sim.world_position()
+			if not SwordState.in_reach(local, rules, atk.assist_reach):
+				continue
+			atk.sword.struck.append(d)
+			var ratio := atk.sword.active_ratio(rules)
+			var zone := SwordState.zone_for(ratio)
+			var height := 1.55 if zone == HitZones.Zone.HELMET else (1.2 if zone == HitZones.Zone.CHEST else 0.7)
+			var point := def.sim.world_position() + def.sim.surface_up() * height
+			if def.boosted(clock):
+				slash_parried.emit(a, d, false, point)
+				continue
+			var shield_time := def.lance.shield_time
+			if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
+				shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
+			var result := slash_result(zone, shield_time, atk.sword.damage_mult(rules), rules)
+			var outcome := result.defender.outcome
+			if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+				var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
+				atk.sword.parry(rules)
+				_apply_effect(result.attacker, a, d)
+				if def.thorns > 0.0:
+					atk.rider -= def.thorns
+				if perfect and def.counter_time > 0.0:
+					def.counter_until = clock + def.counter_time
+				if d == 0:
+					energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)))
+				slash_parried.emit(a, d, perfect, point)
+				break  # aparado: o golpe acabou
+			_apply_effect(result.defender, d, a)
+			if a == 0:
+				energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
+			slashed.emit(a, d, result, point)
+			_hit_stop()
+
+
+## Resultado de um corte de espada na `zone`, com a aura do defensor e o multiplicador da carga.
+static func slash_result(zone: int, shield_time: float, mult: float, rules: JoustRules) -> EncounterResolver.Result:
+	var r := EncounterResolver.Result.new()
+	if shield_time > 0.0:
+		var perfect := shield_time <= rules.perfect_parry_window
+		r.defender.outcome = EncounterResolver.Outcome.PERFECT_PARRY if perfect else EncounterResolver.Outcome.PARRIED
+		r.attacker.outcome = r.defender.outcome
+		# Quem bateu na aura balança e perde o controle por um instante (mais na perfeita).
+		r.attacker.wobble = 0.2 if perfect else 0.1
+		r.attacker.stagger = 0.6 if perfect else 0.3
+		r.attacker.push = 3.0
+		r.attacker.knockback = 0.5 if perfect else 0.3
+		return r
+	match zone:
+		HitZones.Zone.HELMET:
+			r.attacker.outcome = EncounterResolver.Outcome.CRIT
+			r.defender.rider_damage = rules.sword_helmet_rider * mult
+			r.defender.wobble = 0.22
+			r.defender.knockback = 0.8
+			r.defender.stagger = 0.4
+		HitZones.Zone.CHEST:
+			r.attacker.outcome = EncounterResolver.Outcome.CHEST
+			r.defender.rider_damage = rules.sword_chest_rider * mult
+			r.defender.bike_damage = rules.sword_chest_machine * mult
+			r.defender.wobble = 0.16
+			r.defender.knockback = 0.6
+			r.defender.stagger = 0.3
+		_:
+			r.attacker.outcome = EncounterResolver.Outcome.BIKE
+			r.defender.bike_damage = rules.sword_bike_machine * mult
+			r.defender.wobble = 0.25
+			r.defender.stagger = 0.5
+	r.defender.push = rules.sword_push
+	r.defender.outcome = r.attacker.outcome
+	return r
 
 
 # --- Bazuca (ADR-55) ----------------------------------------------------------------------------

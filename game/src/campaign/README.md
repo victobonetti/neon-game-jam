@@ -1,16 +1,16 @@
 # campaign
 
-Campanha roguelite (ADR-45).
+Modo roguelike (ADR-64, substitui a campanha fixa do ADR-45).
 
-- `campaign_run.gd`: `CampaignRun`, o estado da corrida (luta atual, vida, melhorias, dano total), as 8 lutas (com o código de cada uma, ADR-47), os perfis de rival e as melhorias. `start_at()` começa direto numa luta.
+- `campaign_run.gd`: `CampaignRun`, o estado da corrida (luta atual, vida, melhorias, dano total, semente), o gerador das 8 lutas (`generate(seed)`), os perfis de rival, o orçamento de ameaça (`POOL`, `BUDGET`) e as melhorias. `start_at()` começa direto numa luta.
 
 A cena da luta fica em `src/core/campaign_session.gd` e as telas em `src/ui/campaign_overlay.gd`.
 
-## Mapas (ADR-50)
-Cada luta pode ter `"map"`. Sem ele, a luta é no anel. As lutas 5 a 7 são na Serra e a final volta ao anel. Use `CampaignRun.map_of(i)` para saber o mapa.
+## Mapas e chefes
+Lutas 1–4 no Anel, 5–8 na Serra (`CampaignRun.map_of(i)`). As lutas 4 e 8 são chefes (`BOSSES`), em ordem sorteada; o da luta 8 tem `boss_scale` 1,25.
 
-## Rastro de fogo (ADR-51)
-A luta 5 (PÓLVORA) dá a arma `rastro`. O perfil `incendiario` (luta 6) usa fogo.
+## Códigos (ADR-47, ADR-64)
+`PALAVRA-SEMENTE` (ex.: `CHIFRE-1234`). `parse_code()` devolve `{level, seed}`.
 
 ## Coldres (ADR-54)
-`weapons` são as armas nos coldres (no máximo `Loadout.MAX_SLOTS`). `receive()` guarda ou deixa em `pending_weapon`, e `keep_weapon()` resolve: larga uma ou recusa a nova. A tela ARSENAL CHEIO fica no `campaign_overlay.gd`.
+`weapons` são as armas nos coldres (no máximo `Loadout.MAX_SLOTS`). As lutas 2, 4 e 6 dão uma arma sorteada de `WEAPON_POOL`. `receive()` guarda ou deixa em `pending_weapon`, e `keep_weapon()` resolve: larga uma ou recusa a nova. A tela ARSENAL CHEIO fica no `campaign_overlay.gd`.

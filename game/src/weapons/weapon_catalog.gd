@@ -8,6 +8,7 @@ const LANCE := &"lanca"
 const GUN := &"pistola"
 const FIRE := &"rastro"
 const BAZOOKA := &"bazuca"
+const SWORD := &"espada"
 
 ## id → nome na tela, nome curto (barra de armas), cor e o que faz.
 const DATA := {
@@ -19,6 +20,8 @@ const DATA := {
 		"desc": "Segure o clique: fogo na pista atrás da moto. Sem aparar."},
 	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "color": Color(0.75, 0.85, 0.3),
 		"desc": "Um foguete: dano absurdo e todo mundo voa. Recarga lenta; foguetes só achando caixas na pista."},
+	&"espada": {"name": "ESPADA DE NEON", "short": "ESPADA", "color": Color(0.3, 1.0, 0.95),
+		"desc": "Raspa no chão à esquerda e carrega. Clique: corte vertical enorme pela esquerda. Corta balas."},
 }
 
 

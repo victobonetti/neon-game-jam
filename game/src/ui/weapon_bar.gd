@@ -91,6 +91,14 @@ func _draw() -> void:
 					if p > 0.0:
 						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * p, 2.0)
 						draw_rect(bar, Color(color, alpha))
+			WeaponCatalog.SWORD:
+				# Carga da lâmina (ADR-63): enche raspando; cheia, pisca.
+				var sw: SwordState = bike.get("sword")
+				var bar := Rect2(right - 26.0, rect.position.y + rect.size.y * 0.5 - 2.0, 26.0, 4.0)
+				draw_rect(bar, Color(0, 0, 0, 0.6))
+				var full := sw.charge >= 1.0
+				var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02) if full else 1.0
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * sw.charge, bar.size.y)), Color(color.lerp(Color.WHITE, 0.4 if full else 0.0), alpha * blink))
 			WeaponCatalog.FIRE:
 				var fuel := 1.0
 				if referee != null and not (referee.get("fighters") as Array).is_empty():

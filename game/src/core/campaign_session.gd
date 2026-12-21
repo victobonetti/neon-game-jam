@@ -1,5 +1,5 @@
 extends "res://src/core/joust_session.gd"
-## Uma luta da campanha (ADR-45). A mesma justa do modo arena, montada a partir da corrida
+## Uma luta do roguelike (ADR-45, ADR-64). A mesma justa do modo arena, montada a partir da corrida
 ## atual (CampaignRun): rivais e chefes da luta, vida e melhorias do jogador. No fim mostra a
 ## escolha de melhoria (vitória) ou o resumo (derrota) e troca de cena para a próxima luta.
 
@@ -41,10 +41,16 @@ func _ready() -> void:
 	super()
 	bike.set("gun_ammo_max", int(run.stats.gun_ammo))
 	(bike.get("gun") as GunState).ammo = int(run.stats.gun_ammo)
+	bike.set("sword_charge_scale", float(run.stats.sword_charge_scale))  # LÂMINA FAMINTA (ADR-63)
 	for i in rivals.size():
 		_configure_rival(i + 1, profiles[i])
 	if boss_id != &"":
 		boss_index = 1
+		# O segundo chefe da corrida vem mais forte (ADR-64).
+		var scale: float = data.get("boss_scale", 1.0)
+		var bf: Object = referee.get("fighters")[boss_index]
+		referee.call("set_max_health", boss_index, float(bf.get("max_rider")) * scale, float(bf.get("max_machine")) * scale)
+		bf.set("dmg_out", float(bf.get("dmg_out")) * scale)
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -122,6 +128,8 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 	brain.shield_timing = p.get("shield_timing", brain.shield_timing)
 	if p.has("fire"):
 		arm_fire(index, p.fire)
+	if p.has("sword"):
+		arm_sword(index, p.sword)
 	if p.has("gun"):
 		var g: Dictionary = p.gun
 		arm_rival(f.get("node"), g.spread, g.lead, g.telegraph)

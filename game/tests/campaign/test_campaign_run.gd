@@ -1,16 +1,58 @@
 extends "res://tests/test_case.gd"
-## ADR-45: corrida da campanha: 8 lutas com 2 chefes, melhorias e cura entre lutas.
+## ADR-45 e ADR-64: corrida do roguelike: 8 lutas geradas, chefes na 4ª e na 8ª, melhorias e cura entre lutas.
 
 
-func test_eight_fights_with_two_bosses() -> void:
-	assert_eq(CampaignRun.LEVELS.size(), 8, "8 lutas")
-	var bosses := CampaignRun.LEVELS.filter(func(l: Dictionary) -> bool: return l.has("boss"))
-	assert_eq(bosses.size(), 2, "2 chefes")
-	for l: Dictionary in CampaignRun.LEVELS:
-		for r: StringName in l.rivals:
-			assert_true(CampaignRun.RIVALS.has(r), "perfil %s existe" % r)
-		assert_true(l.rivals.size() <= 4, "no máximo 4 rivais (ADR-16)")
+func test_eight_generated_fights_bosses_fourth_on_each_map() -> void:
+	for seed_value in [0, 7, 1234, 9999]:
+		var levels := CampaignRun.generate(seed_value)
+		assert_eq(levels.size(), 8, "8 lutas")
+		var bosses: Array[StringName] = []
+		for i in 8:
+			var l: Dictionary = levels[i]
+			assert_eq(l.map, &"anel" if i < 4 else &"serra", "lutas 1–4 no Anel, 5–8 na Serra")
+			assert_eq(l.has("boss"), i == 3 or i == 7, "chefe só na 4ª luta de cada mapa (%d)" % (i + 1))
+			if l.has("boss"):
+				bosses.append(l.boss)
+			else:
+				assert_true(l.rivals.size() >= 1 and l.rivals.size() <= 3, "1 a 3 rivais")
+				for r: StringName in l.rivals:
+					assert_true(CampaignRun.RIVALS.has(r), "perfil %s existe" % r)
+			assert_true(l.name != "" and l.hint != "", "nome e dica")
+		assert_true(bosses.has(&"ariete") and bosses.has(&"rainha"), "os dois chefes, um por mapa")
 
+
+func test_generation_is_random_but_reproducible() -> void:
+	var a := CampaignRun.generate(42)
+	var b := CampaignRun.generate(42)
+	assert_eq(str(a), str(b), "mesma semente, mesmas lutas")
+	var different := 0
+	for seed_value in range(1, 30):
+		if str(CampaignRun.generate(seed_value)) != str(a):
+			different += 1
+	assert_true(different >= 25, "sementes diferentes, corridas diferentes (%d)" % different)
+
+
+func test_later_fights_are_harder() -> void:
+	for seed_value in range(0, 20):
+		var levels := CampaignRun.generate(seed_value)
+		var cost := func(l: Dictionary) -> int:
+			var total := 0
+			for r: StringName in l.rivals:
+				total += int(CampaignRun.POOL[r].cost)
+			return total
+		assert_true(cost.call(levels[0]) < cost.call(levels[6]), "a luta 7 pesa mais que a 1")
+		assert_true(levels[7].boss_scale > levels[3].boss_scale, "o segundo chefe vem mais forte")
+
+
+func test_weapons_drop_without_repeating() -> void:
+	var levels := CampaignRun.generate(5)
+	var seen: Array = []
+	for l: Dictionary in levels:
+		if l.has("reward"):
+			assert_false(seen.has(l.reward), "arma não repete")
+			assert_true(CampaignRun.WEAPON_POOL.has(l.reward))
+			seen.append(l.reward)
+	assert_eq(seen.size(), 3, "três armas por corrida")
 
 func test_offer_gives_three_different_upgrades() -> void:
 	var run := CampaignRun.start()
@@ -49,34 +91,41 @@ func test_win_keeps_health_and_heals_a_bit() -> void:
 	assert_eq(run.level, 1, "próxima luta")
 
 
-func test_first_boss_gives_the_pistol() -> void:
-	# ADR-46: a pistola é o prêmio do Aríete; o pente estendido só aparece depois dela.
+func test_extended_magazine_needs_the_pistol() -> void:
 	var run := CampaignRun.start()
 	for k in 30:
 		for u: Dictionary in run.offer():
 			assert_true(u.id != &"pente", "sem pistola, sem pente")
-	run.level = 3
-	run.win(50.0, 50.0, 0.0)
-	assert_true(run.weapons.has(&"pistola"), "ganhou a pistola")
-	assert_eq(run.last_reward, &"pistola")
+	run.receive(&"pistola")
+	var seen := false
+	for k in 60:
+		for u: Dictionary in run.offer():
+			seen = seen or u.id == &"pente"
+	assert_true(seen, "com a pistola, o pente aparece")
 
 
-func test_codes_jump_to_level() -> void:
-	var seen := {}
-	for i in CampaignRun.LEVELS.size():
-		var code: String = CampaignRun.LEVELS[i].code
-		assert_false(seen.has(code), "códigos únicos")
-		seen[code] = true
-		assert_eq(CampaignRun.level_for_code(code), i, "código %s leva à luta %d" % [code, i + 1])
+func test_codes_jump_to_level_and_keep_the_seed() -> void:
+	for i in CampaignRun.CODES.size():
+		assert_eq(CampaignRun.level_for_code(CampaignRun.CODES[i]), i, "código %s leva à luta %d" % [CampaignRun.CODES[i], i + 1])
 	assert_eq(CampaignRun.level_for_code("  gatilho "), 4, "minúsculas e espaços")
 	assert_eq(CampaignRun.level_for_code("faísca"), 1, "acento")
 	assert_eq(CampaignRun.level_for_code("xyz"), -1, "inválido")
+	assert_eq(CampaignRun.parse_code("chifre-1234"), {"level": 3, "seed": 1234}, "com semente")
+	assert_true(CampaignRun.parse_code("chifre-abc").is_empty(), "número inválido")
+	var run := CampaignRun.start(77)
+	assert_eq(run.levels[2].code, "MURALHA-77", "o código mostrado traz a semente")
+	var again := CampaignRun.start_at(2, 77)
+	assert_eq(str(again.level_data()), str(run.levels[2]), "o código refaz a mesma luta")
 
 
 func test_start_at_grants_skipped_rewards() -> void:
-	var run := CampaignRun.start_at(4)
+	var run := CampaignRun.start_at(4, 321)
 	assert_eq(run.level, 4, "começa na luta 5")
-	assert_true(run.weapons.has(&"pistola"), "ganha a pistola do Aríete")
+	var expected := 0
+	for i in 4:
+		if run.levels[i].has("reward"):
+			expected += 1
+	assert_eq(run.weapons.size(), mini(expected, Loadout.MAX_SLOTS), "ganha as armas das lutas puladas")
 	assert_eq(run.taken.size(), 4, "uma melhoria por luta pulada")
 	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
 	var first := CampaignRun.start_at(0)

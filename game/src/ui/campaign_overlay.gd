@@ -1,5 +1,5 @@
 extends Control
-## Telas da campanha por cima da luta (ADR-45): abertura da luta, avisos dos chefes, escolha
+## Telas do roguelike por cima da luta (ADR-45, ADR-64): abertura da luta, avisos dos chefes, escolha
 ## de melhoria depois da vitória, derrota e vitória final. Mouse ou teclas 1/2/3 e Enter.
 
 signal continue_pressed
@@ -76,7 +76,7 @@ func _draw() -> void:
 		var data := run.level_data()
 		var boss := run.is_boss()
 		draw_rect(Rect2(0, view.y * 0.24, view.x, 96), Color(0, 0, 0, 0.55 * a))
-		_center(font, "LUTA %d / %d  •  %s%s" % [run.level + 1, CampaignRun.LEVELS.size(),
+		_center(font, "LUTA %d / %d  •  %s%s" % [run.level + 1, CampaignRun.LEVEL_COUNT,
 				CampaignRun.MAPS[CampaignRun.map_of(run.level)], "  •  CHEFE" if boss else ""],
 				view.y * 0.24 + 16, 11, Color(CYAN, a))
 		_center(font, data.name, view.y * 0.24 + 44, 26, Color(RED if boss else INK, a))
@@ -119,7 +119,7 @@ func show_upgrades(choices: Array[Dictionary]) -> void:
 		card.pressed.connect(_pick.bind(u))
 		row.add_child(card)
 	if run.last_reward != &"":
-		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 2 3 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
+		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 a 5 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
 	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
 		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 10, CYAN))
 
@@ -162,7 +162,7 @@ func _pick_arsenal(drop: StringName) -> void:
 
 
 func show_defeat() -> void:
-	var box := _open_panel("VOCÊ CAIU", "Luta %d de %d  •  %s" % [run.level + 1, CampaignRun.LEVELS.size(), run.level_data().name], RED)
+	var box := _open_panel("VOCÊ CAIU", "Luta %d de %d  •  %s" % [run.level + 1, CampaignRun.LEVEL_COUNT, run.level_data().name], RED)
 	box.add_child(_label("Dano causado na corrida: %d" % roundi(run.dealt), 12, INK))
 	_end_buttons(box)
 

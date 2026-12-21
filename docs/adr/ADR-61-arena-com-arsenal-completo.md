@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-63) |
 | **Data** | 2026-12-21 |
 | **Relacionados** | ADR-46 (pistola), ADR-54 (arsenal), ADR-56 (botões de arma no celular) |
 

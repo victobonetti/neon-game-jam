@@ -34,9 +34,10 @@ const MOUSE_ROWS := [
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
-const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda do mouse · 1 2 3 4)"]  ## ADR-46, ADR-54
+const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda do mouse · 1 2 3 4 5)"]  ## ADR-46, ADR-54
 const FIRE_ROW := [[&"attack"], "com o fogo na mão: segurar solta o rastro"]  ## ADR-51, ADR-54
 const BAZOOKA_ROW := [[&"attack"], "com a bazuca: um foguete · caixas na pista"]  ## ADR-55
+const SWORD_ROW := [[&"attack"], "com a espada: raspe para carregar · corte pela esquerda"]  ## ADR-63
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
 	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y",
@@ -49,6 +50,7 @@ var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
 var gun_available := false  ## mostra a troca de arma (ADR-46): qualquer arma além da lança
 var fire_available := false  ## mostra o rastro de fogo (ADR-51)
 var bazooka_available := false  ## mostra a bazuca (ADR-55)
+var sword_available := false  ## mostra a espada (ADR-63)
 var device := Device.KEYBOARD
 var _time := 0.0
 var _touched := false
@@ -106,6 +108,8 @@ func _draw() -> void:
 			rows = rows + [FIRE_ROW]
 		if bazooka_available:
 			rows = rows + [BAZOOKA_ROW]
+		if sword_available:
+			rows = rows + [SWORD_ROW]
 		rows = rows + [MUSIC_ROW]
 	else:
 		if gun_available:
@@ -114,6 +118,8 @@ func _draw() -> void:
 			rows = rows + [FIRE_ROW]
 		if bazooka_available:
 			rows = rows + [BAZOOKA_ROW]
+		if sword_available:
+			rows = rows + [SWORD_ROW]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0
