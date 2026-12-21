@@ -1,9 +1,11 @@
 extends "res://tests/test_case.gd"
 ## Verifica no código os critérios "Como verificar" dos ADRs de configuração.
 
-const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion", &"aim_up", &"aim_down", &"aim_left", &"aim_right", &"parry", &"swap_weapon", &"flame"]
+const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion", &"aim_up", &"aim_down", &"aim_left", &"aim_right", &"parry", &"swap_weapon"]
 ## Ação só de gamepad: no PC ela é o clique esquerdo, tratado direto em player_input (ADR-35).
 const PAD_ONLY_ACTIONS: Array[StringName] = [&"attack"]
+## Teclas 1, 2, 3 escolhem a arma (ADR-54); no gamepad, Y passa para a próxima.
+const KEY_ONLY_ACTIONS: Array[StringName] = [&"weapon_1", &"weapon_2", &"weapon_3"]
 const UI_ACTIONS: Array[StringName] = [&"pause"]
 const REMOVED_ACTIONS: Array[StringName] = [
 	&"brake_front", &"brake_rear", &"shift_up", &"shift_down", &"lance_attack", &"lance_parry",
@@ -13,7 +15,7 @@ const REMOVED_ACTIONS: Array[StringName] = [
 ## ADR-17, ADR-18 e ADR-29: três comandos de pilotagem (acelerar, frear, direção), a câmera
 ## lenta (pedida pelo responsável do projeto) e a pausa. Nada além disso.
 func test_input_map_has_only_the_agreed_actions() -> void:
-	for action: StringName in GAMEPLAY_ACTIONS + UI_ACTIONS + PAD_ONLY_ACTIONS:
+	for action: StringName in GAMEPLAY_ACTIONS + UI_ACTIONS + PAD_ONLY_ACTIONS + KEY_ONLY_ACTIONS:
 		assert_true(InputMap.has_action(action), "ação ausente: %s" % action)
 	for action: StringName in REMOVED_ACTIONS:
 		assert_false(InputMap.has_action(action), "ação removida voltou: %s" % action)
@@ -21,7 +23,7 @@ func test_input_map_has_only_the_agreed_actions() -> void:
 	for action: StringName in InputMap.get_actions():
 		if not String(action).begins_with("ui_"):
 			custom.append(action)
-	assert_eq(custom.size(), GAMEPLAY_ACTIONS.size() + UI_ACTIONS.size() + PAD_ONLY_ACTIONS.size(), "número de ações próprias")
+	assert_eq(custom.size(), GAMEPLAY_ACTIONS.size() + UI_ACTIONS.size() + PAD_ONLY_ACTIONS.size() + KEY_ONLY_ACTIONS.size(), "número de ações próprias")
 
 
 ## ADR-07 e ADR-18: toda ação de jogo tem teclado e gamepad.

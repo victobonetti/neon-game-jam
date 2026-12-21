@@ -11,3 +11,4 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `campaign_overlay.gd`: telas da campanha: abertura da luta, avisos dos chefes, escolha de melhoria, derrota e vitória final (ADR-45).
 - `boost_overlay.gd`: visão do boost: moldura dourada e borrão radial (ADR-49).
 - `incoming_fire.gd`: aviso de tiro chegando: mira grande que se fecha sobre você, trava, borda vermelha, losango no atirador e seta na borda quando ele está fora da tela (ADR-53).
+- `weapon_bar.gd`: barra de armas no canto de baixo à direita: lança e coldres, arma na mão acesa, munição e tanque (ADR-54).

@@ -75,12 +75,15 @@ func _process(delta: float) -> void:
 		if n >= MAX_FLAMES - 4 or not node.is_inside_tree():
 			continue
 		if fi.get("flaming"):
-			# Labareda saindo do escape, deitada para trás.
+			# Labareda do bico do lança-chamas até o chão (ADR-54); sem lança-chamas, do escape.
 			var back := sim.world_position() - sim.forward_vector() * 1.0 + Vector3.UP * 0.55
-			var basis := Basis.looking_at(-sim.forward_vector(), Vector3.UP) * Basis(Vector3.RIGHT, -1.1)
-			_mm.set_instance_transform(n, Transform3D(basis.scaled(Vector3(0.6, 1.4, 0.6)), back))
-			_mm.set_instance_custom_data(n, Color(0.3 + i * 0.1, 1.0, 0, 0))
-			n += 1
+			if node.has_method("flame_ground"):
+				back = (node.call("flame_ground") as Vector3) + Vector3.UP * 0.25
+			if i != 0:  # o seu jato já está no bico do lança-chamas na mão (torch_model.gd)
+				var basis := Basis.looking_at(-sim.forward_vector(), Vector3.UP) * Basis(Vector3.RIGHT, -1.1)
+				_mm.set_instance_transform(n, Transform3D(basis.scaled(Vector3(0.6, 1.4, 0.6)), back))
+				_mm.set_instance_custom_data(n, Color(0.3 + i * 0.1, 1.0, 0, 0))
+				n += 1
 			_crackle[i] = float(_crackle.get(i, 0.0)) - delta
 			if float(_crackle[i]) <= 0.0:
 				_crackle[i] = CRACKLE_EVERY

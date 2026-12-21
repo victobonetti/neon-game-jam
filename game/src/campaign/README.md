@@ -11,3 +11,6 @@ Cada luta pode ter `"map"`. Sem ele, a luta é no anel. As lutas 5 a 7 são na S
 
 ## Rastro de fogo (ADR-51)
 A luta 5 (PÓLVORA) dá a arma `rastro`. O perfil `incendiario` (luta 6) usa fogo.
+
+## Coldres (ADR-54)
+`weapons` são as armas nos coldres (no máximo `Loadout.MAX_SLOTS`). `receive()` guarda ou deixa em `pending_weapon`, e `keep_weapon()` resolve: larga uma ou recusa a nova. A tela ARSENAL CHEIO fica no `campaign_overlay.gd`.

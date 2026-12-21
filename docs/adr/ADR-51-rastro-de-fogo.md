@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (revisado pelo ADR-54: agora é um lança-chamas de mão, no clique) |
 | **Data** | 2026-12-21 |
 | **Relacionados** | ADR-17 (aura), ADR-44 (campanha), ADR-46 (armas de fogo), ADR-48 (boost), ADR-50 (A Serra), ADR-52 (salto) |
 

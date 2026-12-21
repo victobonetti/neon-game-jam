@@ -10,6 +10,7 @@ const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
 const GunModel := preload("res://src/weapons/gun_model.gd")
+const TorchModel := preload("res://src/weapons/torch_model.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
@@ -34,6 +35,13 @@ var _cockpit: Node3D
 var rules := JoustRules.new()
 var lance_state := LanceState.new()
 var gun := GunState.new()
+## Arsenal (ADR-54): lança sempre, armas nos coldres, e qual está na mão. `gun.owned` e
+## `gun.drawn` seguem daqui (o resto do jogo ainda lê a pistola por eles).
+var loadout := Loadout.new()
+var _torch_pivot: Node3D
+var _torch: Node3D
+## O árbitro diz se o fogo está saindo de verdade (tanque com combustível, ADR-51).
+var flame_on := false
 var gun_ammo_max := 6
 ## Sem o mouse preso: para onde a pistola mira sozinha (peito do rival à frente, mundo) ou null.
 var gun_target: Variant = null
@@ -49,6 +57,7 @@ var boosting := false
 var _boost_fx := 0.0
 var _throttle := 0.0
 var _reload_events := 0  ## quantos eventos da recarga já tocaram (pente sai, entra, ferrolho)
+const TORCH_HAND := Vector3(-0.2, 1.12, -0.55)  ## mão com o lança-chamas (ADR-54)
 const ADS_DISTANCE := 0.56  ## m do olho até a pistola mirando (miras no centro da tela, ADR-49)
 var _recoil := 0.0  ## coice do tiro: 1 no disparo, some rápido; levado pelo braço
 var _brake := 0.0
@@ -64,7 +73,7 @@ const RELOAD_KEYS := [
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
 var combat := false  ## justa: comandos movem lança e aura
-var flame_wanted := false  ## segurando o rastro de fogo (o árbitro decide se sai, ADR-51)
+var flame_wanted := false  ## rastro de fogo na mão e clique seguro (o árbitro decide se sai, ADR-51/54)
 var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai passar (correção do braço)
 var aim_strength := 0.0  ## força do ímã na ponta (ADR-31), dada pela sessão
 var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
@@ -134,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	if _fallen:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)
 	_update_look(intent, delta)
-	flame_wanted = intent.flame and not _fallen
+	flame_wanted = false
 	if combat:
 		var lance_dt := delta * lance_time_boost
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
@@ -144,14 +153,10 @@ func _physics_process(delta: float) -> void:
 		if boosting:
 			attack = false  # sem armas no boost (ADR-48)
 			shield = false
+		attack = weapon_input(intent, attack)
 		aiming = gun.drawn and intent.shield and not boosting and not _fallen
-		if gun.drawn:
-			shield = false  # com a pistola, aparar vira mirar (ADR-48)
-		if intent.swap and gun.owned and not _fallen and not boosting:
-			# Troca de arma na mão da lança (ADR-46): lança no coldre, pistola na mão, e vice-versa.
-			gun.drawn = not gun.drawn
-			lance_state.holstered = gun.drawn
-			Sfx.play_at(self, &"clang", global_position + Vector3.UP * 1.2, -14.0, 1.6)
+		if not loadout.holding(WeaponCatalog.LANCE):
+			shield = false  # sem a lança não há aparada; com a pistola, aparar vira mirar (ADR-48)
 		gun.step(lance_dt, rules, gun_ammo_max)
 		if gun.drawn:
 			if attack and not _attack_was and not _fallen:
@@ -160,7 +165,7 @@ func _physics_process(delta: float) -> void:
 			attack = false
 		else:
 			_attack_was = false
-		if intent.thrust and not gun.drawn and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
+		if intent.thrust and loadout.holding(WeaponCatalog.LANCE) and not _fallen and lance_state.thrust_time < 0.0 and not lance_state.broken:
 			lance_state.start_thrust(rules)
 			Sfx.play_at(self, &"whoosh", global_position + Vector3.UP * 1.2, -8.0)
 		var was_shielding := lance_state.shielding
@@ -185,6 +190,54 @@ func _physics_process(delta: float) -> void:
 
 ## Dispara: com o mouse preso, para onde se olha (o ponto 40 m à frente da câmera); sem ele,
 ## para `gun_target`, ou reto. Um pouco de erro, tranco na mão, clarão e som.
+## Troca de arma e rastro de fogo (ADR-46, ADR-54). R ou roda passam para a próxima, 1/2/3
+## escolhem direto; a que sai vai para o coldre. Com o fogo na mão, segurar o clique solta o
+## rastro. Devolve o clique que sobra para a lança.
+func weapon_input(intent: BikeIntent, attack: bool) -> bool:
+	flame_wanted = false
+	if not _fallen and not boosting:
+		var changed := false
+		if intent.select >= 0:
+			changed = loadout.select(intent.select)
+		elif intent.swap:
+			changed = loadout.cycle(intent.swap_dir)
+		if changed and is_inside_tree():
+			Sfx.play_at(self, &"clang", global_position + Vector3.UP * 1.2, -14.0, 1.6)
+	_sync_weapons()
+	if loadout.holding(WeaponCatalog.FIRE):
+		flame_wanted = attack and not _fallen
+		return false
+	return attack
+
+
+## Troca o arsenal (ADR-54): a lança volta para a mão.
+func set_weapons(weapons: Array) -> void:
+	loadout = Loadout.new(weapons)
+	_sync_weapons()
+
+
+## A pistola e a lança seguem a arma na mão.
+func _sync_weapons() -> void:
+	gun.owned = loadout.has(WeaponCatalog.GUN)
+	gun.drawn = loadout.holding(WeaponCatalog.GUN)
+	lance_state.holstered = not loadout.holding(WeaponCatalog.LANCE)
+
+
+## Onde as chamas ficam na pista (mundo): logo atrás da moto, um pouco à esquerda, fora da vista
+## (o jato do bico aparece na mão). O árbitro põe as chamas aqui (ADR-54).
+func flame_ground() -> Vector3:
+	var forward := sim.forward_vector()
+	var right := forward.cross(sim.surface_up()).normalized()
+	return sim.world_position() - forward * 1.0 - right * 0.5 + sim.surface_up() * 0.05
+
+
+## De onde sai a labareda (bico do lança-chamas), para o FireFx.
+func flame_origin() -> Vector3:
+	if _torch != null and _torch.is_inside_tree():
+		return _torch.to_global(TorchModel.NOZZLE)
+	return flame_ground() + Vector3.UP * 0.6
+
+
 func _fire_gun() -> void:
 	if not gun.fire(rules):
 		if gun.ammo <= 0:
@@ -315,6 +368,15 @@ func _build_view_model() -> void:
 	_gun = GunModel.new()
 	_gun.set("accent", Color(1.0, 0.45, 0.35))
 	_gun_pivot.add_child(_gun)
+	# Lança-chamas do rastro de fogo (ADR-54): mesma mão, mesma pega.
+	_torch_pivot = Node3D.new()
+	_torch_pivot.name = "TorchPivot"
+	_torch_pivot.position = RiderArmsModel.GUN_HAND
+	_torch_pivot.visible = false
+	add_child(_torch_pivot)
+	_torch = TorchModel.new()
+	_torch.scale = Vector3.ONE * 1.25  # um pouco maior: deitado na direção do olhar ele encurta
+	_torch_pivot.add_child(_torch)
 	_aura = ShieldAura.new()
 	add_child(_aura)
 	_boost_aura = ShieldAura.new()
@@ -466,10 +528,16 @@ func _update_lance_sway(dt: float) -> void:
 		var k := smoothstep(0.0, 1.0, _ads)
 		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.GUN_HAND.lerp(ads_origin, k))
 		gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.5 * _recoil), Vector3(0, 0.01, 0.06) * _recoil) * _reload_pose()
+	var torch := loadout.holding(WeaponCatalog.FIRE)
+	if torch:
+		# Lança-chamas baixo, à esquerda, com o bico para o chão ao lado da roda da frente.
+		var shake := Vector3(sin(_sway_time * 47.0), cos(_sway_time * 39.0), 0.0) * (0.006 if flame_on else 0.0)
+		var nozzle_dir := Vector3(-0.12, -0.22, -0.97).normalized()
+		gun_want = Transform3D(Basis.looking_at(nozzle_dir, Vector3.UP), TORCH_HAND + shake)
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn:
+	elif gun.drawn or torch:
 		mode = RiderArmsModel.Mode.GUN
 	_arms.set("mode", mode)
 	_arms.call("animate", dt, {
@@ -483,7 +551,10 @@ func _update_lance_sway(dt: float) -> void:
 	_lance_pivot.transform = _arms.get("lance_xf")
 	_gun_pivot.transform = _arms.get("gun_xf")
 	_lance_pivot.visible = mode == RiderArmsModel.Mode.LANCE and not _fallen
-	_gun_pivot.visible = mode == RiderArmsModel.Mode.GUN and not _fallen
+	_gun_pivot.visible = mode == RiderArmsModel.Mode.GUN and gun.drawn and not _fallen
+	_torch_pivot.transform = _arms.get("gun_xf")
+	_torch_pivot.visible = mode == RiderArmsModel.Mode.GUN and torch and not _fallen
+	_torch.set("firing", flame_on and torch and not _fallen)
 	var glow := Color(0, 0, 0, 0)
 	if helmet_line:
 		glow = Color(1.0, 0.82, 0.3, 0.55)

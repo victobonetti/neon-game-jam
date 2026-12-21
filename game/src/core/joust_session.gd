@@ -15,14 +15,15 @@ const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
 const FireFx := preload("res://src/weapons/fire_fx.gd")
 const IncomingFire := preload("res://src/ui/incoming_fire.gd")
+const WeaponBar := preload("res://src/ui/weapon_bar.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
-var player_gun := true
+## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas.
+var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.FIRE]
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
-var player_fire := true
 var arena_fire_rival := 1
 var fire_fx: Node3D
 ## Esferas de boost (ADR-48): na campanha, a partir da segunda luta.
@@ -66,8 +67,8 @@ func _ready() -> void:
 	for rival in rivals:
 		if (rival.get("brain") as RivalBrain).gun != null:
 			bullet_fx.shooters.append(rival)
-	(bike.get("gun") as GunState).owned = player_gun
-	referee.get("fighters")[0].set("fire_owned", player_fire)
+	bike.call("set_weapons", player_weapons)
+	referee.get("fighters")[0].set("fire_owned", player_weapons.has(WeaponCatalog.FIRE))
 	if arena_fire_rival >= 0 and arena_fire_rival < rivals.size():
 		arm_fire(arena_fire_rival + 1, 0.45)
 	fire_fx = FireFx.new()
@@ -111,9 +112,14 @@ func _ready() -> void:
 	ui.add_child(incoming)
 	var hints := ControlHints.new()
 	hints.referee = referee
-	hints.gun_available = player_gun
-	hints.fire_available = player_fire
+	hints.gun_available = not player_weapons.is_empty()
+	hints.fire_available = player_weapons.has(WeaponCatalog.FIRE)
 	ui.add_child(hints)
+	# Arsenal na tela: lança e coldres, a arma na mão acesa (ADR-54).
+	var weapon_bar := WeaponBar.new()
+	weapon_bar.bike = bike
+	weapon_bar.referee = referee
+	ui.add_child(weapon_bar)
 	_hints = hints
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
 	hud.set("compact", true)

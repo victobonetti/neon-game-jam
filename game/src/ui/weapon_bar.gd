@@ -1,0 +1,72 @@
+extends Control
+## Barra de armas (ADR-54), no canto de baixo à direita: a lança e os coldres, com a tecla
+## (1, 2, 3), o nome, munição da pistola e o tanque do fogo. A arma na mão fica acesa e
+## emoldurada; as outras, apagadas. Pisca quando troca.
+
+const INK := Color(0.93, 0.92, 0.88)
+const FONT_SIZE := 9
+const ROW_H := 13.0
+const WIDTH := 92.0
+
+var bike: Node3D  ## bike.gd (loadout, gun)
+var referee: Node  ## joust_referee.gd (tanque do fogo), opcional
+var _flash := 0.0
+var _last_active: StringName = &""
+var _last_usec := 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_last_usec = Time.get_ticks_usec()
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var dt := minf((now - _last_usec) / 1_000_000.0, 0.1)
+	_last_usec = now
+	var loadout: Loadout = bike.get("loadout") if bike != null else null
+	visible = loadout != null and not loadout.slots.is_empty()
+	if not visible:
+		return
+	if loadout.active != _last_active:
+		_flash = 1.0 if _last_active != &"" else 0.0
+		_last_active = loadout.active
+	_flash = maxf(0.0, _flash - dt * 3.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var loadout: Loadout = bike.get("loadout")
+	var font := ThemeDB.fallback_font
+	var list := loadout.order()
+	var view := size
+	var x := view.x - WIDTH - 8.0
+	var y := view.y - 8.0 - list.size() * ROW_H
+	for i in list.size():
+		var id: StringName = list[i]
+		var on := loadout.active == id
+		var color := WeaponCatalog.color_of(id)
+		var rect := Rect2(x, y + i * ROW_H, WIDTH, ROW_H - 2.0)
+		draw_rect(rect, Color(0, 0, 0, 0.55 if on else 0.3))
+		if on:
+			draw_rect(rect, Color(color, 0.25 + 0.5 * _flash))
+			draw_rect(rect, color, false, 1.0)
+		var alpha := 1.0 if on else 0.45
+		var baseline := rect.position.y + ROW_H - 4.0
+		draw_string(font, Vector2(rect.position.x + 3.0, baseline), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(color, alpha))
+		draw_string(font, Vector2(rect.position.x + 14.0, baseline), WeaponCatalog.short_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha))
+		var right := rect.end.x - 3.0
+		match id:
+			WeaponCatalog.GUN:
+				var gun: GunState = bike.get("gun")
+				var text := "%d" % gun.ammo if gun.reload_left <= 0.0 else "..."
+				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha))
+			WeaponCatalog.FIRE:
+				var fuel := 1.0
+				if referee != null and not (referee.get("fighters") as Array).is_empty():
+					fuel = float(referee.get("fighters")[0].get("fuel"))
+				var bar := Rect2(right - 26.0, rect.position.y + 4.0, 26.0, 4.0)
+				draw_rect(bar, Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(fuel, 0.0, 1.0), bar.size.y)), Color(color, alpha))

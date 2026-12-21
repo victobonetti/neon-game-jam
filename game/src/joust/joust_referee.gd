@@ -576,6 +576,8 @@ func _step_fire(delta: float) -> void:
 		if want and f.fuel > 0.0 and (f.flaming or f.fuel >= rules.fire_min_fuel):
 			f.fuel = maxf(0.0, f.fuel - delta / rules.fire_fuel_time)
 			var pos := f.sim.world_position() - f.sim.forward_vector() * 1.1 + Vector3.UP * 0.05
+			if f.node.has_method("flame_ground"):
+				pos = f.node.call("flame_ground")  # lança-chamas na mão (ADR-54)
 			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK)
 			if not f.flaming:
 				flame_changed.emit(i, true)
@@ -589,6 +591,8 @@ func _step_fire(delta: float) -> void:
 			f.fire_idle += delta
 			if f.fire_idle >= rules.fire_regen_delay:
 				f.fuel = minf(1.0, f.fuel + rules.fire_regen * delta)
+		if "flame_on" in f.node:
+			f.node.set("flame_on", f.flaming)
 		if f.down:
 			f.burn_until = -1.0
 			continue

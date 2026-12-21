@@ -25,6 +25,7 @@ var _aim_x := NAN  ## lateral (x da pista) do alvo que a mira está seguindo, co
 var _rng := RandomNumberGenerator.new()
 var eliminated := false
 var flame_wanted := false  ## rastro de fogo (ADR-51): o cérebro decide, o árbitro solta
+var flame_on := false  ## o árbitro diz se o fogo está saindo (ADR-54: lança-chamas na mão)
 ## Boost (ADR-49): o árbitro liga e desliga; esconde as armas e acende a aura dourada.
 var boosting := false:
 	set(value):
@@ -103,6 +104,9 @@ func _physics_process(delta: float) -> void:
 		brain.update_fire(delta)
 		flame_wanted = brain.flame_now
 		_update_gun(delta)
+		model.call("show_torch", flame_wanted or flame_on, flame_on)
+		if flame_wanted or flame_on:
+			lance_state.holstered = true  # lança no coldre com o lança-chamas na mão (ADR-54)
 		lance_state.step(brain.lance_down, brain.shield_up, delta, rules)
 	var aim: Variant = null
 	if brain.head_on() and RivalBrain.along_distance(sim, brain.target) > 0.0:
@@ -213,6 +217,17 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	model.call("set_damage", 1.0 - rider_ratio, 1.0 - bike_ratio)
 	if eliminated and not _rider_thrown:
 		throw_rider(sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0)
+
+
+## Onde a labareda do lança-chamas bate no chão: à esquerda da roda da frente (ADR-54).
+func flame_ground() -> Vector3:
+	var forward := sim.forward_vector()
+	var right := forward.cross(sim.surface_up()).normalized()
+	return sim.world_position() + forward * 0.6 - right * 0.8 + sim.surface_up() * 0.05
+
+
+func flame_origin() -> Vector3:
+	return model.call("torch_nozzle")
 
 
 func _apply_transform() -> void:

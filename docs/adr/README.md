@@ -52,14 +52,15 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [43](ADR-43-aparada-com-golpe-da-lanca-e-comando-proprio.md) | Aparada com golpe da lança para cima e comando próprio | Aceito |
 | [44](ADR-44-campanha-roguelite-proposta.md) | Campanha roguelite: níveis, 2 chefes, melhorias e armas | Proposto (base do ADR-45) |
 | [45](ADR-45-modo-campanha.md) | Dois modos: arena e campanha roguelite (primeira versão) | Aceito (revisado pelo ADR-46) |
-| [46](ADR-46-armas-de-fogo.md) | Armas de fogo: pistola na mão da lança e tiros aparáveis | Aceito (revisado pelos ADR-48 e ADR-53) |
+| [46](ADR-46-armas-de-fogo.md) | Armas de fogo: pistola na mão da lança e tiros aparáveis | Aceito (revisado pelos ADR-48, ADR-53 e ADR-54) |
 | [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
 | [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito (revisado pelo ADR-49) |
 | [49](ADR-49-corpo-do-protagonista-e-boost-berserk.md) | Corpo do protagonista refeito, armas presas à mão, mira alinhada e boost berserk | Aceito |
 | [50](ADR-50-mapa-a-serra.md) | Segundo mapa, A SERRA: estádio na barragem, vento, gelo e túnel | Aceito (revisado pelo ADR-52) |
-| [51](ADR-51-rastro-de-fogo.md) | Rastro de fogo: tanque, chamas na pista, queimadura, aura/boost/gelo apagam | Aceito |
+| [51](ADR-51-rastro-de-fogo.md) | Rastro de fogo: tanque, chamas na pista, queimadura, aura/boost/gelo apagam | Aceito (revisado pelo ADR-54) |
 | [52](ADR-52-salto-da-represa.md) | Salto da represa: atalho elevado no centro da Serra, física de voo, pousos e água | Aceito |
 | [53](ADR-53-aviso-de-tiro-e-esquiva.md) | Aviso de tiro: mira grande que se fecha na tela, seta de onde vem, trava e esquiva lateral | Aceito |
+| [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

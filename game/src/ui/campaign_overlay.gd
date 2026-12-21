@@ -19,6 +19,8 @@ var _banner_t := -1.0
 var _banner := ["", ""]
 var _panel: Control
 var _choices: Array[Dictionary] = []
+## Coldres cheios (ADR-54): o que dá para largar; vazio = recusar a arma nova.
+var _arsenal: Array[StringName] = []
 var _last_usec := 0
 
 
@@ -57,6 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _panel == null or not (event is InputEventKey) or not (event as InputEventKey).pressed:
 		return
 	var key := (event as InputEventKey).physical_keycode
+	if not _arsenal.is_empty() and key >= KEY_1 and key < KEY_1 + _arsenal.size():
+		get_viewport().set_input_as_handled()
+		_pick_arsenal(_arsenal[key - KEY_1])
+		return
 	if not _choices.is_empty() and key >= KEY_1 and key < KEY_1 + _choices.size():
 		get_viewport().set_input_as_handled()  # antes: escolher troca de cena e tira este nó da árvore
 		_pick(_choices[key - KEY_1])
@@ -113,9 +119,46 @@ func show_upgrades(choices: Array[Dictionary]) -> void:
 		card.pressed.connect(_pick.bind(u))
 		row.add_child(card)
 	if run.last_reward != &"":
-		box.add_child(_label("NOVA ARMA: %s   •   R ou roda do mouse troca lança / pistola" % CampaignRun.WEAPON_NAMES.get(run.last_reward, str(run.last_reward)), 12, RED))
+		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 2 3 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
 	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
 		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 10, CYAN))
+
+
+## Coldres cheios (ADR-54): a arma ganha só entra se outra sair. Uma carta por arma que dá para
+## largar e uma para recusar a nova. Depois segue para as melhorias.
+func show_arsenal() -> void:
+	var fresh := run.pending_weapon
+	_arsenal = run.weapons.duplicate()
+	_arsenal.append(&"")
+	var box := _open_panel("ARSENAL CHEIO", "Nova arma: %s. Escolha o que deixar para trás  (1, 2, 3)" % WeaponCatalog.name_of(fresh), GOLD)
+	box.add_child(_label(WeaponCatalog.desc_of(fresh), 10, WeaponCatalog.color_of(fresh)))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	for i in _arsenal.size():
+		var id: StringName = _arsenal[i]
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(150, 74)
+		if id == &"":
+			card.text = "%d  RECUSAR\nFica com o que tem.\n%s fica para trás." % [i + 1, WeaponCatalog.name_of(fresh)]
+		else:
+			card.text = "%d  LARGAR %s\n%s" % [i + 1, WeaponCatalog.name_of(id), WeaponCatalog.desc_of(id)]
+			card.add_theme_color_override("font_color", WeaponCatalog.color_of(id))
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.focus_mode = Control.FOCUS_NONE
+		card.add_theme_font_size_override("font_size", 10)
+		card.pressed.connect(_pick_arsenal.bind(id))
+		row.add_child(card)
+	box.add_child(_label("Coldres: %d. A lança fica sempre com você." % Loadout.MAX_SLOTS, 10, CYAN))
+
+
+func _pick_arsenal(drop: StringName) -> void:
+	if _arsenal.is_empty():
+		return
+	_arsenal = []
+	run.keep_weapon(drop)
+	show_upgrades(run.offer())
 
 
 func show_defeat() -> void:
