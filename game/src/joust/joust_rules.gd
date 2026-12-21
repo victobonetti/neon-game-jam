@@ -159,13 +159,13 @@ extends Resource
 @export var fire_spray_machine: float = 4.0
 @export var fire_spray_cooldown: float = 0.3  ## s entre duas lambidas no mesmo piloto
 
-@export_group("Salto da represa (ADR-52)")
-@export var splash_rider: float = 10.0  ## cair na água
-@export var splash_machine: float = 30.0
+@export_group("Salto da fenda e queda (ADR-52, ADR-62)")
+@export var fall_rider: float = 0.0  ## cair do mapa: o piloto volta inteiro...
+@export var fall_machine: float = 25.0  ## ...a moto é que sofre
 @export var hard_land_machine: float = 6.0
 @export var crooked_land_rider: float = 4.0
 @export var crooked_land_machine: float = 10.0
-@export var smash_machine: float = 10.0  ## bater na face da rampa do outro lado
+@export var smash_machine: float = 10.0  ## bater na parede da fenda do outro lado
 
 @export_group("Bazuca (ADR-55)")
 @export var bazooka_reload: float = 5.0  ## s com a bazuca na mão para pôr um foguete novo

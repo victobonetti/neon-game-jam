@@ -14,7 +14,7 @@ Legado equivalente: `pista.gd` (Represa), `vespera.gd` (Véspera).
 - `wet_asphalt.gdshader`: asfalto molhado com pintura da pista e reflexo do teto e da fachada.
 - `crowd.gdshader`: público em `MultiMesh`, pulando.
 - `serra_track.gd`: circuito em estádio da Serra, com duas retas e dois grampos, na mesma interface do anel (ADR-50).
-- `serra_arena.gd`: cenário de `serra.webp` (barragem, represa congelada, galeria vermelha, túnel de pedra, encosta com pinheiros, promontório, mar de nuvens, picos, birutas e neve) e o céu do pôr do sol.
+- `serra_arena.gd`: cenário de `serra.webp` (barragem, platô de neve com a fenda, galeria vermelha, túnel de pedra, encosta com pinheiros, promontório, mar de nuvens, picos, birutas e neve) e o céu do pôr do sol.
 - `serra_weather.gd`: vento na barragem (aviso e depois rajada) e placas de gelo na encosta, em lógica pura.
-- `serra_ramp.gd`: estrada elevada que atravessa a represa, com bifurcação na faixa interna, rampa, vão de água e pouso. Faz a geometria, `project` e entrada/saída da pista (ADR-52). O `RingTrack.ramp` é `null` no anel.
+- `serra_field.gd`: miolo livre da Serra, um platô de neve com relevo, a fenda de través e as cristas de salto das duas margens. Faz alturas, normais, chão firme e as muretas da borda de dentro (ADR-62). O `RingTrack.field` é `null` no anel.
 - `lance_rack.gd`: escudeiro com lanças novas junto ao muro externo (ADR-27).

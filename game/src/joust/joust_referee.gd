@@ -24,7 +24,8 @@ signal flame_changed(index: int, on: bool)
 ## Salto da represa (ADR-52). `kind`: &"land", &"hard_land", &"crooked_land", &"smash".
 signal launched(index: int, world_point: Vector3)
 signal landed(index: int, kind: StringName, world_point: Vector3)
-signal splashed(index: int, world_point: Vector3)
+signal fell(index: int, world_point: Vector3)  ## caiu do mapa (ADR-62)
+signal respawned(index: int, world_point: Vector3)  ## voltou à pista depois da queda
 ## Bazuca (ADR-55): foguete disparado, explosão e cada um que ela pegou.
 signal rocket_fired(owner: int, origin: Vector3, direction: Vector3)
 signal exploded(owner: int, world_point: Vector3)
@@ -378,7 +379,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
 	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.boosted(clock) \
-			or atk.sim.mode == BikeSim.Mode.SUNK or def.sim.mode == BikeSim.Mode.SUNK:
+			or atk.sim.untouchable() or def.sim.untouchable():
 		_prev.erase(key)
 		_struck.erase(key)
 		return
@@ -522,7 +523,7 @@ func _check_collisions(delta: float) -> void:
 			_collision_cooldown[key] = cool
 			var fa := fighters[a]
 			var fb := fighters[b]
-			if over or cool > 0.0 or fa.down or fb.down or fa.sim.mode == BikeSim.Mode.SUNK or fb.sim.mode == BikeSim.Mode.SUNK:
+			if over or cool > 0.0 or fa.down or fb.down or fa.sim.untouchable() or fb.sim.untouchable():
 				continue
 			var ram_a := fa.boosted(clock)
 			var ram_b := fb.boosted(clock)
@@ -587,7 +588,7 @@ func _step_fire(delta: float) -> void:
 		return
 	for i in fighters.size():
 		var f := fighters[i]
-		var on_surface := f.sim.mode == BikeSim.Mode.TRACK or f.sim.mode == BikeSim.Mode.ROUTE
+		var on_surface := f.sim.mode == BikeSim.Mode.TRACK or f.sim.mode == BikeSim.Mode.FIELD
 		var want := not f.down and f.fire_owned and bool(f.node.get("flame_wanted")) and not f.boosted(clock) and on_surface
 		if want and f.fuel > 0.0 and (f.flaming or f.fuel >= rules.fire_min_fuel):
 			f.fuel = maxf(0.0, f.fuel - delta / rules.fire_fuel_time)
@@ -636,7 +637,7 @@ func _step_fire(delta: float) -> void:
 			f.burn_owner = src
 		elif f.burning(clock):
 			var iced := f.sim.mode == BikeSim.Mode.TRACK and f.sim.grip < 1.0
-			if protected or iced or f.sim.mode == BikeSim.Mode.SUNK:
+			if protected or iced or f.sim.mode == BikeSim.Mode.FALLEN:
 				_extinguish(i)
 				continue
 		if f.burning(clock):
@@ -649,7 +650,7 @@ func _spray(i: int) -> void:
 	var origin := f.sim.world_position() + f.sim.surface_up() * 1.0
 	for j in fighters.size():
 		var other := fighters[j]
-		if j == i or other.down or other.sim.mode == BikeSim.Mode.SUNK:
+		if j == i or other.down or other.sim.untouchable():
 			continue
 		var target := other.sim.world_position() + other.sim.surface_up() * 1.0
 		if not in_spray(origin, f.sim.forward_vector(), target, rules):
@@ -729,7 +730,7 @@ func _step_rockets(delta: float) -> void:
 func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 	for i in fighters.size():
 		var f := fighters[i]
-		if i == owner or f.down or f.sim.mode == BikeSim.Mode.SUNK:
+		if i == owner or f.down or f.sim.untouchable():
 			continue
 		var inv := f.sim.pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
@@ -745,6 +746,9 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 		return [to, -1]  # chão
 	if t.y > track.half_width + 1.0 and to.y <= track.bank_height + 1.2:
 		return [to, -1]  # parapeito de fora
+	var field := track.field
+	if field != null and t.y < -track.half_width and field.solid(to.x, to.z) and to.y <= field.height(to.x, to.z) + 0.05:
+		return [to, -1]  # neve do platô (ADR-62)
 	return []
 
 
@@ -754,7 +758,7 @@ func explode(owner: int, point: Vector3, direct: int = -1) -> void:
 	exploded.emit(owner, point)
 	for i in fighters.size():
 		var f := fighters[i]
-		if i == owner or f.down or f.sim.mode == BikeSim.Mode.SUNK or f.boosted(clock):
+		if i == owner or f.down or f.sim.untouchable() or f.boosted(clock):
 			continue
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
 		var d := center.distance_to(point)
@@ -781,9 +785,9 @@ func explode(owner: int, point: Vector3, direct: int = -1) -> void:
 		blasted.emit(owner, i, k, point)
 
 
-# --- Salto da represa (ADR-52) ------------------------------------------------------------------
+# --- Salto da fenda e queda do mapa (ADR-52, ADR-62) ---------------------------------------------
 
-## Lê o que aconteceu com cada moto neste passo (saltos, pousos, quedas na água) e cobra o dano.
+## Lê o que aconteceu com cada moto neste passo (saltos, pousos, quedas do mapa) e cobra o dano.
 func _step_jump_events() -> void:
 	for i in fighters.size():
 		var f := fighters[i]
@@ -795,12 +799,14 @@ func _step_jump_events() -> void:
 			match ev:
 				&"launch":
 					launched.emit(i, at)
-				&"splash":
+				&"fall":
 					if not safe:
-						_fire_damage(i, -1, rules.splash_rider, rules.splash_machine)
+						_fire_damage(i, -1, rules.fall_rider, rules.fall_machine)
 					if f.burning(clock):
 						f.burn_until = -1.0
-					splashed.emit(i, Vector3(at.x, SerraRamp.WATER_Y, at.z))
+					fell.emit(i, f.sim.fall_point)
+				&"respawn":
+					respawned.emit(i, f.sim.world_position())
 				&"hard_land", &"crooked_land", &"smash", &"land":
 					if not safe:
 						match ev:

@@ -50,6 +50,8 @@ var jump_chance := 0.5
 var _ramp_choice := 0  ## 0 = ainda não decidiu nesta aproximação, 1 = vai saltar, −1 = não
 var _lane_goal: Variant = null
 var _lane_min := -INF
+var _leave_inside := false  ## pode passar da borda de dentro (vai para o platô saltar, ADR-62)
+var _start_side := 0  ## margem da fenda em que entrou no platô (0 = ainda na pista)
 
 var plan: int = Plan.NONE
 var decided := false
@@ -114,11 +116,12 @@ func think(dt: float) -> BikeIntent:
 	lance_down = false
 	shield_up = false
 	if me.is_off_track():
-		# No desvio: centro do aterro e acelerador no fundo para cruzar o vão; no ar, nada.
-		if me.mode == BikeSim.Mode.ROUTE:
-			_cruise_route()
+		# No platô: vai reto para a crista e acelera tudo; depois do salto, volta para a pista.
+		if me.mode == BikeSim.Mode.FIELD:
+			_drive_field()
 			_intent.throttle = 1.0
 		return _intent
+	_start_side = 0
 	if me.is_u_turning():
 		return _intent
 	_update_ramp_plan()
@@ -268,7 +271,7 @@ func _cruise(desired_x: float) -> void:
 	# Fogo no caminho (ADR-51): sai da linha pelo lado em que já está.
 	if not is_nan(fire_block_x) and absf(want - fire_block_x) < 2.6:
 		want = fire_block_x + (3.0 if want >= fire_block_x else -3.0)
-	var goal := clampf(want, maxf(-limit, _lane_min), limit)
+	var goal := clampf(want, -INF if _leave_inside else maxf(-limit, _lane_min), limit)
 	var error_right := (goal - me.x) * me.direction
 	# Velocidade lateral desejada → rumo desejado → direção (sem oscilar perto da linha).
 	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
@@ -277,38 +280,55 @@ func _cruise(desired_x: float) -> void:
 	_intent.throttle = 1.0 if me.speed < me.stats.max_speed * cruise_ratio else 0.3
 
 
-## No desvio (ADR-52): mesma conta do `_cruise`, com o w do aterro no lugar do x.
-func _cruise_route() -> void:
-	var error_right := (0.0 - me.route_w) * me.route_dir
-	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
-	var desired_heading := asin(clampf(lateral_speed / maxf(me.speed, 1.0), -0.9, 0.9))
-	_intent.steer = clampf((desired_heading - me.heading) * 5.0, -1.0, 1.0)
+## No platô (ADR-62): quem decidiu saltar mira a fenda de frente, na mesma altura em x (de
+## través, o salto mais curto); quem já saltou, ou não quer, mira um ponto da pista à frente.
+func _drive_field() -> void:
+	var f := me.track.field
+	var p := me.field_pos
+	var side := f.bank_side(p.x, p.z)
+	if _start_side == 0:
+		_start_side = side
+	var goal: Vector3
+	if _ramp_choice > 0 and side == _start_side:
+		var gx := clampf(p.x, -me.track.half_width - 10.0, me.track.half_width + 10.0)
+		goal = Vector3(gx, 0.0, f.center_z(gx))
+	else:
+		# Um ponto da pista à frente que não seja atrás de mureta (túnel, boca da fenda).
+		var ahead := me.s + me.direction * 35.0
+		for k in 20:
+			if not f.guarded(me.track.wrap_s(ahead)):
+				break
+			ahead += me.direction * 10.0
+		goal = me.track.to_world(ahead, -4.0)
+	var desired := BikeSim.vector_yaw(goal - p)
+	_intent.steer = clampf(wrapf(desired - me.yaw, -PI, PI) * 2.2, -1.0, 1.0)
 
 
-## Chegando a uma junção do desvio da Serra: decide uma vez se salta. Quem salta vai para a
-## faixa de dentro; quem não salta fica longe dela, para não entrar sem querer.
+## Chegando à fenda numa reta da Serra: decide uma vez se salta. Quem salta sai pela borda de
+## dentro entre 165 e 25 m antes (a moto rápida só desliza de lado devagar) e entra no platô.
 func _update_ramp_plan() -> void:
 	_lane_goal = null
 	_lane_min = -INF
-	var ramp := me.track.ramp
-	if ramp == null:
+	_leave_inside = false
+	var field := me.track.field
+	if field == null:
 		return
 	var d := INF
-	if me.direction > 0:
-		d = ramp.dam_s() - me.s
-	else:
-		d = me.s - ramp.slope_s()
-	if d <= 0.0 or d > 110.0:
+	for side: float in [1.0, -1.0]:
+		var at := me.track.project(Vector3(side * me.track.radius, 0.0, field.center_z(side * (me.track.radius - me.track.half_width))))
+		var ahead := wrapf(at.x - me.s, -me.track.length() * 0.5, me.track.length() * 0.5) * me.direction
+		if ahead > 0.0:
+			d = minf(d, ahead)
+	if d > 175.0:
 		_ramp_choice = 0
 		return
 	if _ramp_choice == 0:
-		# Mais vontade de cortar caminho quando o alvo está longe na pista.
+		# Mais vontade de saltar quando o alvo está longe na pista.
 		var far := absf(along_distance(me, target)) > me.track.length() * 0.3 if target != null else false
 		_ramp_choice = 1 if rng.randf() < (jump_chance * (1.8 if far else 1.0)) else -1
-	if _ramp_choice > 0 and not boosting and me.speed > SerraRamp.MIN_JUMP_SPEED:
-		_lane_goal = SerraRamp.ENTRY_X - 3.0
-	elif d < 60.0:
-		_lane_min = SerraRamp.ENTRY_X + 1.8
+	if _ramp_choice > 0 and not boosting and d > 25.0 and d < 165.0:
+		_lane_goal = -me.track.half_width - 6.0
+		_leave_inside = true
 
 
 ## Depois de `think`: rastro de fogo. De frente, um pouco antes do encontro, fecha a própria
@@ -316,7 +336,7 @@ func _update_ramp_plan() -> void:
 func update_fire(dt: float) -> void:
 	flame_now = false
 	_chase_fire_cooldown = maxf(0.0, _chase_fire_cooldown - dt)
-	if not fire_owned or boosting or target == null or me.mode == BikeSim.Mode.AIR or me.mode == BikeSim.Mode.SUNK:
+	if not fire_owned or boosting or target == null or me.mode == BikeSim.Mode.AIR or me.mode == BikeSim.Mode.FALLEN:
 		_flame_left = 0.0
 		return
 	if _flame_left > 0.0:

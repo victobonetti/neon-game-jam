@@ -33,6 +33,7 @@ const SNOW := Color(0.95, 0.94, 0.98)
 const PINE := Color(0.16, 0.3, 0.26)
 const PINE_LIGHT := Color(0.26, 0.42, 0.34)
 const ICE := Color(0.72, 0.9, 1.0)
+const FIELD_SNOW := Color(0.8, 0.78, 0.88)  ## neve do platô: um tom abaixo, para o relevo aparecer
 const WATER := Color(0.3, 0.5, 0.6)
 const LINE := Color(0.95, 0.92, 0.8)
 const KERB_RED := Color(0.85, 0.16, 0.14)
@@ -57,13 +58,13 @@ func build(p_track: RingTrack) -> void:
 	rng.seed = 2049
 	_build_edges()
 	_build_dam()
-	_build_lake()
+	_build_field()
 	_build_mountain()
 	_build_tunnel()
 	_build_promontory()
 	_build_lamps()
 	_build_far()
-	_build_causeway()
+	_build_gorge()
 	_build_floor()
 	_build_markings()
 	_commit()
@@ -194,7 +195,7 @@ func _build_edges() -> void:
 	var length := track.length()
 	var hw := track.half_width
 	var top := track.bank_height
-	# Meio-fio interno baixo, do lado da represa, aberto nas duas junções do desvio (ADR-52).
+	# Borda de dentro aberta para o platô (ADR-62): mureta só onde a fenda encosta na pista.
 	for span: Vector2 in _curb_spans():
 		_ribbon(span.x, span.y, Vector2(-hw, 0.0), Vector2(-hw, 0.8), CONCRETE)
 		_ribbon(span.x, span.y, Vector2(-hw, 0.8), Vector2(-hw - 0.5, 0.8), CONCRETE)
@@ -212,20 +213,25 @@ func _build_edges() -> void:
 			_scenery.quad(_p(u0, -hw, 0.03), _p(u0 + 3.0, -hw, 0.03), _p(u0 + 3.0, -hw + 1.2, 0.03), _p(u0, -hw + 1.2, 0.03), c)
 
 
-## Trechos de s com meio-fio: a pista inteira menos as bocas do desvio.
+## Trechos de s com mureta na borda de dentro: no anel, a volta toda; na Serra, só as bocas
+## da fenda (o resto é aberto para o platô).
 func _curb_spans() -> Array[Vector2]:
-	var r := track.ramp
 	var out: Array[Vector2] = []
-	if r == null:
+	var f := track.field
+	if f == null:
 		out.append(Vector2(0.0, track.length()))
 		return out
-	var a0 := r.dam_s() - 2.0
-	var a1 := r.dam_s() + SerraRamp.CURVE_RADIUS + 6.0
-	var b0 := r.slope_s() - SerraRamp.CURVE_RADIUS - 6.0
-	var b1 := r.slope_s() + 2.0
-	out.append(Vector2(0.0, a0))
-	out.append(Vector2(a1, b0))
-	out.append(Vector2(b1, track.length()))
+	var step := 0.5
+	var start := -1.0
+	var s := 0.0
+	while s <= track.length():
+		var g := f.guarded(s)
+		if g and start < 0.0:
+			start = s
+		elif not g and start >= 0.0:
+			out.append(Vector2(start - 0.6, s + 0.6))
+			start = -1.0
+		s += step
 	return out
 
 
@@ -252,150 +258,144 @@ func _build_dam() -> void:
 			_scenery.box(c, Basis(out * depth * 0.5, Vector3.UP * 7.2, fwd * 1.6), CONCRETE.darkened(0.08 * level))
 		s += 17.0
 	_ribbon(s0, s1, Vector2(hw + 1.2, -3.5), Vector2(hw + 1.25, -4.1), CONCRETE_DARK)
-	# Casinha de controle no meio da barragem, do lado de dentro (concept art: a cabine azul).
-	var mid: float = st[0] + track.straight * 0.5
-	_box(mid, -hw - 3.2, 1.6, Vector3(4.0, 3.2, 5.0), Color(0.36, 0.48, 0.62))
-	_box(mid, -hw - 3.2, 3.35, Vector3(4.6, 0.3, 5.6), CONCRETE_DARK)
-	_box(mid, -hw - 1.15, 2.0, Vector3(0.06, 1.0, 3.2), Color(1.0, 0.82, 0.5), _glow, false)
 
 
-# --- Represa congelada no meio do estádio ------------------------------------------------------
+# --- Miolo livre: platô de neve, fenda e cristas de salto (ADR-62) ------------------------------
 
-func _build_lake() -> void:
-	var length := track.length()
-	var hw := track.half_width
-	_ribbon(0.0, length, Vector2(-hw - 0.5, 0.8), Vector2(-hw - 5.0, -2.4), Color(0.78, 0.78, 0.82), null, 0.08)
-	# Espelho d'água meio congelado: leque a partir do centro do estádio.
-	var center := Vector3(0.0, -2.4, 0.0)
-	var n := int(length / 8.0)
-	for i in n:
-		var u0 := length * i / n
-		var u1 := length * (i + 1) / n
-		var a := _p(u0, -hw - 5.0, -2.4)
-		var b := _p(u1, -hw - 5.0, -2.4)
-		var c := WATER.lerp(ICE, 0.35 + 0.3 * rng.randf())
-		_scenery.quad(center, b, a, a, c, true, Rect2(0, 0, 1, 1), Vector3.UP)
-	# Placas de gelo boiando.
-	for k in 24:
-		var p := Vector3(rng.randf_range(-24.0, 24.0), -2.35, rng.randf_range(-track.straight * 0.5, track.straight * 0.5))
-		var r := rng.randf_range(1.5, 4.0)
-		var ang := rng.randf() * TAU
-		var u := Vector3(cos(ang), 0.0, sin(ang)) * r
-		var v := Vector3(-sin(ang), 0.0, cos(ang)) * r * 0.6
-		_scenery.quad(p - u - v, p + u - v, p + u + v, p - u + v, SNOW, true, Rect2(0, 0, 1, 1), Vector3.UP)
+## Até onde vai o platô em z, na coluna x (encosta na borda de dentro das retas e dos grampos).
+func _field_reach(x: float) -> float:
+	var r := track.radius - track.half_width
+	return track.straight * 0.5 + sqrt(maxf(0.0, r * r - x * x))
 
 
-# --- Salto da represa: desvio, aterro e rampas no centro (ADR-52) -----------------------------
+## Cor da neve num ponto: manchas de rocha longe da fenda, crosta de gelo azul na crista.
+func _snow_at(x: float, z: float) -> Color:
+	var f := track.field
+	var d := f.gap_distance(x, z)
+	var patch := sin(x * 0.31 + z * 0.07) * sin(z * 0.19 - x * 0.05) + 0.4 * sin(x * 0.9 + z * 1.3)
+	var c := FIELD_SNOW.darkened(0.03 + 0.07 * (0.5 + 0.5 * sin(x * 1.7 + z * 2.3)))
+	if patch > 0.75 and d > SerraField.RUN + 4.0:
+		c = c.lerp(ROCK, 0.55)
+	if d < SerraField.RUN:
+		# Crista soprada pelo vento: listras azuladas que apontam para a boca.
+		var streak := 0.5 + 0.5 * sin(x * 2.1 + d * 0.4)
+		c = c.lerp(ICE, 0.2 + 0.25 * streak * (1.0 - d / SerraField.RUN))
+	if d < 0.8:
+		c = ICE.darkened(0.1)
+	return c
 
-func _build_causeway() -> void:
-	var r := track.ramp
-	if r == null:
+
+func _build_field() -> void:
+	var f := track.field
+	if f == null:
 		return
-	var step := 2.0
-	var n := int(r.length() / step)
-	var half := SerraRamp.ROAD_HALF
-	var cols := [-half, -half * 0.5, 0.0, half * 0.5, half]
-	for i in n:
-		var u0 := r.length() * i / n
-		var u1 := r.length() * (i + 1) / n
-		var um := (u0 + u1) * 0.5
-		if not r.has_surface(um):
+	var r := track.radius - track.half_width
+	var cols := 48
+	var rows := 46
+	for i in cols:
+		var x0 := lerpf(-r, r, float(i) / cols)
+		var x1 := lerpf(-r, r, float(i + 1) / cols)
+		for side: int in [-1, 1]:
+			# Linhas mais juntas perto da boca, onde a crista sobe.
+			for k in rows:
+				var v0 := pow(float(k) / rows, 1.7)
+				var v1 := pow(float(k + 1) / rows, 1.7)
+				var a := _field_point(x0, side, v0)
+				var b := _field_point(x1, side, v0)
+				var c := _field_point(x1, side, v1)
+				var d := _field_point(x0, side, v1)
+				var mid := (a + b + c + d) * 0.25
+				var n := (b - a).cross(d - a).normalized()
+				if n.y < 0.0:
+					n = -n  # a margem sul é montada no sentido contrário: a face olha para cima igual
+				_scenery.quad(a, b, c, d, _snow_at(mid.x, mid.z), true, Rect2(0, 0, 1, 1), n)
+	# Montes de neve e pedras baixas espalhados (só enfeite, rentes ao chão).
+	for k in 70:
+		var x := rng.randf_range(-r + 6.0, r - 6.0)
+		var z := rng.randf_range(-_field_reach(x) + 8.0, _field_reach(x) - 8.0)
+		if f.gap_distance(x, z) < SerraField.RUN + 2.0:
 			continue
-		var c := r.causeway_at(um)
-		var on_kick := r.height(um) > 0.02
-		for j in cols.size() - 1:
-			var w0: float = cols[j]
-			var w1: float = cols[j + 1]
-			var base := ASPHALT.darkened(rng.randf() * 0.1)
-			if on_kick:
-				# Rampa listrada amarela e preta: dá para ler de longe que é salto.
-				base = Color(0.95, 0.78, 0.15) if (int(c / 1.5) + j) % 2 == 0 else Color(0.12, 0.12, 0.14)
-			_scenery.quad(r.to_world(u0, w0), r.to_world(u1, w0), r.to_world(u1, w1), r.to_world(u0, w1), base)
-		# Guarda-corpo dos dois lados.
-		for side in [-1.0, 1.0]:
-			var a := r.to_world(u0, side * (half + 0.15))
-			var b := r.to_world(u1, side * (half + 0.15))
-			_scenery.quad(a, b, b + Vector3.UP * 0.25, a + Vector3.UP * 0.25, CONCRETE_DARK)
-			_scenery.beam(a + Vector3.UP * 1.0, b + Vector3.UP * 1.0, 0.1, 0.1, Vector3.UP, STEEL_RED)
-			if i % 2 == 0:
-				_scenery.beam(a, a + Vector3.UP * 1.0, 0.1, 0.1, r.tangent(u0), STEEL_RED.darkened(0.2))
-			# Lateral da rampa até o piso.
-			if on_kick:
-				var a2 := r.to_world(u0, side * half)
-				var b2 := r.to_world(u1, side * half)
-				_scenery.quad(Vector3(a2.x, -0.2, a2.z), Vector3(b2.x, -0.2, b2.z), b2, a2, CONCRETE_DARK)
-		# Pilares até a água.
-		if i % 4 == 0:
-			var p := r.to_world(um, 0.0)
-			_scenery.box(Vector3(p.x, (SerraRamp.WATER_Y - 0.5 + p.y) * 0.5, p.z),
-					Basis(r.right(um) * (half - 0.6), Vector3.UP * (p.y - SerraRamp.WATER_Y + 0.5) * 0.5, r.tangent(um) * 0.8), CONCRETE)
-	# Bocas das rampas: parede listrada de vermelho e branco caindo até a água.
-	for dir in [1, -1]:
-		var lip := r.lip_u(dir)
-		var top := r.height(lip - dir * 0.05)
-		var stripes := 6
-		for k in stripes:
-			var w0 := lerpf(-half, half, float(k) / stripes)
-			var w1 := lerpf(-half, half, float(k + 1) / stripes)
-			var a := r.to_world(lip, w0)
-			var b := r.to_world(lip, w1)
-			a.y = top
-			b.y = top
-			_glow.quad(Vector3(a.x, SerraRamp.WATER_Y, a.z), Vector3(b.x, SerraRamp.WATER_Y, b.z), b, a,
-					KERB_RED if k % 2 == 0 else SNOW, false)
-		# Luzes âmbar na boca: o ponto de decolagem.
-		for w in [-half + 0.3, half - 0.3]:
-			var p := r.to_world(lip, w)
-			p.y = top + 0.15
-			_glow.box(p, Basis.IDENTITY.scaled(Vector3(0.18, 0.12, 0.18)), Color(1.0, 0.7, 0.2), false)
-	# Água aberta no vão (o gelo quebrado em volta).
-	var g0 := r.lip_u(1)
-	var g1 := r.lip_u(-1)
-	var c0 := r.to_world(g0, -half - 3.0)
-	var c1 := r.to_world(g1, -half - 3.0)
-	var c2 := r.to_world(g1, half + 3.0)
-	var c3 := r.to_world(g0, half + 3.0)
-	_scenery.quad(Vector3(c0.x, SerraRamp.WATER_Y + 0.03, c0.z), Vector3(c1.x, SerraRamp.WATER_Y + 0.03, c1.z),
-			Vector3(c2.x, SerraRamp.WATER_Y + 0.03, c2.z), Vector3(c3.x, SerraRamp.WATER_Y + 0.03, c3.z), Color(0.1, 0.2, 0.3), true,
-			Rect2(0, 0, 1, 1), Vector3.UP)
-	for k in 16:
-		var p := r.to_world(rng.randf_range(g0, g1), rng.randf_range(-half - 5.0, half + 5.0))
-		p.y = SerraRamp.WATER_Y + 0.05
-		var sz := rng.randf_range(0.4, 1.4)
-		var ang := rng.randf() * TAU
-		var u := Vector3(cos(ang), 0.0, sin(ang)) * sz
-		var v2 := Vector3(-sin(ang), 0.0, cos(ang)) * sz * 0.7
-		_scenery.quad(p - u - v2, p + u - v2, p + u + v2, p - u + v2, SNOW, true, Rect2(0, 0, 1, 1), Vector3.UP)
-	# Placas "SALTO" na faixa de dentro antes de cada junção, e as setas pintadas no chão.
-	for entry in [[r.dam_s(), 1], [r.slope_s(), -1]]:
-		var js: float = entry[0]
-		var dir: int = entry[1]
-		for k in 5:
-			var s := js - dir * (12.0 + k * 9.0)
-			var x0 := SerraRamp.ENTRY_X
-			# Faixa amarela tracejada separando a faixa do salto.
-			_glow.quad(_p(s, x0 - 0.12, 0.035), _p(s + 4.0, x0 - 0.12, 0.035), _p(s + 4.0, x0 + 0.12, 0.035), _p(s, x0 + 0.12, 0.035),
-					Color(0.95, 0.75, 0.15), false)
-			# Seta: ponta para o sentido de quem vem e um pouco para dentro.
-			var tip := _p(s + dir * 2.2, -8.8, 0.04)
-			_glow.quad(_p(s, -10.2, 0.04), _p(s, -7.4, 0.04), tip, tip, Color(0.95, 0.75, 0.15), false)
-		var sign_s := js - dir * 40.0
-		var post_a := _p(sign_s, -track.half_width - 0.8, 0.0)
-		var post_b := _p(sign_s, -track.half_width - 0.8, 4.2)
-		_scenery.pipe(post_a, post_b, 0.1, CONCRETE_DARK)
-		var fwd := track.tangent(sign_s) * dir
-		var right := track.outward(sign_s)  # para o lado da pista; a seta aponta para o desvio
-		var board := post_b + right * 1.6
-		var bw := right * 1.8
-		var bh := Vector3.UP * 0.7
-		_glow.quad(board - bw - bh, board + bw - bh, board + bw + bh, board - bw + bh, Color(0.95, 0.75, 0.15), false)
-		# Seta preta virando para a esquerda (para dentro, para o aterro).
-		var face := board - fwd * 0.03
-		_glow.quad(face - right * 1.2 - Vector3.UP * 0.12, face + right * 0.6 - Vector3.UP * 0.12,
-				face + right * 0.6 + Vector3.UP * 0.12, face - right * 1.2 + Vector3.UP * 0.12, Color(0.08, 0.08, 0.1), false)
-		var head := face - right * 1.5
-		_glow.quad(head + right * 0.5 + Vector3.UP * 0.45, head, head + right * 0.5 - Vector3.UP * 0.45, head + right * 0.5 - Vector3.UP * 0.45,
-				Color(0.08, 0.08, 0.1), false)
+		var p := Vector3(x, f.height(x, z) - 0.15, z)
+		var sz := rng.randf_range(0.4, 1.1)
+		var color := ROCK if rng.randf() < 0.4 else SNOW.darkened(0.06)
+		_scenery.box(p, Basis.from_euler(Vector3(rng.randf() * 0.3, rng.randf() * TAU, rng.randf() * 0.3)).scaled(Vector3(sz * 1.6, sz * 0.35, sz)), color)
+
+
+## Ponto da malha do platô: coluna x, margem `side` (−1 norte, +1 sul), `v` de 0 (boca) a 1 (pista).
+func _field_point(x: float, side: int, v: float) -> Vector3:
+	var f := track.field
+	var edge := f.center_z(x) + side * f.half_gap(x)
+	var z := lerpf(edge, side * _field_reach(x), v)
+	return Vector3(x, f.height(x, z), z)
+
+
+func _build_gorge() -> void:
+	var f := track.field
+	if f == null:
+		return
+	var r := track.radius - track.half_width
+	var n := 64
+	var cloud := Color(0.98, 0.78, 0.8)
+	for i in n:
+		var x0 := lerpf(-r, r, float(i) / n)
+		var x1 := lerpf(-r, r, float(i + 1) / n)
+		for side: int in [-1, 1]:
+			# Paredes de rocha: três degraus irregulares até sumir nas nuvens.
+			var prev0 := _field_point(x0, side, 0.0)
+			var prev1 := _field_point(x1, side, 0.0)
+			var levels := [-3.5, -11.0, SerraField.DEPTH]
+			for lv in levels.size():
+				var y: float = levels[lv]
+				var in0 := side * (0.6 + 0.9 * sin(x0 * 0.7 + lv * 1.7 + side))
+				var in1 := side * (0.6 + 0.9 * sin(x1 * 0.7 + lv * 1.7 + side))
+				var a := Vector3(x0, y, prev0.z - in0)
+				var b := Vector3(x1, y, prev1.z - in1)
+				var c := ROCK.darkened(0.12 + 0.16 * lv).lerp(Color(0.45, 0.3, 0.45), 0.2 * lv)
+				var wn := (prev1 - prev0).cross(a - prev0).normalized()
+				if wn.z * side > 0.0:
+					wn = -wn  # a parede olha para dentro da fenda
+				_scenery.quad(prev0, prev1, b, a, c, true, Rect2(0, 0, 1, 1), wn)
+				prev0 = a
+				prev1 = b
+		# Mar de nuvens no fundo da fenda: quem cai some nele.
+		var top0 := f.center_z(x0) - f.half_gap(x0) - 2.0
+		var bot0 := f.center_z(x0) + f.half_gap(x0) + 2.0
+		var top1 := f.center_z(x1) - f.half_gap(x1) - 2.0
+		var bot1 := f.center_z(x1) + f.half_gap(x1) + 2.0
+		var y := -15.0 + 0.6 * sin(x0 * 0.4)
+		_glow.quad(Vector3(x0, y, top0), Vector3(x1, y, top1), Vector3(x1, y, bot1), Vector3(x0, y, bot0),
+				cloud.darkened(0.05 * (i % 3)), false)
+	# Cristais de gelo acesos nas paredes (o brilho frio do fundo da fenda).
+	for k in 40:
+		var x := rng.randf_range(-r + 2.0, r - 2.0)
+		var side := -1 if rng.randf() < 0.5 else 1
+		var z := f.center_z(x) + side * (f.half_gap(x) - rng.randf_range(0.2, 1.4))
+		var y := rng.randf_range(-12.0, -2.0)
+		var sz := rng.randf_range(0.2, 0.6)
+		var color := Color(0.4, 0.95, 1.0) if rng.randf() < 0.7 else Color(1.0, 0.45, 0.85)
+		_glow.box(Vector3(x, y, z), Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(sz, sz * 2.2, sz)), color, false)
+	# Cabeceiras da fenda: a rocha embaixo da borda da pista, nas duas bocas.
+	for sx: float in [-1.0, 1.0]:
+		var x := sx * r
+		var z0 := f.center_z(x) - f.half_gap(x) - 0.5
+		var z1 := f.center_z(x) + f.half_gap(x) + 0.5
+		_scenery.quad(Vector3(x, 0.0, z0), Vector3(x, 0.0, z1), Vector3(x, SerraField.DEPTH, z1), Vector3(x, SerraField.DEPTH, z0), ROCK.darkened(0.2))
+	# Luzes âmbar na boca das cristas (onde decola) e bandeirinhas onde a crista começa.
+	var x := -r + 4.0
+	while x < r - 3.0:
+		for side: int in [-1, 1]:
+			var lip := _field_point(x, side, 0.0)
+			_glow.box(lip + Vector3(0.0, 0.12, side * 0.4), Basis.IDENTITY.scaled(Vector3(0.16, 0.12, 0.16)), Color(1.0, 0.7, 0.2), false)
+		x += 4.5
+	for k in 12:
+		var fx := lerpf(-r + 6.0, r - 6.0, (k + 0.5) / 12.0)
+		for side: int in [-1, 1]:
+			var z := f.center_z(fx) + side * (f.half_gap(fx) + SerraField.RUN + 1.5)
+			var base := Vector3(fx, f.height(fx, z), z)
+			_scenery.pipe(base, base + Vector3.UP * 2.2, 0.04, CONCRETE_DARK)
+			var flag := base + Vector3.UP * 2.0
+			_glow.quad(flag, flag + Vector3(0.7, -0.15, 0.0), flag + Vector3(0.7, -0.4, 0.0), flag + Vector3(0.0, -0.5, 0.0),
+					Color(1.0, 0.45, 0.12) if k % 2 == 0 else Color(1.0, 0.85, 0.2), false)
 
 
 # --- Encosta: morro nevado com pinheiros -------------------------------------------------------
@@ -471,8 +471,9 @@ func _build_tunnel() -> void:
 	_ribbon(g0, g1, Vector2(-hw - 0.5, 0.8), Vector2(-hw - 0.5, ROOF_Y - 1.6), STONE, null, 0.1)
 	_ribbon(g0, g1, Vector2(-hw - 0.5, ROOF_Y - 1.6), Vector2(-hw + 2.5, ROOF_Y - 0.05), STONE.darkened(0.1))
 	_ribbon(g0, g1, Vector2(hw + 0.6, ROOF_Y - 1.6), Vector2(hw - 2.4, ROOF_Y - 0.05), STONE.darkened(0.1))
-	# Rocha do lado de dentro, descendo do túnel até a represa.
-	_ribbon(g0, g1, Vector2(-hw - 0.5, ROOF_Y + 0.6), Vector2(-hw - 6.0, -2.4), ROCK, null, 0.12)
+	# Rocha do lado de dentro, descendo do túnel até a neve do platô (ADR-62).
+	_ribbon(g0, g1, Vector2(-hw - 0.5, ROOF_Y + 0.6), Vector2(-hw - 1.1, 2.6), ROCK, null, 0.12)
+	_ribbon(g0, g1, Vector2(-hw - 1.1, 2.6), Vector2(-hw - SerraField.WALL_REACH, 0.0), ROCK.darkened(0.1), null, 0.12)
 	# Pórticos de pedra em arco nas bocas do túnel.
 	for s in [g0, g1]:
 		_portal(s)
