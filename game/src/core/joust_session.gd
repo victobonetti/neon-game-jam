@@ -14,6 +14,7 @@ const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
 const FireFx := preload("res://src/weapons/fire_fx.gd")
+const IncomingFire := preload("res://src/ui/incoming_fire.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
@@ -103,6 +104,11 @@ func _ready() -> void:
 	feedback.referee = referee
 	feedback.camera_owner = bike
 	ui.add_child(feedback)
+	# Aviso de tiro chegando: mira grande que se fecha e seta de onde vem (ADR-53).
+	var incoming := IncomingFire.new()
+	incoming.camera_owner = bike
+	incoming.shooters = bullet_fx.shooters
+	ui.add_child(incoming)
 	var hints := ControlHints.new()
 	hints.referee = referee
 	hints.gun_available = player_gun
