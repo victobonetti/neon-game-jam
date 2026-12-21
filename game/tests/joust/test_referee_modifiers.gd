@@ -69,3 +69,23 @@ func test_mobile_assist_favors_the_player() -> void:
 	ref.free()
 	me.node.free()
 	rival.node.free()
+
+
+## ADR-58: no celular as zonas do rival crescem para os seus golpes; a lança que passava raspando acerta.
+func test_mobile_reach_turns_near_miss_into_hit() -> void:
+	# Segmento que passa 0,12 m ao lado do peito (meia largura 0,21).
+	var a := Vector3(0.33, 1.22, -2.0)
+	var b := Vector3(0.33, 1.22, 2.0)
+	assert_true(HitZones.first_hit(a + Vector3(0.2, 0, 0), b + Vector3(0.2, 0, 0))[0] == HitZones.Zone.NONE, "longe: passa")
+	var plain := HitZones.first_hit(a + Vector3(0.1, 0, 0), b + Vector3(0.1, 0, 0))
+	assert_eq(plain[0], HitZones.Zone.NONE, "sem ajuda, raspa e passa")
+	var helped := HitZones.first_hit(a + Vector3(0.1, 0, 0), b + Vector3(0.1, 0, 0), MobileAssist.LANCE_REACH)
+	assert_true(helped[0] != HitZones.Zone.NONE, "com a ajuda, pega")
+	var me := JoustReferee.Fighter.new(_dummy(), Color.RED)
+	var rules := JoustRules.new()
+	var spread := rules.player_gun_spread
+	MobileAssist.apply(rules, me)
+	assert_almost_eq(me.assist_reach, MobileAssist.LANCE_REACH, 0.001)
+	assert_almost_eq(me.assist_shot_reach, MobileAssist.SHOT_REACH, 0.001)
+	assert_true(rules.player_gun_spread < spread, "tiro do jogador mais preciso")
+	me.node.free()

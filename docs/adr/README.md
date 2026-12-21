@@ -64,6 +64,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito |
 | [56](ADR-56-celular-polegar-esquerdo-pilota-direito-luta.md) | Celular: moto acelera sozinha, polegar direito luta por gestos (toque/segurar/deslizar), botões de arma, mira automática forte, câmera vira para o rival, interface maior, cena mais leve | Aceito |
 | [57](ADR-57-ajuda-do-celular.md) | Ajuda do celular: jogador leva menos dano e causa mais, aparada mais larga, rivais demoram mais para atirar e mirar, câmera lenta rende mais | Aceito |
+| [58](ADR-58-celular-acertar-mais-facil.md) | Celular: zonas do rival maiores para os seus golpes e tiros, lança baixa sozinha na reta final, ímã máximo, tiro mais preciso | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
