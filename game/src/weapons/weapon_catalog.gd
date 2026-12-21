@@ -7,6 +7,7 @@ extends RefCounted
 const LANCE := &"lanca"
 const GUN := &"pistola"
 const FIRE := &"rastro"
+const BAZOOKA := &"bazuca"
 
 ## id → nome na tela, nome curto (barra de armas), cor e o que faz.
 const DATA := {
@@ -16,6 +17,8 @@ const DATA := {
 		"desc": "Clique: tiro. F: mirar. Sem aparar."},
 	&"rastro": {"name": "RASTRO DE FOGO", "short": "FOGO", "color": Color(1.0, 0.5, 0.12),
 		"desc": "Segure o clique: fogo na pista atrás da moto. Sem aparar."},
+	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "color": Color(0.75, 0.85, 0.3),
+		"desc": "Um foguete: dano absurdo e todo mundo voa. Recarga lenta; foguetes só achando caixas na pista."},
 }
 
 

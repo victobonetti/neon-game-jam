@@ -16,16 +16,20 @@ const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
 const FireFx := preload("res://src/weapons/fire_fx.gd")
 const IncomingFire := preload("res://src/ui/incoming_fire.gd")
 const WeaponBar := preload("res://src/ui/weapon_bar.gd")
+const RocketFx := preload("res://src/weapons/rocket_fx.gd")
+const AmmoCrates := preload("res://src/pickups/ammo_crates.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
-## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas.
-var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.FIRE]
+## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas mais
+## novas (ADR-55: bazuca e rastro de fogo).
+var player_weapons: Array[StringName] = [WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE]
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
 var fire_fx: Node3D
+var ammo_crates: Node3D
 ## Esferas de boost (ADR-48): na campanha, a partir da segunda luta.
 var orb_enabled := false
 var orb: Node3D
@@ -79,6 +83,18 @@ func _ready() -> void:
 	referee.connect("landed", _on_landed)
 	referee.connect("splashed", _on_splashed)
 	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
+	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
+	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
+	var rocket_fx := RocketFx.new()
+	rocket_fx.referee = referee
+	rocket_fx.player = bike
+	add_child(rocket_fx)
+	ammo_crates = AmmoCrates.new()
+	ammo_crates.track = track
+	ammo_crates.bike = bike
+	ammo_crates.rules = rules
+	ammo_crates.referee = referee
+	add_child(ammo_crates)
 	referee.connect("shot_hit", _on_shot_hit)
 	referee.connect("shot_parried", _on_shot_parried)
 	referee.connect("struck", _on_struck)
@@ -114,6 +130,7 @@ func _ready() -> void:
 	hints.referee = referee
 	hints.gun_available = not player_weapons.is_empty()
 	hints.fire_available = player_weapons.has(WeaponCatalog.FIRE)
+	hints.bazooka_available = player_weapons.has(WeaponCatalog.BAZOOKA)
 	ui.add_child(hints)
 	# Arsenal na tela: lança e coldres, a arma na mão acesa (ADR-54).
 	var weapon_bar := WeaponBar.new()

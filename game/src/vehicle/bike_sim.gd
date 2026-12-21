@@ -367,6 +367,23 @@ func _launch() -> void:
 	events.append(&"launch")
 
 
+## Explosão (ADR-55): joga a moto para o ar com `push` (m/s no mundo) somado ao embalo. Na
+## água não faz nada; no ar soma.
+func blast(push: Vector3) -> void:
+	if mode == Mode.SUNK:
+		return
+	if mode != Mode.AIR:
+		air_pos = world_position()
+		air_vel = forward_vector() * speed
+		_last_forward = forward_vector()
+		mode = Mode.AIR
+		air_time = 0.0
+	air_vel += push
+	air_pos.y += 0.05
+	if not events.has(&"blast"):
+		events.append(&"blast")
+
+
 func _step_air(dt: float) -> void:
 	air_time += dt
 	air_vel.y -= stats.gravity * dt
@@ -406,6 +423,17 @@ func _check_landing() -> void:
 		if t.y > track.half_width and t.y < track.half_width + 6.0 and air_pos.y <= track.bank_height + 1.1:
 			_land_on_track(t.x, track.half_width - stats.wall_margin, true)  # bateu no parapeito
 			return
+		# Jogada para dentro do anel por uma explosão (ADR-55): cai no meio-fio de dentro, torta.
+		# Na Serra o miolo é a represa: lá só vale perto da pista; mais longe, água.
+		var inner_reach := 3.0 if r != null else 40.0
+		if t.y < -track.half_width and t.y > -track.half_width - inner_reach and air_pos.y <= track.height(-track.half_width) + 0.2:
+			_land_on_track(t.x, -track.half_width + stats.wall_margin, true)
+			return
+	if r == null and air_pos.y <= -3.0:
+		# Sem represa (anel): nada abaixo da pista para cair; volta para ela.
+		var t2 := track.project(air_pos)
+		_land_on_track(t2.x, clampf(t2.y, -track.half_width, track.half_width), true)
+		return
 	if air_pos.y <= SerraRamp.WATER_Y:
 		_splash()
 

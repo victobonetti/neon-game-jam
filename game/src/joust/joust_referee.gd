@@ -25,6 +25,10 @@ signal flame_changed(index: int, on: bool)
 signal launched(index: int, world_point: Vector3)
 signal landed(index: int, kind: StringName, world_point: Vector3)
 signal splashed(index: int, world_point: Vector3)
+## Bazuca (ADR-55): foguete disparado, explosão e cada um que ela pegou.
+signal rocket_fired(owner: int, origin: Vector3, direction: Vector3)
+signal exploded(owner: int, world_point: Vector3)
+signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
 
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
@@ -111,6 +115,8 @@ var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
 ## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
 var bullets: Array[Dictionary] = []
+## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
+var rockets: Array[Dictionary] = []
 var _fire_trails: FireTrails  ## chamas no chão (ADR-51); criado no primeiro uso
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
@@ -254,6 +260,7 @@ func _physics_process(delta: float) -> void:
 		_hit_stop()
 	_check_collisions(delta)
 	_step_bullets(delta)
+	_step_rockets(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -634,6 +641,93 @@ func _fire_damage(index: int, owner: int, rider_damage: float, machine_damage: f
 		rider_mult = fighters[owner].rider_dmg_out
 	me.rider -= rider_damage * mult * rider_mult
 	me.machine -= machine_damage * mult
+
+
+# --- Bazuca (ADR-55) ----------------------------------------------------------------------------
+
+## Dispara um foguete de `owner`. Lento (dá para ver e desviar) e explode no que tocar.
+func fire_rocket(owner: int, origin: Vector3, direction: Vector3) -> void:
+	if over or fighters[owner].down:
+		return
+	rockets.append({"pos": origin, "vel": direction.normalized() * rules.rocket_speed, "owner": owner, "traveled": 0.0})
+	rocket_fired.emit(owner, origin, direction.normalized())
+
+
+func _step_rockets(delta: float) -> void:
+	if over:
+		rockets.clear()
+	if rockets.is_empty():
+		return
+	var alive: Array[Dictionary] = []
+	for r: Dictionary in rockets:
+		var from: Vector3 = r.pos
+		var to: Vector3 = from + (r.vel as Vector3) * delta
+		var hit := _rocket_hit(from, to, int(r.owner))
+		if hit.size() > 0:
+			explode(int(r.owner), hit[0], int(hit[1]))
+			continue
+		r.pos = to
+		r.traveled = float(r.traveled) + (to - from).length()
+		if float(r.traveled) >= rules.rocket_range:
+			explode(int(r.owner), to, -1)
+			continue
+		alive.append(r)
+	rockets = alive
+
+
+## [ponto, quem levou em cheio (-1 = chão/muro)] ou [] se passou livre.
+func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
+	for i in fighters.size():
+		var f := fighters[i]
+		if i == owner or f.down or f.sim.mode == BikeSim.Mode.SUNK:
+			continue
+		var inv := f.sim.pose().affine_inverse()
+		var zone_hit := HitZones.first_hit(inv * from, inv * to)
+		if zone_hit[0] != HitZones.Zone.NONE:
+			return [from.lerp(to, float(zone_hit[1])), i]
+		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
+		if Geometry3D.get_closest_point_to_segment(center, from, to).distance_to(center) < 1.1:
+			return [Geometry3D.get_closest_point_to_segment(center, from, to), i]
+	var track := fighters[0].sim.track
+	var t := track.project(to)
+	if absf(t.y) <= track.half_width + 1.0 and to.y <= track.height(clampf(t.y, -track.half_width, track.half_width)) + 0.05:
+		return [to, -1]  # chão
+	if t.y > track.half_width + 1.0 and to.y <= track.bank_height + 1.2:
+		return [to, -1]  # parapeito de fora
+	return []
+
+
+## Explosão: quem estiver a até `blast_radius` leva dano (mais perto, mais) e voa. Quem atirou
+## não se machuca; quem está no boost é imortal (ADR-48).
+func explode(owner: int, point: Vector3, direct: int = -1) -> void:
+	exploded.emit(owner, point)
+	for i in fighters.size():
+		var f := fighters[i]
+		if i == owner or f.down or f.sim.mode == BikeSim.Mode.SUNK or f.boosted(clock):
+			continue
+		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
+		var d := center.distance_to(point)
+		if d > rules.blast_radius and i != direct:
+			continue
+		var k := 1.0 - clampf(d / rules.blast_radius, 0.0, 1.0)
+		if i == direct:
+			k = rules.blast_direct
+		k = maxf(k, 0.15)
+		_fire_damage(i, owner, rules.blast_rider * k, rules.blast_machine * k)
+		# Para longe do ponto e para cima. O lado conta menos (a moto não sai da pista voando).
+		var away := center - point
+		away.y = 0.0
+		if away.length() < 0.2:
+			away = f.sim.forward_vector()
+		away = away.normalized()
+		var push := away * rules.blast_push * minf(k, 1.0)
+		if f.sim.mode == BikeSim.Mode.TRACK:
+			var side := f.sim.track.outward(f.sim.s)
+			push -= side * push.dot(side) * 0.65
+		push += Vector3.UP * rules.blast_lift * clampf(k, 0.5, 1.0)
+		f.sim.blast(push)
+		f.fall_push = push * 1.4 + f.sim.forward_vector() * f.sim.speed * 0.5 + Vector3.UP * 5.0
+		blasted.emit(owner, i, k, point)
 
 
 # --- Salto da represa (ADR-52) ------------------------------------------------------------------
