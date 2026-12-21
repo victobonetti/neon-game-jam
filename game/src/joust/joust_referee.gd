@@ -111,6 +111,7 @@ class Fighter:
 var rules: JoustRules
 var fighters: Array[Fighter] = []  ## 0 = jogador
 var over := false
+var endless := false  ## sandbox (ADR-66): a luta nunca termina
 var player_won := false
 ## A ponta do jogador vai pegar o capacete de alguém (brilho dourado).
 var player_helmet_line := false
@@ -146,6 +147,11 @@ var _last_usec := 0
 func add_fighter(node: Node3D, team: Color) -> int:
 	fighters.append(Fighter.new(node, team))
 	return fighters.size() - 1
+
+
+## Põe um lutador novo no lugar de `index` (sandbox, ADR-66: o boneco caído renasce).
+func replace_fighter(index: int, node: Node3D, team: Color) -> void:
+	fighters[index] = Fighter.new(node, team)
 
 
 ## Vida máxima própria (campanha, ADR-45). `fill`: começa cheio.
@@ -973,6 +979,8 @@ func _check_end() -> void:
 				if f.node.has_method("throw_rider"):
 					f.node.call("throw_rider", f.fall_push)
 			eliminated.emit(i)
+	if endless:
+		return
 	var player_down := fighters[0].down
 	if not player_down and not alive_rivals().is_empty():
 		return

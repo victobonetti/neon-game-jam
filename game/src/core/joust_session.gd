@@ -153,18 +153,23 @@ func _ready() -> void:
 
 
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
-## meio da luta (lacaios do chefe, ADR-45).
-func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int) -> int:
+## meio da luta (lacaios do chefe, ADR-45). Com `slot` >= 1, entra no lugar daquele lutador.
+func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1) -> int:
 	var rival: Node3D = RivalBike.new()
 	add_child(rival)
 	rival.setup(track, BIKE_STATS, bike.get("sim"), rules, start_s, start_x, direction, palette, seed_value)
 	(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
-	var index: int = referee.call("add_fighter", rival, palette.blue)
+	var index := slot
+	if slot < 0:
+		index = referee.call("add_fighter", rival, palette.blue)
+		rivals.append(rival)
+	else:
+		referee.call("replace_fighter", slot, rival, palette.blue)
+		rivals[slot - 1] = rival
 	rival.set("target_chooser", func() -> Array:
 		var f: Object = referee.call("choose_target", index)
 		return [f.get("sim"), f.get("lance")] if f != null else [])
 	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", index, origin, dir))
-	rivals.append(rival)
 	if referee.is_inside_tree():
 		# O árbitro roda depois das motos: um rival novo vai para antes dele na árvore.
 		move_child(rival, referee.get_index())

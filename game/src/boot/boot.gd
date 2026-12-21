@@ -3,11 +3,12 @@ extends Control
 ## Existe apenas para o build web publicado mostrar que o pipeline funciona.
 ## Será substituída pelo fluxo real de menus quando o núcleo do jogo existir.
 ## Só a arena com vários rivais fica no menu (ADR-38); pilotagem livre e teste de inclinação saíram.
-## Dois modos: a arena com 3 rivais e o roguelike (ADR-64, no lugar da campanha do ADR-45).
+## Modos: a arena com 3 rivais, o roguelike (ADR-64) e o sandbox de armas (ADR-66).
 
 @onready var _version_label: Label = %VersionLabel
 @onready var _joust_button: Button = %JoustButton
 @onready var _campaign_button: Button = %CampaignButton
+@onready var _sandbox_button: Button = %SandboxButton
 @onready var _code_edit: LineEdit = %CodeEdit
 @onready var _code_button: Button = %CodeButton
 @onready var _code_status: Label = %CodeStatus
@@ -20,6 +21,7 @@ func _ready() -> void:
 	_campaign_button.pressed.connect(func() -> void:
 		CampaignRun.start()
 		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))
+	_sandbox_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://src/core/sandbox_session.tscn"))
 	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
 	_code_edit.text_submitted.connect(_try_code)
 

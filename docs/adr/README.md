@@ -72,6 +72,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [63](ADR-63-espada-de-neon.md) | Espada de neon: lâmina enorme raspando à esquerda carrega o golpe; clique dá um corte vertical com rastro de luz; aparável, corta balas | Aceito |
 | [64](ADR-64-roguelike.md) | Roguelike substitui a campanha: 8 lutas sorteadas por semente (4 no Anel, 4 na Serra), chefe na 4ª de cada mapa, orçamento de ameaça, código PALAVRA-SEMENTE | Aceito (revisado pelo ADR-65) |
 | [65](ADR-65-vida-por-nivel.md) | Vida dos rivais varia com a luta do roguelike: primeiro chefe ×0,75, segundo ×1,3, comuns de ×0,8 a ×1,2; dano dos chefes ×0,85 / ×1,15 | Aceito |
+| [66](ADR-66-sandbox-de-armas.md) | Sandbox de armas no menu: anel do 1º mapa, todas as armas, bonecos que não atacam e renascem, jogador invulnerável e munição sem fim | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
