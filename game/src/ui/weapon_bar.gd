@@ -63,6 +63,24 @@ func _draw() -> void:
 				var text := "%d" % gun.ammo if gun.reload_left <= 0.0 else "..."
 				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha))
+			WeaponCatalog.BAZOOKA:
+				# Foguete no tubo (losango cheio ou vazio), reserva e a barra da recarga.
+				var baz: BazookaState = bike.get("bazooka")
+				var rules: JoustRules = bike.get("rules")
+				var text := "+%d" % baz.reserve
+				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha * (1.0 if baz.reserve > 0 else 0.5)))
+				var c := Vector2(right - w - 8.0, rect.position.y + ROW_H * 0.5 - 1.0)
+				var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
+				if baz.loaded:
+					draw_colored_polygon(pts, Color(color, alpha))
+				else:
+					pts.append(pts[0])
+					draw_polyline(pts, Color(color, alpha * 0.7), 1.0)
+					var p := baz.reload_progress(rules)
+					if p > 0.0:
+						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (WIDTH - 17.0) * p, 2.0)
+						draw_rect(bar, Color(color, alpha))
 			WeaponCatalog.FIRE:
 				var fuel := 1.0
 				if referee != null and not (referee.get("fighters") as Array).is_empty():

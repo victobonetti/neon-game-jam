@@ -10,3 +10,4 @@ A lógica (munição, balas, dano) fica em `src/joust/` (`gun_state.gd`, `joust_
 - `fire_fx.gd` + `flame.gdshader`: chamas do rastro de fogo num único MultiMesh, fogo no escapamento e em quem queima, moldura laranja, barra FOGO e sons (ADR-51).
 - `weapon_catalog.gd`, `loadout.gd`: catálogo das armas e o arsenal do piloto: lança fixa, 2 coldres, arma na mão e troca (ADR-54).
 - `torch_model.gd`: lança-chamas de mão do rastro de fogo, com chama-piloto e labareda no bico (ADR-54).
+- `bazooka_state.gd`, `bazooka_model.gd`, `rocket_fx.gd`: bazuca, com munição e recarga, modelo do tubo, foguetes com fumaça e explosões (ADR-55).

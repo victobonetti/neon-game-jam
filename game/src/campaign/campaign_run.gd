@@ -16,7 +16,7 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
 	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
 	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra", "reward": &"rastro"},
-	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Tecla 3: lança-chamas. Segure o clique para soltar fogo. O Incendiário também usa.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra"},
+	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Tecla 3: lança-chamas. Segure o clique para soltar fogo. O Incendiário também usa.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra", "reward": &"bazuca"},
 	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"], "map": &"serra"},
 	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
@@ -64,7 +64,7 @@ const UPGRADES: Array[Dictionary] = [
 	{"id": &"placas", "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "rare": true},
 	{"id": &"pente", "name": "PENTE ESTENDIDO", "desc": "+3 balas na pistola", "rare": false, "requires": &"pistola"},
 ]
-const WEAPON_NAMES := {&"pistola": "PISTOLA", &"rastro": "RASTRO DE FOGO"}  ## legado; use WeaponCatalog
+const WEAPON_NAMES := {&"pistola": "PISTOLA", &"rastro": "RASTRO DE FOGO", &"bazuca": "BAZUCA"}  ## legado; use WeaponCatalog
 
 static var current: CampaignRun
 
@@ -128,7 +128,7 @@ static func start_at(target: int) -> CampaignRun:
 	while run.level < target:
 		var reward: StringName = run.level_data().get("reward", &"")
 		if run.receive(reward) == &"full":
-			run.pending_weapon = &""  # pulando lutas, fica com o que já tinha
+			run.keep_weapon(run.weapons[0])  # pulando lutas: a arma mais nova entra no lugar da mais velha
 		var choices := run.offer()
 		if not choices.is_empty():
 			run.apply(choices[run.rng.randi() % choices.size()].id)

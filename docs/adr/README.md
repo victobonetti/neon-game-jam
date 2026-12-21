@@ -61,6 +61,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [52](ADR-52-salto-da-represa.md) | Salto da represa: atalho elevado no centro da Serra, física de voo, pousos e água | Aceito |
 | [53](ADR-53-aviso-de-tiro-e-esquiva.md) | Aviso de tiro: mira grande que se fecha na tela, seta de onde vem, trava e esquiva lateral | Aceito |
 | [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito |
+| [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

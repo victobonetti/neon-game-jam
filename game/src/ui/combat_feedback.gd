@@ -61,6 +61,8 @@ func _ready() -> void:
 			referee.connect("shot_parried", _on_shot_parried)
 		if referee.has_signal("burned"):
 			referee.connect("burned", _on_burned)
+		if referee.has_signal("blasted"):
+			referee.connect("blasted", _on_blasted)
 		if referee.has_signal("rammed"):
 			referee.connect("rammed", func(a: int, b: int, _p: Vector3) -> void:
 				if a == 0:
@@ -237,6 +239,15 @@ func _on_burned(owner: int, target: int, _point: Vector3) -> void:
 		_mark(target)
 	if target == 0 or owner == 0:
 		_add_label(target, "QUEIMANDO", Color(1.0, 0.5, 0.15), 13 if target != 0 else 15)
+
+
+## Bazuca (ADR-55): quem voou com o seu foguete conta como dano seu.
+func _on_blasted(owner: int, target: int, strength: float, _point: Vector3) -> void:
+	if owner == 0:
+		_mark(target)
+		_add_label(target, "PELOS ARES!" if strength >= 1.0 else "BOOM!", Color(1.0, 0.6, 0.2), 18 if strength >= 1.0 else 15)
+	elif target == 0:
+		_add_label(0, "BOOM!", Color(1.0, 0.6, 0.2), 18)
 
 
 func _on_shot_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:

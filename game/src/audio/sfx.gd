@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash", &"lock", &"locked"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash", &"lock", &"locked", &"rocket", &"boom", &"crate"]
 
 static var _cache := {}
 
@@ -72,6 +72,12 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _crush(_sweep(1250.0, 1250.0, 0.12, 22.0, true), 5)
 		&"locked":  # mira travou: dois bipes agudos colados, sobe
 			return _crush(_mix([_sweep(1700.0, 1700.0, 0.12, 6.0, true), _sweep(2300.0, 2500.0, 0.26, 9.0, true)]), 5)
+		&"rocket":  # bazuca disparando (ADR-55): baque grave e o chiado do foguete saindo
+			return _mix([_thump(70.0, 0.3, 9.0, 1.0), _lowpass(_noise(rng, 0.7, 3.5, 0.8, true), 0.3), _sweep(900.0, 500.0, 0.6, 4.0, false)])
+		&"boom":  # explosão do foguete: estrondo grave, estalo e rabo de ruído longo
+			return _crush(_mix([_thump(42.0, 1.2, 3.0, 1.0), _noise(rng, 0.12, 25.0, 1.0), _lowpass(_noise(rng, 1.4, 2.2, 0.9), 0.12)]), 5)
+		&"crate":  # caixa de foguete pega: trava metálica e bipe
+			return _mix([_bell([900.0, 1500.0], 0.2, 18.0), _thump(130.0, 0.12, 25.0, 0.6), _sweep(700.0, 1400.0, 0.2, 10.0, true)])
 	return PackedFloat32Array()
 
 

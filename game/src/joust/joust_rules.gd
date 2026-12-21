@@ -160,6 +160,22 @@ extends Resource
 @export var crooked_land_machine: float = 10.0
 @export var smash_machine: float = 10.0  ## bater na face da rampa do outro lado
 
+@export_group("Bazuca (ADR-55)")
+@export var bazooka_reload: float = 5.0  ## s com a bazuca na mão para pôr um foguete novo
+@export var bazooka_reserve_max: int = 2  ## foguetes de reserva (achados na pista)
+@export var rocket_speed: float = 75.0  ## m/s: lento o bastante para ver e desviar
+@export var rocket_range: float = 260.0
+@export var rocket_spread: float = 0.4  ## graus
+@export var blast_radius: float = 8.0  ## m: todo mundo aqui dentro leva e voa
+@export var blast_rider: float = 55.0  ## no centro; cai com a distância
+@export var blast_machine: float = 70.0
+@export var blast_direct: float = 1.3  ## acerto em cheio: × isso
+@export var blast_push: float = 16.0  ## m/s para longe da explosão
+@export var blast_lift: float = 11.0  ## m/s para cima
+@export var crate_every: float = 8.0  ## s entre caixas de foguete na pista (com a bazuca no coldre)
+@export var crate_max: int = 2  ## caixas na pista ao mesmo tempo
+@export var crate_radius: float = 2.6  ## m para pegar
+
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.
 static func time_to_contact(distance: float, closing_speed: float) -> float:
