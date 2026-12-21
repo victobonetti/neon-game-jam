@@ -34,7 +34,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
 | [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Aceito |
 | [27](ADR-27-mira-fisica-e-impacto.md) | Mira física da lança, impacto percebido e jogo sem texto | Aceito |
-| [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito |
+| [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito (revisado pelo ADR-56) |
 | [29](ADR-29-camera-lenta-com-energia-e-varios-rivais.md) | Câmera lenta acionada pelo jogador com energia; 3 rivais todos contra todos | Aceito |
 | [30](ADR-30-cenario-do-coliseu.md) | Cenário do coliseu fiel à concept art, gerado em código com luz pintada | Aceito |
 | [31](ADR-31-mira-de-altura-e-ima.md) | Mira de altura da lança no polegar esquerdo, ímã na reta final e losango de alvo | Aceito |
@@ -62,6 +62,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [53](ADR-53-aviso-de-tiro-e-esquiva.md) | Aviso de tiro: mira grande que se fecha na tela, seta de onde vem, trava e esquiva lateral | Aceito |
 | [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito |
 | [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito |
+| [56](ADR-56-celular-polegar-esquerdo-pilota-direito-luta.md) | Celular: moto acelera sozinha, polegar direito luta por gestos (toque/segurar/deslizar), botões de arma, mira automática forte, câmera vira para o rival, interface maior, cena mais leve | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
