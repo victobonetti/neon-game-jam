@@ -17,6 +17,11 @@ var intent := BikeIntent.new()
 var gun_aim := 0.0
 var gun_aim_from := Vector3.ZERO
 var gun_aim_to := Vector3.ZERO
+## ADR-53: a mira travou (últimos instantes antes do tiro) e o quanto ela erra o peito do alvo,
+## de lado, em metros (+ = direita do alvo). Lidos pelo aviso de tiro na tela.
+var gun_locked := false
+var gun_miss := 0.0
+var _aim_x := NAN  ## lateral (x da pista) do alvo que a mira está seguindo, com atraso
 var _rng := RandomNumberGenerator.new()
 var eliminated := false
 var flame_wanted := false  ## rastro de fogo (ADR-51): o cérebro decide, o árbitro solta
@@ -97,7 +102,7 @@ func _physics_process(delta: float) -> void:
 		brain.update_gun(delta)
 		brain.update_fire(delta)
 		flame_wanted = brain.flame_now
-		_update_gun()
+		_update_gun(delta)
 		lance_state.step(brain.lance_down, brain.shield_up, delta, rules)
 	var aim: Variant = null
 	if brain.head_on() and RivalBrain.along_distance(sim, brain.target) > 0.0:
@@ -119,28 +124,55 @@ func arm_gun(spread: float, lead: float = 0.7, telegraph_scale: float = 1.0) -> 
 	brain.gun_telegraph_scale = telegraph_scale
 
 
-func _update_gun() -> void:
+func _update_gun(delta: float) -> void:
 	var drawn := brain.gun != null and brain.gun.drawn and not eliminated
 	lance_state.holstered = drawn
 	gun_aim = brain.gun_aim_ratio() if drawn else 0.0
-	if not drawn or brain.target == null or not is_inside_tree():
+	if not drawn or (gun_aim <= 0.0 and not brain.fire_now):  # no tick do tiro a mira ainda vale
+		_aim_x = NAN
+		gun_locked = false
+	if not drawn or brain.target == null:
 		model.call("show_gun", false, Vector3.FORWARD)
 		return
-	var muzzle: Vector3 = global_transform * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))
+	var xf := global_transform if is_inside_tree() else transform  # fora da árvore só nos testes
+	var muzzle: Vector3 = xf * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))
 	var chest := brain.target.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
 	var flight := muzzle.distance_to(chest) / rules.bullet_speed
 	var lead := chest + brain.target.forward_vector() * brain.target.speed * flight * brain.gun_lead
+	lead = _track_aim(lead, delta)
 	gun_aim_from = muzzle
 	gun_aim_to = lead
-	model.call("show_gun", true, global_transform.basis.inverse() * (lead - muzzle).normalized())
+	model.call("show_gun", true, xf.basis.inverse() * (lead - muzzle).normalized())
 	if brain.fire_now:
 		var spread := deg_to_rad(brain.gun_spread)
 		var dir := (lead - muzzle).normalized()
-		dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread))
+		dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(xf.basis.x, _rng.randf_range(-spread, spread))
 		model.call("gun_kick")
-		Sfx.play_at(get_parent(), &"shot", muzzle, -6.0, 0.9)
-		ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 6.0, 0.06)
+		if is_inside_tree():
+			Sfx.play_at(get_parent(), &"shot", muzzle, -6.0, 0.9)
+			ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 6.0, 0.06)
 		fired.emit(muzzle, dir.normalized())
+
+
+## ADR-53: a mira segue a lateral do alvo com atraso (`gun_track_lag`) e trava nos últimos
+## `gun_lock_time` s. Na frente/atrás ela continua exata (a bala é rápida); só o lado atrasa.
+## Fora da pista (estrada da represa, no ar) não há lateral de pista: a mira só trava.
+func _track_aim(lead: Vector3, delta: float) -> Vector3:
+	var t: BikeSim = brain.target
+	gun_locked = brain.fire_now or brain.gun_time_left() <= rules.gun_lock_time
+	if t.is_off_track() or t.track == null:
+		_aim_x = NAN
+		gun_miss = 0.0
+		return lead
+	if is_nan(_aim_x):
+		_aim_x = t.x
+	elif not gun_locked:
+		_aim_x = lerpf(_aim_x, t.x, 1.0 - exp(-delta / maxf(rules.gun_track_lag, 0.001)))
+	var outward := t.track.outward(t.s)
+	var shifted := lead + outward * (_aim_x - t.x)
+	var right := t.pose().basis.x
+	gun_miss = right.dot(outward) * (_aim_x - t.x)
+	return shifted
 
 
 ## Piloto arrancado (ADR-35): o corpo voa com `push` (m/s no mundo) e a moto começa a rodopiar,

@@ -10,3 +10,4 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `combat_feedback.gd`: números de dano, palavras dos golpes decisivos, barras sobre os rivais, seta de dano e sangue na tela (ADR-39); o dano que você causa aparece grande acima da mira, com o total da batalha no alto (ADR-41).
 - `campaign_overlay.gd`: telas da campanha: abertura da luta, avisos dos chefes, escolha de melhoria, derrota e vitória final (ADR-45).
 - `boost_overlay.gd`: visão do boost: moldura dourada e borrão radial (ADR-49).
+- `incoming_fire.gd`: aviso de tiro chegando: mira grande que se fecha sobre você, trava, borda vermelha, losango no atirador e seta na borda quando ele está fora da tela (ADR-53).

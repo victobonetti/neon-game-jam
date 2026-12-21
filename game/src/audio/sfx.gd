@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash", &"lock", &"locked"]
 
 static var _cache := {}
 
@@ -68,6 +68,10 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_noise(rng, 0.35, 9.0, 0.7), _sweep(2400.0, 1600.0, 0.3, 8.0, false)])
 		&"splash":  # moto caindo na represa (ADR-52): baque, gelo quebrando e água
 			return _mix([_thump(60.0, 0.4, 7.0, 1.0), _bell([1800.0, 2700.0, 3900.0], 0.3, 14.0), _lowpass(_noise(rng, 1.2, 2.8, 0.9, true), 0.18)])
+		&"lock":  # rival mirando em você (ADR-53): bipe curto de radar
+			return _crush(_sweep(1250.0, 1250.0, 0.12, 22.0, true), 5)
+		&"locked":  # mira travou: dois bipes agudos colados, sobe
+			return _crush(_mix([_sweep(1700.0, 1700.0, 0.12, 6.0, true), _sweep(2300.0, 2500.0, 0.26, 9.0, true)]), 5)
 	return PackedFloat32Array()
 
 

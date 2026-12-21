@@ -15,7 +15,7 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "DUPLA", "code": "FAISCA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
 	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
 	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
-	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra", "reward": &"rastro"},
+	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra", "reward": &"rastro"},
 	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Shift solta fogo atrás da moto. O Incendiário também.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra"},
 	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"], "map": &"serra"},
 	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},

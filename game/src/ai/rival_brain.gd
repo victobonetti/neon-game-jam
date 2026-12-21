@@ -200,8 +200,12 @@ func update_gun(dt: float) -> void:
 	var ahead := along_distance(me, target) if target != null else INF
 	var in_range := ahead >= rules.gun_min_distance and ahead <= rules.gun_max_distance and not me.is_u_turning()
 	if head_on() and in_range:
-		# De frente a aproximação é rápida: atira até ~0,8 s do contato e então troca para a lança.
-		in_range = JoustRules.time_to_contact(ahead, me.speed + target.speed) > 0.8
+		# De frente a aproximação é rápida. ADR-53: só começa a mirar se o tiro sai com folga
+		# antes do contato; mira começada vai até o tiro (o aviso na tela nunca é falso), salvo
+		# se o contato ficar a menos de 0,35 s.
+		var ttc := JoustRules.time_to_contact(ahead, me.speed + target.speed)
+		var aiming := _gun_aim > 0.0
+		in_range = ttc > 0.35 if aiming else ttc > rules.gun_telegraph * gun_telegraph_scale + 0.3
 	if not in_range:
 		gun.drawn = false
 		_gun_aim = 0.0
@@ -215,6 +219,13 @@ func update_gun(dt: float) -> void:
 	if _gun_aim >= rules.gun_telegraph * gun_telegraph_scale:
 		fire_now = gun.fire(rules)
 		_gun_aim = -rng.randf_range(0.15, 0.4)
+
+
+## s até o tiro, ou INF se não está mirando (ADR-53: trava da mira).
+func gun_time_left() -> float:
+	if gun == null or not gun.drawn or _gun_aim <= 0.0:
+		return INF
+	return maxf(0.0, rules.gun_telegraph * gun_telegraph_scale - _gun_aim)
 
 
 ## 0 a 1: quanto falta para o tiro (laser na tela). 0 = não está mirando.
