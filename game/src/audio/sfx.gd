@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash"]
 
 static var _cache := {}
 
@@ -62,6 +62,12 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_crush(_sweep(70.0, 260.0, 1.2, 1.5, true), 5), _lowpass(_noise(rng, 1.0, 2.5, 0.5, true), 0.2)])
 		&"wind":  # rajada chegando na Serra (ADR-50): sopro longo que cresce, com assobio
 			return _mix([_lowpass(_noise(rng, 1.8, 0.8, 0.8, true), 0.06), _sweep(500.0, 900.0, 1.7, 1.6, false)])
+		&"flame":  # rastro de fogo (ADR-51): rugido abafado com estalos
+			return _mix([_lowpass(_noise(rng, 0.5, 3.0, 0.9, true), 0.12), _crush(_crackle(rng, 0.45), 5)])
+		&"sizzle":  # pegou fogo / apagou: chiado agudo curto
+			return _mix([_noise(rng, 0.35, 9.0, 0.7), _sweep(2400.0, 1600.0, 0.3, 8.0, false)])
+		&"splash":  # moto caindo na represa (ADR-52): baque, gelo quebrando e água
+			return _mix([_thump(60.0, 0.4, 7.0, 1.0), _bell([1800.0, 2700.0, 3900.0], 0.3, 14.0), _lowpass(_noise(rng, 1.2, 2.8, 0.9, true), 0.18)])
 	return PackedFloat32Array()
 
 

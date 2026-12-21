@@ -19,6 +19,7 @@ var gun_aim_from := Vector3.ZERO
 var gun_aim_to := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var eliminated := false
+var flame_wanted := false  ## rastro de fogo (ADR-51): o cérebro decide, o árbitro solta
 ## Boost (ADR-49): o árbitro liga e desliga; esconde as armas e acende a aura dourada.
 var boosting := false:
 	set(value):
@@ -75,6 +76,9 @@ func _physics_process(delta: float) -> void:
 		if pick.size() == 2:
 			brain.set_target(pick[0], pick[1])
 	if eliminated:
+		sim.respawn = false  # moto sem piloto que cair na represa fica lá (ADR-52)
+		if sim.mode == BikeSim.Mode.SUNK and sim.sunk_time > 1.0:
+			visible = false
 		# Caído (ADR-35): a moto deita e arrasta; devagar ela rodopia. Some depois de um tempo.
 		_down_time += delta
 		if _down_time > HIDE_AFTER:
@@ -82,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		intent.throttle = 0.0
 		intent.brake = 0.0
 		intent.steer = 0.0
+		flame_wanted = false
 		sim.speed = move_toward(sim.speed, 0.0, SLIDE_DECEL * delta)
 		_spin += _spin_rate * delta
 		_spin_rate *= exp(-0.9 * delta)
@@ -90,6 +95,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		intent = brain.think(delta)
 		brain.update_gun(delta)
+		brain.update_fire(delta)
+		flame_wanted = brain.flame_now
 		_update_gun()
 		lance_state.step(brain.lance_down, brain.shield_up, delta, rules)
 	var aim: Variant = null
@@ -153,7 +160,7 @@ func throw_rider(push: Vector3) -> void:
 		return
 	var right := global_transform.basis.x
 	var backflip := right * (4.0 + 3.0 * clampf(push.length() / 15.0, 0.0, 1.0)) + Vector3.UP * side * 1.5
-	RiderTumble.throw(body, get_parent(), sim.track, push, backflip)
+	RiderTumble.throw(body, get_parent(), null if sim.is_off_track() else sim.track, push, backflip)
 
 
 func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -> void:

@@ -125,6 +125,7 @@ func get_intent() -> BikeIntent:
 	# Aparar (ADR-43): clique direito com o mouse preso, F ou LB. Frear não apara mais.
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry")
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
+	_intent.flame = Input.is_action_pressed(&"flame")  # Shift ou B (ADR-51)
 	_look = Vector2.ZERO
 	_thrust = false
 	_swap = false

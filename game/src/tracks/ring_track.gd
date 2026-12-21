@@ -12,6 +12,8 @@ var radius: float
 var half_width: float
 var bank_start: float
 var bank_height: float
+## Desvio com salto (ADR-52): só a Serra tem; null no anel.
+var ramp: SerraRamp = null
 
 
 func _init(p_radius: float = 90.0, p_half_width: float = 14.0, p_bank_start: float = 4.0, p_bank_height: float = 4.0) -> void:

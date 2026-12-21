@@ -16,4 +16,5 @@ Legado equivalente: `pista.gd` (Represa), `vespera.gd` (Véspera).
 - `serra_track.gd`: circuito em estádio da Serra, com duas retas e dois grampos, na mesma interface do anel (ADR-50).
 - `serra_arena.gd`: cenário de `serra.webp` (barragem, represa congelada, galeria vermelha, túnel de pedra, encosta com pinheiros, promontório, mar de nuvens, picos, birutas e neve) e o céu do pôr do sol.
 - `serra_weather.gd`: vento na barragem (aviso e depois rajada) e placas de gelo na encosta, em lógica pura.
+- `serra_ramp.gd`: estrada elevada que atravessa a represa, com bifurcação na faixa interna, rampa, vão de água e pouso. Faz a geometria, `project` e entrada/saída da pista (ADR-52). O `RingTrack.ramp` é `null` no anel.
 - `lance_rack.gd`: escudeiro com lanças novas junto ao muro externo (ADR-27).

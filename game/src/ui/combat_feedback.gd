@@ -59,6 +59,8 @@ func _ready() -> void:
 		if referee.has_signal("shot_hit"):
 			referee.connect("shot_hit", _on_shot_hit)
 			referee.connect("shot_parried", _on_shot_parried)
+		if referee.has_signal("burned"):
+			referee.connect("burned", _on_burned)
 		if referee.has_signal("rammed"):
 			referee.connect("rammed", func(a: int, b: int, _p: Vector3) -> void:
 				if a == 0:
@@ -89,6 +91,12 @@ func _process(_delta: float) -> void:
 
 func _track_damage(dt: float) -> void:
 	var fighters: Array = referee.get("fighters")
+	var clock_v: Variant = referee.get("clock")
+	for i in range(1, mini(fighters.size(), _mark_until.size())):
+		var fb: Object = fighters[i]
+		var owner_v: Variant = fb.get("burn_owner")
+		if clock_v != null and owner_v != null and int(owner_v) == 0 and float(fb.get("burn_until")) > float(clock_v):
+			_mark(i)
 	while _last.size() < fighters.size():
 		var f: Object = fighters[_last.size()]
 		_last.append(Vector2(f.get("rider"), f.get("machine")))
@@ -221,6 +229,14 @@ func _on_shot_hit(owner: int, target: int, result: EncounterResolver.Result, _po
 		_mark(target)
 	if result.attacker.outcome == EncounterResolver.Outcome.CRIT and (owner == 0 or target == 0):
 		_add_label(target, "NA CABEÇA!", GOLD, 16 if owner == 0 else 14)
+
+
+## Fogo (ADR-51): o dano da queimadura de quem pegou o SEU fogo conta como seu enquanto arde.
+func _on_burned(owner: int, target: int, _point: Vector3) -> void:
+	if owner == 0:
+		_mark(target)
+	if target == 0 or owner == 0:
+		_add_label(target, "QUEIMANDO", Color(1.0, 0.5, 0.15), 13 if target != 0 else 15)
 
 
 func _on_shot_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:

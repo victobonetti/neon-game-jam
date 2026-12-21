@@ -63,6 +63,7 @@ func build(p_track: RingTrack) -> void:
 	_build_promontory()
 	_build_lamps()
 	_build_far()
+	_build_causeway()
 	_build_floor()
 	_build_markings()
 	_commit()
@@ -193,9 +194,10 @@ func _build_edges() -> void:
 	var length := track.length()
 	var hw := track.half_width
 	var top := track.bank_height
-	# Meio-fio interno baixo, do lado da represa.
-	_ribbon(0.0, length, Vector2(-hw, 0.0), Vector2(-hw, 0.8), CONCRETE)
-	_ribbon(0.0, length, Vector2(-hw, 0.8), Vector2(-hw - 0.5, 0.8), CONCRETE)
+	# Meio-fio interno baixo, do lado da represa, aberto nas duas junções do desvio (ADR-52).
+	for span: Vector2 in _curb_spans():
+		_ribbon(span.x, span.y, Vector2(-hw, 0.0), Vector2(-hw, 0.8), CONCRETE)
+		_ribbon(span.x, span.y, Vector2(-hw, 0.8), Vector2(-hw - 0.5, 0.8), CONCRETE)
 	# Parapeito externo, em cima da rampa.
 	_ribbon(0.0, length, Vector2(hw, top), Vector2(hw, top + 1.1), CONCRETE_DARK)
 	_ribbon(0.0, length, Vector2(hw, top + 1.1), Vector2(hw + 0.6, top + 1.1), CONCRETE)
@@ -208,6 +210,23 @@ func _build_edges() -> void:
 			var u0 := s0 + i * 3.0
 			var c := KERB_RED if i % 2 == 0 else SNOW
 			_scenery.quad(_p(u0, -hw, 0.03), _p(u0 + 3.0, -hw, 0.03), _p(u0 + 3.0, -hw + 1.2, 0.03), _p(u0, -hw + 1.2, 0.03), c)
+
+
+## Trechos de s com meio-fio: a pista inteira menos as bocas do desvio.
+func _curb_spans() -> Array[Vector2]:
+	var r := track.ramp
+	var out: Array[Vector2] = []
+	if r == null:
+		out.append(Vector2(0.0, track.length()))
+		return out
+	var a0 := r.dam_s() - 2.0
+	var a1 := r.dam_s() + SerraRamp.CURVE_RADIUS + 6.0
+	var b0 := r.slope_s() - SerraRamp.CURVE_RADIUS - 6.0
+	var b1 := r.slope_s() + 2.0
+	out.append(Vector2(0.0, a0))
+	out.append(Vector2(a1, b0))
+	out.append(Vector2(b1, track.length()))
+	return out
 
 
 # --- Reta da barragem --------------------------------------------------------------------------
@@ -264,6 +283,119 @@ func _build_lake() -> void:
 		var u := Vector3(cos(ang), 0.0, sin(ang)) * r
 		var v := Vector3(-sin(ang), 0.0, cos(ang)) * r * 0.6
 		_scenery.quad(p - u - v, p + u - v, p + u + v, p - u + v, SNOW, true, Rect2(0, 0, 1, 1), Vector3.UP)
+
+
+# --- Salto da represa: desvio, aterro e rampas no centro (ADR-52) -----------------------------
+
+func _build_causeway() -> void:
+	var r := track.ramp
+	if r == null:
+		return
+	var step := 2.0
+	var n := int(r.length() / step)
+	var half := SerraRamp.ROAD_HALF
+	var cols := [-half, -half * 0.5, 0.0, half * 0.5, half]
+	for i in n:
+		var u0 := r.length() * i / n
+		var u1 := r.length() * (i + 1) / n
+		var um := (u0 + u1) * 0.5
+		if not r.has_surface(um):
+			continue
+		var c := r.causeway_at(um)
+		var on_kick := r.height(um) > 0.02
+		for j in cols.size() - 1:
+			var w0: float = cols[j]
+			var w1: float = cols[j + 1]
+			var base := ASPHALT.darkened(rng.randf() * 0.1)
+			if on_kick:
+				# Rampa listrada amarela e preta: dá para ler de longe que é salto.
+				base = Color(0.95, 0.78, 0.15) if (int(c / 1.5) + j) % 2 == 0 else Color(0.12, 0.12, 0.14)
+			_scenery.quad(r.to_world(u0, w0), r.to_world(u1, w0), r.to_world(u1, w1), r.to_world(u0, w1), base)
+		# Guarda-corpo dos dois lados.
+		for side in [-1.0, 1.0]:
+			var a := r.to_world(u0, side * (half + 0.15))
+			var b := r.to_world(u1, side * (half + 0.15))
+			_scenery.quad(a, b, b + Vector3.UP * 0.25, a + Vector3.UP * 0.25, CONCRETE_DARK)
+			_scenery.beam(a + Vector3.UP * 1.0, b + Vector3.UP * 1.0, 0.1, 0.1, Vector3.UP, STEEL_RED)
+			if i % 2 == 0:
+				_scenery.beam(a, a + Vector3.UP * 1.0, 0.1, 0.1, r.tangent(u0), STEEL_RED.darkened(0.2))
+			# Lateral da rampa até o piso.
+			if on_kick:
+				var a2 := r.to_world(u0, side * half)
+				var b2 := r.to_world(u1, side * half)
+				_scenery.quad(Vector3(a2.x, -0.2, a2.z), Vector3(b2.x, -0.2, b2.z), b2, a2, CONCRETE_DARK)
+		# Pilares até a água.
+		if i % 4 == 0:
+			var p := r.to_world(um, 0.0)
+			_scenery.box(Vector3(p.x, (SerraRamp.WATER_Y - 0.5 + p.y) * 0.5, p.z),
+					Basis(r.right(um) * (half - 0.6), Vector3.UP * (p.y - SerraRamp.WATER_Y + 0.5) * 0.5, r.tangent(um) * 0.8), CONCRETE)
+	# Bocas das rampas: parede listrada de vermelho e branco caindo até a água.
+	for dir in [1, -1]:
+		var lip := r.lip_u(dir)
+		var top := r.height(lip - dir * 0.05)
+		var stripes := 6
+		for k in stripes:
+			var w0 := lerpf(-half, half, float(k) / stripes)
+			var w1 := lerpf(-half, half, float(k + 1) / stripes)
+			var a := r.to_world(lip, w0)
+			var b := r.to_world(lip, w1)
+			a.y = top
+			b.y = top
+			_glow.quad(Vector3(a.x, SerraRamp.WATER_Y, a.z), Vector3(b.x, SerraRamp.WATER_Y, b.z), b, a,
+					KERB_RED if k % 2 == 0 else SNOW, false)
+		# Luzes âmbar na boca: o ponto de decolagem.
+		for w in [-half + 0.3, half - 0.3]:
+			var p := r.to_world(lip, w)
+			p.y = top + 0.15
+			_glow.box(p, Basis.IDENTITY.scaled(Vector3(0.18, 0.12, 0.18)), Color(1.0, 0.7, 0.2), false)
+	# Água aberta no vão (o gelo quebrado em volta).
+	var g0 := r.lip_u(1)
+	var g1 := r.lip_u(-1)
+	var c0 := r.to_world(g0, -half - 3.0)
+	var c1 := r.to_world(g1, -half - 3.0)
+	var c2 := r.to_world(g1, half + 3.0)
+	var c3 := r.to_world(g0, half + 3.0)
+	_scenery.quad(Vector3(c0.x, SerraRamp.WATER_Y + 0.03, c0.z), Vector3(c1.x, SerraRamp.WATER_Y + 0.03, c1.z),
+			Vector3(c2.x, SerraRamp.WATER_Y + 0.03, c2.z), Vector3(c3.x, SerraRamp.WATER_Y + 0.03, c3.z), Color(0.1, 0.2, 0.3), true,
+			Rect2(0, 0, 1, 1), Vector3.UP)
+	for k in 16:
+		var p := r.to_world(rng.randf_range(g0, g1), rng.randf_range(-half - 5.0, half + 5.0))
+		p.y = SerraRamp.WATER_Y + 0.05
+		var sz := rng.randf_range(0.4, 1.4)
+		var ang := rng.randf() * TAU
+		var u := Vector3(cos(ang), 0.0, sin(ang)) * sz
+		var v2 := Vector3(-sin(ang), 0.0, cos(ang)) * sz * 0.7
+		_scenery.quad(p - u - v2, p + u - v2, p + u + v2, p - u + v2, SNOW, true, Rect2(0, 0, 1, 1), Vector3.UP)
+	# Placas "SALTO" na faixa de dentro antes de cada junção, e as setas pintadas no chão.
+	for entry in [[r.dam_s(), 1], [r.slope_s(), -1]]:
+		var js: float = entry[0]
+		var dir: int = entry[1]
+		for k in 5:
+			var s := js - dir * (12.0 + k * 9.0)
+			var x0 := SerraRamp.ENTRY_X
+			# Faixa amarela tracejada separando a faixa do salto.
+			_glow.quad(_p(s, x0 - 0.12, 0.035), _p(s + 4.0, x0 - 0.12, 0.035), _p(s + 4.0, x0 + 0.12, 0.035), _p(s, x0 + 0.12, 0.035),
+					Color(0.95, 0.75, 0.15), false)
+			# Seta: ponta para o sentido de quem vem e um pouco para dentro.
+			var tip := _p(s + dir * 2.2, -8.8, 0.04)
+			_glow.quad(_p(s, -10.2, 0.04), _p(s, -7.4, 0.04), tip, tip, Color(0.95, 0.75, 0.15), false)
+		var sign_s := js - dir * 40.0
+		var post_a := _p(sign_s, -track.half_width - 0.8, 0.0)
+		var post_b := _p(sign_s, -track.half_width - 0.8, 4.2)
+		_scenery.pipe(post_a, post_b, 0.1, CONCRETE_DARK)
+		var fwd := track.tangent(sign_s) * dir
+		var right := track.outward(sign_s)  # para o lado da pista; a seta aponta para o desvio
+		var board := post_b + right * 1.6
+		var bw := right * 1.8
+		var bh := Vector3.UP * 0.7
+		_glow.quad(board - bw - bh, board + bw - bh, board + bw + bh, board - bw + bh, Color(0.95, 0.75, 0.15), false)
+		# Seta preta virando para a esquerda (para dentro, para o aterro).
+		var face := board - fwd * 0.03
+		_glow.quad(face - right * 1.2 - Vector3.UP * 0.12, face + right * 0.6 - Vector3.UP * 0.12,
+				face + right * 0.6 + Vector3.UP * 0.12, face - right * 1.2 + Vector3.UP * 0.12, Color(0.08, 0.08, 0.1), false)
+		var head := face - right * 1.5
+		_glow.quad(head + right * 0.5 + Vector3.UP * 0.45, head, head + right * 0.5 - Vector3.UP * 0.45, head + right * 0.5 - Vector3.UP * 0.45,
+				Color(0.08, 0.08, 0.1), false)
 
 
 # --- Encosta: morro nevado com pinheiros -------------------------------------------------------

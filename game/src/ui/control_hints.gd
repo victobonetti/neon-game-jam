@@ -35,16 +35,18 @@ const MOUSE_ROWS := [
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
 const GUN_ROW := [[&"swap_weapon"], "trocar lança / pistola (ou roda do mouse)"]  ## ADR-46
+const FIRE_ROW := [[&"flame"], "rastro de fogo (segurar)"]  ## ADR-51
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"flame": "B",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
-const KEY_NAMES := {"Space": "ESPAÇO", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
+const KEY_NAMES := {"Space": "ESPAÇO", "Shift": "SHIFT", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
 
 var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
 var gun_available := false  ## mostra a troca de arma (ADR-46)
+var fire_available := false  ## mostra o rastro de fogo (ADR-51)
 var device := Device.KEYBOARD
 var _time := 0.0
 var _touched := false
@@ -98,9 +100,14 @@ func _draw() -> void:
 		rows = MOUSE_ROWS if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [CLICK_ROW] + ROWS.slice(0, 3) + [ROWS[5], ROWS[7]]
 		if gun_available:
 			rows = rows + [GUN_ROW]
+		if fire_available:
+			rows = rows + [FIRE_ROW]
 		rows = rows + [MUSIC_ROW]
-	elif gun_available:
-		rows = rows + [GUN_ROW]
+	else:
+		if gun_available:
+			rows = rows + [GUN_ROW]
+		if fire_available:
+			rows = rows + [FIRE_ROW]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0
