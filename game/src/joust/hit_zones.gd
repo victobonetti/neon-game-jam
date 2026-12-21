@@ -19,15 +19,16 @@ const BOXES := [
 
 
 ## Primeira zona atravessada pelo segmento a→b (espaço da moto). Devolve [zona, t] com t em 0..1.
-static func first_hit(a: Vector3, b: Vector3) -> Array:
+## `grow` (m) engorda todas as zonas: a ajuda do celular para os golpes do jogador (ADR-58).
+static func first_hit(a: Vector3, b: Vector3, grow: float = 0.0) -> Array:
 	var best_zone := Zone.NONE
 	var best_t := INF
-	var t_helmet := _segment_sphere(a, b, HELMET_CENTER, HELMET_RADIUS)
+	var t_helmet := _segment_sphere(a, b, HELMET_CENTER, HELMET_RADIUS + grow)
 	if t_helmet < best_t:
 		best_t = t_helmet
 		best_zone = Zone.HELMET
 	for entry: Array in BOXES:
-		var t := _segment_box(a, b, entry[1], entry[2])
+		var t := _segment_box(a, b, entry[1], (entry[2] as Vector3) + Vector3.ONE * grow)
 		if t < best_t - 0.0001:
 			best_t = t
 			best_zone = entry[0]

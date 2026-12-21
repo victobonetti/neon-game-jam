@@ -89,6 +89,7 @@ var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
 var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
 var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
 var free_aim := false  ## modo mouse ativo neste tick
+var auto_lance := false  ## celular (ADR-58): a lança baixa sozinha na reta final, dada pela sessão
 var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 var lance_time_boost := 1.0
@@ -167,6 +168,8 @@ func _physics_process(delta: float) -> void:
 			attack = false  # sem armas no boost (ADR-48)
 			shield = false
 		attack = weapon_input(intent, attack)
+		if auto_lance and loadout.holding(WeaponCatalog.LANCE) and not shield and not boosting:
+			attack = true  # baixa sozinha; aparar ainda manda (ADR-58)
 		aiming = gun.drawn and intent.shield and not boosting and not _fallen
 		if not loadout.holding(WeaponCatalog.LANCE):
 			shield = false  # sem a lança não há aparada; com a pistola, aparar vira mirar (ADR-48)

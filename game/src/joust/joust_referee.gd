@@ -62,6 +62,8 @@ class Fighter:
 	var assist_out := 1.0
 	var assist_parry := 0.0
 	var assist_unseat := 1.0
+	var assist_reach := 0.0  ## m que as zonas do adversário crescem para a lança deste lutador (ADR-58)
+	var assist_shot_reach := 0.0  ## m que crescem para as balas e foguetes dele
 	var thorns := 0.0  ## dano no piloto de quem bate na aura deste lutador
 	var counter_time := 0.0  ## s de golpes com dano dobrado depois de uma aparada perfeita
 	var counter_until := -1.0
@@ -330,7 +332,7 @@ func _step_bullets(delta: float) -> void:
 			if i == b.owner or f.down:
 				continue
 			var inv := f.sim.pose().affine_inverse()
-			var hit := HitZones.first_hit(inv * from, inv * to)
+			var hit := HitZones.first_hit(inv * from, inv * to, fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
 				best_i = i
@@ -392,7 +394,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	if over or _struck.get(key, false):
 		return
 	if prev.size() == local.size():
-		var hit := sweep(prev, local)
+		var hit := sweep(prev, local, atk.assist_reach)
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
 			var index: int = hit[1]
@@ -419,10 +421,10 @@ static func to_defender_space(points: PackedVector3Array, atk_pose: Transform3D,
 
 ## Primeira zona tocada por qualquer ponto da lança entre dois ticks. [zona, índice, t].
 ## No empate vale o ponto mais perto da ponta.
-static func sweep(prev: PackedVector3Array, now: PackedVector3Array) -> Array:
+static func sweep(prev: PackedVector3Array, now: PackedVector3Array, grow: float = 0.0) -> Array:
 	var best := [HitZones.Zone.NONE, -1, INF]
 	for i in mini(prev.size(), now.size()):
-		var hit := HitZones.first_hit(prev[i], now[i])
+		var hit := HitZones.first_hit(prev[i], now[i], grow)
 		if hit[0] != HitZones.Zone.NONE and float(hit[1]) < float(best[2]) - 0.0001:
 			best = [hit[0], i, hit[1]]
 	return best
@@ -435,7 +437,7 @@ func predicts_helmet(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim
 
 
 ## Primeira zona que a ponta atravessa em até `horizon` s: [zona, ponto no espaço do defensor, t].
-func predict_hit(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim, horizon: float) -> Array:
+func predict_hit(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim, horizon: float, grow: float = 0.0) -> Array:
 	var ghost := lance.clone()
 	var last := def.pose().affine_inverse() * atk.pose() * ghost.sample_points(rules, ratio)[0]
 	var t := 0.0
@@ -443,7 +445,7 @@ func predict_hit(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim, ho
 		t += PREDICT_STEP
 		ghost.step(ghost.attack_held, ghost.shielding, PREDICT_STEP, rules)
 		var tip := def.pose_ahead(t).affine_inverse() * atk.pose_ahead(t) * ghost.sample_points(rules, ratio)[0]
-		var hit := HitZones.first_hit(last, tip)
+		var hit := HitZones.first_hit(last, tip, grow)
 		if hit[0] != HitZones.Zone.NONE:
 			return [hit[0], last.lerp(tip, float(hit[1])), t]
 		last = tip
@@ -473,7 +475,7 @@ func _predict_player() -> void:
 	if me.lance.lowered <= 0.05:
 		return
 	var ratio := me.sim.speed / me.sim.stats.max_speed
-	var pred := predict_hit(me.lance, ratio, me.sim, opp.sim, rules.aim_preview_time)
+	var pred := predict_hit(me.lance, ratio, me.sim, opp.sim, rules.aim_preview_time, me.assist_reach)
 	if pred[0] == HitZones.Zone.NONE:
 		return
 	player_aim_zone = pred[0]
@@ -688,11 +690,12 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 		if i == owner or f.down or f.sim.mode == BikeSim.Mode.SUNK:
 			continue
 		var inv := f.sim.pose().affine_inverse()
-		var zone_hit := HitZones.first_hit(inv * from, inv * to)
+		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
+		var zone_hit := HitZones.first_hit(inv * from, inv * to, reach)
 		if zone_hit[0] != HitZones.Zone.NONE:
 			return [from.lerp(to, float(zone_hit[1])), i]
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
-		if Geometry3D.get_closest_point_to_segment(center, from, to).distance_to(center) < 1.1:
+		if Geometry3D.get_closest_point_to_segment(center, from, to).distance_to(center) < 1.1 + reach:
 			return [Geometry3D.get_closest_point_to_segment(center, from, to), i]
 	var track := fighters[0].sim.track
 	var t := track.project(to)
