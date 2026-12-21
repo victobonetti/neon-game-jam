@@ -13,12 +13,17 @@ const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
+const FireFx := preload("res://src/weapons/fire_fx.gd")
 const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o LED do painel
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 var player_gun := true
 var bullet_fx: Node3D
+## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
+var player_fire := true
+var arena_fire_rival := 1
+var fire_fx: Node3D
 ## Esferas de boost (ADR-48): na campanha, a partir da segunda luta.
 var orb_enabled := false
 var orb: Node3D
@@ -61,6 +66,16 @@ func _ready() -> void:
 		if (rival.get("brain") as RivalBrain).gun != null:
 			bullet_fx.shooters.append(rival)
 	(bike.get("gun") as GunState).owned = player_gun
+	referee.get("fighters")[0].set("fire_owned", player_fire)
+	if arena_fire_rival >= 0 and arena_fire_rival < rivals.size():
+		arm_fire(arena_fire_rival + 1, 0.45)
+	fire_fx = FireFx.new()
+	fire_fx.set("referee", referee)
+	fire_fx.set("ui", ui)
+	add_child(fire_fx)
+	referee.connect("launched", _on_launched)
+	referee.connect("landed", _on_landed)
+	referee.connect("splashed", _on_splashed)
 	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
 	referee.connect("shot_hit", _on_shot_hit)
 	referee.connect("shot_parried", _on_shot_parried)
@@ -91,6 +106,7 @@ func _ready() -> void:
 	var hints := ControlHints.new()
 	hints.referee = referee
 	hints.gun_available = player_gun
+	hints.fire_available = player_fire
 	ui.add_child(hints)
 	_hints = hints
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
@@ -178,6 +194,7 @@ func _physics_process(_delta: float) -> void:
 		rack.set("highlight", broken)
 	_update_leds()
 	_update_orb(_delta)
+	_update_rival_fire()
 
 
 ## Esfera de boost (ADR-48): aparece longe do jogador, em ponto sorteado do anel; passar por
@@ -216,6 +233,57 @@ func _update_orb(delta: float) -> void:
 			_set_orb_seek(null, 0.0)
 			return
 	_set_orb_seek(_orb_s, _orb_x)
+
+
+## Dá o rastro de fogo a um lutador rival (ADR-51); `chance`: quanto o cérebro usa.
+func arm_fire(index: int, chance: float) -> void:
+	var f: Object = referee.get("fighters")[index]
+	f.set("fire_owned", true)
+	var brain: RivalBrain = f.get("node").get("brain")
+	brain.fire_owned = true
+	brain.fire_chance = chance
+
+
+## O cérebro de cada rival sabe do tanque e das chamas no caminho (ADR-51).
+func _update_rival_fire() -> void:
+	var fighters: Array = referee.get("fighters")
+	var trails: FireTrails = referee.call("fires")
+	for i in range(1, fighters.size()):
+		var f: Object = fighters[i]
+		var brain: RivalBrain = f.get("node").get("brain")
+		brain.fire_fuel = f.get("fuel")
+		brain.fire_block_x = NAN if trails.flames.is_empty() else trails.blocking_x(f.get("sim"), i, 40.0, 2.4)
+
+
+## Salto da represa (ADR-52): som e efeito; no jogador, tranco na câmera.
+func _on_launched(_index: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"whoosh", point, -4.0, 0.7)
+
+
+func _on_landed(index: int, kind: StringName, point: Vector3) -> void:
+	match kind:
+		&"land":
+			Sfx.play_at(self, &"thud", point, -6.0)
+			if index == 0:
+				bike.call("feel_strike", 0.25)
+		&"hard_land":
+			Sfx.play_at(self, &"crunch", point, -3.0)
+			ImpactFx.burst(self, point, Color(1.0, 0.85, 0.5), 18, 5.0)
+			if index == 0:
+				bike.call("feel_strike", 0.6)
+		_:
+			Sfx.play_at(self, &"crash", point, -2.0)
+			ImpactFx.burst(self, point, Color(1.0, 0.8, 0.4), 26, 7.0)
+			if index == 0:
+				bike.call("feel_strike", 1.0)
+
+
+func _on_splashed(index: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"splash", point, 0.0)
+	ImpactFx.burst(self, point + Vector3.UP * 0.3, Color(0.85, 0.95, 1.0), 40, 9.0, 0.09, 1.1)
+	ImpactFx.burst(self, point + Vector3.UP * 0.2, Color(0.55, 0.8, 0.95), 24, 5.0, 0.14, 0.9)
+	if index == 0:
+		bike.call("feel_strike", 1.0)
 
 
 ## Rivais com a esfera logo à frente (até 70 m, no sentido deles) desviam para pegar.

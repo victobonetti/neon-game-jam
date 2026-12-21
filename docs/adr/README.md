@@ -56,7 +56,9 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [47](ADR-47-codigos-de-luta.md) | Códigos de luta para pular níveis da campanha | Aceito |
 | [48](ADR-48-mira-recarga-bracos-vivos-e-boost.md) | Bala rápida, mira com a pistola, recarga com uma mão, braços vivos e esfera de boost | Aceito (revisado pelo ADR-49) |
 | [49](ADR-49-corpo-do-protagonista-e-boost-berserk.md) | Corpo do protagonista refeito, armas presas à mão, mira alinhada e boost berserk | Aceito |
-| [50](ADR-50-mapa-a-serra.md) | Segundo mapa, A SERRA: estádio na barragem, vento, gelo e túnel | Aceito |
+| [50](ADR-50-mapa-a-serra.md) | Segundo mapa, A SERRA: estádio na barragem, vento, gelo e túnel | Aceito (revisado pelo ADR-52) |
+| [51](ADR-51-rastro-de-fogo.md) | Rastro de fogo: tanque, chamas na pista, queimadura, aura/boost/gelo apagam | Aceito |
+| [52](ADR-52-salto-da-represa.md) | Salto da represa: atalho elevado no centro da Serra, física de voo, pousos e água | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

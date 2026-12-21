@@ -35,6 +35,22 @@ var gun_telegraph_scale := 1.0  ## < 1 = laser mais curto (mais difícil de reag
 var fire_now := false  ## atirar neste tick
 var _gun_aim := 0.0  ## s mirando com o laser; negativo = pausa entre tiros
 
+## Rastro de fogo (ADR-51). A sessão informa se tem e quanto há no tanque; `fire_block_x` é o x
+## de uma chama no caminho (NAN = livre), para desviar.
+var fire_owned := false
+var fire_fuel := 1.0
+var fire_chance := 0.5  ## chance de fechar a linha com fogo num encontro de frente
+var flame_now := false
+var fire_block_x := NAN
+var _flame_left := 0.0
+var _fire_rolled := false
+var _chase_fire_cooldown := 0.0
+## Salto da represa (ADR-52): chance de pegar o desvio em cada aproximação da junção.
+var jump_chance := 0.5
+var _ramp_choice := 0  ## 0 = ainda não decidiu nesta aproximação, 1 = vai saltar, −1 = não
+var _lane_goal: Variant = null
+var _lane_min := -INF
+
 var plan: int = Plan.NONE
 var decided := false
 var lance_down := false
@@ -97,8 +113,15 @@ func think(dt: float) -> BikeIntent:
 	_intent.steer = 0.0
 	lance_down = false
 	shield_up = false
+	if me.is_off_track():
+		# No desvio: centro do aterro e acelerador no fundo para cruzar o vão; no ar, nada.
+		if me.mode == BikeSim.Mode.ROUTE:
+			_cruise_route()
+			_intent.throttle = 1.0
+		return _intent
 	if me.is_u_turning():
 		return _intent
+	_update_ramp_plan()
 	if boosting:
 		# Berserk: mira o x do alvo e acelera tudo; quem estiver na frente leva o choque.
 		_cruise(target.x)
@@ -127,9 +150,17 @@ func think(dt: float) -> BikeIntent:
 			_intent.steer = 1.0 if rng.randf() < 0.5 else -1.0
 			_turn_cooldown = 3.0
 			return _intent
-		_cruise(seek_x if seek_x != null else target.x)
+		if _lane_goal != null:
+			_cruise(_lane_goal)
+			_intent.throttle = 1.0
+		else:
+			_cruise(seek_x if seek_x != null else target.x)
 		return _intent
 	var ttc := JoustRules.time_to_contact(ahead, me.speed + target.speed)
+	if _lane_goal != null and ttc > 1.5:
+		_cruise(_lane_goal)  # vai saltar: segura a faixa de dentro até a junção
+		_intent.throttle = 1.0
+		return _intent
 	if seek_x != null and ttc > 2.6:
 		_cruise(seek_x)  # esfera de boost no caminho, encontro ainda longe: vai pegar
 		return _intent
@@ -222,7 +253,11 @@ func _roll_plan() -> int:
 
 func _cruise(desired_x: float) -> void:
 	var limit := me.track.half_width - 1.2
-	var goal := clampf(desired_x, -limit, limit)
+	var want := desired_x
+	# Fogo no caminho (ADR-51): sai da linha pelo lado em que já está.
+	if not is_nan(fire_block_x) and absf(want - fire_block_x) < 2.6:
+		want = fire_block_x + (3.0 if want >= fire_block_x else -3.0)
+	var goal := clampf(want, maxf(-limit, _lane_min), limit)
 	var error_right := (goal - me.x) * me.direction
 	# Velocidade lateral desejada → rumo desejado → direção (sem oscilar perto da linha).
 	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
@@ -231,7 +266,67 @@ func _cruise(desired_x: float) -> void:
 	_intent.throttle = 1.0 if me.speed < me.stats.max_speed * cruise_ratio else 0.3
 
 
+## No desvio (ADR-52): mesma conta do `_cruise`, com o w do aterro no lugar do x.
+func _cruise_route() -> void:
+	var error_right := (0.0 - me.route_w) * me.route_dir
+	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
+	var desired_heading := asin(clampf(lateral_speed / maxf(me.speed, 1.0), -0.9, 0.9))
+	_intent.steer = clampf((desired_heading - me.heading) * 5.0, -1.0, 1.0)
+
+
+## Chegando a uma junção do desvio da Serra: decide uma vez se salta. Quem salta vai para a
+## faixa de dentro; quem não salta fica longe dela, para não entrar sem querer.
+func _update_ramp_plan() -> void:
+	_lane_goal = null
+	_lane_min = -INF
+	var ramp := me.track.ramp
+	if ramp == null:
+		return
+	var d := INF
+	if me.direction > 0:
+		d = ramp.dam_s() - me.s
+	else:
+		d = me.s - ramp.slope_s()
+	if d <= 0.0 or d > 110.0:
+		_ramp_choice = 0
+		return
+	if _ramp_choice == 0:
+		# Mais vontade de cortar caminho quando o alvo está longe na pista.
+		var far := absf(along_distance(me, target)) > me.track.length() * 0.3 if target != null else false
+		_ramp_choice = 1 if rng.randf() < (jump_chance * (1.8 if far else 1.0)) else -1
+	if _ramp_choice > 0 and not boosting and me.speed > SerraRamp.MIN_JUMP_SPEED:
+		_lane_goal = SerraRamp.ENTRY_X - 3.0
+	elif d < 60.0:
+		_lane_min = SerraRamp.ENTRY_X + 1.8
+
+
+## Depois de `think`: rastro de fogo. De frente, um pouco antes do encontro, fecha a própria
+## linha (quem vem tem de desviar); com alguém colado atrás na mesma linha, queima o perseguidor.
+func update_fire(dt: float) -> void:
+	flame_now = false
+	_chase_fire_cooldown = maxf(0.0, _chase_fire_cooldown - dt)
+	if not fire_owned or boosting or target == null or me.mode == BikeSim.Mode.AIR or me.mode == BikeSim.Mode.SUNK:
+		_flame_left = 0.0
+		return
+	if _flame_left > 0.0:
+		_flame_left -= dt
+		flame_now = fire_fuel > 0.0
+		return
+	if fire_fuel < 0.5:
+		return
+	var ahead := along_distance(me, target)
+	if head_on() and ahead > 25.0 and ahead < 90.0 and not _fire_rolled:
+		_fire_rolled = true
+		if rng.randf() < fire_chance:
+			_flame_left = rng.randf_range(0.6, 1.3)
+	elif not head_on() and ahead < -3.0 and ahead > -30.0 and absf(target.x - me.x) < 3.0 and _chase_fire_cooldown <= 0.0:
+		_chase_fire_cooldown = 2.5
+		if rng.randf() < fire_chance:
+			_flame_left = 0.9
+
+
 func _reset_encounter() -> void:
+	_fire_rolled = false
 	if decided:
 		decided = false
 		plan = Plan.NONE

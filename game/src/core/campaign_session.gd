@@ -36,6 +36,8 @@ func _ready() -> void:
 		rival_palettes = [BOSS_PALETTES[boss_id]]
 	rival_count = profiles.size()
 	player_gun = run.weapons.has(&"pistola")
+	player_fire = run.weapons.has(&"rastro")  # rastro de fogo depois da luta 5 (ADR-51)
+	arena_fire_rival = -1
 	orb_enabled = run.level >= 1  # esferas de boost a partir da segunda luta (ADR-48)
 	super()
 	bike.set("gun_ammo_max", int(run.stats.gun_ammo))
@@ -94,8 +96,11 @@ func _update_weather(delta: float) -> void:
 		return
 	var clock: float = referee.get("clock")
 	for f: Object in referee.get("fighters"):
-		if not f.get("down"):
-			weather.apply(f.get("sim"), clock, delta)
+		var fs: BikeSim = f.get("sim")
+		if not f.get("down") and not fs.is_off_track():
+			weather.apply(fs, clock, delta)
+		elif fs.is_off_track():
+			fs.grip = 1.0
 	arena.call("set_wind", weather.wind_visual(clock))
 	var warn := weather.warning(clock)
 	if warn and not _was_warning:
@@ -116,6 +121,8 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 	brain.line_error = p.line
 	brain.cruise_ratio = p.cruise
 	brain.shield_timing = p.get("shield_timing", brain.shield_timing)
+	if p.has("fire"):
+		arm_fire(index, p.fire)
 	if p.has("gun"):
 		var g: Dictionary = p.gun
 		arm_rival(f.get("node"), g.spread, g.lead, g.telegraph)

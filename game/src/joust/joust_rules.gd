@@ -130,6 +130,32 @@ extends Resource
 @export var orb_pickup_radius: float = 2.6  ## m
 
 
+@export_group("Rastro de fogo (ADR-51)")
+@export var fire_fuel_time: float = 3.5  ## s de rastro com o tanque cheio
+@export var fire_min_fuel: float = 0.15  ## fração mínima para acender
+@export var fire_regen_delay: float = 1.2  ## s depois de soltar até o tanque voltar a encher
+@export var fire_regen: float = 0.2  ## fração do tanque por s (5 s do vazio ao cheio)
+@export var fire_spacing: float = 1.2  ## m mínimos entre chamas
+@export var fire_spacing_time: float = 0.04  ## s: em alta, uma chama a cada v × isso
+@export var fire_life: float = 5.0  ## s de cada chama no chão
+@export var fire_arm: float = 0.25  ## s até a chama recém-posta queimar
+@export var fire_radius: float = 1.3  ## m de alcance de cada chama
+@export var fire_touch_rider: float = 5.0  ## dano no contato (piloto)
+@export var fire_touch_machine: float = 4.0
+@export var fire_touch_cooldown: float = 0.6  ## s entre dois danos de contato no mesmo piloto
+@export var fire_burn_time: float = 3.0  ## s queimando depois do último contato
+@export var fire_burn_rider: float = 3.0  ## dano por s queimando
+@export var fire_burn_machine: float = 2.0
+
+@export_group("Salto da represa (ADR-52)")
+@export var splash_rider: float = 10.0  ## cair na água
+@export var splash_machine: float = 30.0
+@export var hard_land_machine: float = 6.0
+@export var crooked_land_rider: float = 4.0
+@export var crooked_land_machine: float = 10.0
+@export var smash_machine: float = 10.0  ## bater na face da rampa do outro lado
+
+
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.
 static func time_to_contact(distance: float, closing_speed: float) -> float:
 	return distance / maxf(closing_speed, 0.1)

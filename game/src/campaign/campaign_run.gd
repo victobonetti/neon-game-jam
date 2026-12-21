@@ -15,8 +15,8 @@ const LEVELS: Array[Dictionary] = [
 	{"name": "DUPLA", "code": "FAISCA", "hint": "Eles vão atacar: F ou clique direito apara.", "rivals": [&"comum", &"comum"]},
 	{"name": "ESCUDEIROS", "code": "MURALHA", "hint": "A Muralha apara bem: finte e mude a altura.", "rivals": [&"muralha", &"comum"]},
 	{"name": "O ARÍETE", "code": "CHIFRE", "hint": "Blindado. Apare a carga para abrir a guarda.", "rivals": [], "boss": &"ariete", "reward": &"pistola"},
-	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra"},
-	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Fintam e leem a sua lança.", "rivals": [&"veterano", &"veterano", &"muralha"], "map": &"serra"},
+	{"name": "PÓLVORA", "code": "GATILHO", "hint": "Laser vermelho = tiro chegando. Apare para desviar.", "rivals": [&"pistoleiro", &"comum", &"comum"], "map": &"serra", "reward": &"rastro"},
+	{"name": "VETERANOS", "code": "CICATRIZ", "hint": "Shift solta fogo atrás da moto. O Incendiário também.", "rivals": [&"veterano", &"incendiario", &"muralha"], "map": &"serra"},
 	{"name": "ELITE", "code": "CROMO", "hint": "Dois campeões: um deles atira.", "rivals": [&"elite_atirador", &"elite"], "map": &"serra"},
 	{"name": "A RAINHA DO ANEL", "code": "COROA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "rivals": [], "boss": &"rainha"},
 ]
@@ -38,6 +38,7 @@ const RIVALS := {
 		"gun": {"spread": 3.0, "lead": 0.6, "telegraph": 1.0}},
 	&"elite_atirador": {"health": 120.0, "dmg": 1.2, "read": 0.7, "feint": 0.35, "line": 0.2, "cruise": 0.9,
 		"gun": {"spread": 1.8, "lead": 0.85, "telegraph": 0.85}},
+	&"incendiario": {"health": 95.0, "dmg": 0.95, "read": 0.45, "feint": 0.25, "line": 0.3, "cruise": 0.85, "fire": 0.75},
 	&"lacaio": {"health": 50.0, "dmg": 0.7, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
@@ -63,7 +64,7 @@ const UPGRADES: Array[Dictionary] = [
 	{"id": &"placas", "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "rare": true},
 	{"id": &"pente", "name": "PENTE ESTENDIDO", "desc": "+3 balas na pistola", "rare": false, "requires": &"pistola"},
 ]
-const WEAPON_NAMES := {&"pistola": "PISTOLA"}
+const WEAPON_NAMES := {&"pistola": "PISTOLA", &"rastro": "RASTRO DE FOGO"}
 
 static var current: CampaignRun
 

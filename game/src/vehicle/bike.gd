@@ -64,6 +64,7 @@ const RELOAD_KEYS := [
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
 var combat := false  ## justa: comandos movem lança e aura
+var flame_wanted := false  ## segurando o rastro de fogo (o árbitro decide se sai, ADR-51)
 var aim_lateral: Variant = null  ## m à esquerda em que o rival de frente vai passar (correção do braço)
 var aim_strength := 0.0  ## força do ímã na ponta (ADR-31), dada pela sessão
 var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
@@ -133,6 +134,7 @@ func _physics_process(delta: float) -> void:
 	if _fallen:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)
 	_update_look(intent, delta)
+	flame_wanted = intent.flame and not _fallen
 	if combat:
 		var lance_dt := delta * lance_time_boost
 		var attack := intent.attack  # só no clique (ADR-35), nunca pelo acelerador
@@ -271,11 +273,11 @@ func sync_visuals(dt: float) -> void:
 func _apply_transform() -> void:
 	if sim == null:
 		return
-	var forward := sim.forward_vector()
-	var up := sim.track.surface_normal(sim.s, sim.x)
+	var forward := sim.visual_forward()
+	var up := sim.surface_up()
 	var look := Basis.looking_at(forward, up)
 	var lean := _visual_lean + sim.wobble_angle()  # positivo em volta de forward baixa o lado direito
-	global_transform = Transform3D(look.rotated(forward, lean), sim.track.to_world(sim.s, sim.x))
+	global_transform = Transform3D(look.rotated(forward, lean), sim.world_position())
 	if _fallen:
 		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
 	if camera != null and _head == null:
@@ -393,7 +395,7 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 	if push == Vector3.ZERO:
 		push = sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0
 	var flip := global_transform.basis.x * 2.2
-	_head = RiderTumble.throw(camera, get_parent(), sim.track, push, flip)
+	_head = RiderTumble.throw(camera, get_parent(), null if sim.is_off_track() else sim.track, push, flip)
 	_head.lifetime = 0.0
 
 

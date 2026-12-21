@@ -17,6 +17,14 @@ signal finished(player_won: bool)
 signal shot_fired(owner: int, origin: Vector3, direction: Vector3)
 signal shot_hit(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
 signal shot_parried(owner: int, target: int, perfect: bool, world_point: Vector3)
+## Rastro de fogo (ADR-51).
+signal burned(owner: int, target: int, world_point: Vector3)  ## contato com a chama de `owner`
+signal extinguished(index: int, world_point: Vector3)  ## aura, boost, gelo ou água apagaram
+signal flame_changed(index: int, on: bool)
+## Salto da represa (ADR-52). `kind`: &"land", &"hard_land", &"crooked_land", &"smash".
+signal launched(index: int, world_point: Vector3)
+signal landed(index: int, kind: StringName, world_point: Vector3)
+signal splashed(index: int, world_point: Vector3)
 
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
@@ -51,9 +59,20 @@ class Fighter:
 	var adrenaline := false  ## +30% de dano com menos de 30% de vida no piloto
 	var titanium := false  ## metade das quebras de lança não acontece
 	var boost_until := -1.0  ## s de relógio do árbitro até o fim do boost (ADR-48)
+	## Rastro de fogo (ADR-51): tanque, se está soltando agora e a queimadura.
+	var fire_owned := false
+	var fuel := 1.0
+	var flaming := false
+	var fire_idle := 0.0
+	var burn_until := -1.0
+	var burn_owner := -1
+	var next_touch := -1.0
 
 	func boosted(clock: float) -> bool:
 		return clock < boost_until
+
+	func burning(clock: float) -> bool:
+		return clock < burn_until
 
 	## Multiplicador do dano causado agora (`clock`: s de jogo do árbitro).
 	func out_mult(clock: float) -> float:
@@ -92,6 +111,7 @@ var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
 ## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
 var bullets: Array[Dictionary] = []
+var _fire_trails: FireTrails  ## chamas no chão (ADR-51); criado no primeiro uso
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
 var _struck := {}  ## "a>d" → já golpeou neste encontro
@@ -234,6 +254,8 @@ func _physics_process(delta: float) -> void:
 		_hit_stop()
 	_check_collisions(delta)
 	_step_bullets(delta)
+	_step_jump_events()
+	_step_fire(delta)
 	_step_boosts()
 	for i in fighters.size():
 		_check_racks(i)
@@ -340,7 +362,8 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
-	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.boosted(clock):
+	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.boosted(clock) \
+			or atk.sim.mode == BikeSim.Mode.SUNK or def.sim.mode == BikeSim.Mode.SUNK:
 		_prev.erase(key)
 		_struck.erase(key)
 		return
@@ -483,7 +506,7 @@ func _check_collisions(delta: float) -> void:
 			_collision_cooldown[key] = cool
 			var fa := fighters[a]
 			var fb := fighters[b]
-			if over or cool > 0.0 or fa.down or fb.down:
+			if over or cool > 0.0 or fa.down or fb.down or fa.sim.mode == BikeSim.Mode.SUNK or fb.sim.mode == BikeSim.Mode.SUNK:
 				continue
 			var ram_a := fa.boosted(clock)
 			var ram_b := fb.boosted(clock)
@@ -525,6 +548,120 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	collided.emit(a, b, point)
 	rammed.emit(a, b, point)
 	_hit_stop()
+
+
+# --- Rastro de fogo (ADR-51) --------------------------------------------------------------------
+
+func fires() -> FireTrails:
+	if _fire_trails == null:
+		_fire_trails = FireTrails.new(rules)
+	return _fire_trails
+
+
+## Tanque, chamas novas atrás de quem segura o comando, contato e queimadura.
+## Exceções: o dono nunca se queima; no ar não sai fogo (nem queima: a chama fica embaixo);
+## a aura acesa no contato e o boost não deixam pegar fogo e apagam; o gelo e a água apagam.
+func _step_fire(delta: float) -> void:
+	var trails := fires()
+	trails.step(clock)
+	if over:
+		for f: Fighter in fighters:
+			f.flaming = false
+			f.burn_until = -1.0
+		return
+	for i in fighters.size():
+		var f := fighters[i]
+		var on_surface := f.sim.mode == BikeSim.Mode.TRACK or f.sim.mode == BikeSim.Mode.ROUTE
+		var want := not f.down and f.fire_owned and bool(f.node.get("flame_wanted")) and not f.boosted(clock) and on_surface
+		if want and f.fuel > 0.0 and (f.flaming or f.fuel >= rules.fire_min_fuel):
+			f.fuel = maxf(0.0, f.fuel - delta / rules.fire_fuel_time)
+			var pos := f.sim.world_position() - f.sim.forward_vector() * 1.1 + Vector3.UP * 0.05
+			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK)
+			if not f.flaming:
+				flame_changed.emit(i, true)
+			f.flaming = true
+			f.fire_idle = 0.0
+		else:
+			if f.flaming:
+				flame_changed.emit(i, false)
+				trails.release(i)
+			f.flaming = false
+			f.fire_idle += delta
+			if f.fire_idle >= rules.fire_regen_delay:
+				f.fuel = minf(1.0, f.fuel + rules.fire_regen * delta)
+		if f.down:
+			f.burn_until = -1.0
+			continue
+		var body := f.sim.world_position()
+		var src := trails.touching(body, i, clock)
+		var protected := f.boosted(clock) or f.lance.shielding
+		if src >= 0:
+			if protected:
+				if f.burning(clock):
+					_extinguish(i)
+				continue
+			if clock >= f.next_touch:
+				f.next_touch = clock + rules.fire_touch_cooldown
+				_fire_damage(i, src, rules.fire_touch_rider, rules.fire_touch_machine)
+				burned.emit(src, i, body + Vector3.UP)
+			f.burn_until = clock + rules.fire_burn_time
+			f.burn_owner = src
+		elif f.burning(clock):
+			var iced := f.sim.mode == BikeSim.Mode.TRACK and f.sim.grip < 1.0
+			if protected or iced or f.sim.mode == BikeSim.Mode.SUNK:
+				_extinguish(i)
+				continue
+		if f.burning(clock):
+			_fire_damage(i, f.burn_owner, rules.fire_burn_rider * delta, rules.fire_burn_machine * delta)
+
+
+func _extinguish(index: int) -> void:
+	var f := fighters[index]
+	f.burn_until = -1.0
+	extinguished.emit(index, f.sim.world_position() + Vector3.UP)
+
+
+func _fire_damage(index: int, owner: int, rider_damage: float, machine_damage: float) -> void:
+	var me := fighters[index]
+	var mult := me.dmg_in
+	var rider_mult := 1.0
+	if owner >= 0 and owner < fighters.size():
+		mult *= fighters[owner].out_mult(clock)
+		rider_mult = fighters[owner].rider_dmg_out
+	me.rider -= rider_damage * mult * rider_mult
+	me.machine -= machine_damage * mult
+
+
+# --- Salto da represa (ADR-52) ------------------------------------------------------------------
+
+## Lê o que aconteceu com cada moto neste passo (saltos, pousos, quedas na água) e cobra o dano.
+func _step_jump_events() -> void:
+	for i in fighters.size():
+		var f := fighters[i]
+		if f.sim.events.is_empty():
+			continue
+		var at := f.sim.world_position() + Vector3.UP * 0.5
+		var safe := f.boosted(clock) or f.down
+		for ev: StringName in f.sim.events:
+			match ev:
+				&"launch":
+					launched.emit(i, at)
+				&"splash":
+					if not safe:
+						_fire_damage(i, -1, rules.splash_rider, rules.splash_machine)
+					if f.burning(clock):
+						f.burn_until = -1.0
+					splashed.emit(i, Vector3(at.x, SerraRamp.WATER_Y, at.z))
+				&"hard_land", &"crooked_land", &"smash", &"land":
+					if not safe:
+						match ev:
+							&"hard_land":
+								_fire_damage(i, -1, 0.0, rules.hard_land_machine)
+							&"crooked_land":
+								_fire_damage(i, -1, rules.crooked_land_rider, rules.crooked_land_machine)
+							&"smash":
+								_fire_damage(i, -1, 0.0, rules.smash_machine)
+					landed.emit(i, ev, at)
 
 
 ## Dano, empurrão para longe do outro e aviso ao visual de quem sofreu.
