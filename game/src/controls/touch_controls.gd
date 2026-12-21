@@ -30,8 +30,8 @@ const SWIPE_TIME := 0.4  ## s: o deslize precisa ser rápido
 const PARRY_TIME := 0.35  ## s de aparada por deslize
 const MARK_TIME := 4.0  ## s (relógio real) que a marca de capacete/peito vale
 const WEAPON_W := 104.0
-const WEAPON_H := 26.0
-const WEAPON_GAP := 5.0
+const WEAPON_H := 24.0
+const WEAPON_GAP := 4.0
 
 var gas := 0.0  ## 1 sempre, menos freando: a moto acelera sozinha (ADR-56)
 var brake := 0.0

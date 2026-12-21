@@ -122,3 +122,11 @@ func test_full_arsenal_screen_then_upgrades() -> void:
 	assert_eq(run.weapons, [WeaponCatalog.GUN, &"nova"] as Array[StringName], "largou o fogo")
 	assert_false((overlay.get("_choices") as Array).is_empty(), "segue para as melhorias")
 	overlay.free()
+
+
+## ADR-61: a arena dá o arsenal completo, com um coldre a mais.
+func test_arena_loadout_has_room_for_three() -> void:
+	var l := Loadout.new([WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE], 3)
+	assert_eq(l.order(), [WeaponCatalog.LANCE, WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE])
+	assert_true(l.select(3) and l.holding(WeaponCatalog.FIRE), "tecla 4 = fogo")
+	assert_true(l.is_full())

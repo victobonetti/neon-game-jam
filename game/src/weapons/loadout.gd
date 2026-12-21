@@ -8,9 +8,11 @@ const MAX_SLOTS := 2
 
 var slots: Array[StringName] = []
 var active: StringName = WeaponCatalog.LANCE
+var capacity := MAX_SLOTS  ## coldres; a arena livre dá um a mais (ADR-61)
 
 
-func _init(weapons: Array = []) -> void:
+func _init(weapons: Array = [], slots_count: int = MAX_SLOTS) -> void:
+	capacity = slots_count
 	for w in weapons:
 		add(w)
 
@@ -27,7 +29,7 @@ func has(id: StringName) -> bool:
 
 
 func is_full() -> bool:
-	return slots.size() >= MAX_SLOTS
+	return slots.size() >= capacity
 
 
 ## Guarda a arma num coldre livre. Falso se já tem ou se não cabe.

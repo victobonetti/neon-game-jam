@@ -45,14 +45,16 @@ func test_tank_drains_while_holding_and_refills_after() -> void:
 	var me: Object = ref.get("fighters")[0]
 	me.set("fire_owned", true)
 	a.flame_wanted = true
+	var rules: JoustRules = ref.get("rules")
 	_tick(ref, [a, b], 120)
-	assert_almost_eq(float(me.get("fuel")), 1.0 - 1.0 / 3.5, 0.03, "1 s gasta 1/3,5 do tanque")
+	assert_almost_eq(float(me.get("fuel")), 1.0 - 1.0 / rules.fire_fuel_time, 0.03, "1 s gasta 1/%.1f do tanque" % rules.fire_fuel_time)
 	var trails: FireTrails = ref.call("fires")
 	assert_true(trails.flames.size() > 10, "deixou chamas (%d)" % trails.flames.size())
-	_tick(ref, [a, b], 600)
+	_tick(ref, [a, b], int(rules.fire_fuel_time * 120.0) + 240)
+	assert_almost_eq(float(me.get("fuel")), 0.0, 0.001, "segurando vazio não enche (ADR-60)")
 	assert_almost_eq(float(me.get("fuel")), 0.0, 0.001, "segurando, esvazia")
 	a.flame_wanted = false
-	_tick(ref, [a, b], 120)
+	_tick(ref, [a, b], int(rules.fire_regen_delay * 100.0))
 	assert_almost_eq(float(me.get("fuel")), 0.0, 0.001, "espera antes de encher")
 	_tick(ref, [a, b], 360)
 	assert_true(float(me.get("fuel")) > 0.3, "enche sozinho depois")
@@ -142,3 +144,39 @@ func test_ai_sees_fire_in_its_line() -> void:
 	sim.speed = 30.0
 	brain.call("_cruise", 1.5)
 	assert_true(brain.get("_intent").steer != 0.0, "desvia da linha com fogo")
+
+
+## ADR-60: o tanque dura bem mais que antes (3,5 s).
+func test_tank_lasts_long_enough_to_read() -> void:
+	assert_true(JoustRules.new().fire_fuel_time >= 7.0)
+
+
+## ADR-60: o jato para a frente queima quem está no cone; atrás ou de lado, não.
+func test_spray_cone() -> void:
+	var rules := JoustRules.new()
+	var o := Vector3.ZERO
+	var f := Vector3.FORWARD
+	assert_true(JoustReferee.in_spray(o, f, Vector3(0, 0, -6), rules), "à frente")
+	assert_true(JoustReferee.in_spray(o, f, Vector3(2.5, 0, -9), rules), "um pouco de lado, longe: o cone abre")
+	assert_false(JoustReferee.in_spray(o, f, Vector3(0, 0, -rules.fire_spray_range - 1.0), rules), "além do alcance")
+	assert_false(JoustReferee.in_spray(o, f, Vector3(0, 0, 4), rules), "atrás")
+	assert_false(JoustReferee.in_spray(o, f, Vector3(5, 0, -3), rules), "do lado, perto")
+
+
+func test_spray_burns_rival_ahead() -> void:
+	var track := RingTrack.new()
+	var a := _make(track, 0.0, 0.0, 1)
+	var b := _make(track, 0.0, 0.0, -1)
+	b.sim.s = a.sim.s + 6.0 * signf(a.sim.forward_vector().dot(track.tangent(a.sim.s)))
+	var ref := _referee([a, b])
+	var fa: Object = ref.get("fighters")[0]
+	var fb: Object = ref.get("fighters")[1]
+	fa.set("fire_owned", true)
+	a.flame_wanted = true
+	_tick(ref, [a, b], 6, 0.0)
+	assert_true(float(fb.get("rider")) < 100.0, "o jato pegou o rival à frente")
+	assert_true(fb.call("burning", float(ref.get("clock"))), "e ele pega fogo")
+	assert_true(bool(ref.get("player_spray_hit")), "a mira do jogador acende")
+	ref.free()
+	a.free()
+	b.free()

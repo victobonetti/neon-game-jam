@@ -136,10 +136,10 @@ extends Resource
 
 
 @export_group("Rastro de fogo (ADR-51)")
-@export var fire_fuel_time: float = 3.5  ## s de rastro com o tanque cheio
+@export var fire_fuel_time: float = 8.0  ## s de fogo com o tanque cheio (ADR-60: 3,5 → 8)
 @export var fire_min_fuel: float = 0.15  ## fração mínima para acender
-@export var fire_regen_delay: float = 1.2  ## s depois de soltar até o tanque voltar a encher
-@export var fire_regen: float = 0.2  ## fração do tanque por s (5 s do vazio ao cheio)
+@export var fire_regen_delay: float = 0.8  ## s depois de soltar até o tanque voltar a encher
+@export var fire_regen: float = 0.25  ## fração do tanque por s (4 s do vazio ao cheio)
 @export var fire_spacing: float = 1.2  ## m mínimos entre chamas
 @export var fire_spacing_time: float = 0.04  ## s: em alta, uma chama a cada v × isso
 @export var fire_life: float = 5.0  ## s de cada chama no chão
@@ -151,6 +151,13 @@ extends Resource
 @export var fire_burn_time: float = 3.0  ## s queimando depois do último contato
 @export var fire_burn_rider: float = 3.0  ## dano por s queimando
 @export var fire_burn_machine: float = 2.0
+## Jato para a frente (ADR-60): quem estiver no cone à frente do bico pega fogo na hora.
+@export var fire_spray_range: float = 11.0  ## m de alcance do jato
+@export var fire_spray_angle: float = 18.0  ## graus de abertura (meia) do cone
+@export var fire_spray_width: float = 1.2  ## m de largura do jato logo na boca
+@export var fire_spray_rider: float = 6.0  ## dano por lambida (piloto)
+@export var fire_spray_machine: float = 4.0
+@export var fire_spray_cooldown: float = 0.3  ## s entre duas lambidas no mesmo piloto
 
 @export_group("Salto da represa (ADR-52)")
 @export var splash_rider: float = 10.0  ## cair na água
@@ -163,10 +170,10 @@ extends Resource
 @export_group("Bazuca (ADR-55)")
 @export var bazooka_reload: float = 5.0  ## s com a bazuca na mão para pôr um foguete novo
 @export var bazooka_reserve_max: int = 2  ## foguetes de reserva (achados na pista)
-@export var rocket_speed: float = 75.0  ## m/s: lento o bastante para ver e desviar
+@export var rocket_speed: float = 140.0  ## m/s (ADR-59: 75 → 140, mais rápido; ainda se vê o rastro)
 @export var rocket_range: float = 260.0
 @export var rocket_spread: float = 0.4  ## graus
-@export var blast_radius: float = 8.0  ## m: todo mundo aqui dentro leva e voa
+@export var blast_radius: float = 10.0  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10)
 @export var blast_rider: float = 55.0  ## no centro; cai com a distância
 @export var blast_machine: float = 70.0
 @export var blast_direct: float = 1.3  ## acerto em cheio: × isso

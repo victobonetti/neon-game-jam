@@ -107,6 +107,7 @@ var over := false
 var player_won := false
 ## A ponta do jogador vai pegar o capacete de alguém (brilho dourado).
 var player_helmet_line := false
+var player_spray_hit := false  ## o jato do jogador está pegando alguém agora (ADR-60)
 ## Losango de alvo (ADR-31): rival de frente, ponto (mundo) onde a ponta vai bater ou, sem
 ## acerto previsto, a zona escolhida; zona prevista (NONE = não acerta).
 var player_aim_target: Fighter = null
@@ -604,10 +605,18 @@ func _step_fire(delta: float) -> void:
 				trails.release(i)
 			f.flaming = false
 			f.fire_idle += delta
+			if want:
+				f.fire_idle = 0.0  # segurando com o tanque vazio não enche: solte para recarregar (ADR-60)
 			if f.fire_idle >= rules.fire_regen_delay:
 				f.fuel = minf(1.0, f.fuel + rules.fire_regen * delta)
 		if "flame_on" in f.node:
 			f.node.set("flame_on", f.flaming)
+		if "fire_fuel" in f.node:
+			f.node.set("fire_fuel", f.fuel)
+		if i == 0:
+			player_spray_hit = false
+		if f.flaming:
+			_spray(i)
 		if f.down:
 			f.burn_until = -1.0
 			continue
@@ -632,6 +641,39 @@ func _step_fire(delta: float) -> void:
 				continue
 		if f.burning(clock):
 			_fire_damage(i, f.burn_owner, rules.fire_burn_rider * delta, rules.fire_burn_machine * delta)
+
+
+## Jato do lança-chamas (ADR-60): queima quem estiver no cone à frente de `i`.
+func _spray(i: int) -> void:
+	var f := fighters[i]
+	var origin := f.sim.world_position() + f.sim.surface_up() * 1.0
+	for j in fighters.size():
+		var other := fighters[j]
+		if j == i or other.down or other.sim.mode == BikeSim.Mode.SUNK:
+			continue
+		var target := other.sim.world_position() + other.sim.surface_up() * 1.0
+		if not in_spray(origin, f.sim.forward_vector(), target, rules):
+			continue
+		if i == 0:
+			player_spray_hit = true
+		if other.boosted(clock) or other.lance.shielding:
+			continue  # a aura e o boost seguram o fogo
+		if clock >= other.next_touch:
+			other.next_touch = clock + rules.fire_spray_cooldown
+			_fire_damage(j, i, rules.fire_spray_rider, rules.fire_spray_machine)
+			burned.emit(i, j, target)
+		other.burn_until = clock + rules.fire_burn_time
+		other.burn_owner = i
+
+
+## Se `target` está no cone do jato que sai de `origin` para `forward`.
+static func in_spray(origin: Vector3, forward: Vector3, target: Vector3, rules: JoustRules) -> bool:
+	var to := target - origin
+	var along := to.dot(forward)
+	if along < 0.0 or along > rules.fire_spray_range:
+		return false
+	var side := (to - forward * along).length()
+	return side <= rules.fire_spray_width + along * tan(deg_to_rad(rules.fire_spray_angle))
 
 
 func _extinguish(index: int) -> void:

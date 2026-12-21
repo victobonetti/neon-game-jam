@@ -24,7 +24,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas mais
 ## novas (ADR-55: bazuca e rastro de fogo).
-var player_weapons: Array[StringName] = [WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE]
+var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE]  ## arena: arsenal completo (ADR-61)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1

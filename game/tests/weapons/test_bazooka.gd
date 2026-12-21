@@ -119,3 +119,14 @@ func test_bazooka_reward_fills_the_holsters_and_asks() -> void:
 	var skip := CampaignRun.start_at(6)
 	assert_true(skip.weapons.has(WeaponCatalog.BAZOOKA) and skip.weapons.has(WeaponCatalog.FIRE), "pelo código, a mais nova entra")
 	assert_false(skip.weapons.has(WeaponCatalog.GUN), "no lugar da mais velha")
+
+
+## ADR-59: foguete mais rápido, explosão maior e tremor que cai com a distância.
+func test_faster_rocket_and_quake_falloff() -> void:
+	var rules := JoustRules.new()
+	assert_true(rules.rocket_speed >= 120.0, "foguete rápido (%.0f m/s)" % rules.rocket_speed)
+	assert_true(rules.blast_radius >= 10.0, "explosão mais ampla")
+	var RocketFx := preload("res://src/weapons/rocket_fx.gd")
+	assert_almost_eq(RocketFx.quake_at(0.0), 1.0, 0.001, "no centro, tremor cheio")
+	assert_true(RocketFx.quake_at(20.0) > RocketFx.quake_at(40.0), "mais longe, menos")
+	assert_eq(RocketFx.quake_at(RocketFx.QUAKE_RANGE + 1.0), 0.0, "longe demais, nada")

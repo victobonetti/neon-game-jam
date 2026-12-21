@@ -5,7 +5,7 @@ const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_le
 ## Ação só de gamepad: no PC ela é o clique esquerdo, tratado direto em player_input (ADR-35).
 const PAD_ONLY_ACTIONS: Array[StringName] = [&"attack"]
 ## Teclas 1, 2, 3 escolhem a arma (ADR-54); no gamepad, Y passa para a próxima.
-const KEY_ONLY_ACTIONS: Array[StringName] = [&"weapon_1", &"weapon_2", &"weapon_3"]
+const KEY_ONLY_ACTIONS: Array[StringName] = [&"weapon_1", &"weapon_2", &"weapon_3", &"weapon_4"]
 const UI_ACTIONS: Array[StringName] = [&"pause"]
 const REMOVED_ACTIONS: Array[StringName] = [
 	&"brake_front", &"brake_rear", &"shift_up", &"shift_down", &"lance_attack", &"lance_parry",

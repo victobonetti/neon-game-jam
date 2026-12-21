@@ -45,6 +45,7 @@ var _torch_pivot: Node3D
 var _torch: Node3D
 ## O árbitro diz se o fogo está saindo de verdade (tanque com combustível, ADR-51).
 var flame_on := false
+var fire_fuel := 1.0  ## tanque do lança-chamas (o árbitro atualiza), para a faixa no tanque (ADR-60)
 ## Bazuca (ADR-55): um foguete no tubo, reserva achada na pista.
 var bazooka := BazookaState.new()
 var _bazooka_pivot: Node3D
@@ -102,6 +103,8 @@ var _spin := 0.0
 var _spin_rate := 0.0
 var _tilt := 0.0
 var _shake := 0.0
+var _tube_kick := 0.0  ## coice da bazuca: 1 no disparo, volta devagar (ADR-59)
+var _quake := 0.0  ## tremor grave e longo das explosões (ADR-59), 0 a ~1,2
 var _knock := 0.0
 var _fall := 0.0
 var _fallen := false
@@ -239,7 +242,7 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 
 ## Troca o arsenal (ADR-54): a lança volta para a mão.
 func set_weapons(weapons: Array) -> void:
-	loadout = Loadout.new(weapons)
+	loadout = Loadout.new(weapons, maxi(Loadout.MAX_SLOTS, weapons.size()))
 	_sync_weapons()
 
 
@@ -274,10 +277,27 @@ func _aim_point(muzzle: Vector3) -> Vector3:
 	return muzzle - global_transform.basis.z * 40.0
 
 
+## Mira da bazuca (ADR-59). Com o mouse, o centro da tela fica no chão a uns 14 m (a câmera é
+## um pouco inclinada para baixo), e o foguete estouraria ali. Então: rival perto do centro da
+## tela = trava nele; senão, segue o olhar sem a inclinação de base (voa reto, na altura do horizonte).
+const ROCKET_LOCK_ANGLE := deg_to_rad(10.0)
+
+
+func _rocket_aim(muzzle: Vector3) -> Vector3:
+	if not (free_aim and camera != null):
+		return _aim_point(muzzle)
+	var eye := camera.global_position
+	var look := -camera.global_transform.basis.z
+	if gun_target is Vector3 and look.angle_to((gun_target as Vector3) - eye) < ROCKET_LOCK_ANGLE:
+		return gun_target
+	var flat := camera.global_transform.basis * (Basis(Vector3.RIGHT, -CAMERA_PITCH) * Vector3.FORWARD)
+	return eye + flat * 80.0
+
+
 ## Disparo da bazuca (ADR-55): tranco forte no braço e na câmera, clarão, fumaça atrás.
 func _fire_bazooka() -> void:
 	var muzzle: Vector3 = _bazooka.to_global(BazookaModel.MUZZLE) if _bazooka != null and _bazooka.is_inside_tree() else global_transform * (BAZOOKA_HAND + Vector3(0, 0.1, -0.74))
-	var dir := (_aim_point(muzzle) - muzzle).normalized()
+	var dir := (_rocket_aim(muzzle) - muzzle).normalized()
 	var spread := deg_to_rad(rules.rocket_spread)
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).normalized()
 	if _bazooka != null:
@@ -287,6 +307,8 @@ func _fire_bazooka() -> void:
 		if _arms != null:
 			_arms.call("impulse", Vector3(2.5, 1.2, 0.0))
 		_shake = maxf(_shake, 0.35)
+		quake(0.45)
+		_tube_kick = 1.0
 		Sfx.play_at(self, &"rocket", muzzle, -2.0)
 		ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.75, 0.35), 5.0, 8.0, 0.1)
 	rocket_fired.emit(muzzle, dir)
@@ -482,6 +504,13 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 	Input.vibrate_handheld(clampi(ms, 30, 220))
 
 
+## Explosão por perto (ADR-59): a câmera sacode forte e por quase 1 s; o aparelho vibra.
+func quake(amount: float) -> void:
+	_quake = clampf(maxf(_quake, amount), 0.0, 1.2)
+	_fov_punch = maxf(_fov_punch, 10.0 * amount)
+	Input.vibrate_handheld(clampi(int(amount * 300.0), 40, 300))
+
+
 ## Golpe dado: o tranco volta pelo braço (tremor curto).
 func feel_strike(amount: float) -> void:
 	_shake = maxf(_shake, amount)
@@ -545,11 +574,18 @@ func _update_camera_fx(dt: float) -> void:
 	if _head != null:
 		return
 	_shake = maxf(0.0, _shake - dt * 0.6)
+	_quake = maxf(0.0, _quake - dt * 1.1)
 	_fov_punch = maxf(0.0, _fov_punch - dt * 30.0)
 	_knock = maxf(0.0, _knock - dt * 2.2)
 	if _fallen:
 		_fall = minf(1.0, _fall + dt * 1.2)
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * _shake * 0.25
+	if _quake > 0.0:
+		# Sacode baixo e pesado, em ondas, mais um tremido fino por cima.
+		var t := Time.get_ticks_msec() / 1000.0
+		var q := _quake * _quake
+		jitter += Vector3(sin(t * 23.0) + 0.5 * sin(t * 51.0), sin(t * 19.0 + 1.3) + 0.5 * sin(t * 47.0), 0.0) * q * 0.09
+		jitter += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * q * 0.03
 	var head: Vector3 = _arms.get("head_offset") if _arms != null else Vector3.ZERO
 	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter + head
 	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)
@@ -578,6 +614,7 @@ func _update_lance_sway(dt: float) -> void:
 	_ads = move_toward(_ads, 1.0 if aiming else 0.0, real_dt * 7.0)
 	_boost_fx = move_toward(_boost_fx, 1.0 if boosting else 0.0, real_dt * (4.0 if boosting else 1.5))
 	_recoil = maxf(0.0, _recoil - real_dt * 8.0)
+	_tube_kick = maxf(0.0, _tube_kick - real_dt * 2.2)
 	# Onde a moto quer a lança (ADR-49): na mão da física, girada pela postura e pela aparada,
 	# com o balanço; a estocada leva a MÃO à frente, não a lança sozinha.
 	var lance_basis := lance_state.basis(rules, ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
@@ -605,19 +642,26 @@ func _update_lance_sway(dt: float) -> void:
 	var tube := loadout.holding(WeaponCatalog.BAZOOKA)
 	if tube and camera != null:
 		# Bazuca no ombro apontando para a mira; na recarga desce, gira e volta (ADR-55).
-		var aim_local := to_local(_aim_point(to_global(BAZOOKA_HAND))) if is_inside_tree() else BAZOOKA_HAND + Vector3(0, 0, -60.0)
+		var aim_local := to_local(_rocket_aim(to_global(BAZOOKA_HAND))) if is_inside_tree() else BAZOOKA_HAND + Vector3(0, 0, -60.0)
 		var want_basis := Basis.looking_at((aim_local - BAZOOKA_HAND).normalized(), Vector3.UP)
 		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(want_basis, 1.0 - exp(-12.0 * dt))
 		var p := bazooka.reload_progress(rules)
-		var dip := sin(p * PI)
-		gun_want = Transform3D(_gun_aim_basis * Basis(Vector3.RIGHT, 0.9 * dip + 0.25 * _recoil),
-				BAZOOKA_HAND + Vector3(0.04 * dip, -0.28 * dip, 0.12 * dip + 0.1 * _recoil))
-		_bazooka.call("set_loaded", bazooka.loaded or p > 0.75)
+		# Recarga (ADR-59): baixa e vira a boca para cima e para dentro, segura enquanto o foguete
+		# novo entra, dá um tranco quando ele encaixa e volta ao ombro.
+		var dip := smoothstep(0.0, 0.22, p) * (1.0 - smoothstep(0.82, 1.0, p))
+		var seat := exp(-pow((p - BazookaModel.LOAD_END) * 22.0, 2.0)) if p > 0.0 else 0.0
+		var kick := _tube_kick * _tube_kick  # sobe de uma vez e assenta suave
+		gun_want = Transform3D(_gun_aim_basis * Basis(Vector3.RIGHT, 0.55 * dip + 0.45 * kick + 0.08 * seat) * Basis(Vector3.FORWARD, -0.45 * dip),
+				BAZOOKA_HAND + Vector3(-0.08 * dip, -0.3 * dip + 0.03 * kick, 0.06 * dip + 0.2 * kick + 0.02 * seat))
+		_bazooka.call("set_state", bazooka.loaded, p, bazooka.reserve)
 	if torch:
 		# Lança-chamas baixo, à esquerda, com o bico para o chão ao lado da roda da frente.
-		var shake := Vector3(sin(_sway_time * 47.0), cos(_sway_time * 39.0), 0.0) * (0.006 if flame_on else 0.0)
-		var nozzle_dir := Vector3(-0.12, -0.22, -0.97).normalized()
-		gun_want = Transform3D(Basis.looking_at(nozzle_dir, Vector3.UP), TORCH_HAND + shake)
+		# ADR-60: o bico aponta para a frente (para onde vai o jato) e treme e recua enquanto solta fogo.
+		var firing := 1.0 if flame_on else 0.0
+		var shake := Vector3(sin(_sway_time * 47.0), cos(_sway_time * 39.0), 0.0) * 0.012 * firing
+		var nozzle_dir := Vector3(-0.07, -0.12, -0.99).normalized()
+		gun_want = Transform3D(Basis.looking_at(nozzle_dir, Vector3.UP) * Basis(Vector3.RIGHT, 0.05 * firing),
+				TORCH_HAND + shake + Vector3(0, 0, 0.04 * firing))
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting:
 		mode = RiderArmsModel.Mode.BARS
@@ -641,6 +685,7 @@ func _update_lance_sway(dt: float) -> void:
 	_bazooka_pivot.transform = _arms.get("gun_xf")
 	_bazooka_pivot.visible = mode == RiderArmsModel.Mode.GUN and tube and not _fallen
 	_torch.set("firing", flame_on and torch and not _fallen)
+	_torch.set("fuel", fire_fuel)
 	var glow := Color(0, 0, 0, 0)
 	if helmet_line:
 		glow = Color(1.0, 0.82, 0.3, 0.55)
