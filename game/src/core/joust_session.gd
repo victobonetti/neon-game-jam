@@ -9,6 +9,7 @@ const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const JoustHud := preload("res://src/ui/joust_hud.gd")
 const ControlHints := preload("res://src/ui/control_hints.gd")
 const CombatFeedback := preload("res://src/ui/combat_feedback.gd")
+const FallWarning := preload("res://src/ui/fall_warning.gd")
 const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
@@ -82,7 +83,8 @@ func _ready() -> void:
 	add_child(fire_fx)
 	referee.connect("launched", _on_launched)
 	referee.connect("landed", _on_landed)
-	referee.connect("splashed", _on_splashed)
+	referee.connect("fell", _on_fell)
+	referee.connect("respawned", _on_respawned)
 	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
 	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
 	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
@@ -123,6 +125,9 @@ func _ready() -> void:
 	feedback.camera_owner = bike
 	ui.add_child(feedback)
 	# Aviso de tiro chegando: mira grande que se fecha e seta de onde vem (ADR-53).
+	var fall_warning := FallWarning.new()
+	fall_warning.referee = referee
+	ui.add_child(fall_warning)
 	var incoming := IncomingFire.new()
 	incoming.camera_owner = bike
 	incoming.shooters = bullet_fx.shooters
@@ -325,7 +330,7 @@ func _update_rival_fire() -> void:
 		brain.fire_block_x = NAN if trails.flames.is_empty() else trails.blocking_x(f.get("sim"), i, 40.0, 2.4)
 
 
-## Salto da represa (ADR-52): som e efeito; no jogador, tranco na câmera.
+## Salto da fenda (ADR-52, ADR-62): som e efeito; no jogador, tranco na câmera.
 func _on_launched(_index: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"whoosh", point, -4.0, 0.7)
 
@@ -348,12 +353,21 @@ func _on_landed(index: int, kind: StringName, point: Vector3) -> void:
 				bike.call("feel_strike", 1.0)
 
 
-func _on_splashed(index: int, point: Vector3) -> void:
-	Sfx.play_at(self, &"splash", point, 0.0)
-	ImpactFx.burst(self, point + Vector3.UP * 0.3, Color(0.85, 0.95, 1.0), 40, 9.0, 0.09, 1.1)
-	ImpactFx.burst(self, point + Vector3.UP * 0.2, Color(0.55, 0.8, 0.95), 24, 5.0, 0.14, 0.9)
+## Queda do mapa (ADR-62): a moto se desfaz no abismo; o aviso na tela fica com o FallWarning.
+func _on_fell(index: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"fall", point, 0.0)
+	WarpFx.fall(self, point)
 	if index == 0:
+		Sfx.play(self, &"fall", -4.0)
 		bike.call("feel_strike", 1.0)
+
+
+## Volta à pista: coluna de luz, anel e faíscas onde a moto reaparece.
+func _on_respawned(index: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"warp", point, 0.0)
+	WarpFx.arrive(self, point)
+	if index == 0:
+		Sfx.play(self, &"warp", -6.0)
 
 
 ## Rivais com a esfera logo à frente (até 70 m, no sentido deles) desviam para pegar.

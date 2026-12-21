@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Substituído pelo ADR-62 (desvio e represa saem; voo, pousos e modos da moto continuam) |
 | **Data** | 2026-12-21 |
 | **Revisa** | ADR-21 (a simulação da moto ganha modos fora da pista), ADR-50 (centro da Serra) |
 | **Relacionados** | ADR-26 (queda), ADR-48 (boost), ADR-51 (fogo) |

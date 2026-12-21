@@ -17,7 +17,7 @@ func _init(p_straight: float = 170.0, p_turn_radius: float = 44.0, p_half_width:
 		p_bank_start: float = 5.0, p_bank_height: float = 2.5) -> void:
 	super(p_turn_radius, p_half_width, p_bank_start, p_bank_height)
 	straight = p_straight
-	ramp = SerraRamp.new(self)
+	field = SerraField.new(self)
 
 
 func length() -> float:

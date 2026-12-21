@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"splash", &"lock", &"locked", &"rocket", &"boom", &"crate"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate"]
 
 static var _cache := {}
 
@@ -66,8 +66,10 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_lowpass(_noise(rng, 0.5, 3.0, 0.9, true), 0.12), _crush(_crackle(rng, 0.45), 5)])
 		&"sizzle":  # pegou fogo / apagou: chiado agudo curto
 			return _mix([_noise(rng, 0.35, 9.0, 0.7), _sweep(2400.0, 1600.0, 0.3, 8.0, false)])
-		&"splash":  # moto caindo na represa (ADR-52): baque, gelo quebrando e água
-			return _mix([_thump(60.0, 0.4, 7.0, 1.0), _bell([1800.0, 2700.0, 3900.0], 0.3, 14.0), _lowpass(_noise(rng, 1.2, 2.8, 0.9, true), 0.18)])
+		&"fall":  # caiu do mapa (ADR-62): assobio descendo para o abismo e o vento passando
+			return _mix([_sweep(1400.0, 160.0, 1.1, 2.2, false), _lowpass(_noise(rng, 1.2, 1.8, 0.8, true), 0.1)])
+		&"warp":  # volta à pista: brilho subindo, picotado, com um baque leve no fim
+			return _mix([_crush(_sweep(220.0, 1900.0, 0.55, 4.0, true), 5), _bell([1320.0, 1980.0, 2640.0], 0.6, 6.0), _thump(90.0, 0.2, 14.0, 0.5)])
 		&"lock":  # rival mirando em você (ADR-53): bipe curto de radar
 			return _crush(_sweep(1250.0, 1250.0, 0.12, 22.0, true), 5)
 		&"locked":  # mira travou: dois bipes agudos colados, sobe

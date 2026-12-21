@@ -82,8 +82,8 @@ func _physics_process(delta: float) -> void:
 		if pick.size() == 2:
 			brain.set_target(pick[0], pick[1])
 	if eliminated:
-		sim.respawn = false  # moto sem piloto que cair na represa fica lá (ADR-52)
-		if sim.mode == BikeSim.Mode.SUNK and sim.sunk_time > 1.0:
+		sim.respawn = false  # moto sem piloto que cair do mapa não volta (ADR-62)
+		if sim.mode == BikeSim.Mode.FALLEN and sim.fall_time > 1.0:
 			visible = false
 		# Caído (ADR-35): a moto deita e arrasta; devagar ela rodopia. Some depois de um tempo.
 		_down_time += delta
@@ -117,6 +117,9 @@ func _physics_process(delta: float) -> void:
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
 	if boosting:
 		(model.get("lance_pivot") as Node3D).visible = false
+	# Queda do mapa (ADR-62): some no abismo e volta piscando enquanto está imune.
+	(model as Node3D).visible = not (sim.mode == BikeSim.Mode.FALLEN and sim.fall_time > 0.6) \
+			and not (sim.ghost > 0.0 and fmod(sim.ghost, 0.16) < 0.06)
 
 
 ## Dá ao rival uma pistola (ADR-46).
@@ -160,7 +163,7 @@ func _update_gun(delta: float) -> void:
 
 ## ADR-53: a mira segue a lateral do alvo com atraso (`gun_track_lag`) e trava nos últimos
 ## `gun_lock_time` s. Na frente/atrás ela continua exata (a bala é rápida); só o lado atrasa.
-## Fora da pista (estrada da represa, no ar) não há lateral de pista: a mira só trava.
+## Fora da pista (no platô, no ar) não há lateral de pista: a mira só trava.
 func _track_aim(lead: Vector3, delta: float) -> Vector3:
 	var t: BikeSim = brain.target
 	gun_locked = brain.fire_now or brain.gun_time_left() <= rules.gun_lock_time
