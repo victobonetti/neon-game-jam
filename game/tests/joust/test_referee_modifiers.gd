@@ -44,3 +44,28 @@ func _dummy() -> Node3D:
 	var n := Dummy.new()
 	n.sim = BikeSim.new(preload("res://src/vehicle/bike_stats_default.tres"), RingTrack.new())
 	return n
+
+
+## ADR-57: no celular o jogador leva menos dano, causa mais e os rivais demoram mais para atirar.
+func test_mobile_assist_favors_the_player() -> void:
+	var me := JoustReferee.Fighter.new(_dummy(), Color.RED)
+	var rival := JoustReferee.Fighter.new(_dummy(), Color.BLUE)
+	var rules := JoustRules.new()
+	var telegraph := rules.gun_telegraph
+	me.dmg_in = 0.8  # melhoria da campanha continua valendo junto
+	MobileAssist.apply(rules, me)
+	assert_almost_eq(rules.gun_telegraph, telegraph * MobileAssist.TELEGRAPH, 0.001, "laser dos rivais mais longo")
+	var ref := JoustReferee.new()
+	ref.fighters = [me, rival]
+	var e := EncounterResolver.Effect.new()
+	e.rider_damage = 10.0
+	e.bike_damage = 10.0
+	ref.call("_apply_effect", e, 0, 1)
+	assert_almost_eq(me.machine, 100.0 - 10.0 * 0.8 * MobileAssist.DAMAGE_IN, 0.001, "jogador leva menos")
+	ref.call("_apply_effect", e, 1, 0)
+	assert_almost_eq(rival.machine, 100.0 - 10.0 * MobileAssist.DAMAGE_OUT, 0.001, "jogador bate mais")
+	ref.call("_fire_damage", 0, 1, 10.0, 0.0)
+	assert_almost_eq(me.rider, 100.0 - 10.0 * 0.8 * MobileAssist.DAMAGE_IN * 2.0, 0.001, "fogo e explosão também")
+	ref.free()
+	me.node.free()
+	rival.node.free()

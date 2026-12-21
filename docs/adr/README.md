@@ -63,6 +63,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito |
 | [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito |
 | [56](ADR-56-celular-polegar-esquerdo-pilota-direito-luta.md) | Celular: moto acelera sozinha, polegar direito luta por gestos (toque/segurar/deslizar), botões de arma, mira automática forte, câmera vira para o rival, interface maior, cena mais leve | Aceito |
+| [57](ADR-57-ajuda-do-celular.md) | Ajuda do celular: jogador leva menos dano e causa mais, aparada mais larga, rivais demoram mais para atirar e mirar, câmera lenta rende mais | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

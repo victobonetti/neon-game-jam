@@ -47,6 +47,7 @@ const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 
 var rival_palettes: Array[Dictionary] = []
 
 var rules := JoustRules.new()
+var mobile_assisted := false  ## a ajuda do celular já foi aplicada nesta luta (ADR-57)
 var rivals: Array[Node3D] = []
 var referee: Node
 var racks: Array[Node3D] = []
@@ -179,6 +180,10 @@ var _was_slow := false
 func _process(_delta: float) -> void:
 	if referee == null:
 		return
+	if not mobile_assisted and MobileMode.active():
+		# Ajuda do celular (ADR-57): na primeira vez que o modo celular aparece nesta luta.
+		mobile_assisted = true
+		MobileAssist.apply(rules, referee.get("fighters")[0])
 	if controller.call("take_slow_request"):
 		referee.call("toggle_slow")
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
