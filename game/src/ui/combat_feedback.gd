@@ -308,7 +308,7 @@ func _draw_total() -> void:
 	var font := ThemeDB.fallback_font
 	var view := get_viewport_rect().size
 	var pulse := _total_flash / TOTAL_FLASH
-	var size := int(13.0 + 5.0 * pulse)
+	var size := int((13.0 + 5.0 * pulse) * MobileMode.ui_scale())
 	var text := "DANO CAUSADO  %d" % roundi(dealt_total)
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var origin := Vector2(view.x * 0.5 - width * 0.5, 22.0)
@@ -322,7 +322,7 @@ func _draw_floaters(camera: Camera3D) -> void:
 	for f in _floaters:
 		var k: float = f.t / f.life
 		var pop := 1.0 + 0.7 * exp(-f.t * 18.0)
-		var size := int(float(f.size) * pop)
+		var size := int(float(f.size) * pop * MobileMode.ui_scale())
 		var alpha := 1.0 - smoothstep(0.7, 1.0, k)
 		var at: Vector2
 		if f.screen:
@@ -361,30 +361,33 @@ func _draw_bars(camera: Camera3D) -> void:
 		if distance > BAR_RANGE or camera.is_position_behind(head):
 			continue
 		var at := camera.unproject_position(head)
-		var w := clampf(420.0 / distance, 16.0, 40.0)
+		var ui := MobileMode.ui_scale()
+		var w := clampf(420.0 / distance, 16.0, 40.0) * ui
 		var alpha := clampf((BAR_RANGE - distance) / 10.0, 0.0, 1.0)
 		var team: Color = f.get("team")
 		var max_r: float = float(f.get("max_rider")) if f.get("max_rider") != null else max_health
 		var max_m: float = float(f.get("max_machine")) if f.get("max_machine") != null else max_health
 		_bar(at + Vector2(-w * 0.5, 0.0), w, maxf(0.0, f.get("rider")) / max_r, _ghost[i].x / max_r, AMBER, team, alpha)
-		_bar(at + Vector2(-w * 0.5, 4.0), w, maxf(0.0, f.get("machine")) / max_m, _ghost[i].y / max_m, CYAN, team, alpha)
+		_bar(at + Vector2(-w * 0.5, 4.0 * ui), w, maxf(0.0, f.get("machine")) / max_m, _ghost[i].y / max_m, CYAN, team, alpha)
 		if i < _focus_until.size() and _now() <= _focus_until[i]:
 			# Quem você acabou de acertar: quanto resta, em número, ao lado das barras.
 			var font := ThemeDB.fallback_font
 			var left := Vector2(at.x + w * 0.5 + 4.0, at.y + 3.0)
 			_hp_text(font, left, "%d" % ceili(maxf(0.0, f.get("rider"))), AMBER, alpha)
-			_hp_text(font, left + Vector2(0, 9), "%d" % ceili(maxf(0.0, f.get("machine"))), CYAN, alpha)
+			_hp_text(font, left + Vector2(0, 9.0 * ui), "%d" % ceili(maxf(0.0, f.get("machine"))), CYAN, alpha)
 
 
 func _hp_text(font: Font, origin: Vector2, text: String, color: Color, alpha: float) -> void:
-	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0, 0, 0, 0.85 * alpha))
-	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(color, alpha))
+	var fs := int(10.0 * MobileMode.ui_scale())
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.85 * alpha))
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(color, alpha))
 
 
 func _bar(origin: Vector2, width: float, value: float, ghost: float, color: Color, team: Color, alpha: float) -> void:
-	draw_rect(Rect2(origin - Vector2(1, 1), Vector2(width + 2, 5)), Color(team.darkened(0.5), 0.8 * alpha))
-	draw_rect(Rect2(origin, Vector2(width * ghost, 3)), Color(1, 1, 1, 0.9 * alpha))
-	draw_rect(Rect2(origin, Vector2(width * value, 3)), Color(color, alpha))
+	var h := 3.0 * MobileMode.ui_scale()  # mais grossa no celular (ADR-56)
+	draw_rect(Rect2(origin - Vector2(1, 1), Vector2(width + 2, h + 2.0)), Color(team.darkened(0.5), 0.8 * alpha))
+	draw_rect(Rect2(origin, Vector2(width * ghost, h)), Color(1, 1, 1, 0.9 * alpha))
+	draw_rect(Rect2(origin, Vector2(width * value, h)), Color(color, alpha))
 
 
 ## Seta vermelha na borda de um anel apontando de onde veio o golpe que você levou.

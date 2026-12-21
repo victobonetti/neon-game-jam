@@ -1,12 +1,15 @@
 extends Control
 ## Barra de armas (ADR-54), no canto de baixo à direita: a lança e os coldres, com a tecla
 ## (1, 2, 3), o nome, munição da pistola e o tanque do fogo. A arma na mão fica acesa e
-## emoldurada; as outras, apagadas. Pisca quando troca.
+## emoldurada; as outras, apagadas. Pisca quando troca. No celular (ADR-56) vira a coluna de
+## botões grandes da direita, nos lugares que os controles de toque escutam.
 
 const INK := Color(0.93, 0.92, 0.88)
 const FONT_SIZE := 9
 const ROW_H := 13.0
 const WIDTH := 92.0
+const MOBILE_FONT_SIZE := 13
+const TouchControls := preload("res://src/controls/touch_controls.gd")
 
 var bike: Node3D  ## bike.gd (loadout, gun)
 var referee: Node  ## joust_referee.gd (tanque do fogo), opcional
@@ -41,36 +44,43 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var list := loadout.order()
 	var view := size
+	var mobile := MobileMode.active()
+	var fs := MOBILE_FONT_SIZE if mobile else FONT_SIZE
 	var x := view.x - WIDTH - 8.0
 	var y := view.y - 8.0 - list.size() * ROW_H
 	for i in list.size():
 		var id: StringName = list[i]
 		var on := loadout.active == id
 		var color := WeaponCatalog.color_of(id)
-		var rect := Rect2(x, y + i * ROW_H, WIDTH, ROW_H - 2.0)
+		var rect := TouchControls.weapon_rect(i, list.size(), view) if mobile else Rect2(x, y + i * ROW_H, WIDTH, ROW_H - 2.0)
 		draw_rect(rect, Color(0, 0, 0, 0.55 if on else 0.3))
 		if on:
 			draw_rect(rect, Color(color, 0.25 + 0.5 * _flash))
-			draw_rect(rect, color, false, 1.0)
-		var alpha := 1.0 if on else 0.45
-		var baseline := rect.position.y + ROW_H - 4.0
-		draw_string(font, Vector2(rect.position.x + 3.0, baseline), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(color, alpha))
-		draw_string(font, Vector2(rect.position.x + 14.0, baseline), WeaponCatalog.short_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha))
+			draw_rect(rect, color, false, 2.0 if mobile else 1.0)
+		elif mobile:
+			draw_rect(rect, Color(color, 0.5), false, 1.0)
+		var alpha := 1.0 if on else (0.7 if mobile else 0.45)
+		var baseline := rect.position.y + rect.size.y * 0.5 + fs * 0.36
+		var name_x := rect.position.x + 6.0
+		if not mobile:
+			draw_string(font, Vector2(rect.position.x + 3.0, baseline), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(color, alpha))
+			name_x = rect.position.x + 14.0
+		draw_string(font, Vector2(name_x, baseline), WeaponCatalog.short_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
 		var right := rect.end.x - 3.0
 		match id:
 			WeaponCatalog.GUN:
 				var gun: GunState = bike.get("gun")
 				var text := "%d" % gun.ammo if gun.reload_left <= 0.0 else "..."
-				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha))
+				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
 			WeaponCatalog.BAZOOKA:
 				# Foguete no tubo (losango cheio ou vazio), reserva e a barra da recarga.
 				var baz: BazookaState = bike.get("bazooka")
 				var rules: JoustRules = bike.get("rules")
 				var text := "+%d" % baz.reserve
-				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, alpha * (1.0 if baz.reserve > 0 else 0.5)))
-				var c := Vector2(right - w - 8.0, rect.position.y + ROW_H * 0.5 - 1.0)
+				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha * (1.0 if baz.reserve > 0 else 0.5)))
+				var c := Vector2(right - w - 8.0, rect.position.y + rect.size.y * 0.5 - 1.0)
 				var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
 				if baz.loaded:
 					draw_colored_polygon(pts, Color(color, alpha))
@@ -79,12 +89,12 @@ func _draw() -> void:
 					draw_polyline(pts, Color(color, alpha * 0.7), 1.0)
 					var p := baz.reload_progress(rules)
 					if p > 0.0:
-						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (WIDTH - 17.0) * p, 2.0)
+						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * p, 2.0)
 						draw_rect(bar, Color(color, alpha))
 			WeaponCatalog.FIRE:
 				var fuel := 1.0
 				if referee != null and not (referee.get("fighters") as Array).is_empty():
 					fuel = float(referee.get("fighters")[0].get("fuel"))
-				var bar := Rect2(right - 26.0, rect.position.y + 4.0, 26.0, 4.0)
+				var bar := Rect2(right - 26.0, rect.position.y + rect.size.y * 0.5 - 2.0, 26.0, 4.0)
 				draw_rect(bar, Color(0, 0, 0, 0.6))
 				draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(fuel, 0.0, 1.0), bar.size.y)), Color(color, alpha))

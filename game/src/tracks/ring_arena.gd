@@ -50,6 +50,8 @@ var _halos := SceneryBatch.new()
 var _shops := SceneryBatch.new()
 var _windows := SceneryBatch.new()
 var _clock := SceneryBatch.new()
+var _thin_crowd := MobileMode.active()
+var _people := 0
 var _crowd: Array = []  # por setor: [Array de Transform3D, Array de Color]
 var _sign_atlas: Dictionary
 var _steam_points: Array[Vector3] = []
@@ -158,6 +160,10 @@ func _rail(x: float, y: float, radius: float, color: Color) -> void:
 
 
 func _add_person(p: Vector3, facing: Vector3, height: float = 1.0) -> void:
+	# Celular (ADR-56): metade do público, para aliviar a cena.
+	_people += 1
+	if _thin_crowd and _people % 2 == 0:
+		return
 	var f := facing.normalized()
 	var side := Vector3.UP.cross(f).normalized()
 	var entry: Array = _crowd[_sector_of(p)]

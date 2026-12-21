@@ -89,6 +89,7 @@ var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
 var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
 var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
 var free_aim := false  ## modo mouse ativo neste tick
+var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 var lance_time_boost := 1.0
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
@@ -119,6 +120,9 @@ const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinaç�
 const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cada lado
 const LOOK_PITCH_UP := deg_to_rad(50.0)
 const LOOK_PITCH_DOWN := deg_to_rad(55.0)
+const MOBILE_FAR := 420.0  ## m de alcance da câmera no celular (a névoa esconde o corte)
+const HINT_YAW_SHARE := 0.6  ## fração do ângulo até o rival que a câmera gira sozinha
+const HINT_YAW_LIMIT := deg_to_rad(22.0)
 const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
@@ -138,7 +142,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, EYE_HEIGHT, EYE_FORWARD)
 	camera.near = 0.05
-	camera.far = 900.0
+	camera.far = MOBILE_FAR if MobileMode.active() else 900.0  # celular vê menos longe (ADR-56)
 	camera.fov = FOV_MIN
 	add_child(camera)
 	camera.make_current()
@@ -343,9 +347,25 @@ func _update_look(intent: BikeIntent, delta: float) -> void:
 	if free_aim:
 		look += intent.look
 	else:
-		look = look.lerp(Vector2.ZERO, 1.0 - exp(-LOOK_RECENTER_RATE * delta))
+		look = look.lerp(hint_look(), 1.0 - exp(-LOOK_RECENTER_RATE * delta))
 	look.x = clampf(look.x, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
 	look.y = clampf(look.y, -LOOK_PITCH_DOWN, LOOK_PITCH_UP)
+
+
+## Olhar pedido pelo `look_hint` (celular, ADR-56): uma parte da guinada até o ponto, limitada,
+## só para o que está à frente.
+func hint_look() -> Vector2:
+	if not (look_hint is Vector3) or sim == null:
+		return Vector2.ZERO
+	var forward := sim.forward_vector()
+	var up := sim.surface_up()
+	var to := (look_hint as Vector3) - sim.world_position()
+	var ahead := to.dot(forward)
+	if ahead < 2.0:
+		return Vector2.ZERO
+	var left := up.cross(forward).normalized()
+	var yaw := atan2(to.dot(left), ahead)
+	return Vector2(clampf(yaw * HINT_YAW_SHARE, -HINT_YAW_LIMIT, HINT_YAW_LIMIT), 0.0)
 
 
 ## Para onde o piloto olha, no espaço da moto.
