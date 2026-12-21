@@ -60,11 +60,14 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [51](ADR-51-rastro-de-fogo.md) | Rastro de fogo: tanque, chamas na pista, queimadura, aura/boost/gelo apagam | Aceito (revisado pelo ADR-54) |
 | [52](ADR-52-salto-da-represa.md) | Salto da represa: atalho elevado no centro da Serra, física de voo, pousos e água | Aceito |
 | [53](ADR-53-aviso-de-tiro-e-esquiva.md) | Aviso de tiro: mira grande que se fecha na tela, seta de onde vem, trava e esquiva lateral | Aceito |
-| [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito |
-| [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito |
+| [54](ADR-54-arsenal-e-coldres.md) | Arsenal: lança fixa + 2 coldres, rastro de fogo vira lança-chamas de mão, troca por R/roda/1 2 3, escolha quando cheio | Aceito (revisado pelos ADR-60 e ADR-61) |
+| [55](ADR-55-bazuca.md) | Bazuca: um foguete, recarga lenta, caixas de foguete na pista, explosão em área que joga todos para o alto | Aceito (revisado pelo ADR-59) |
 | [56](ADR-56-celular-polegar-esquerdo-pilota-direito-luta.md) | Celular: moto acelera sozinha, polegar direito luta por gestos (toque/segurar/deslizar), botões de arma, mira automática forte, câmera vira para o rival, interface maior, cena mais leve | Aceito |
 | [57](ADR-57-ajuda-do-celular.md) | Ajuda do celular: jogador leva menos dano e causa mais, aparada mais larga, rivais demoram mais para atirar e mirar, câmera lenta rende mais | Aceito |
 | [58](ADR-58-celular-acertar-mais-facil.md) | Celular: zonas do rival maiores para os seus golpes e tiros, lança baixa sozinha na reta final, ímã máximo, tiro mais preciso | Aceito |
+| [59](ADR-59-bazuca-explosao-e-animacoes.md) | Bazuca: explosão em camadas coloridas e mais ampla, onda de choque, tremor de câmera, foguete a 140 m/s com mira reta, modelo detalhado, coice e recarga com o foguete entrando | Aceito |
+| [60](ADR-60-lanca-chamas-jato-e-ux.md) | Lança-chamas: jato para a frente que queima no cone, tanque de 8 s, solte para recarregar, mira que acende ao pegar, faixa de combustível no tanque | Aceito |
+| [61](ADR-61-arena-com-arsenal-completo.md) | Arena com o arsenal completo: pistola, bazuca e lança-chamas; tecla 4; quatro botões no celular | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
