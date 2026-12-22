@@ -149,6 +149,7 @@ func _draw() -> void:
 	_draw_lance_sight(camera)
 	_draw_shield_state()
 	_draw_gun_state()
+	_draw_mg_sight(camera)
 	_draw_boost()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
@@ -218,6 +219,53 @@ func _draw_gun_state() -> void:
 		var color := Color(1.0, 0.75, 0.3, 0.95) if i < gun.ammo else Color(1, 1, 1, 0.2)
 		draw_rect(Rect2(origin + Vector2(i * 5.0, 0), Vector2(3, 8)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(origin + Vector2(i * 5.0 + 0.5, 0.5), Vector2(2, 7)), color)
+
+
+## Metralhadora (ADR-80). O vão do retículo é o erro de verdade do próximo tiro: abre com o cano
+## quente e fecha mirando. Vermelho = há um adversário na linha de tiro. Recarregando, um arco.
+func _draw_mg_sight(camera: Camera3D) -> void:
+	if camera == null or camera_owner == null:
+		return
+	var loadout: Loadout = camera_owner.get("loadout")
+	if loadout == null or not loadout.holding(WeaponCatalog.MACHINE_GUN) or bool(camera_owner.get("boosting")):
+		return
+	var aim: Vector3 = camera_owner.call("mg_aim_point")
+	if camera.is_position_behind(aim):
+		return
+	var center := get_viewport_rect().size * 0.5 if bool(camera_owner.get("free_aim")) else camera.unproject_position(aim)
+	var mg: MachineGunState = camera_owner.get("machine_gun")
+	if mg.reload_left > 0.0:
+		var k := mg.reload_progress(camera_owner.call("rules_of", WeaponCatalog.MACHINE_GUN))
+		draw_arc(center, 11.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 3.5)
+		draw_arc(center, 11.0, -PI * 0.5, -PI * 0.5 + TAU * k, 24, GOLD, 2.0)
+		return
+	var gap := maxf(2.5, tan(float(camera_owner.call("mg_spread_now"))) / tan(deg_to_rad(camera.fov) * 0.5) * get_viewport_rect().size.y * 0.5)
+	var color := RED if _on_target(camera.global_position, aim) else (Color(1.0, 0.95, 0.85) if mg.ammo > 0 else Color(0.6, 0.6, 0.6))
+	if bool(camera_owner.get("aiming")):
+		# Dentro da janela da mira holográfica: ponto e anel.
+		draw_arc(center, gap + 5.0, 0.0, TAU, 28, Color(0, 0, 0, 0.45), 2.5)
+		draw_arc(center, gap + 5.0, 0.0, TAU, 28, Color(color, 0.95), 1.0)
+		draw_rect(Rect2(center - Vector2(2, 2), Vector2(4, 4)), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(center - Vector2(1.5, 1.5), Vector2(3, 3)), Color(1.0, 0.15, 0.1))
+		return
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(center + d * (gap - 1.0), center + d * (gap + 8.0), Color(0, 0, 0, 0.6), 3.5)
+		draw_line(center + d * gap, center + d * (gap + 7.0), Color(color, 0.95), 1.5)
+	draw_rect(Rect2(center - Vector2.ONE, Vector2(2, 2)), color)
+
+
+## Há um adversário de pé na linha do olho até a mira?
+func _on_target(from: Vector3, aim: Vector3) -> bool:
+	var to := from + (aim - from).normalized() * float((referee.get("rules") as JoustRules).bullet_range)
+	var fighters: Array = referee.get("fighters")
+	for i in range(1, fighters.size()):
+		var f: Object = fighters[i]
+		if f.get("down") or referee.call("allied", 0, i):
+			continue
+		var inv := (f.get("sim") as BikeSim).pose().affine_inverse()
+		if HitZones.first_hit(f.call("zone_space", inv * from), f.call("zone_space", inv * to), 0.15)[0] != HitZones.Zone.NONE:
+			return true
+	return false
 
 
 ## Boost (ADR-48): barra dourada que esvazia, embaixo da mira.

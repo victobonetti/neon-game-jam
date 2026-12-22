@@ -1,6 +1,6 @@
 extends Node3D
 ## Metralhadora lo-fi (ADR-72): caixa da culatra de aço escuro, cano longo dentro de uma luva
-## perfurada, freio de boca, alça de transporte com a mira em cima, coronha curta, punho com a
+## perfurada, freio de boca, alça de transporte com uma mira holográfica em cima, coronha curta, punho com a
 ## mesma pega da pistola e um carregador-tambor embaixo, com a faixa de munição aparecendo.
 ## Origem = mão (empunhadura); aponta para −Z.
 ## - `kick()`: um tiro (o ferrolho corre, clarão em estrela girando na boca).
@@ -11,7 +11,8 @@ const GunModel := preload("res://src/weapons/gun_model.gd")
 const GRIP_CENTER := GunModel.GRIP_CENTER
 const MUZZLE := Vector3(0.0, 0.05, -0.78)
 const EJECT := Vector3(0.05, 0.06, -0.12)  ## janela de ejeção, à direita
-const SIGHT_Y := 0.16  ## altura da linha de mira acima da origem (alça de transporte)
+const SIGHT_Y := 0.172  ## altura da linha de mira acima da origem (centro da janela)
+const SIGHT_WINDOW := Vector2(0.03, 0.024)  ## m: meia largura e meia altura da janela da mira
 
 var heat := 0.0
 var reload := -1.0
@@ -71,12 +72,15 @@ func _ready() -> void:
 	LowPoly.part(self, LowPoly.box(Vector3(0, 0.13, -0.1), Vector3(0.016, 0.012, 0.22)), steel)
 	for z: float in [0.0, -0.2]:
 		LowPoly.part(self, LowPoly.box(Vector3(0, 0.115, z), Vector3(0.014, 0.03, 0.014)), steel)
+	# Mira holográfica (ADR-80): janela aberta em cima da alça; o ponto e o anel são da HUD.
+	LowPoly.part(self, LowPoly.box(Vector3(0, SIGHT_Y - SIGHT_WINDOW.y - 0.006, -0.09), Vector3(SIGHT_WINDOW.x * 2.0 + 0.012, 0.012, 0.06)), poly)
+	LowPoly.part(self, LowPoly.box(Vector3(0, SIGHT_Y + SIGHT_WINDOW.y + 0.002, -0.1), Vector3(SIGHT_WINDOW.x * 2.0 + 0.012, 0.004, 0.022)), dark)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.012, SIGHT_Y - 0.004, 0.0), Vector3(0.008, 0.016, 0.008)), dark)
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.012, SIGHT_Y - 0.002, 0.005), Vector3(0.004, 0.004, 0.002)), dot)
-	LowPoly.part(self, LowPoly.box(Vector3(0, SIGHT_Y - 0.006, -0.55), Vector3(0.006, 0.02, 0.008)), dark)
-	LowPoly.part(self, LowPoly.box(Vector3(0, SIGHT_Y + 0.003, -0.55), Vector3(0.004, 0.004, 0.002)), dot)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.12, -0.55), Vector3(0.01, 0.04, 0.01)), steel)
+		LowPoly.part(self, LowPoly.box(Vector3(side * (SIGHT_WINDOW.x + 0.003), SIGHT_Y, -0.1), Vector3(0.006, SIGHT_WINDOW.y * 2.0, 0.022)), dark)
+		LowPoly.part(self, LowPoly.box(Vector3(side * (SIGHT_WINDOW.x + 0.003), SIGHT_Y - SIGHT_WINDOW.y - 0.004, -0.0585), Vector3(0.005, 0.004, 0.002)), dot)
+	LowPoly.part(self, LowPoly.box(Vector3(SIGHT_WINDOW.x + 0.01, SIGHT_Y - SIGHT_WINDOW.y, -0.09), Vector3(0.01, 0.012, 0.02)), steel)
+	# Massa de ferro dobrada para não tapar a janela.
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.1, -0.55), Vector3(0.01, 0.02, 0.02)), steel)
 	# Tambor embaixo, com a faixa de balas entrando pela lateral.
 	_drum = Node3D.new()
 	add_child(_drum)
