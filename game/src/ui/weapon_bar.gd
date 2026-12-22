@@ -39,8 +39,8 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-## Retículo mirando (F) com as armas pesadas (ADR-72): a bazuca mostra o centro da luneta com
-## marcas de queda; a metralhadora, um círculo que abre com o cano quente.
+## Retículo mirando (F) com a bazuca (ADR-72): o centro da luneta com marcas de queda. O da
+## metralhadora fica em `joust_hud.gd` (ADR-80).
 func _draw_reticle(loadout: Loadout) -> void:
 	if not bool(bike.get("aiming")):
 		return
@@ -55,11 +55,6 @@ func _draw_reticle(loadout: Loadout) -> void:
 			draw_line(c + Vector2(-5.0 + k, y), c + Vector2(5.0 - k, y), col, 1.0)
 		draw_polyline(PackedVector2Array([c + Vector2(-5, -9), c + Vector2(0, -3), c + Vector2(5, -9)]), col, 1.5)
 		draw_arc(c, 46.0, 0.0, TAU, 32, Color(col, 0.35), 1.0)
-	elif loadout.holding(WeaponCatalog.MACHINE_GUN):
-		var mg: MachineGunState = bike.get("machine_gun")
-		var r := 7.0 + 12.0 * mg.heat
-		draw_arc(c, r, 0.0, TAU, 20, Color(1.0, 0.85, 0.5, 0.85), 1.2)
-		draw_circle(c, 1.5, Color(1.0, 0.85, 0.5, 0.95))
 
 
 func _draw() -> void:

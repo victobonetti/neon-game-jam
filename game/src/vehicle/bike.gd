@@ -485,11 +485,22 @@ func _step_machine_gun(dt: float, trigger: bool) -> void:
 			Sfx.play_at(self, &"mag_in", global_position + Vector3.UP * 1.1, -5.0, 1.3)  # puxa o ferrolho
 
 
+## Erro máximo do próximo tiro da metralhadora, em radianos. O retículo da HUD mostra este valor.
+func mg_spread_now() -> float:
+	var own := rules_of(WeaponCatalog.MACHINE_GUN)
+	return deg_to_rad(own.mg_spread + own.mg_heat_spread * machine_gun.heat) * (rules.ads_spread_scale if aiming else 1.0)
+
+
+## Para onde a metralhadora aponta agora, no mundo.
+func mg_aim_point() -> Vector3:
+	return _aim_point(_mg.to_global(MachineGunModel.MUZZLE) if _mg != null and _mg.is_inside_tree() else global_position + Vector3.UP)
+
+
 func _fire_mg() -> void:
 	var own := rules_of(WeaponCatalog.MACHINE_GUN)
 	var muzzle: Vector3 = _mg.to_global(MachineGunModel.MUZZLE) if _mg != null and _mg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.8))
 	var dir := (_aim_point(muzzle) - muzzle).normalized()
-	var spread := deg_to_rad(own.mg_spread + own.mg_heat_spread * machine_gun.heat) * (rules.ads_spread_scale if aiming else 1.0)
+	var spread := mg_spread_now()
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
 	if is_inside_tree():
 		if _mg != null:

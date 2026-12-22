@@ -86,6 +86,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [77](ADR-77-regras-do-duelo.md) | Regras do duelo: melhor de 3/5/7, cartas para os dois, morte súbita, volta depois de cair | Aceito |
 | [78](ADR-78-arena-e-cacada.md) | Online para até 4: arena por pontos e caçada em equipe a chefes reforçados | Aceito |
 | [79](ADR-79-servidor-fixo.md) | Endereço do servidor fixo no jogo; lobby só com nome e modo | Aceito |
+| [80](ADR-80-mira-da-metralhadora.md) | Retículo que mostra o erro real e mira holográfica na metralhadora | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
