@@ -38,6 +38,12 @@ const RANGE := Vector2(10.0, 110.0)
 
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
+	super(track, truck_stats(stats), target, p_rules, start_s, start_x, direction, palette, seed_value)
+	lance_state.holstered = true
+	brain.read_chance = 0.0
+
+
+static func truck_stats(stats: BikeStats) -> BikeStats:
 	var fast: BikeStats = stats.duplicate()
 	# Pesado: não gira no lugar nem dá cavalo de pau (ADR-74).
 	fast.pivot_turn = 0.0
@@ -47,9 +53,7 @@ func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRu
 	fast.acceleration *= 1.2
 	fast.max_lean = 0.04
 	fast.min_lean = 0.0
-	super(track, fast, target, p_rules, start_s, start_x, direction, palette, seed_value)
-	lance_state.holstered = true
-	brain.read_chance = 0.0
+	return fast
 
 
 func _make_model() -> Node3D:
@@ -152,7 +156,7 @@ func _shoot(muzzle: Vector3, lead: Vector3, xf: Transform3D) -> void:
 	var dir := (lead - muzzle).normalized()
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(xf.basis.x, _rng.randf_range(-spread, spread))
 	model.call("gun_kick")
-	if is_inside_tree():
+	if is_inside_tree() and not server_side:
 		Sfx.play_at(get_parent(), &"shot", muzzle, -12.0, 1.35)
 	fired.emit(muzzle, dir.normalized())
 

@@ -1,10 +1,10 @@
-# Servidor do duelo online
+# Servidor do jogo online
 
-O jogo no GitHub Pages precisa de um servidor à parte para o duelo (ADR-76). Sem ele, só o DUELO
-ONLINE fica indisponível.
+O jogo no GitHub Pages precisa de um servidor à parte para os modos online: duelo, arena e
+caçada (ADR-76, ADR-78). Sem ele, só esses ficam indisponíveis.
 
-**No ar em** `wss://justa-de-neon-pvp.onrender.com` (Render, plano gratuito). É o endereço padrão do jogo,
-em `game/project.godot` (`neon/pvp/server_url`).
+**No ar em** `wss://justa-de-neon-pvp.onrender.com` (Render, plano gratuito). O jogo já sai apontando
+para ele: quem joga não configura nada (ADR-79).
 
 ## Colocar no ar com o Render
 
@@ -12,10 +12,8 @@ em `game/project.godot` (`neon/pvp/server_url`).
 2. **New → Blueprint**, escolha o repositório `neon-game-jam` e confirme. O Render lê o
    `render.yaml` e constrói a imagem.
 3. Copie o endereço do serviço, algo como `https://justa-de-neon-pvp.onrender.com`.
-4. Teste já: abra o jogo com `?servidor=ENDEREÇO` no fim do link, ou cole no campo SERVIDOR do lobby.
-5. Para valer para todo mundo, troque o endereço em `game/project.godot`. Ou, sem mexer no código: no GitHub, **Settings → Secrets and variables → Actions → Variables
-   → New repository variable**, nome `PVP_SERVER_URL`, valor `wss://justa-de-neon-pvp.onrender.com`.
-   Depois rode **Actions → Deploy Web → Run workflow**.
+4. Teste: abra o jogo com `?servidor=ENDEREÇO` no fim do link.
+5. Para valer para todo mundo, troque `pvp/server_url` em `game/project.godot`. É o único lugar.
 
 O plano gratuito dorme depois de 15 minutos sem ninguém e leva cerca de um minuto para acordar; o
 lobby espera e avisa. A máquina dele é fraca: serve para jogar com amigos. Para muita gente ao mesmo
@@ -36,13 +34,16 @@ frente (Caddy, nginx, Cloudflare Tunnel). A porta vem da variável `PORT`.
 godot --headless --path game res://src/net/pvp_server.tscn
 ```
 
-No jogo aberto pelo editor, use `localhost:9080` no campo SERVIDOR.
+E, em `game/project.godot`, `pvp/server_url="ws://localhost:9080"` enquanto testa (não envie essa troca).
+No navegador, basta `?servidor=ws://localhost:9080` no link do jogo servido por `http`.
 
 ## Conferir se está de pé
 
 ```bash
 godot --headless --path game --script res://tests/net/server_smoke.gd -- --url=wss://ENDEREÇO
 ```
+
+Com `--mode=arena --players=4` ou `--mode=cacada --players=3`, testa os outros modos.
 
 O servidor e a página saem do mesmo commit da `main`. Se as versões divergirem por um instante
 durante uma publicação, o lobby pede para recarregar.

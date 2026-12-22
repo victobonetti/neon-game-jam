@@ -34,8 +34,7 @@ pilotagem dentro do possível: um cliente alterado poderia curvar melhor que a m
 
 **Hospedagem:** `server.Dockerfile` roda em qualquer lugar que aceite Docker e WebSocket;
 `render.yaml` deixa o Render pronto. O endereço padrão fica em
-`project.godot` (`neon/pvp/server_url`) e pode ser trocado pela variável `PVP_SERVER_URL` do
-repositório, por `?servidor=` no link ou pelo campo do lobby. Sem endereço, o lobby avisa.
+`project.godot` (`neon/pvp/server_url`) e é o único lugar dele (ADR-79).
 
 ## Medido
 

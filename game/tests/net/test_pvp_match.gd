@@ -64,7 +64,7 @@ func test_same_tier_and_loser_bonus() -> void:
 
 
 func test_banned_upgrades_never_show_up() -> void:
-	for id in PvpRun.BANNED:
+	for id in PvpRun.banned_in(PvpMatch.DUEL, 2):
 		assert_false(UpgradeCatalog.find(id).is_empty(), "%s existe" % id)
 	for s in 60:
 		var run := PvpRun.new()
@@ -74,7 +74,7 @@ func test_banned_upgrades_never_show_up() -> void:
 		for i in 3:
 			run.reroll(i)
 		for c in run.cards:
-			assert_false(c.has("id") and PvpRun.BANNED.has(c.id), str(c.get("id")))
+			assert_false(c.has("id") and PvpRun.banned_in(PvpMatch.DUEL, 2).has(c.id), str(c.get("id")))
 
 
 func test_mirror_matches_server_run() -> void:
@@ -92,3 +92,68 @@ func test_mirror_matches_server_run() -> void:
 	for key: String in mirror.stats:
 		assert_eq(str(mirror.stats[key]), str(m.runs[0].stats[key]), key)
 	assert_true(m.runs[0].stats.max_rider >= PvpRun.HEALTH)
+
+
+func _arena(players: int = 4, rounds: int = 5) -> PvpMatch:
+	return PvpMatch.new(rounds, 5, PvpMatch.ARENA, players)
+
+
+## Sobreviver paga por adversário que caiu antes; derrubar e bater mais também pagam.
+func test_arena_points() -> void:
+	var m := _arena()
+	m.finish_arena([INF, 30.0, 20.0, 10.0], [-1, 0, 1, 1], [50.0, 90.0, 5.0, 0.0], [true, true, true, true])
+	assert_eq(m.scores, [4, 5, 1, 0] as Array[int], "3+1 / 2+2+1 / 1 / 0")
+	assert_eq(m.kills, [1, 2, 0, 0] as Array[int])
+	assert_eq(m.bonus, [0, 0, 1, 2] as Array[int], "quem está atrás troca mais")
+	assert_eq(m.leader(), 1)
+	# Derrubar o líder vale um a mais.
+	m.finish_arena([INF, 5.0, 6.0, 7.0], [-1, 3, -1, -1], [0.0, 0.0, 0.0, 9.0], [true, true, true, true])
+	assert_eq(m.last_gain[3], 2 + 2 + 1)
+
+
+func test_arena_ties_and_absent() -> void:
+	var m := _arena(3)
+	m.finish_arena([20.0, 20.0, -1.0], [-1, -1, -1], [0.0, 0.0, 0.0], [true, true, false])
+	assert_eq(m.scores, [0, 0, 0] as Array[int], "caíram juntos e o terceiro nem jogou")
+	assert_eq(m.leader(), -1)
+
+
+func test_arena_last_round_is_double_and_ends() -> void:
+	var m := _arena(2, 3)
+	for i in 2:
+		m.finish_arena([INF, 5.0], [-1, 0], [10.0, 1.0], [true, true])
+	assert_false(m.is_over())
+	assert_true(m.is_match_point())
+	m.finish_arena([5.0, INF], [1, -1], [1.0, 10.0], [true, true])
+	assert_true(m.is_over())
+	assert_eq(m.last_gain[1], 2 * 3, "sobreviver, derrubar e derrubar o líder, em dobro")
+	assert_eq(m.winner(), 1)
+
+
+func test_hunt_stages_lives_and_growth() -> void:
+	var solo := PvpMatch.new(5, 2, PvpMatch.HUNT, 1)
+	var four := PvpMatch.new(5, 2, PvpMatch.HUNT, 4)
+	assert_true(four.boss_health() > solo.boss_health() * 2.5)
+	assert_true(four.boss_health() < solo.boss_health() * 4.0, "em equipe rende um pouco mais")
+	assert_eq(solo.stages[3], [&"blindado"])
+	assert_eq(solo.stages[4].size(), 2)
+	solo.open_cards()
+	assert_eq(solo.picks_left[0], 2)
+	solo.finish_hunt(false, [], [10.0])
+	assert_eq([solo.stage, solo.lives, solo.picks_after_open()], [0, 2, 1])
+	for i in 5:
+		assert_false(solo.is_over())
+		solo.finish_hunt(true, [0], [10.0])
+	assert_true(solo.is_over())
+	assert_eq(solo.winner(), 0)
+	for i in 3:
+		four.finish_hunt(false, [], [0.0, 0.0, 0.0, 0.0])
+	assert_true(four.is_over())
+	assert_eq(four.winner(), -1)
+
+
+func test_crowd_upgrades_only_with_a_crowd() -> void:
+	assert_true(PvpRun.banned_in(PvpMatch.ARENA, 2).has(&"ricochete"))
+	assert_false(PvpRun.banned_in(PvpMatch.ARENA, 4).has(&"ricochete"))
+	assert_true(PvpRun.banned_in(PvpMatch.ARENA, 4).has(&"caca_chefes"))
+	assert_false(PvpRun.banned_in(PvpMatch.HUNT, 1).has(&"caca_chefes"))

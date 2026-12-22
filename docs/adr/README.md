@@ -84,6 +84,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [75](ADR-75-aquecimento.md) | Aquecimento: shaders e sons prontos antes da luta, sem travar no primeiro impacto | Aceito |
 | [76](ADR-76-servidor-pvp.md) | Servidor do duelo online: o próprio jogo sem tela; cada um pilota a sua moto e o servidor julga | Aceito |
 | [77](ADR-77-regras-do-duelo.md) | Regras do duelo: melhor de 3/5/7, cartas para os dois, morte súbita, volta depois de cair | Aceito |
+| [78](ADR-78-arena-e-cacada.md) | Online para até 4: arena por pontos e caçada em equipe a chefes reforçados | Aceito |
+| [79](ADR-79-servidor-fixo.md) | Endereço do servidor fixo no jogo; lobby só com nome e modo | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

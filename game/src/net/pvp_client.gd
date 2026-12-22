@@ -9,10 +9,10 @@ signal failed(code: String)
 signal started(t0: float)
 signal events_received(list: Array)
 signal snapshot_received(data: Dictionary)
-signal sample_received(sample: BikeSample)
+signal sample_received(data: Dictionary)  ## {index, sample, …} (PvpWire.read_relay)
 signal round_ended(winner: int)
 
-enum State { OFFLINE, CONNECTING, MENU, QUEUE, ROOM, MATCH }
+enum State { OFFLINE, CONNECTING, MENU, ROOM, MATCH }
 const PvpOverlay := preload("res://src/ui/pvp_overlay.gd")
 const SESSION := "res://src/core/pvp_session.tscn"
 const LOBBY := "res://src/ui/pvp_lobby.tscn"
@@ -30,15 +30,23 @@ var online := 0
 var code := ""
 var best_of := 5
 var token := ""
-var rival_nick := "RIVAL"
-var scores: Array[int] = [0, 0]  ## [eu, rival]
+var mode := PvpMatch.DUEL
+var room := {}  ## a sala de espera, como o servidor mandou
+## Listas por jogador, na ordem em que você os vê: você é o 0.
+var nicks: Array[String] = ["", "RIVAL"]
+var slots: Array[int] = [0, 1]  ## lugar de cada um na sala: dá a cor da moto
+var online_flags: Array[bool] = [true, true]
+var runs: Array[PvpRun] = [PvpRun.new(), PvpRun.new()]
+var scores: Array[int] = [0, 0]
+var lives := 0
+var stage := 0
 var round_index := 0
 var round_data := {}
 var cards_data := {}
-var run := PvpRun.new()
-var rival_run := PvpRun.new()
+var run: PvpRun:
+	get:
+		return runs[0]
 var t0 := INF  ## relógio do servidor no "já!"
-var rival_online := true
 var rtt := 0.0
 var overlay: Control
 var _ws: WebSocketPeer
@@ -76,14 +84,11 @@ func _init() -> void:
 
 # --- Endereço e preferências --------------------------------------------------------------------
 
-## De onde vem o servidor: `?servidor=` no link, o que o jogador digitou, ou o do build.
+## O servidor é fixo, em `project.godot` (ADR-79). `?servidor=` no link troca, para testes.
 static func default_url() -> String:
 	var from_link := web_param("servidor")
 	if from_link != "":
 		return clean_url(from_link)
-	var saved := str(load_pref("server", ""))
-	if saved != "":
-		return saved
 	return clean_url(str(ProjectSettings.get_setting(SETTING, "")))
 
 
@@ -232,7 +237,8 @@ func _forget_match() -> void:
 	token = ""
 	code = ""
 	t0 = INF
-	rival_online = true
+	online_flags.fill(true)
+	room = {}
 	_lost_at = -1.0
 	save_pref("token", "")
 	overlay.call("clear")
@@ -312,37 +318,35 @@ func _handle(msg: Dictionary) -> void:
 					_wish = {}
 		"error":
 			_on_error(str(msg.code))
-		"queue":
-			online = int(msg.online)
-			_set_state(State.QUEUE)
 		"room":
+			room = msg
 			code = str(msg.code)
+			mode = StringName(str(msg.mode))
 			best_of = int(msg.best_of)
 			_set_state(State.ROOM)
 		"match":
 			token = str(msg.token)
 			save_pref("token", token)
-			rival_nick = str(msg.rival)
-			nick = str(msg.me)
+			mode = StringName(str(msg.mode))
+			nicks.assign(msg.players)
+			slots.assign((msg.slots as Array).map(func(v: Variant) -> int: return int(v)))
+			online_flags.assign(msg.online)
 			best_of = int(msg.best_of)
 			_lost_at = -1.0
-			rival_online = true
 			_read_scores(msg)
 			_set_state(State.MATCH)
 		"cards":
 			cards_data = msg
 			round_index = int(msg.round)
 			_read_scores(msg)
-			run.load_state(msg.me)
-			rival_run.load_state(msg.rival)
+			_read_runs([msg.me] + (msg.others as Array))
 			t0 = INF
 			overlay.call("show_cards")
 		"round":
 			round_data = msg
 			round_index = int(msg.n)
 			_read_scores(msg)
-			run.load_state(msg.me)
-			rival_run.load_state(msg.rival)
+			_read_runs(msg.runs)
 			t0 = INF
 			overlay.call("close_panel")
 			get_tree().paused = false
@@ -355,21 +359,24 @@ func _handle(msg: Dictionary) -> void:
 		"round_end":
 			_read_scores(msg)
 			round_ended.emit(int(msg.winner))
-			overlay.call("show_round_end", int(msg.winner), str(msg.reason))
+			overlay.call("show_round_end", msg)
 		"match_end":
 			_read_scores(msg)
 			save_pref("token", "")
-			overlay.call("show_match_end", int(msg.winner) == 0, str(msg.reason))
+			overlay.call("show_match_end", msg)
 		"rival_offline":
-			rival_online = false
+			online_flags[int(msg.i)] = false
 			changed.emit()
 		"rival_online":
-			rival_online = true
+			online_flags[int(msg.i)] = true
 			changed.emit()
-		"rematch_wanted":
-			overlay.call("note", "%s QUER REVANCHE" % rival_nick)
 		"rival_left":
-			overlay.call("rival_left")
+			online_flags[int(msg.i)] = true
+			overlay.call("rival_left", nicks[int(msg.i)])
+		"rematch_wanted":
+			overlay.call("note", "%s QUER REVANCHE" % nicks[int(msg.i)])
+		"wait":
+			overlay.call("show_wait")
 		"closed":
 			_forget_match()
 			_set_state(State.MENU)
@@ -404,16 +411,27 @@ func _to_lobby() -> void:
 
 
 func _read_scores(msg: Dictionary) -> void:
-	scores = [int(msg.scores[0]), int(msg.scores[1])]
+	scores.assign((msg.scores as Array).map(func(v: Variant) -> int: return int(v)))
+	lives = int(msg.get("lives", 0))
+	stage = int(msg.get("stage", 0))
+
+
+func _read_runs(states: Array) -> void:
+	while runs.size() < states.size():
+		runs.append(PvpRun.new())
+	runs.resize(states.size())
+	for i in states.size():
+		runs[i].banned = PvpRun.banned_in(mode, states.size())
+		runs[i].load_state(states[i])
 
 
 func _handle_bytes(data: PackedByteArray) -> void:
 	if data.is_empty():
 		return
-	if data[0] == BikeSample.TYPE:
-		var s := BikeSample.read(data)
-		if s != null:
-			sample_received.emit(s)
+	if data[0] == PvpWire.RELAY or data[0] == PvpWire.BOT:
+		var got := PvpWire.read_relay(data)
+		if not got.is_empty():
+			sample_received.emit(got)
 	elif data[0] == PvpWire.SNAPSHOT:
 		var snap := PvpWire.read_snapshot(data)
 		if not snap.is_empty():

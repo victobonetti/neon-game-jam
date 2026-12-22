@@ -3,13 +3,15 @@ extends RefCounted
 ## O que viaja entre cliente e servidor no PvP (ADR-76), fora a foto da moto (BikeSample).
 ## Controle e acontecimentos vão em texto (JSON, chave "m"); fotos e placar de vida, em bytes.
 
-const VERSION := 1  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
+const VERSION := 2  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
 const SNAPSHOT := 2  ## primeiro byte do placar de vida
+const RELAY := 3  ## [RELAY, lutador] + foto de outro jogador
+const BOT := 4  ## [BOT, lutador, mira, alvo, desvio] + foto de um chefe ou lacaio
 const NICK_MAX := 12
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  ## sem 0/O e 1/I
 const CODE_SIZE := 4
 ## Avisos do árbitro repassados aos clientes e quantos dos primeiros argumentos são lutadores
-## (cada cliente se vê como 0 e o rival como 1).
+## (cada cliente se vê como 0: ver `index_for`).
 const RELAYED := {&"struck": 2, &"collided": 2, &"rammed": 2, &"rearmed": 1, &"shot_hit": 2, &"shot_parried": 2,
 	&"slashed": 2, &"slash_parried": 2, &"bullet_cut": 1, &"exploded": 1, &"blasted": 2, &"perk_fired": 0}
 
@@ -43,13 +45,30 @@ static func pack(value: Variant) -> Variant:
 	return value
 
 
+## O lutador `index` do servidor na numeração de quem está no lugar `slot`: ele mesmo é o 0, os
+## outros seguem na ordem. Chefes e lacaios vêm depois de todos os jogadores e não mudam.
+static func index_for(index: int, slot: int) -> int:
+	if index == slot:
+		return 0
+	return index + 1 if index >= 0 and index < slot else index
+
+
 ## Um acontecimento [nome, args...] como o jogador `slot` o vê.
 static func seen_by(event: Array, slot: int, indices: int) -> Array:
-	if slot == 0:
+	if slot == 0 or indices == 0:
 		return event
 	var out := event.duplicate()
 	for i in range(1, indices + 1):
-		out[i] = 1 - int(out[i])
+		out[i] = index_for(int(out[i]), slot)
+	return out
+
+
+## Os jogadores na ordem em que `slot` os vê: ele primeiro.
+static func view_order(slot: int, count: int) -> Array:
+	var out: Array = [slot]
+	for i in count:
+		if i != slot:
+			out.append(i)
 	return out
 
 
@@ -78,14 +97,21 @@ static func result(a: Array) -> EncounterResolver.Result:
 	return r
 
 
-## Vida dos dois na visão de `slot`: [relógio, atraso, (piloto, moto, boost, tanque, bits) × 2].
-static func write_snapshot(fighters: Array, clock: float, delay: float, slot: int) -> PackedByteArray:
+const FIGHTER_BYTES := 17
+const MAX_FIGHTERS := 24
+
+
+## Vida de todos na visão de `slot`: [relógio, atraso, quantos, (piloto, moto, boost, tanque, bits) × n].
+static func write_snapshot(fighters: Array, clock: float, delay: float, slot: int, players: int) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(SNAPSHOT)
 	b.put_float(clock)
 	b.put_float(delay)
-	for k in 2:
-		var f: Object = fighters[k if slot == 0 else 1 - k]
+	var order := view_order(slot, players)
+	order.append_array(range(players, fighters.size()))
+	b.put_u8(order.size())
+	for k: int in order:
+		var f: Object = fighters[k]
 		b.put_float(f.get("rider"))
 		b.put_float(f.get("machine"))
 		b.put_float(maxf(0.0, float(f.get("boost_until")) - clock))
@@ -95,16 +121,40 @@ static func write_snapshot(fighters: Array, clock: float, delay: float, slot: in
 
 
 static func read_snapshot(data: PackedByteArray) -> Dictionary:
-	if data.size() != 43 or data[0] != SNAPSHOT:
+	if data.size() < 10 or data[0] != SNAPSHOT or data[9] > MAX_FIGHTERS or data.size() != 10 + data[9] * FIGHTER_BYTES:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	b.seek(1)
 	var out := {"clock": b.get_float(), "delay": b.get_float(), "fighters": []}
-	for k in 2:
+	for k in b.get_u8():
 		var f := {"rider": b.get_float(), "machine": b.get_float(), "boost": b.get_float(), "fuel": b.get_float()}
 		var bits := b.get_u8()
 		f["broken"] = bits & 1 != 0
 		f["burning"] = bits & 2 != 0
 		out.fighters.append(f)
+	return out
+
+
+static func write_relay(index: int, sample: PackedByteArray) -> PackedByteArray:
+	return PackedByteArray([RELAY, index]) + sample
+
+
+## `aim` 0–1, `target`: lutador na mira na numeração de quem recebe, `miss` em metros.
+static func write_bot(index: int, aim: float, locked: bool, target: int, miss: float, sample: PackedByteArray) -> PackedByteArray:
+	return PackedByteArray([BOT, index, int(clampf(aim, 0.0, 1.0) * 255.0), clampi(target, 0, 63) | (128 if locked else 0),
+			int(clampf(miss, -12.0, 12.0) * 10.0) + 128]) + sample
+
+
+## {index, sample} de outro jogador; de um bot também {aim, locked, target, miss}. {} = lixo.
+static func read_relay(data: PackedByteArray) -> Dictionary:
+	if data.size() < 6:
+		return {}
+	var bot := data[0] == BOT
+	var sample := BikeSample.read(data.slice(5 if bot else 2))
+	if sample == null:
+		return {}
+	var out := {"index": int(data[1]), "sample": sample}
+	if bot:
+		out.merge({"aim": data[2] / 255.0, "locked": data[3] & 128 != 0, "target": data[3] & 63, "miss": (data[4] - 128) / 10.0})
 	return out

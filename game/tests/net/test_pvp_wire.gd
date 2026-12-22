@@ -66,3 +66,24 @@ func test_server_address() -> void:
 	assert_eq(PvpClient.clean_url("x.exemplo.com"), "wss://x.exemplo.com")
 	assert_eq(PvpClient.clean_url("localhost:9080"), "ws://localhost:9080")
 	assert_eq(PvpClient.clean_url("  "), "")
+
+
+## Cada um é o 0 para si; a ordem dos outros é a dos lugares; chefes não mudam.
+func test_index_view() -> void:
+	for slot in 4:
+		var order := PvpWire.view_order(slot, 4)
+		for i in 4:
+			assert_eq(PvpWire.index_for(order[i], slot), i)
+		assert_eq(PvpWire.index_for(5, slot), 5)
+		assert_eq(PvpWire.index_for(-1, slot), -1)
+
+
+func test_relay_round_trip() -> void:
+	var data := _sample().write()
+	var other := PvpWire.read_relay(PvpWire.write_relay(2, data))
+	assert_eq(other.index, 2)
+	assert_almost_eq((other.sample as BikeSample).t, 12.5, 0.001)
+	var bot := PvpWire.read_relay(PvpWire.write_bot(6, 0.5, true, 3, -1.5, data))
+	assert_eq([bot.index, bot.locked, bot.target], [6, true, 3])
+	assert_almost_eq(bot.miss, -1.5, 0.06)
+	assert_eq(PvpWire.read_relay(PackedByteArray([4, 1, 2])), {})

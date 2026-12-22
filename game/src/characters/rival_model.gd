@@ -485,10 +485,13 @@ func set_phase(phase: int) -> void:
 
 
 func _animate_boss(_delta: float) -> void:
-	if _crown != null:
+	# A coroa e a capa vão com o corpo quando a Rainha cai.
+	if is_instance_valid(_crown):
 		_crown.rotation.y = _time * (1.2 if _phase == 1 else 4.0)
 		_crown.position.y = 1.86 + sin(_time * 2.5) * 0.02
 	for k in _cape.size():
+		if not is_instance_valid(_cape[k]):
+			break
 		_cape[k].rotation.x = 0.5 + 0.12 * k + sin(_time * 9.0 - k * 0.9) * 0.12 * (k + 1) / _cape.size()
 	if _furnace_mat != null:
 		_furnace_mat.emission_energy_multiplier = (3.0 if _phase == 1 else 6.0) * (0.75 + 0.25 * sin(_time * 13.0))

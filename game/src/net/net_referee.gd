@@ -1,11 +1,13 @@
 extends "res://src/joust/joust_referee.gd"
 ## O árbitro do cliente no PvP (ADR-76): um espelho. Quem decide golpe, dano e fim é o servidor;
 ## aqui os acontecimentos que ele manda viram os mesmos sinais de sempre, então a HUD, os sons e os
-## efeitos não sabem que a luta é online. O lutador 0 é quem joga aqui e o 1 é o rival.
+## efeitos não sabem que a luta é online. O lutador 0 é quem joga aqui; os outros jogadores vêm depois, e no fim os
+## chefes (ADR-78).
 ## Balas, foguetes e chamas são simulados só para desenhar. O tempo nunca muda de velocidade.
 
 signal pickup(event: Array)  ## esfera e caixas de munição
 signal sudden_death
+signal boss_event(event: Array)  ## reforços, segunda fase, guarda aberta, foguete travado
 signal stepped  ## a moto daqui já andou neste passo
 
 var client: PvpClient
@@ -50,13 +52,34 @@ func _step_bullets(delta: float) -> void:
 	for b in bullets:
 		var from: Vector3 = b.pos
 		var to: Vector3 = from + (b.vel as Vector3) * delta
-		var f := fighters[1 - int(b.owner)]
-		var inv := f.sim.pose().affine_inverse()
 		b.pos = to
 		b.traveled += (to - from).length()
-		if b.traveled < rules.bullet_range and (f.down or HitZones.first_hit(inv * from, inv * to, 0.0)[0] == HitZones.Zone.NONE):
+		if b.traveled < rules.bullet_range and not _touches(from, to, int(b.owner)):
 			alive.append(b)
 	bullets = alive
+
+
+func _touches(from: Vector3, to: Vector3, owner: int) -> bool:
+	for i in fighters.size():
+		var f := fighters[i]
+		if f.down or allied(i, owner):
+			continue
+		var inv := f.sim.pose().affine_inverse()
+		if HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), 0.0)[0] != HitZones.Zone.NONE:
+			return true
+	return false
+
+
+## De quem era a bala mais perto de `point` (o servidor não repete isso no aviso).
+func _shooter_near(point: Vector3, but: int) -> int:
+	var best := -1
+	var best_d := 25.0
+	for b in bullets:
+		var d := (b.pos as Vector3).distance_to(point)
+		if int(b.owner) != but and d < best_d:
+			best_d = d
+			best = int(b.owner)
+	return best
 
 
 func _step_rockets(delta: float) -> void:
@@ -75,12 +98,12 @@ func _step_rockets(delta: float) -> void:
 
 
 func apply_snapshot(snap: Dictionary) -> void:
-	for i in 2:
+	for i in mini(fighters.size(), (snap.fighters as Array).size()):
 		var f := fighters[i]
 		var s: Dictionary = snap.fighters[i]
 		f.rider = s.rider
 		f.machine = s.machine
-		if i == 1 or absf(f.fuel - float(s.fuel)) > 0.2:
+		if i > 0 or absf(f.fuel - float(s.fuel)) > 0.2:
 			f.fuel = s.fuel
 		if s.burning:
 			f.burn_until = maxf(f.burn_until, clock + 0.15)
@@ -117,7 +140,9 @@ func _apply_event(e: Array) -> void:
 		&"bullet_cut":
 			var cutter := fighters[int(e[1])]
 			if cutter.has_perk(&"homerun") and cutter.melee_id() == WeaponCatalog.BAT:
-				bullets.append(_send_back({"owner": 1 - int(e[1])}, int(e[1]), PvpWire.vector(e[2])))
+				var by := _shooter_near(PvpWire.vector(e[2]), int(e[1]))
+				if by >= 0:
+					bullets.append(_send_back({"owner": by}, int(e[1]), PvpWire.vector(e[2])))
 			bullet_cut.emit(int(e[1]), PvpWire.vector(e[2]))
 		&"collided":
 			collided.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
@@ -146,29 +171,31 @@ func _apply_event(e: Array) -> void:
 			grant_boost(int(e[1]))
 			fighters[int(e[1])].boost_until = clock + float(e[2])
 		&"shot":
-			_rival_shot(int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]))
+			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]))
 		&"down":
 			_on_down(int(e[1]), PvpWire.vector(e[2]))
 		&"sudden":
 			sudden_death.emit()
+		&"spawn", &"phase", &"guard", &"lock":
+			boss_event.emit(e)
 		&"orb", &"orb_taken", &"crate", &"crate_taken":
 			pickup.emit(e)
 
 
 ## Tiro do rival: aparece já onde está agora, não de onde saiu há um instante.
-func _rival_shot(kind: int, origin: Vector3, dir: Vector3, at: float) -> void:
+func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float) -> void:
 	var age := clampf(clock - at, 0.0, 0.3)
 	match kind:
 		BikeSample.Shot.ROCKET:
-			fire_rocket(1, origin, dir)
+			fire_rocket(owner, origin, dir)
 			if not rockets.is_empty():
 				rockets.back().pos = origin + (rockets.back().vel as Vector3) * age
 		BikeSample.Shot.WAVE:
-			for d in PvpRoom.wave_fan(dir, fighters[1].sim.surface_up()):
-				fire(1, origin, d, 1.0, WeaponCatalog.SWORD, true)
+			for d in PvpRoom.wave_fan(dir, fighters[owner].sim.surface_up()):
+				fire(owner, origin, d, 1.0, WeaponCatalog.SWORD, true)
 		_:
-			fire(1, origin, dir)
-	fighters[1].node.call("show_shot", kind, dir)
+			fire(owner, origin, dir)
+	fighters[owner].node.call("show_shot", kind, dir)
 
 
 func _on_blast(owner: int, point: Vector3, radius: float) -> void:
@@ -196,6 +223,11 @@ func _on_down(i: int, push: Vector3) -> void:
 	else:
 		f.node.call("throw_rider", push)
 	eliminated.emit(i)
+
+
+## Quem decide o fim é o servidor.
+func _is_over() -> bool:
+	return false
 
 
 func finish(won: bool) -> void:

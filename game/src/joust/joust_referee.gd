@@ -61,6 +61,7 @@ class Fighter:
 	var crusher := false
 	var bullet_damage := 1.0
 	var team: Color
+	var side := -1  ## equipe (ADR-78): quem tem o mesmo lado não se fere; −1 = cada um por si
 	var rider := MAX_HEALTH
 	var machine := MAX_HEALTH
 	## Melhorias do roguelike (ADR-73): comportamentos ativos, dano recebido por tipo e contadores.
@@ -241,11 +242,21 @@ func player_lance() -> LanceState:
 
 
 func alive_rivals() -> Array[Fighter]:
+	return alive_enemies(0)
+
+
+## Adversários de pé do lutador `index`.
+func alive_enemies(index: int) -> Array[Fighter]:
 	var out: Array[Fighter] = []
-	for i in range(1, fighters.size()):
-		if not fighters[i].down:
+	for i in fighters.size():
+		if not fighters[i].down and not allied(i, index):
 			out.append(fighters[i])
 	return out
+
+
+## `a` e `b` são o mesmo lutador ou da mesma equipe (ADR-78): não se acertam.
+func allied(a: int, b: int) -> bool:
+	return a == b or (a >= 0 and b >= 0 and fighters[a].side >= 0 and fighters[a].side == fighters[b].side)
 
 
 ## Distância de `to` à frente de `from` (positiva = à frente), só quando vêm de frente.
@@ -276,7 +287,7 @@ func choose_target(index: int) -> Fighter:
 	var best_score := INF
 	for i in fighters.size():
 		var f := fighters[i]
-		if i == index or f.down:
+		if allied(i, index) or f.down:
 			continue
 		var d := approach(me, f.sim)
 		var score := d if d != INF else 1000.0 + absf(RivalBrain.along_distance(me, f.sim))
@@ -342,7 +353,7 @@ func step(delta: float) -> void:
 	var pending: Array[Dictionary] = []
 	for a in fighters.size():
 		for d in fighters.size():
-			if a != d:
+			if not allied(a, d):
 				_check_lance(a, d, pending)
 	_predict_player()
 	for hit: Dictionary in pending:
@@ -416,7 +427,7 @@ func _step_bullets(delta: float) -> void:
 		var best_zone: int = HitZones.Zone.NONE
 		for i in fighters.size():
 			var f := fighters[i]
-			if i == b.owner or f.down or (b.get("skip", []) as Array).has(i):
+			if allied(i, b.owner) or f.down or (b.get("skip", []) as Array).has(i):
 				continue
 			var inv := f.sim.pose().affine_inverse()
 			var hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
@@ -495,7 +506,7 @@ func _nearest_rival(owner: int, point: Vector3, reach: float, skip: Array = []) 
 	var best := -1
 	var best_d := reach
 	for i in fighters.size():
-		if i == owner or fighters[i].down or skip.has(i) or fighters[i].sim.untouchable():
+		if allied(i, owner) or fighters[i].down or skip.has(i) or fighters[i].sim.untouchable():
 			continue
 		var d := chest_of(i).distance_to(point)
 		if d < best_d:
@@ -670,7 +681,7 @@ func _check_collisions(delta: float) -> void:
 			_collision_cooldown[key] = cool
 			var fa := fighters[a]
 			var fb := fighters[b]
-			if over or cool > 0.0 or fa.down or fb.down or fa.sim.untouchable() or fb.sim.untouchable():
+			if over or cool > 0.0 or allied(a, b) or fa.down or fb.down or fa.sim.untouchable() or fb.sim.untouchable():
 				continue
 			var ram_a := fa.boosted(clock)
 			var ram_b := fb.boosted(clock)
@@ -689,7 +700,7 @@ func _check_collisions(delta: float) -> void:
 						fb.sim.speed / fb.sim.stats.max_speed, rules)
 				_apply_effect(result.attacker, a, b)
 				_apply_effect(result.defender, b, a)
-				collided.emit(a, b, (fa.node.global_position + fb.node.global_position) * 0.5 + Vector3.UP * 0.8)
+				collided.emit(a, b, point)
 				_hit_stop()
 
 
@@ -808,6 +819,8 @@ func _step_fire(delta: float) -> void:
 			continue
 		var body := f.sim.world_position()
 		var src := trails.touching(body, i, clock)
+		if src >= 0 and allied(src, i):
+			src = -1  # fogo de companheiro não queima
 		var protected := f.boosted(clock) or f.lance.shielding
 		if src >= 0:
 			if protected:
@@ -839,7 +852,7 @@ func _spray(i: int) -> void:
 	var origin := f.sim.world_position() + back * 1.0 + f.sim.surface_up() * 1.0
 	for j in fighters.size():
 		var other := fighters[j]
-		if j == i or other.down or other.sim.untouchable():
+		if allied(j, i) or other.down or other.sim.untouchable():
 			continue
 		var target := other.sim.world_position() + other.sim.surface_up() * 1.0
 		if not in_spray(origin, back, target, own):
@@ -904,8 +917,8 @@ func _perk_mult(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
 		me.player_struck = true  # as lambidas de fogo por tick não gastam o primeiro golpe
 		if atk.has_perk(&"primeiro_sangue"):
 			k *= 1.6
-	if atk.has_perk(&"cercado") and owner == 0:
-		k *= 1.0 + 0.15 * maxi(0, alive_rivals().size() - 1)
+	if atk.has_perk(&"cercado"):
+		k *= 1.0 + 0.15 * maxi(0, alive_enemies(owner).size() - 1)
 	if atk.has_perk(&"caca_chefes") and me.is_boss:
 		k *= 1.25
 	if atk.has_perk(&"senhor_tempo") and slow_active:
@@ -935,7 +948,7 @@ func _step_swords() -> void:
 		var inv := atk.sim.pose().affine_inverse()
 		for d in fighters.size():
 			var def := fighters[d]
-			if d == a or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
+			if allied(d, a) or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
 				continue
 			var local := inv * def.sim.world_position()
 			if not SwordState.in_reach(local, own, atk.assist_reach + def.body_reach):
@@ -1088,7 +1101,7 @@ func _home(r: Dictionary, delta: float) -> void:
 	for i in fighters.size():
 		if best >= 0 and r.has("target"):
 			break
-		if i == int(r.owner) or fighters[i].down or fighters[i].sim.untouchable():
+		if allied(i, int(r.owner)) or fighters[i].down or fighters[i].sim.untouchable():
 			continue
 		var to := chest_of(i) - (r.pos as Vector3)
 		if to.length() < 180.0 and dir.angle_to(to) < best_angle:
@@ -1134,7 +1147,7 @@ func _step_pending_blasts(delta: float) -> void:
 func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 	for i in fighters.size():
 		var f := fighters[i]
-		if i == owner or f.down or f.sim.untouchable():
+		if allied(i, owner) or f.down or f.sim.untouchable():
 			continue
 		var inv := f.sim.pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
@@ -1167,7 +1180,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 	exploded.emit(owner, point)
 	for i in fighters.size():
 		var f := fighters[i]
-		if i == owner or f.down or f.sim.untouchable() or f.boosted(clock):
+		if allied(i, owner) or f.down or f.sim.untouchable() or f.boosted(clock):
 			continue
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
 		var d := center.distance_to(point)
@@ -1292,18 +1305,21 @@ func _check_end() -> void:
 				if f.node.has_method("throw_rider"):
 					f.node.call("throw_rider", f.fall_push)
 			eliminated.emit(i)
-			if i > 0 and f.last_hit_by == 0 and not fighters[0].down:
-				_kill_perks(f)
-	if endless:
+			if f.last_hit_by >= 0 and f.last_hit_by != i and not fighters[f.last_hit_by].down:
+				_kill_perks(f.last_hit_by, f)
+	if endless or not _is_over():
 		return
 	var player_down := fighters[0].down
-	if not player_down and not alive_rivals().is_empty():
-		return
 	over = true
 	slow_active = false
 	player_won = not player_down
 	_end_slow_until = Time.get_ticks_msec() + END_SLOW_MS
 	finished.emit(player_won)
+
+
+## A luta acaba quando o jogador cai ou não sobra rival.
+func _is_over() -> bool:
+	return fighters[0].down or alive_rivals().is_empty()
 
 
 ## FÊNIX (ADR-73): cairia, mas levanta com 40% da vida, jogando todo mundo para longe.
@@ -1320,9 +1336,9 @@ func _rise(index: int) -> void:
 	perk_fired.emit(&"fenix", f.sim.world_position() + Vector3.UP)
 
 
-## O jogador derrubou `victim` (ADR-73).
-func _kill_perks(victim: Fighter) -> void:
-	var me := fighters[0]
+## `owner` derrubou `victim` (ADR-73).
+func _kill_perks(owner: int, victim: Fighter) -> void:
+	var me := fighters[owner]
 	if me.has_perk(&"ferro_velho"):
 		me.heal(0.0, 25.0)
 	if me.has_perk(&"folego"):
@@ -1330,7 +1346,7 @@ func _kill_perks(victim: Fighter) -> void:
 	if me.has_perk(&"frenesi"):
 		me.frenzy_until = clock + 6.0
 	if me.has_perk(&"reacao"):
-		_pending_blasts.append({"t": 0.25, "owner": 0, "point": victim.sim.world_position() + Vector3.UP * 0.8, "power": 0.7, "radius": 12.0})
+		_pending_blasts.append({"t": 0.25, "owner": owner, "point": victim.sim.world_position() + Vector3.UP * 0.8, "power": 0.7, "radius": 12.0})
 
 
 ## O jogador trocou de arma (TROCA RÁPIDA, ADR-73).

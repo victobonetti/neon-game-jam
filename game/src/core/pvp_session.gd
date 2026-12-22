@@ -1,16 +1,29 @@
 extends "res://src/core/map_session.gd"
-## Um round do duelo online (ADR-76, ADR-77). A mesma justa de sempre com três trocas: o árbitro é
-## o espelho do servidor (NetReferee), o rival é outra pessoa (RemoteBike) e a esfera e as caixas
-## de munição vêm da rede. A moto daqui é simulada aqui, sem atraso, e mandada 60 vezes por segundo.
+## Um round online (ADR-76, ADR-77, ADR-78). A mesma justa de sempre com três trocas: o árbitro é o
+## espelho do servidor (NetReferee), os outros são gente (RemoteBike) ou chefes que o servidor pilota
+## (RemoteBoss), e a esfera e as caixas de munição vêm da rede. A moto daqui é simulada aqui, sem atraso, e mandada 60 vezes por segundo.
 
 const NetReferee := preload("res://src/net/net_referee.gd")
 const RemoteBike := preload("res://src/vehicle/remote_bike.gd")
+const RemoteBoss := preload("res://src/vehicle/remote_boss.gd")
+const Campaign := preload("res://src/core/campaign_session.gd")
+const NameTags := preload("res://src/ui/name_tags.gd")
+const Spectator := preload("res://src/core/spectator.gd")
+## Cor da moto de cada lugar da sala: todos veem a mesma pessoa da mesma cor.
+const PLAYER_PALETTES: Array[Dictionary] = [
+	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.12, 0.3, 0.85), "navy": Color(0.06, 0.09, 0.24), "gold": Color(0.88, 0.7, 0.25)},
+	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.1, 0.62, 0.25), "navy": Color(0.04, 0.09, 0.05), "gold": Color(0.75, 0.78, 0.8)},
+	{"white": Color(0.85, 0.82, 0.9), "blue": Color(0.6, 0.15, 0.75), "navy": Color(0.14, 0.05, 0.2), "gold": Color(0.95, 0.6, 0.9)},
+	{"white": Color(0.2, 0.18, 0.16), "blue": Color(0.95, 0.5, 0.08), "navy": Color(0.2, 0.1, 0.03), "gold": Color(1.0, 0.85, 0.4)},
+]
 const SEND_EVERY := 1.0 / 60.0
 const ORB_UP := 1.3
 
 var client: PvpClient
 var run: PvpRun
-var remote: Node3D
+var remotes: Array[Node3D] = []  ## os outros jogadores, na ordem do cliente
+var bosses: Array[Node3D] = []  ## chefes e lacaios da caçada
+var spectator: Node
 var _next_send := 0.0
 var _swings := 0
 var _thrusts := 0
@@ -44,13 +57,18 @@ func _ready() -> void:
 		rules.player_gun_spread *= MobileAssist.GUN_SPREAD
 	bike.call("build_weapon_rules", run.weapon_mods)
 	bike.call("refill_ammo")
-	var runs: Array[PvpRun] = [run, client.rival_run]
-	for i in 2:
+	var hunting := client.mode == PvpMatch.HUNT
+	for i in client.runs.size():
 		var f: Object = referee.get("fighters")[i]
-		runs[i].apply_to_fighter(f)
-		f.set("rider", runs[i].stats.max_rider)
-		f.set("machine", runs[i].stats.max_machine)
-		f.set("fire_owned", runs[i].weapons.has(WeaponCatalog.FIRE))
+		client.runs[i].apply_to_fighter(f)
+		f.set("rider", client.runs[i].stats.max_rider)
+		f.set("machine", client.runs[i].stats.max_machine)
+		f.set("fire_owned", client.runs[i].weapons.has(WeaponCatalog.FIRE))
+		f.set("side", 0 if hunting else -1)
+		if not bool(client.round_data.here[i]):
+			f.set("down", true)
+	for b in bosses:
+		_aims(b)
 	controller.get("touch_controls").set("slow_available", false)
 	hints.slow_available = false
 	hud.set("menu_action", func() -> void: overlay.call("ask_leave"))
@@ -66,8 +84,10 @@ func _ready() -> void:
 	bike.set_physics_process(false)
 	referee.connect("perk_fired", _on_perk_fired)
 	referee.connect("pickup", _on_pickup)
+	referee.connect("boss_event", _on_boss_event)
+	referee.connect("eliminated", _on_eliminated)
 	referee.connect("sudden_death", func() -> void:
-		overlay.call("banner", "MORTE SÚBITA", "A arena machuca os dois até alguém cair.")
+		overlay.call("banner", "MORTE SÚBITA", "Derrubem logo: a arena está machucando vocês." if hunting else "A arena machuca todos até sobrar um.")
 		Sfx.play(self, &"wind", 0.0))
 	referee.connect("stepped", _after_step)
 	client.events_received.connect(_on_events)
@@ -75,6 +95,14 @@ func _ready() -> void:
 	client.sample_received.connect(_on_sample)
 	client.round_ended.connect(_on_round_ended)
 	overlay.set("in_fight", true)
+	overlay.set("fight", self)
+	var tags := NameTags.new()
+	tags.session = self
+	ui.add_child(tags)
+	ui.move_child(tags, 0)
+	spectator = Spectator.new()
+	spectator.session = self
+	add_child(spectator)
 	setup_map()
 	var warmups := get_children().filter(func(c: Node) -> bool: return c is FxWarmup)
 	if warmups.is_empty():
@@ -99,7 +127,7 @@ func _say_ready() -> void:
 
 
 func _place_bike() -> void:
-	var spawn: Array = client.round_data.spawn
+	var spawn: Array = client.round_data.spawns[0]
 	var sim: BikeSim = bike.get("sim")
 	sim.s = float(spawn[0])
 	sim.x = float(spawn[1])
@@ -108,11 +136,49 @@ func _place_bike() -> void:
 
 
 func _spawn_rivals() -> void:
-	remote = RemoteBike.new()
-	add_child(remote)
-	remote.call("setup_remote", track, BIKE_STATS, bike.get("sim"), rules, client.rival_run, client.round_data.rival_spawn, RivalModel.PALETTES[0])
-	rivals.append(remote)
-	referee.call("add_fighter", remote, RivalModel.PALETTES[0].blue)
+	for i in range(1, client.runs.size()):
+		var palette := PLAYER_PALETTES[client.slots[i] % PLAYER_PALETTES.size()]
+		var other: Node3D = RemoteBike.new()
+		add_child(other)
+		other.call("setup_remote", track, BIKE_STATS, bike.get("sim"), rules, client.runs[i], client.round_data.spawns[i], palette)
+		remotes.append(other)
+		rivals.append(other)
+		referee.call("add_fighter", other, palette.blue)
+		if not bool(client.round_data.here[i]):
+			other.set("eliminated", true)
+			other.set_physics_process(false)
+			other.visible = false
+	for data: Dictionary in client.round_data.bots:
+		_add_boss(data)
+
+
+## Um chefe ou lacaio da lista do servidor (`Hunt.roster`), no começo ou no meio da luta.
+func _add_boss(data: Dictionary) -> void:
+	var profile := StringName(str(data.p))
+	var palette: Dictionary = Campaign.BOSS_PALETTES.get(profile, Campaign.MINION_PALETTE)
+	var boss: Node3D = RemoteBoss.new()
+	add_child(boss)
+	boss.call("setup_boss", track, BIKE_STATS, bike.get("sim"), rules, data, palette)
+	boss.set("moving", referee.get("started"))
+	bosses.append(boss)
+	rivals.append(boss)
+	var index: int = referee.call("add_fighter", boss, palette.blue)
+	referee.call("set_max_health", index, float(data.hp), float(data.hp))
+	var f: Object = referee.get("fighters")[index]
+	f.set("side", 1)
+	f.set("is_boss", data.boss)
+	f.set("fire_owned", true)
+	if referee.is_inside_tree():
+		move_child(boss, referee.get_index())  # antes do árbitro na árvore
+		_aims(boss)
+		if is_brejo():
+			Headlights.attach(boss, false)
+
+
+## Laser e aviso de tiro de quem atira.
+func _aims(boss: Node3D) -> void:
+	if [&"rainha", &"blindado"].has(boss.get("profile")) and not bullet_fx.shooters.has(boss):
+		bullet_fx.shooters.append(boss)
 
 
 ## O clima só age na moto daqui: a do rival já vem com o que ele sentiu.
@@ -125,7 +191,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not bool(referee.get("started")) and client.now() >= client.t0:
 		referee.set("started", true)
-		remote.set("moving", true)
+		for other in rivals:
+			other.set("moving", true)
 		bike.set_physics_process(true)
 		(bike.get("sim") as BikeSim).speed = 0.0
 	if not bike.is_physics_processing():
@@ -212,9 +279,18 @@ func _steer() -> float:
 
 # --- O que chega --------------------------------------------------------------------------------
 
-func _on_sample(p: BikeSample) -> void:
-	if is_instance_valid(remote):
-		remote.call("receive", p, client.now() - client.t0)
+func _on_sample(data: Dictionary) -> void:
+	var fighters: Array = referee.get("fighters")
+	var i := int(data.index)
+	if i <= 0 or i >= fighters.size():
+		return
+	var node: Node3D = fighters[i].get("node")
+	if data.has("aim"):
+		if node.has_method("receive_boss"):
+			var target: Object = fighters[mini(int(data.target), fighters.size() - 1)]
+			node.call("receive_boss", data, client.now() - client.t0, target.get("sim"), target.get("down"))
+	elif node.has_method("receive"):
+		node.call("receive", data.sample, client.now() - client.t0)
 
 
 func _on_snapshot(snap: Dictionary) -> void:
@@ -229,6 +305,35 @@ func _on_events(list: Array) -> void:
 func _on_round_ended(winner: int) -> void:
 	referee.call("finish", winner == 0)
 	(controller as Node).call("release_mouse")
+
+
+func _exit_tree() -> void:
+	if overlay != null and is_instance_valid(overlay) and overlay.get("fight") == self:
+		overlay.set("fight", null)
+
+
+func _on_eliminated(index: int) -> void:
+	if index < client.nicks.size() and client.nicks.size() > 2 or client.mode == PvpMatch.HUNT and index < client.nicks.size():
+		overlay.call("note_fall", index)
+
+
+func _on_boss_event(e: Array) -> void:
+	match str(e[0]):
+		"spawn":
+			_add_boss(e[1])
+		"guard":
+			overlay.call("banner", "GUARDA ABERTA!", "Ataquem o Aríete agora: dano ×2,5")
+		"lock":
+			overlay.call("banner", "FOGUETE EM VOCÊ!", "Saia da linha.")
+			Sfx.play(self, &"locked", 0.0)
+		"phase":
+			var node: Node3D = referee.get("fighters")[int(e[1])].get("node")
+			node.call("second_phase")
+			var text: Array = {"ariete": ["AS PLACAS CAÍRAM!", "Ele chamou um bando."], "rainha": ["A RAINHA PEGOU FOGO!", "Cuidado com o rastro atrás dela."],
+					"sahur": ["TUNG TUNG TUNG!", "São dois agora, e o bastão explode."], "blindado": ["SOBRECARGA!", "Foguetes: saia da linha quando ele travar."]}.get(str(e[2]), ["", ""])
+			overlay.call("banner", text[0], text[1])
+			if str(e[2]) == "sahur":
+				Sfx.play(self, &"tung", 2.0)
 
 
 func _on_perk_fired(id: StringName, point: Vector3) -> void:

@@ -27,7 +27,7 @@ static func attach(vehicle: Node3D, player: bool) -> Node3D:
 		return null
 	var h: Node3D = load("res://src/vehicle/headlights.gd").new()
 	h.name = "Headlights"
-	var big := vehicle.has_method("fire_burst")  # o Blindado: mais alto, mais largo
+	var big: bool = vehicle.get("crusher") == true  # o Blindado: mais alto, mais largo
 	h.position = Vector3(0.0, 1.0 if big else 0.85, -3.0 if big else -1.1)
 	vehicle.add_child(h)
 	h.call("_build", player, big)
