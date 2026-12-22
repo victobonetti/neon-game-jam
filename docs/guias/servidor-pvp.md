@@ -3,6 +3,9 @@
 O jogo no GitHub Pages precisa de um servidor à parte para o duelo (ADR-76). Sem ele, só o DUELO
 ONLINE fica indisponível.
 
+**No ar em** `wss://justa-de-neon-pvp.onrender.com` (Render, plano gratuito). É o endereço padrão do jogo,
+em `game/project.godot` (`neon/pvp/server_url`).
+
 ## Colocar no ar com o Render
 
 1. Entre em <https://dashboard.render.com> com a sua conta do GitHub.
@@ -10,7 +13,7 @@ ONLINE fica indisponível.
    `render.yaml` e constrói a imagem.
 3. Copie o endereço do serviço, algo como `https://justa-de-neon-pvp.onrender.com`.
 4. Teste já: abra o jogo com `?servidor=ENDEREÇO` no fim do link, ou cole no campo SERVIDOR do lobby.
-5. Para valer para todo mundo: no GitHub, **Settings → Secrets and variables → Actions → Variables
+5. Para valer para todo mundo, troque o endereço em `game/project.godot`. Ou, sem mexer no código: no GitHub, **Settings → Secrets and variables → Actions → Variables
    → New repository variable**, nome `PVP_SERVER_URL`, valor `wss://justa-de-neon-pvp.onrender.com`.
    Depois rode **Actions → Deploy Web → Run workflow**.
 
