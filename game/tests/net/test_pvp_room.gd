@@ -1,0 +1,230 @@
+extends "res://tests/test_case.gd"
+## ADR-76, ADR-77: a sala do servidor com dois jogadores de mentira, no relógio do teste.
+
+
+class Peer:
+	extends RefCounted
+	var msgs: Array[Dictionary] = []
+	var bytes := 0
+
+	func send_json(d: Dictionary) -> void:
+		msgs.append(JSON.parse_string(JSON.stringify(d)))
+
+	func send_bytes(_b: PackedByteArray) -> void:
+		bytes += 1
+
+	func last(kind: String) -> Dictionary:
+		for i in range(msgs.size() - 1, -1, -1):
+			if msgs[i].m == kind:
+				return msgs[i]
+		return {}
+
+	func events(kind: String) -> Array:
+		var out := []
+		for m in msgs:
+			if m.m == "ev":
+				out.append_array((m.l as Array).filter(func(e: Array) -> bool: return e[0] == kind))
+		return out
+
+
+var room: PvpRoom
+var a: Peer
+var b: Peer
+var now := 0.0
+var send_a := Callable()  ## mexe na foto antes de mandar
+var send_b := Callable()
+
+
+func _start(weapon: StringName = &"") -> void:
+	now = 100.0
+	send_a = Callable()
+	send_b = Callable()
+	room = PvpRoom.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(room)
+	a = Peer.new()
+	b = Peer.new()
+	room.add_seat("ANA", "ta", a)
+	room.add_seat("BIA", "tb", b)
+	room.begin(now)
+	room.game.maps = [&"anel", &"anel", &"anel"] as Array[StringName]
+	if weapon != &"":
+		room.game.runs[0].take({"weapon_id": weapon})
+	for seat in 2:
+		for k in 2:
+			# Fica com uma melhoria que não mexe nos números do teste.
+			room.game.runs[seat].cards = [UpgradeCatalog.find(&"tanque"), UpgradeCatalog.find(&"tanque"), UpgradeCatalog.find(&"tanque")] as Array[Dictionary] \
+					if not UpgradeCatalog.find(&"tanque").is_empty() else room.game.runs[seat].cards
+			room.handle(seat, {"m": "pick", "i": 0}, now)
+	room.handle(0, {"m": "ready", "n": 0}, now)
+	room.handle(1, {"m": "ready", "n": 0}, now)
+
+
+## Roda `time` s com os dois parados onde nasceram (ou onde `send_*` puser).
+func _run(time: float) -> void:
+	var end := now + time
+	while now < end and room.phase == PvpRoom.Phase.PLAYING:
+		now += 1.0 / 60.0
+		for seat in 2:
+			if room.bikes.size() < 2 or now < room.t0:
+				continue
+			var p := BikeSample.new()
+			var spawn := room._spawn(seat)
+			p.t = now - room.t0
+			p.s = spawn[0]
+			p.x = spawn[1]
+			p.direction = spawn[2]
+			p.weapon = room.game.runs[seat].weapons[0]
+			var edit := send_a if seat == 0 else send_b
+			if edit.is_valid():
+				edit.call(p)
+			room.sample(seat, p.write(), now)
+		room.tick(now, 1.0 / 60.0)
+
+
+func _end() -> void:
+	room.free()
+
+
+func test_flow_from_cards_to_fight() -> void:
+	_start()
+	assert_eq(str(a.last("match").rival), "BIA")
+	assert_eq(str(b.last("round").map), "anel")
+	assert_eq(room.phase, PvpRoom.Phase.PLAYING)
+	assert_almost_eq(float(a.last("go").t0), now + PvpRoom.COUNTDOWN, 0.001)
+	_run(PvpRoom.COUNTDOWN + 1.0)
+	assert_true(a.bytes > 60, "fotos do rival e placar de vida chegam")
+	assert_true(room.t > 0.7, "árbitro anda atrás do relógio: %.2f" % room.t)
+	_end()
+
+
+## Tiro de pistola à queima-roupa: o servidor acerta, tira vida e avisa os dois com os índices certos.
+func test_shot_hits_and_both_are_told() -> void:
+	_start(WeaponCatalog.GUN)
+	var fired := [0]
+	send_b = func(p: BikeSample) -> void:
+		p.s = 20.0
+		p.x = -3.0
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.GUN
+		if p.t > 1.0 and fired[0] == 0:
+			fired[0] += 1
+			var sim := room.bikes[0].sim
+			var from := sim.world_position() + Vector3.UP * 1.2
+			var to := sim.track.to_world(20.0, -3.0) + Vector3.UP * 1.2
+			p.shots = [{"kind": BikeSample.Shot.GUN, "t": p.t - 0.005, "origin": from, "dir": (to - from).normalized()}]
+	room.bikes[1].sim.s = 20.0
+	_run(PvpRoom.COUNTDOWN + 2.0)
+	assert_eq(a.events("shot_hit").size(), 1)
+	assert_eq(int(a.events("shot_hit")[0][1]), 0, "Ana se vê como 0")
+	assert_eq(int(b.events("shot_hit")[0][1]), 1, "Bia vê Ana como 1")
+	assert_eq(b.events("shot").size(), 1, "só o rival recebe o tiro para desenhar")
+	assert_eq(a.events("shot").size(), 0)
+	var f: Object = room.referee.get("fighters")[1]
+	assert_true(f.rider < f.max_rider or f.machine < f.max_machine)
+	assert_true(not b.events("kick").is_empty() and a.events("kick").is_empty(), "o tranco vai só para quem levou")
+	_end()
+
+
+## O cliente pode mentir; o servidor não acredita.
+func test_cheats_are_ignored() -> void:
+	_start()
+	send_a = func(p: BikeSample) -> void:
+		if p.t > 0.5:
+			p.shots = [{"kind": BikeSample.Shot.ROCKET, "t": p.t, "origin": Vector3.ZERO, "dir": Vector3.FORWARD}]
+	_run(PvpRoom.COUNTDOWN + 1.5)
+	assert_eq(b.events("shot").size(), 0, "foguete sem bazuca")
+	var bike := room.bikes[0]
+	var p := BikeSample.new()
+	p.t = now - room.t0 + 0.01
+	p.s = 250.0
+	assert_false(bike.receive(p, now - room.t0), "teleporte")
+	p.s = 0.0
+	p.x = -3.0
+	p.weapon = WeaponCatalog.BAZOOKA
+	assert_false(bike.receive(p, now - room.t0), "arma que não tem")
+	p.weapon = WeaponCatalog.LANCE
+	p.t = now - room.t0 + 5.0
+	assert_false(bike.receive(p, now - room.t0), "foto do futuro")
+	assert_false(room.sample(0, PackedByteArray([1, 2, 3]), now), "lixo")
+	_end()
+
+
+## Segurar o gatilho mais rápido que a arma atira não gasta nem acerta a mais.
+func test_fire_rate_is_enforced() -> void:
+	_start(WeaponCatalog.GUN)
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.GUN
+		p.shots = [{"kind": BikeSample.Shot.GUN, "t": p.t, "origin": room.bikes[0].sim.world_position() + Vector3.UP, "dir": Vector3.UP}]
+	_run(PvpRoom.COUNTDOWN + 1.0)
+	var shots := b.events("shot").size()
+	assert_true(shots >= 1 and shots <= 12, "%d tiros em 1 s" % shots)
+	_end()
+
+
+func test_disconnect_loses_round_and_token_returns() -> void:
+	_start()
+	_run(PvpRoom.COUNTDOWN + 0.5)
+	room.drop(1, now)
+	assert_eq(room.phase, PvpRoom.Phase.RESULT)
+	assert_eq(room.game.scores, [1, 0] as Array[int])
+	assert_false(a.last("rival_offline").is_empty())
+	now += PvpRoom.RESULT_TIME + 0.1
+	room.tick(now, 0.02)
+	assert_eq(room.phase, PvpRoom.Phase.CARDS)
+	var back := Peer.new()
+	assert_eq(room.by_token("tb"), 1)
+	assert_eq(room.by_token("x"), -1)
+	room.rejoin(1, back, now)
+	assert_false(back.last("cards").is_empty(), "volta na mesa de cartas")
+	assert_eq(back.last("match").scores, [0.0, 1.0])
+	_end()
+
+
+func test_gone_for_good_forfeits() -> void:
+	_start()
+	room.drop(1, now)
+	now += PvpRoom.GRACE + 0.5
+	room.tick(now, 0.02)
+	assert_eq(int(a.last("match_end").winner), 0)
+	assert_true(room.dead)
+	_end()
+
+
+## Morte súbita derruba os dois juntos: ninguém pontua. Depois da partida, a revanche zera tudo.
+func test_sudden_death_then_match_end_and_rematch() -> void:
+	var before := PvpRoom.sudden_at
+	PvpRoom.sudden_at = 0.5
+	_start()
+	_run(PvpRoom.COUNTDOWN + 60.0)
+	PvpRoom.sudden_at = before
+	assert_eq(a.events("sudden").size(), 1)
+	assert_eq(room.phase, PvpRoom.Phase.RESULT)
+	assert_eq(int(a.last("round_end").winner), -1)
+	room.game.scores[0] = 3
+	now += PvpRoom.RESULT_TIME + 0.1
+	room.tick(now, 0.02)
+	assert_eq(int(b.last("match_end").winner), 1)
+	room.handle(0, {"m": "rematch"}, now)
+	assert_eq(room.phase, PvpRoom.Phase.DONE)
+	room.handle(1, {"m": "rematch"}, now)
+	assert_eq(room.phase, PvpRoom.Phase.CARDS)
+	assert_eq(room.game.scores, [0, 0] as Array[int])
+	_end()
+
+
+func test_cards_time_out() -> void:
+	_start()
+	room.free()
+	room = PvpRoom.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(room)
+	room.add_seat("ANA", "ta", a)
+	room.add_seat("BIA", "tb", b)
+	room.begin(now)
+	now += PvpRoom.OPENING_TIME + 0.1
+	room.tick(now, 0.02)
+	assert_eq(room.phase, PvpRoom.Phase.LOADING)
+	now += PvpRoom.LOAD_TIME + 0.1
+	room.handle(0, {"m": "ready", "n": 0}, now)
+	room.tick(now, 0.02)
+	assert_eq(int(a.last("match_end").winner), 0, "quem não carregou perde")
+	_end()

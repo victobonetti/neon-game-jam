@@ -2,6 +2,7 @@ extends Control
 ## HUD mínima do protótipo de pilotagem (M1): velocidade, sentido, fonte da direção.
 ## Placeholder: o desenho final segue o catálogo de feedback (ADR-19) e a fonte bitmap (ADR-15).
 
+var menu_action := Callable()  ## no PvP, sair pede confirmação (ADR-77)
 var bike: Node3D
 var tilt_reader: Node
 var compact := false  ## na justa: só os botões, sem texto (ADR-27)
@@ -39,7 +40,11 @@ func _ready() -> void:
 	buttons.add_child(_calibrate_button)
 	_invert_button = _button("INVERTER", func() -> void: tilt_reader.call("toggle_invert"))
 	buttons.add_child(_invert_button)
-	buttons.add_child(_button("MENU", func() -> void: get_tree().change_scene_to_file("res://src/boot/boot.tscn")))
+	buttons.add_child(_button("MENU", func() -> void:
+		if menu_action.is_valid():
+			menu_action.call()
+		else:
+			get_tree().change_scene_to_file("res://src/boot/boot.tscn")))
 
 
 func _process(_delta: float) -> void:

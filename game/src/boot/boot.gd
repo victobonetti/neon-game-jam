@@ -3,12 +3,16 @@ extends Control
 ## Existe apenas para o build web publicado mostrar que o pipeline funciona.
 ## Será substituída pelo fluxo real de menus quando o núcleo do jogo existir.
 ## Só a arena com vários rivais fica no menu (ADR-38); pilotagem livre e teste de inclinação saíram.
-## Modos: a arena com 3 rivais, o roguelike (ADR-64) e o sandbox de armas (ADR-66).
+## Modos: a arena com 3 rivais, o roguelike (ADR-64) o duelo online (ADR-77) e o sandbox de
+## armas (ADR-66).
+
+const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 
 @onready var _version_label: Label = %VersionLabel
 @onready var _joust_button: Button = %JoustButton
 @onready var _campaign_button: Button = %CampaignButton
 @onready var _sandbox_button: Button = %SandboxButton
+@onready var _pvp_button: Button = %PvpButton
 @onready var _code_edit: LineEdit = %CodeEdit
 @onready var _code_button: Button = %CodeButton
 @onready var _code_status: Label = %CodeStatus
@@ -22,8 +26,15 @@ func _ready() -> void:
 		CampaignRun.start()
 		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))
 	_sandbox_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://src/core/sandbox_session.tscn"))
+	_pvp_button.pressed.connect(_open_pvp)
+	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
+		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
 	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
 	_code_edit.text_submitted.connect(_try_code)
+
+
+func _open_pvp() -> void:
+	get_tree().change_scene_to_file("res://src/ui/pvp_lobby.tscn")
 
 
 ## Os sons são gerados aos poucos enquanto o menu está aberto (ADR-75).

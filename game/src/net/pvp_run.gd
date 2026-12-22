@@ -1,0 +1,99 @@
+class_name PvpRun
+extends CampaignRun
+## A progressão de um jogador numa partida PvP (ADR-77): as mesmas cartas e melhorias do
+## roguelike, com os ajustes do duelo: mais vida, mais difícil de derrubar com um golpe só, sem as
+## melhorias que não servem num 1 contra 1 sem câmera lenta, e raridade igual para os dois lados.
+## O servidor tem a de verdade; cada cliente guarda um espelho (`load_state`).
+
+const HEALTH := 150.0
+const UNSEAT := 0.6  ## capacete em alta não derruba no primeiro golpe; no segundo, sim
+## Fora do PvP: câmera lenta (não existe online), cura entre lutas (todo round começa cheio),
+## chefes, e o que depende de haver mais de um rival.
+const BANNED: Array[StringName] = [&"celula", &"faminto", &"gelo", &"senhor_tempo", &"remendo", &"kit", &"sobrevivente",
+	&"caca_chefes", &"ferro_velho", &"folego", &"frenesi", &"cercado", &"reacao", &"ricochete", &"atravessa"]
+
+var forced_tier := UpgradeCatalog.SILVER
+var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
+var _extra: Array[int] = []
+
+
+func _init() -> void:
+	banned = BANNED.duplicate()
+	_reset_stats()
+
+
+func _reset_stats() -> void:
+	stats.merge({"max_rider": HEALTH, "max_machine": HEALTH, "unseat": UNSEAT}, true)
+	rider = HEALTH
+	machine = HEALTH
+
+
+func _roll_tier() -> int:
+	return forced_tier
+
+
+func deal() -> Array[Dictionary]:
+	var out := super()
+	_extra = []
+	for c in out:
+		_extra.append(extra_rerolls)
+	return out
+
+
+func reroll(i: int) -> bool:
+	if not super(i):
+		return false
+	if _extra[i] > 0:
+		_extra[i] -= 1
+		rerolled[i] = false
+	return true
+
+
+## O que o dono (`with_cards`) e o rival podem ver.
+func state(with_cards: bool) -> Dictionary:
+	var d := {"weapons": weapons.map(func(w: StringName) -> String: return str(w)),
+			"taken": taken.map(func(u: StringName) -> String: return str(u))}
+	if with_cards:
+		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
+		d["rerolled"] = rerolled.duplicate()
+	return d
+
+
+## Monta o espelho a partir do que o servidor mandou. Refaz os números do zero; as melhorias que
+## vieram de sorteios (PACTO, PILHAGEM) já estão na lista.
+func load_state(d: Dictionary) -> void:
+	stats = CampaignRun.new().stats
+	_reset_stats()
+	weapons.clear()
+	for w: Variant in d.get("weapons", []):
+		if WeaponCatalog.DATA.has(StringName(str(w))):
+			weapons.append(StringName(str(w)))
+	taken.clear()
+	for id: Variant in d.get("taken", []):
+		var u := UpgradeCatalog.find(StringName(str(id)))
+		if u.is_empty():
+			continue
+		taken.append(u.id)
+		for m: Array in u.get("stats", []):
+			stats[m[0]] = WeaponStats.apply_op(stats[m[0]], m[1], m[2])
+	rider = stats.max_rider
+	machine = stats.max_machine
+	cards.clear()
+	rerolled.clear()
+	for c: Variant in d.get("cards", []):
+		var text := str(c)
+		var card: Dictionary = {"weapon_id": StringName(text.substr(2))} if text.begins_with("w:") else UpgradeCatalog.find(StringName(text))
+		if not card.is_empty():
+			cards.append(card)
+	for r: Variant in d.get("rerolled", []):
+		rerolled.append(bool(r))
+	while rerolled.size() < cards.size():
+		rerolled.append(true)
+
+
+## Regras base da luta no PvP, iguais no servidor e nos clientes.
+static func base_rules() -> JoustRules:
+	var r := JoustRules.new()
+	r.orb_first_delay = 14.0
+	r.orb_respawn = 26.0
+	return r

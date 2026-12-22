@@ -37,12 +37,12 @@ func pull(dt: float, rules: JoustRules, trigger: bool) -> int:
 		shots += 1
 	if ammo <= 0:
 		cooldown = 0.0
-		_start_reload(rules)
+		start_reload(rules)
 	return shots
 
 
 ## Pente vazio e reserva na mão: começa a trocar.
-func _start_reload(rules: JoustRules) -> void:
+func start_reload(rules: JoustRules) -> void:
 	if ammo <= 0 and reserve > 0 and reload_left <= 0.0:
 		reload_left = rules.mg_reload
 
@@ -52,7 +52,7 @@ func add_mags(rules: JoustRules) -> bool:
 	if reserve >= rules.mg_reserve_max:
 		return false
 	reserve = mini(rules.mg_reserve_max, reserve + rules.mg_crate_mags)
-	_start_reload(rules)
+	start_reload(rules)
 	return true
 
 

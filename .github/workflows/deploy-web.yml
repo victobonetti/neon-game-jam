@@ -8,10 +8,12 @@ on:
     branches: [main]
     paths:
       - "game/**"
+      - "server.Dockerfile*"
       - ".github/workflows/deploy-web.yml"
   pull_request:
     paths:
       - "game/**"
+      - "server.Dockerfile*"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
@@ -74,8 +76,14 @@ jobs:
         run: ~/godot/godot --headless --path game --script res://tests/run_all.gd
 
       - name: Exportar (Web)
+        env:
+          # Endereço wss:// do servidor do duelo online (ADR-76): variável do repositório, opcional.
+          PVP_SERVER_URL: ${{ vars.PVP_SERVER_URL }}
         run: |
           set -euo pipefail
+          if [[ "${PVP_SERVER_URL}" =~ ^(wss|https)://[A-Za-z0-9.:/_-]+$ ]]; then
+            sed -i "s#^pvp/server_url=.*#pvp/server_url=\"${PVP_SERVER_URL}\"#" game/project.godot
+          fi
           mkdir -p build/web
           ~/godot/godot --headless --path game --export-release "Web" ../build/web/index.html
           test -f build/web/index.html
@@ -85,6 +93,29 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
+
+  server:
+    name: Testar a imagem do servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir e ligar
+        run: |
+          set -euo pipefail
+          docker build -f server.Dockerfile -t neon-pvp .
+          docker run -d --name pvp -e PORT=9080 -p 9080:9080 neon-pvp
+          sleep 4
+          docker logs pvp
+
+      # Dois duelos ao mesmo tempo, com quatro jogadores de mentira.
+      - name: Jogar contra a imagem
+        run: |
+          set -euo pipefail
+          docker cp pvp:/opt/godot ./godot
+          ./godot --headless --path game --import
+          ./godot --headless --path game --script res://tests/net/server_smoke.gd -- --url=ws://127.0.0.1:9080 --rooms=2
+          docker logs pvp
 
   deploy:
     name: Publicar no GitHub Pages

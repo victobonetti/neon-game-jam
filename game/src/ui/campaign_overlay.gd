@@ -104,7 +104,7 @@ func _center(font: Font, text: String, y: float, size: int, color: Color) -> voi
 ## Três cartas: duas melhorias e uma arma, com os números de `WeaponStats` (ADR-73).
 func show_cards() -> void:
 	_choosing = true
-	var box := _open_panel("ESCOLHA UMA CARTA", "1, 2, 3 escolhem   •   Q, W, E trocam a carta (uma vez cada)", GOLD, 20)
+	var box := _open_panel(_cards_title(), _cards_help(), GOLD, 20)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
@@ -124,14 +124,27 @@ func show_cards() -> void:
 		var id := run.weapon_in(slot)
 		held.append("%s: %s" % [WeaponCatalog.category_name(slot), WeaponCatalog.name_of(id) if id != &"" else "vazia"])
 	box.add_child(_label("   •   ".join(held), 10, CYAN))
-	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
-		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 9, INK))
+	box.add_child(_label(_cards_note(), 9, INK))
 	if not run.taken.is_empty():
 		var names := run.taken.map(func(id: StringName) -> String: return UpgradeCatalog.find(id).name)
 		var list := _label("SUAS MELHORIAS: " + ", ".join(names), 8, Color(INK, 0.75))
 		list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.custom_minimum_size = Vector2(CARD_SIZE.x * 3.0, 0)
 		box.add_child(list)
+
+
+## Textos que o PvP troca (ADR-77).
+func _cards_title() -> String:
+	return "ESCOLHA UMA CARTA"
+
+
+func _cards_help() -> String:
+	return "1, 2, 3 escolhem   •   Q, W, E trocam a carta (uma vez cada)"
+
+
+func _cards_note() -> String:
+	return "Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
+		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)]
 
 
 func _card(i: int, data: Dictionary) -> Button:

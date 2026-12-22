@@ -16,6 +16,10 @@ config/icon="res://icon.svg"
 
 Music="*res://src/audio/music.gd"
 
+[neon]
+
+pvp/server_url=""
+
 [debug]
 
 gdscript/warnings/untyped_declaration=1

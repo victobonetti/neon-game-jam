@@ -18,6 +18,7 @@ Justas de lança em motocicletas num viaduto cyberpunk, sob chuva neon.
 2. [Índice de decisões (ADRs)](docs/adr/README.md): toda decisão do projeto, com análise de requisitos.
 3. [Ambiente local](docs/guias/ambiente-local.md): como abrir e rodar.
 4. [Deploy web](docs/guias/deploy.md): como o build chega ao GitHub Pages.
+5. [Servidor do duelo online](docs/guias/servidor-pvp.md): como pôr o PvP no ar.
 
 ## Stack
 Godot 4.8 · GDScript tipado · renderer Compatibility (WebGL 2) · Jolt Physics · GitHub Actions + GitHub Pages

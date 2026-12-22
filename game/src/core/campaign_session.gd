@@ -1,12 +1,9 @@
-extends "res://src/core/joust_session.gd"
+extends "res://src/core/map_session.gd"
 ## Uma luta do roguelike (ADR-45, ADR-64). A mesma justa do modo arena, montada a partir da corrida
 ## atual (CampaignRun): rivais e chefes da luta, vida e melhorias do jogador. No fim mostra a
 ## escolha de melhoria (vitória) ou o resumo (derrota) e troca de cena para a próxima luta.
 
 const CampaignOverlay := preload("res://src/ui/campaign_overlay.gd")
-const SerraArena := preload("res://src/tracks/serra_arena.gd")
-const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
-const Headlights := preload("res://src/vehicle/headlights.gd")
 const SCENE := "res://src/core/campaign_session.tscn"
 const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
@@ -19,14 +16,11 @@ const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada p
 const END_DELAY := 2.2  ## s (tempo real) para ver a queda antes da tela de fim
 
 var run: CampaignRun
-var overlay: Control
 var boss_index := -1
 var boss_id: StringName = &""
 var boss_phase := 1
 var _boss_stun_until := -1.0
 var _feedback: Node
-var weather: SerraWeather  ## vento e gelo da Serra (ADR-50); null no anel
-var _was_warning := false
 
 
 func _ready() -> void:
@@ -76,105 +70,13 @@ func _ready() -> void:
 		referee.call("grant_boost", 0)
 	if boss_id == &"sahur":
 		Sfx.play(self, &"tung", 2.0)
-	if is_brejo():
-		_setup_brejo()
-	elif is_serra():
-		weather = SerraWeather.new(track as SerraTrack)
-		arena.set("follow", bike)
-		get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
-			overlay.call("banner", "A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."))
+	setup_map()
 
 
 func map_id() -> StringName:
 	if run == null:
 		run = CampaignRun.current if CampaignRun.current != null else CampaignRun.start()
 	return CampaignRun.map_of(run.level)
-
-
-func is_serra() -> bool:
-	return map_id() == &"serra"
-
-
-func is_brejo() -> bool:
-	return map_id() == &"brejo"
-
-
-func _make_track() -> RingTrack:
-	match map_id():
-		&"serra":
-			return SerraTrack.new()
-		&"brejo":
-			return BrejoTrack.new()
-	return super()
-
-
-func _make_arena() -> Node3D:
-	match map_id():
-		&"serra":
-			return SerraArena.new()
-		&"brejo":
-			return BrejoArena.new()
-	return super()
-
-
-func _build_environment() -> void:
-	match map_id():
-		&"serra":
-			SerraArena.make_environment(self)
-		&"brejo":
-			BrejoArena.make_environment(self)
-		_:
-			super()
-			return
-	add_child(PsxPost.new())
-
-
-## Brejo (ADR-67): noite, faróis em todas as motos (e no caminhão), vaga-lumes atrás de você.
-func _setup_brejo() -> void:
-	arena.set("follow", bike)
-	Headlights.attach(bike, true)
-	for r: Node3D in rivals:
-		Headlights.attach(r, false)
-	get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
-		overlay.call("banner", "O BREJO", "Noite fechada. Poças no asfalto seguram e escorregam."))
-
-
-func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
-		style: StringName = &"") -> int:
-	var index := super(start_s, start_x, direction, palette, seed_value, slot, style)
-	if is_brejo() and is_inside_tree() and bike != null and arena != null:
-		Headlights.attach(referee.get("fighters")[index].get("node"), false)  # lacaios que chegam no meio da luta
-	return index
-
-
-## Vento e gelo em todas as motos de pé; aviso (assobio) antes da rajada.
-func _update_weather(delta: float) -> void:
-	if track is BrejoTrack:
-		var brejo := track as BrejoTrack
-		for f: Object in referee.get("fighters"):
-			var fs: BikeSim = f.get("sim")
-			if f.get("down"):
-				continue
-			var wet := brejo.apply_water(fs, delta)
-			if not wet:
-				fs.grip = 1.0
-			if f.get("node") == bike:
-				arena.call("set_splash", wet and fs.speed > 6.0)
-		return
-	if weather == null:
-		return
-	var clock: float = referee.get("clock")
-	for f: Object in referee.get("fighters"):
-		var fs: BikeSim = f.get("sim")
-		if not f.get("down") and not fs.is_off_track():
-			weather.apply(fs, clock, delta)
-		elif fs.is_off_track():
-			fs.grip = 1.0
-	arena.call("set_wind", weather.wind_visual(clock))
-	var warn := weather.warning(clock)
-	if warn and not _was_warning:
-		Sfx.play(self, &"wind", -4.0)
-	_was_warning = warn
 
 
 func _configure_rival(index: int, profile_id: StringName) -> void:
@@ -206,11 +108,9 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 
 func _configure_player() -> void:
 	var s := run.stats
-	referee.call("set_max_health", 0, s.max_rider, s.max_machine, false)
 	var me: Object = referee.get("fighters")[0]
 	# Melhorias (ADR-73): comportamentos no árbitro e na moto, números de cada arma nas regras dela.
 	var perks := run.perks()
-	me.set("perks", perks)
 	bike.set("perks", perks)
 	bike.call("build_weapon_rules", run.weapon_mods)
 	bike.call("refill_ammo")
@@ -220,21 +120,11 @@ func _configure_player() -> void:
 	if perks.has(&"ima"):
 		rules.orb_respawn *= 0.5
 		_orb_timer *= 0.5
+	run.apply_to_fighter(me)
 	me.set("rider", run.rider)
 	me.set("machine", run.machine)
-	me.set("dmg_out", s.dmg_out)
-	me.set("in_kind", {&"bullet": s.in_bullet, &"fire": s.in_fire, &"blast": s.in_blast, &"collision": s.in_collision})
-	me.set("unseat_scale", s.unseat)
-	me.set("dmg_in", s.dmg_in)
-	me.set("parry_bonus", s.parry_bonus)
-	me.set("thorns", s.thorns)
-	me.set("counter_time", s.counter_time)
-	me.set("adrenaline", s.adrenaline)
-	me.set("titanium", s.titanium)
 	referee.set("focus_drain_scale", s.focus_drain_scale)
 	referee.set("focus_hit_refill", s.focus_hit_refill)
-	(bike.get("lance_state") as LanceState).shield_cooldown_scale = s.cooldown_scale
-	(bike.get("lance_state") as LanceState).shield_bonus = s.shield_bonus
 
 
 ## Uma melhoria agiu (ADR-73): aviso curto e som.

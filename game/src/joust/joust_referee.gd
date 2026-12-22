@@ -205,6 +205,7 @@ var _hit_stop_until := 0
 var _end_slow_until := 0
 var _time_scale := 1.0
 var _last_usec := 0
+var _dt := 1.0 / 120.0  ## s do passo atual
 
 
 func add_fighter(node: Node3D, team: Color) -> int:
@@ -321,8 +322,14 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	step(delta)
+
+
+## Um passo da luta. O servidor do PvP (ADR-76) chama direto, no relógio da partida.
+func step(delta: float) -> void:
 	if fighters.size() < 2:
 		return
+	_dt = delta
 	clock += delta
 	if not over:
 		if not slow_active:
@@ -1243,7 +1250,7 @@ func _check_racks(index: int) -> void:
 	if not f.lance.broken or f.down or over:
 		f.broken_for = 0.0
 		return
-	f.broken_for += get_physics_process_delta_time()
+	f.broken_for += _dt
 	if f.has_perk(&"descartavel") and f.broken_for >= 3.0:
 		f.lance.rearm()  # HASTE RESERVA (ADR-73)
 		rearmed.emit(index, f.sim.world_position() + Vector3.UP * 1.2)
