@@ -46,6 +46,8 @@ Somando os dois e pondo prêmio na cabeça do líder, vale lutar e vale sobreviv
   jogador ou quando enche.
 - **Queda:** quem cai fica fora do round e tem 30 s para voltar no seguinte. Se não volta, os outros seguem.
 - **Quem cai assiste** pelos olhos de quem está de pé.
+- **Plaquinha:** nome na cor da moto acima da barra de vida, visível até 90 m (aliados, 260 m). Na arena,
+  também os pontos e a coroa de quem lidera.
 - **Os chefes correm no servidor,** com o cérebro do roguelike. Os clientes recebem fotos deles, como
   as de um jogador.
 - **Cada um se vê como o lutador 0.** O servidor traduz os números ao enviar.

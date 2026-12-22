@@ -98,6 +98,7 @@ func _ready() -> void:
 	overlay.set("fight", self)
 	var tags := NameTags.new()
 	tags.session = self
+	feedback.bar_range = NameTags.RANGE
 	ui.add_child(tags)
 	ui.move_child(tags, 0)
 	spectator = Spectator.new()
