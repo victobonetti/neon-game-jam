@@ -89,6 +89,8 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_crush(_sweep(160.0, 900.0, 0.32, 6.0, true), 5), _lowpass(_noise(rng, 0.3, 0.0, 0.8, true), 0.35)])
 		&"hum":  # lâmina carregada raspando: zumbido grave com chiado de faísca
 			return _mix([_crush(_sweep(95.0, 120.0, 0.6, 2.0, true), 4), _scrape(rng, 0.6)])
+		&"skid":  # pneu cantando na derrapada (ADR-74): guincho trêmulo com chiado
+			return _mix([_crush(_sweep(980.0, 840.0, 0.4, 3.0, false), 4), _scrape(rng, 0.4)])
 		&"sever":  # a espada acertou: chiado de plasma, metal e baque
 			return _mix([_thump(80.0, 0.3, 10.0, 0.9), _bell([740.0, 1480.0, 2210.0], 0.5, 8.0), _crush(_noise(rng, 0.25, 12.0, 0.8), 4)])
 	return PackedFloat32Array()

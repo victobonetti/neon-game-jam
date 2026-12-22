@@ -39,6 +39,10 @@ const RANGE := Vector2(10.0, 110.0)
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	var fast: BikeStats = stats.duplicate()
+	# Pesado: não gira no lugar nem dá cavalo de pau (ADR-74).
+	fast.pivot_turn = 0.0
+	fast.drift_turn_slow = 3.4
+	fast.drift_turn_fast = 0.9
 	fast.max_speed *= 1.15  # ADR-72: 1,3 → 1,15 (ainda mais rápido que você)
 	fast.acceleration *= 1.2
 	fast.max_lean = 0.04
