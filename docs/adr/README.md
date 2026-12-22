@@ -73,9 +73,10 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [64](ADR-64-roguelike.md) | Roguelike substitui a campanha: 8 lutas sorteadas por semente (4 no Anel, 4 na Serra), chefe na 4ª de cada mapa, orçamento de ameaça, código PALAVRA-SEMENTE | Aceito (revisado pelos ADR-65, ADR-67 e ADR-68) |
 | [65](ADR-65-vida-por-nivel.md) | Vida dos rivais varia com a luta do roguelike: primeiro chefe ×0,75, segundo ×1,3, comuns de ×0,8 a ×1,2; dano dos chefes ×0,85 / ×1,15 | Aceito (revisado pelo ADR-67) |
 | [66](ADR-66-sandbox-de-armas.md) | Sandbox de armas no menu: anel do 1º mapa, todas as armas, bonecos que não atacam e renascem, jogador invulnerável e munição sem fim | Aceito |
-| [67](ADR-67-brejo-e-terceiro-ato.md) | O Brejo, 3º ato do roguelike (12 lutas): bosque alagado à noite sob a aurora, poças que seguram e escorregam, faróis em todas as motos | Aceito |
+| [67](ADR-67-brejo-e-terceiro-ato.md) | O Brejo, 3º ato do roguelike (12 lutas): bosque alagado à noite sob a aurora, poças que seguram e escorregam, faróis em todas as motos | Aceito (complementado pelo ADR-70) |
 | [68](ADR-68-o-blindado.md) | O Blindado, chefe final só no 3º ato: caminhão de aço muito rápido que atropela, metralhadora na torre (a torre é o crítico), espinhos, sobrecarga | Aceito |
 | [69](ADR-69-visual-dos-chefes.md) | Visual próprio dos chefes: Aríete com chifres, placas que caem e fornalha; Rainha com coroa de neon, capa e asas; fase 2 visível | Aceito |
+| [70](ADR-70-brejo-cyberpunk.md) | O Brejo é cyberpunk: contêineres, carros, canos e antenas enferrujados; telas de LED quebradas (pixels mortos, rachadura, falha); neon falhando; reflexos na água | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -53,7 +53,9 @@ func test_arena_builds_dark_with_aurora_and_lit_floor() -> void:
 	for c in arena.get_children():
 		if c is MeshInstance3D:
 			meshes += 1
-	assert_true(meshes <= 16, "poucas malhas: %d" % meshes)
+	assert_true(meshes <= 18, "poucas malhas: %d" % meshes)
+	for node_name: String in ["Junk", "LedScreens", "Neon", "Reflections"]:
+		assert_true(arena.get_node_or_null(NodePath(node_name)) != null, "sucata cyberpunk: %s" % node_name)
 	# Ao lado de um poste a luz pintada é bem mais forte que no meio do escuro.
 	var lamp_s: float = arena.get("_lamp_s")[0]
 	var near: float = arena.call("lamp_glow", track.to_world(lamp_s, track.half_width - 2.0))
