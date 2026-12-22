@@ -1,5 +1,5 @@
 extends "res://src/vehicle/rival_bike.gd"
-## O BLINDADO (ADR-67): chefe final, só no 3º ato do roguelike. A mesma simulação e o mesmo
+## O BLINDADO (ADR-68): chefe final, só no 3º ato do roguelike. A mesma simulação e o mesmo
 ## cérebro dos rivais, mas:
 ## - muito rápido (30% mais velocidade, 50% mais aceleração) e sem inclinar;
 ## - sem lança: na maioria das passadas mira o jogador de frente para ATROPELAR (`crusher`;

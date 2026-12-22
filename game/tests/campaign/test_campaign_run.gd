@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-45, ADR-64 e ADR-66: corrida do roguelike: 12 lutas geradas em 3 atos (Anel, Serra,
+## ADR-45, ADR-64 e ADR-67: corrida do roguelike: 12 lutas geradas em 3 atos (Anel, Serra,
 ## Brejo), chefe na 4ª luta de cada ato, melhorias e cura entre lutas.
 
 
@@ -22,10 +22,10 @@ func test_twelve_generated_fights_bosses_fourth_on_each_map() -> void:
 			assert_true(l.name != "" and l.hint != "", "nome e dica")
 		assert_eq(bosses.size(), 3, "um chefe por ato")
 		assert_true(bosses.has(&"ariete") and bosses.has(&"rainha") and bosses.has(&"blindado"), "os três chefes, sem repetir")
-		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-67)")
+		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-68)")
 
 
-## ADR-67: um chefe só sai a partir do ato dele; os outros sorteiam a ordem.
+## ADR-68: um chefe só sai a partir do ato dele; os outros sorteiam a ordem.
 func test_boss_pool_respects_first_act() -> void:
 	var firsts := {}
 	for seed_value in range(40):
@@ -69,7 +69,7 @@ func test_weapons_drop_without_repeating() -> void:
 			assert_false(seen.has(l.reward), "arma não repete")
 			assert_true(CampaignRun.WEAPON_POOL.has(l.reward))
 			seen.append(l.reward)
-	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as armas numa corrida de 12 lutas (ADR-66)")
+	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as armas numa corrida de 12 lutas (ADR-67)")
 
 func test_offer_gives_three_different_upgrades() -> void:
 	var run := CampaignRun.start()

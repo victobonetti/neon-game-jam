@@ -1,10 +1,10 @@
-# ADR-68 — Visual próprio dos chefes: o Aríete e a Rainha deixam de parecer motoqueiros comuns
+# ADR-69 — Visual próprio dos chefes: o Aríete e a Rainha deixam de parecer motoqueiros comuns
 
 | Campo | Valor |
 |---|---|
 | **Status** | Aceito |
 | **Data** | 2026-12-22 |
-| **Relacionados** | ADR-45 (chefes e paletas), ADR-39 (pisca de golpe), ADR-67 (o Blindado) |
+| **Relacionados** | ADR-45 (chefes e paletas), ADR-39 (pisca de golpe), ADR-68 (o Blindado) |
 
 ## 1. Contexto
 Pedido do responsável pelo projeto: "vamos melhorar os visuais dos dois outros chefes. Pensemos em ideias para deixa-los mais distintos dos simples motoqueiros das fases comuns."
@@ -27,7 +27,7 @@ O `RivalModel` ganha `style` (vazio, `ariete` ou `rainha`). A sessão passa o es
 - **Asas** brancas com filete dourado na carenagem, e luz magenta própria.
 - **Fase 2** (fúria): a coroa e a luz ficam **vermelhas** e a coroa gira rápido.
 
-### O BLINDADO (ADR-67)
+### O BLINDADO (ADR-68)
 Já nasce distinto: é um caminhão. Na fase 2 os espinhos ficam em brasa.
 
 ### Outras ideias que ficaram para depois

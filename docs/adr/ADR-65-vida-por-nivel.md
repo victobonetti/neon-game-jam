@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (revisado pelo ADR-66) |
+| **Status** | Aceito (revisado pelo ADR-67) |
 | **Data** | 2026-12-21 |
 | **Revisa** | ADR-64 (o reforço fixo ×1,25 só no segundo chefe sai) |
 | **Relacionados** | ADR-45 (perfis de rival e chefes) |

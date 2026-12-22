@@ -1,5 +1,5 @@
 extends Node3D
-## Faróis (ADR-66): no Brejo, de noite, toda moto acende um farol amarelo (os faróis duplos da
+## Faróis (ADR-67): no Brejo, de noite, toda moto acende um farol amarelo (os faróis duplos da
 ## moto da Aoi, Legado/aoi.webp). Um SpotLight3D por veículo (a GL Compatibility tem poucas luzes
 ## por malha) e, nos rivais, um clarão que encara a câmera, para ver quem vem de longe no escuro.
 ## Coordenadas da moto: −Z à frente.

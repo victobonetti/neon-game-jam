@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-67: O BLINDADO. Zonas de acerto escaladas (a torre é o crítico), atropelo, metralhadora
+## ADR-68: O BLINDADO. Zonas de acerto escaladas (a torre é o crítico), atropelo, metralhadora
 ## em rajada e nunca perde a sela.
 
 const JoustReferee := preload("res://src/joust/joust_referee.gd")

@@ -128,7 +128,9 @@ func _process(delta: float) -> void:
 	_ground_trail.sample(ground - side, ground + side, scraping, real)
 	_sparks.emitting = scraping
 	_sparks.global_position = tip
-	_sparks.amount_ratio = 0.3 + 0.7 * charge
+	# CPUParticles3D não tem amount_ratio, e mudar amount reinicia a emissão.
+	_sparks.initial_velocity_max = lerpf(3.0, 6.0, charge)
+	_sparks.scale_amount_max = lerpf(0.7, 1.3, charge)
 
 
 ## Fita de luz no mundo: guarda pares (a, b) e desenha uma tira que some com o tempo.

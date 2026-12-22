@@ -37,7 +37,7 @@ func _ready() -> void:
 		boss_id = data.boss
 		profiles = [boss_id]
 		rival_palettes = [BOSS_PALETTES[boss_id]]
-		rival_styles = [boss_id]  # visual próprio de cada chefe (ADR-67, ADR-68)
+		rival_styles = [boss_id]  # visual próprio de cada chefe (ADR-68, ADR-69)
 	rival_count = profiles.size()
 	player_weapons = run.weapons.duplicate()  # coldres da corrida (ADR-54)
 	arena_fire_rival = -1
@@ -122,7 +122,7 @@ func _build_environment() -> void:
 	add_child(PsxPost.new())
 
 
-## Brejo (ADR-66): noite, faróis em todas as motos (e no caminhão), vaga-lumes atrás de você.
+## Brejo (ADR-67): noite, faróis em todas as motos (e no caminhão), vaga-lumes atrás de você.
 func _setup_brejo() -> void:
 	arena.set("follow", bike)
 	Headlights.attach(bike, true)
@@ -132,10 +132,11 @@ func _setup_brejo() -> void:
 		overlay.call("banner", "O BREJO", "Noite fechada. Poças no asfalto seguram e escorregam."))
 
 
-func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, style: StringName = &"") -> int:
-	var index := super(start_s, start_x, direction, palette, seed_value, style)
+func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
+		style: StringName = &"") -> int:
+	var index := super(start_s, start_x, direction, palette, seed_value, slot, style)
 	if is_brejo() and is_inside_tree() and bike != null and arena != null:
-		Headlights.attach(rivals[-1], false)  # lacaios que chegam no meio da luta
+		Headlights.attach(referee.get("fighters")[index].get("node"), false)  # lacaios que chegam no meio da luta
 	return index
 
 

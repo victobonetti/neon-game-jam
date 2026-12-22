@@ -1,6 +1,6 @@
 class_name BrejoTrack
 extends SerraTrack
-## Circuito do BREJO (ADR-66), o mapa do 3º ato: um aterro de asfalto velho cortando um bosque
+## Circuito do BREJO (ADR-67), o mapa do 3º ato: um aterro de asfalto velho cortando um bosque
 ## alagado, à noite, sob a aurora. Mesmo "estádio" da Serra (duas retas e dois grampos), mais
 ## curto e com grampos mais abertos; sem platô. Poças d'água no asfalto (`puddles`) seguram a
 ## moto e tiram aderência (o asfalto molhado de noite é a regra do mapa).

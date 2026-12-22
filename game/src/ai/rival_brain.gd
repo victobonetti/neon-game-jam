@@ -63,7 +63,7 @@ var boosting := false
 var seek_x: Variant = null
 
 var _line_offset := 0.0
-## Distância lateral da passada; NAN = `rules.ideal_distance`. O Blindado usa 0 para atropelar (ADR-67).
+## Distância lateral da passada; NAN = `rules.ideal_distance`. O Blindado usa 0 para atropelar (ADR-68).
 var pass_distance := NAN
 var _lower_at := 1.0  ## s antes do contato para começar a baixar
 var _shield_at := 0.3  ## s antes do contato para acender a aura

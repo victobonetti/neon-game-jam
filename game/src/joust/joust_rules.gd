@@ -183,7 +183,7 @@ extends Resource
 @export var crate_max: int = 2  ## caixas na pista ao mesmo tempo
 @export var crate_radius: float = 2.6  ## m para pegar
 
-@export_group("Blindado (ADR-67)")
+@export_group("Blindado (ADR-68)")
 @export var crush_rider: float = 18.0  ## atropelado: no piloto
 @export var crush_bike: float = 24.0  ## e na moto (espinhos)
 @export var crush_push: float = 9.0  ## m/s para o lado

@@ -34,7 +34,7 @@ signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
 signal slashed(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
 signal slash_parried(owner: int, target: int, perfect: bool, world_point: Vector3)
 signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala com a lâmina
-## Blindado (ADR-67): `a` passou por cima de `b`.
+## Blindado (ADR-68): `a` passou por cima de `b`.
 signal crushed(a: int, b: int, world_point: Vector3)
 
 const MAX_HEALTH := 100.0
@@ -52,7 +52,7 @@ class Fighter:
 	var sim: BikeSim
 	var lance: LanceState
 	var sword: SwordState  ## null para quem não tem espada (ADR-63)
-	## Veículos maiores (ADR-67): as zonas de acerto (HitZones) crescem por `hit_scale`, o choque
+	## Veículos maiores (ADR-68): as zonas de acerto (HitZones) crescem por `hit_scale`, o choque
 	## pega `body_reach` m mais longe, `crusher` passa por cima e `bullet_damage` escala as balas.
 	var hit_scale := Vector3.ONE
 	var body_reach := 0.0
@@ -121,7 +121,7 @@ class Fighter:
 		crusher = bool(p_node.get("crusher")) if p_node.get("crusher") != null else false
 		bullet_damage = float(p_node.get("bullet_damage")) if p_node.get("bullet_damage") != null else 1.0
 
-	## Ponto do espaço da moto deste lutador para o espaço das HitZones (veículo maior, ADR-67).
+	## Ponto do espaço da moto deste lutador para o espaço das HitZones (veículo maior, ADR-68).
 	func zone_space(p: Vector3) -> Vector3:
 		return p / hit_scale
 
@@ -129,6 +129,7 @@ class Fighter:
 var rules: JoustRules
 var fighters: Array[Fighter] = []  ## 0 = jogador
 var over := false
+var endless := false  ## sandbox (ADR-66): a luta nunca termina
 var player_won := false
 ## A ponta do jogador vai pegar o capacete de alguém (brilho dourado).
 var player_helmet_line := false
@@ -164,6 +165,11 @@ var _last_usec := 0
 func add_fighter(node: Node3D, team: Color) -> int:
 	fighters.append(Fighter.new(node, team))
 	return fighters.size() - 1
+
+
+## Põe um lutador novo no lugar de `index` (sandbox, ADR-66: o boneco caído renasce).
+func replace_fighter(index: int, node: Node3D, team: Color) -> void:
+	fighters[index] = Fighter.new(node, team)
 
 
 ## Vida máxima própria (campanha, ADR-45). `fill`: começa cheio.
@@ -529,7 +535,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
 	impact *= def.assist_unseat
 	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock) and not def.crusher:
-		def.unseated = true  # o Blindado não tem sela para perder (ADR-67)
+		def.unseated = true  # o Blindado não tem sela para perder (ADR-68)
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
 	if result.attacker.lance_breaks and not (atk.titanium and _rng.randf() < 0.5):
@@ -605,7 +611,7 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	_hit_stop()
 
 
-## Blindado (ADR-67): passa por cima. Quem leva sofre muito (espinhos e o peso), é jogado para
+## Blindado (ADR-68): passa por cima. Quem leva sofre muito (espinhos e o peso), é jogado para
 ## o lado e pode cair da moto; o blindado nem freia. Boost não protege de ser atropelado, mas
 ## quem está de boost não cai.
 func _crush(a: int, b: int, point: Vector3) -> void:
@@ -1033,6 +1039,8 @@ func _check_end() -> void:
 				if f.node.has_method("throw_rider"):
 					f.node.call("throw_rider", f.fall_push)
 			eliminated.emit(i)
+	if endless:
+		return
 	var player_down := fighters[0].down
 	if not player_down and not alive_rivals().is_empty():
 		return

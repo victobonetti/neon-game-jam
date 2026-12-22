@@ -70,11 +70,12 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [61](ADR-61-arena-com-arsenal-completo.md) | Arena com o arsenal completo: pistola, bazuca e lança-chamas; tecla 4; quatro botões no celular | Aceito (revisado pelo ADR-63) |
 | [62](ADR-62-serra-miolo-livre-e-queda.md) | Serra: miolo de neve livre (borda de dentro aberta), fenda de través com cristas naturais de salto; cair do mapa custa 25 na moto e volta à pista, com partículas e aviso na tela | Aceito |
 | [63](ADR-63-espada-de-neon.md) | Espada de neon: lâmina enorme raspando à esquerda carrega o golpe; clique dá um corte vertical com rastro de luz; aparável, corta balas | Aceito |
-| [64](ADR-64-roguelike.md) | Roguelike substitui a campanha: 8 lutas sorteadas por semente (4 no Anel, 4 na Serra), chefe na 4ª de cada mapa, orçamento de ameaça, código PALAVRA-SEMENTE | Aceito (revisado pelos ADR-65, ADR-66 e ADR-67) |
-| [65](ADR-65-vida-por-nivel.md) | Vida dos rivais varia com a luta do roguelike: primeiro chefe ×0,75, segundo ×1,3, comuns de ×0,8 a ×1,2; dano dos chefes ×0,85 / ×1,15 | Aceito (revisado pelo ADR-66) |
-| [66](ADR-66-brejo-e-terceiro-ato.md) | O Brejo, 3º ato do roguelike (12 lutas): bosque alagado à noite sob a aurora, poças que seguram e escorregam, faróis em todas as motos | Aceito |
-| [67](ADR-67-o-blindado.md) | O Blindado, chefe final só no 3º ato: caminhão de aço muito rápido que atropela, metralhadora na torre (a torre é o crítico), espinhos, sobrecarga | Aceito |
-| [68](ADR-68-visual-dos-chefes.md) | Visual próprio dos chefes: Aríete com chifres, placas que caem e fornalha; Rainha com coroa de neon, capa e asas; fase 2 visível | Aceito |
+| [64](ADR-64-roguelike.md) | Roguelike substitui a campanha: 8 lutas sorteadas por semente (4 no Anel, 4 na Serra), chefe na 4ª de cada mapa, orçamento de ameaça, código PALAVRA-SEMENTE | Aceito (revisado pelos ADR-65, ADR-67 e ADR-68) |
+| [65](ADR-65-vida-por-nivel.md) | Vida dos rivais varia com a luta do roguelike: primeiro chefe ×0,75, segundo ×1,3, comuns de ×0,8 a ×1,2; dano dos chefes ×0,85 / ×1,15 | Aceito (revisado pelo ADR-67) |
+| [66](ADR-66-sandbox-de-armas.md) | Sandbox de armas no menu: anel do 1º mapa, todas as armas, bonecos que não atacam e renascem, jogador invulnerável e munição sem fim | Aceito |
+| [67](ADR-67-brejo-e-terceiro-ato.md) | O Brejo, 3º ato do roguelike (12 lutas): bosque alagado à noite sob a aurora, poças que seguram e escorregam, faróis em todas as motos | Aceito |
+| [68](ADR-68-o-blindado.md) | O Blindado, chefe final só no 3º ato: caminhão de aço muito rápido que atropela, metralhadora na torre (a torre é o crítico), espinhos, sobrecarga | Aceito |
+| [69](ADR-69-visual-dos-chefes.md) | Visual próprio dos chefes: Aríete com chifres, placas que caem e fornalha; Rainha com coroa de neon, capa e asas; fase 2 visível | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

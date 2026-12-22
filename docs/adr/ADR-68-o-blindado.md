@@ -1,11 +1,11 @@
-# ADR-67 — O Blindado: chefe final, um caminhão de aço com metralhadora e espinhos
+# ADR-68 — O Blindado: chefe final, um caminhão de aço com metralhadora e espinhos
 
 | Campo | Valor |
 |---|---|
 | **Status** | Aceito |
 | **Data** | 2026-12-22 |
 | **Revisa** | ADR-64 (os chefes passam a ter um ato mínimo) |
-| **Relacionados** | ADR-45 (chefes), ADR-53 (laser de aviso das pistolas), ADR-48 (choque de boost), ADR-66 (o Brejo) |
+| **Relacionados** | ADR-45 (chefes), ADR-53 (laser de aviso das pistolas), ADR-48 (choque de boost), ADR-67 (o Brejo) |
 
 ## 1. Contexto
 Pedido do responsável pelo projeto: "Crie um chefe que é um carro estilo cybertruck como chefe final. Ele é um chefe mais dificil, entao so pode aparecer à partir do nivel 3 no rogue like. Ele tem uma metralhadora na parte de cima, e espinhos, ele é muito rapido e passa por cima."

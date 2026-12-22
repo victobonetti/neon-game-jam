@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-67 e ADR-68: os chefes não parecem rivais comuns. Peças a mais, luz própria e mudança na fase 2.
+## ADR-68 e ADR-69: os chefes não parecem rivais comuns. Peças a mais, luz própria e mudança na fase 2.
 
 const RivalModel := preload("res://src/characters/rival_model.gd")
 const TruckModel := preload("res://src/vehicle/truck_model.gd")

@@ -12,7 +12,7 @@ var sim: BikeSim
 var brain: RivalBrain
 var rules: JoustRules
 var model: Node3D
-var model_style: StringName = &""  ## visual de chefe (ADR-68), lido pelo modelo
+var model_style: StringName = &""  ## visual de chefe (ADR-69), lido pelo modelo
 var lance_state := LanceState.new()
 var intent := BikeIntent.new()
 ## Mira do pistoleiro para o laser (BulletFx): 0 a 1 até o tiro, e de onde para onde (mundo).

@@ -1,7 +1,7 @@
 class_name CampaignRun
 extends RefCounted
 ## Uma corrida do modo ROGUELIKE (ADR-64; substitui as 8 lutas fixas da campanha do ADR-45):
-## 12 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra e 4 no Brejo (ADR-66). A 4ª luta de
+## 12 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra e 4 no Brejo (ADR-67). A 4ª luta de
 ## cada mapa é sempre um chefe, sorteado entre os liberados para aquele ato (o Blindado só no 3º). Entre as lutas o
 ## jogador escolhe 1 de 3 melhorias e recupera parte da vida; armas novas caem em lutas sorteadas.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
@@ -20,7 +20,7 @@ const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.
 ## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
 const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0}
 
-## Mapas (ADR-50, ADR-66): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo.
+## Mapas (ADR-50, ADR-67): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo.
 const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO"}
 const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo"]
 
@@ -32,7 +32,7 @@ const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", 
 const BOSSES := {
 	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "from_act": 0},
 	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
-	## Chefe final (ADR-67): só a partir do 3º ato.
+	## Chefe final (ADR-68): só a partir do 3º ato.
 	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
 }
 

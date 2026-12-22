@@ -64,6 +64,13 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 16
 text = "ROGUELIKE: 12 LUTAS"
 
+[node name="SandboxButton" type="Button" parent="Center"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 16
+text = "SANDBOX: TODAS AS ARMAS"
+
 [node name="CodeRow" type="HBoxContainer" parent="Center"]
 layout_mode = 2
 size_flags_horizontal = 4

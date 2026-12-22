@@ -7,7 +7,7 @@ Modo roguelike (ADR-64, substitui a campanha fixa do ADR-45).
 A cena da luta fica em `src/core/campaign_session.gd` e as telas em `src/ui/campaign_overlay.gd`.
 
 ## Mapas e chefes
-Lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo (`CampaignRun.map_of(i)`, ADR-66). As lutas 4, 8 e 12 são chefes (`BOSSES`): cada um tem `from_act`, e `pick_bosses` sorteia um por ato. O Blindado (ADR-67) só sai no 3º ato. A vida dos rivais varia com a luta (`HEALTH_SCALE`, ADR-65 e ADR-66).
+Lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo (`CampaignRun.map_of(i)`, ADR-67). As lutas 4, 8 e 12 são chefes (`BOSSES`): cada um tem `from_act`, e `pick_bosses` sorteia um por ato. O Blindado (ADR-68) só sai no 3º ato. A vida dos rivais varia com a luta (`HEALTH_SCALE`, ADR-65 e ADR-67).
 
 ## Códigos (ADR-47, ADR-64)
 `PALAVRA-SEMENTE` (ex.: `CHIFRE-1234`). `parse_code()` devolve `{level, seed}`.

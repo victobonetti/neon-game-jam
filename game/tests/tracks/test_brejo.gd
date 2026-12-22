@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-66: o Brejo, mapa do 3º ato. Estádio contínuo, poças que seguram e escorregam, cenário
+## ADR-67: o Brejo, mapa do 3º ato. Estádio contínuo, poças que seguram e escorregam, cenário
 ## que monta com aurora, vaga-lumes e asfalto iluminado de verdade (para os faróis).
 
 const BrejoArena := preload("res://src/tracks/brejo_arena.gd")

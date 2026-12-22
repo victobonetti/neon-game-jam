@@ -1,11 +1,11 @@
-# ADR-66 — O Brejo, o 3º ato do roguelike (12 lutas), à noite e com faróis
+# ADR-67 — O Brejo, o 3º ato do roguelike (12 lutas), à noite e com faróis
 
 | Campo | Valor |
 |---|---|
 | **Status** | Aceito |
 | **Data** | 2026-12-22 |
 | **Revisa** | ADR-64 (8 lutas viram 12), ADR-65 (tabela de vida ganha o 3º ato) |
-| **Relacionados** | ADR-50 (Serra: traçado estádio), ADR-15 (luz pintada nos vértices), ADR-67 (o Blindado), ADR-35 (paleta pastel) |
+| **Relacionados** | ADR-50 (Serra: traçado estádio), ADR-15 (luz pintada nos vértices), ADR-68 (o Blindado), ADR-35 (paleta pastel) |
 
 ## 1. Contexto
 Pedido do responsável pelo projeto: "Cria uma nova pista, para ser a do ato 3, baseado na arte original. Pode ser um bosque meio parecido com um pantano, com uma aurora boreal em cima. Mais escuro mesmo, e as motos com farois."

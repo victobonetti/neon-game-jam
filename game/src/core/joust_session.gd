@@ -47,7 +47,7 @@ const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 
 @export var rival_count := 3
 ## Cores de cada rival (campanha: chefes com cores próprias). Vazio = paletas padrão.
 var rival_palettes: Array[Dictionary] = []
-var rival_styles: Array[StringName] = []  ## visual de chefe por rival (ADR-68)
+var rival_styles: Array[StringName] = []  ## visual de chefe por rival (ADR-69)
 
 var rules := JoustRules.new()
 var mobile_assisted := false  ## a ajuda do celular já foi aplicada nesta luta (ADR-57)
@@ -68,7 +68,7 @@ func _ready() -> void:
 		var spawn: Array = SPAWNS[i]
 		var palette: Dictionary = rival_palettes[i] if i < rival_palettes.size() else RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
 		var style: StringName = rival_styles[i] if i < rival_styles.size() else &""
-		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13, style)
+		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13, -1, style)
 	add_child(referee)
 	bullet_fx = BulletFx.new()
 	bullet_fx.referee = referee
@@ -156,22 +156,28 @@ func _ready() -> void:
 
 
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
-## meio da luta (lacaios do chefe, ADR-45).
-## `style`: visual de chefe (ADR-68); &"blindado" troca a moto pelo caminhão (ADR-67).
-func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, style: StringName = &"") -> int:
+## meio da luta (lacaios do chefe, ADR-45). Com `slot` >= 1, entra no lugar daquele lutador.
+## `style`: visual de chefe (ADR-69); &"blindado" troca a moto pelo caminhão (ADR-68).
+func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
+		style: StringName = &"") -> int:
 	var rival: Node3D = (TruckBoss.new() if style == &"blindado" else RivalBike.new())
 	rival.set("model_style", style)
 	add_child(rival)
 	rival.setup(track, BIKE_STATS, bike.get("sim"), rules, start_s, start_x, direction, palette, seed_value)
 	(rival.get("brain") as RivalBrain).target_lance = bike.get("lance_state")
-	var index: int = referee.call("add_fighter", rival, palette.blue)
+	var index := slot
+	if slot < 0:
+		index = referee.call("add_fighter", rival, palette.blue)
+		rivals.append(rival)
+	else:
+		referee.call("replace_fighter", slot, rival, palette.blue)
+		rivals[slot - 1] = rival
 	rival.set("target_chooser", func() -> Array:
 		var f: Object = referee.call("choose_target", index)
 		return [f.get("sim"), f.get("lance")] if f != null else [])
 	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", index, origin, dir))
-	rivals.append(rival)
 	if rival.has_method("fire_burst") and bullet_fx != null:
-		bullet_fx.shooters.append(rival)  # laser e aviso da metralhadora (ADR-67)
+		bullet_fx.shooters.append(rival)  # laser e aviso da metralhadora (ADR-68)
 	if referee.is_inside_tree():
 		# O árbitro roda depois das motos: um rival novo vai para antes dele na árvore.
 		move_child(rival, referee.get_index())

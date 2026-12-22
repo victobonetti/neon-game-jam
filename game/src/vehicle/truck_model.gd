@@ -1,5 +1,5 @@
 extends Node3D
-## O BLINDADO (ADR-67): picape-cunha de aço escovado, toda em planos retos (cai bem no low-poly
+## O BLINDADO (ADR-68): picape-cunha de aço escovado, toda em planos retos (cai bem no low-poly
 ## do PS1). Barra de luz branca na frente e vermelha atrás, quatro rodas grandes, ESPINHOS de
 ## aço nos flancos e no para-choque (ficam em brasa na sobrecarga) e uma TORRE com metralhadora
 ## de dois canos no teto, que gira para o alvo. A torre fica onde a zona do "capacete" cai depois

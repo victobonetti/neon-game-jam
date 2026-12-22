@@ -357,7 +357,7 @@ func _draw_floaters(camera: Camera3D) -> void:
 			var rise := 0.0 if f.get("still", false) else 26.0 * k
 			at = Vector2(view.x * anchor.x, view.y * anchor.y) + f.jitter + shake - Vector2(0, rise)
 		else:
-			var node: Node3D = f.node
+			var node: Variant = f.node  # pode ter sido liberado (sandbox: o boneco renasce)
 			if is_instance_valid(node) and node.is_inside_tree() and node.visible:
 				f.pos = node.global_position
 			var world: Vector3 = f.pos + f.offset + Vector3.UP * 1.1 * k

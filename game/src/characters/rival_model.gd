@@ -27,7 +27,7 @@ const LANCE_GRIP := LanceState.HAND
 const HIPS := Vector3(0, 1.05, 0.3)
 
 var palette: Dictionary = PALETTES[0]
-## Visual de chefe (ADR-68): &"ariete" ou &"rainha" acrescentam peças próprias; vazio = rival comum.
+## Visual de chefe (ADR-69): &"ariete" ou &"rainha" acrescentam peças próprias; vazio = rival comum.
 var style: StringName = &""
 var _boss_plates: Array[Node3D] = []  ## placas do Aríete que caem na fase 2
 var _crown: Node3D  ## coroa de neon da Rainha (gira sobre o capacete)
@@ -308,7 +308,7 @@ func _rider(white: Material, blue: Material, navy: Material, steel: Material, ru
 
 
 
-# --- Visual dos chefes (ADR-68) -----------------------------------------------------------------
+# --- Visual dos chefes (ADR-69) -----------------------------------------------------------------
 
 ## O ARÍETE: um aríete de cerco sobre rodas. Cabeça de carneiro de bronze com chifres enrolados
 ## na frente, placas pretas rebitadas nos flancos (caem na fase 2), fornalha acesa atrás,
@@ -398,7 +398,7 @@ func _make_boss_light(color: Color, at: Vector3) -> OmniLight3D:
 	return l
 
 
-## Fase 2 (ADR-68): o Aríete perde as placas (voam para os lados) e a fornalha ruge; a coroa
+## Fase 2 (ADR-69): o Aríete perde as placas (voam para os lados) e a fornalha ruge; a coroa
 ## da Rainha fica vermelha e gira mais rápido.
 func set_phase(phase: int) -> void:
 	if phase == _phase:
