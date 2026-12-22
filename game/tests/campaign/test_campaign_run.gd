@@ -72,7 +72,7 @@ func test_weapons_drop_without_repeating() -> void:
 			assert_false(seen.has(l.reward), "arma não repete")
 			assert_true(CampaignRun.WEAPON_POOL.has(l.reward))
 			seen.append(l.reward)
-	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as armas numa corrida de 12 lutas (ADR-67)")
+	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as seis armas numa corrida de 12 lutas (ADR-72)")
 
 func test_offer_gives_three_different_upgrades() -> void:
 	var run := CampaignRun.start()

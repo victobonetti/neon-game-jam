@@ -34,7 +34,7 @@ const MOUSE_ROWS := [
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
-const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda do mouse · 1 2 3 4 5)"]  ## ADR-46, ADR-54
+const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 lança · 2 física · 3 leve · 4 pesada)"]  ## ADR-46, ADR-54
 const FIRE_ROW := [[&"attack"], "com o fogo na mão: segurar solta o rastro"]  ## ADR-51, ADR-54
 const BAZOOKA_ROW := [[&"attack"], "com a bazuca: um foguete · caixas na pista"]  ## ADR-55
 const SWORD_ROW := [[&"attack"], "com a espada: raspe para carregar · corte pela esquerda"]  ## ADR-63

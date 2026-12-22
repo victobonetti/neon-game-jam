@@ -13,11 +13,16 @@ const GunModel := preload("res://src/weapons/gun_model.gd")
 const TorchModel := preload("res://src/weapons/torch_model.gd")
 const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
 const SwordModel := preload("res://src/weapons/sword_model.gd")
+const BatModel := preload("res://src/weapons/bat_model.gd")
+const MachineGunModel := preload("res://src/weapons/machine_gun_model.gd")
+const CasingFx := preload("res://src/weapons/casing_fx.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
 ## Foguete da bazuca (ADR-55): a sessão repassa ao árbitro. Mundo.
 signal rocket_fired(origin: Vector3, direction: Vector3)
+## Uma bala da metralhadora (ADR-72): dano menor por bala, muitas balas.
+signal mg_fired(origin: Vector3, direction: Vector3)
 
 @export var stats: BikeStats
 
@@ -53,6 +58,16 @@ var _bazooka_pivot: Node3D
 var _bazooka: Node3D
 var _trigger_was := false
 ## Espada de neon (ADR-63): raspa à esquerda carregando, clique corta.
+var machine_gun := MachineGunState.new()
+var _mg_pivot: Node3D
+var _mg: Node3D
+var _mg_firing := false
+var _mg_reload_sound := 0
+var _casings: Node3D
+var _bat: Node3D
+var _loose_rocket: Node3D  ## foguete na mão direita durante a recarga da bazuca (ADR-72)
+var _rocket_rack: Node3D  ## suporte de foguetes no tanque, com a reserva
+var _burner_light: OmniLight3D  ## clarão do pós-combustor, atrás (ADR-72)
 var sword := SwordState.new()
 var sword_charge_scale := 1.0  ## melhoria LÂMINA FAMINTA (ADR-64)
 var _sword_pivot: Node3D
@@ -76,6 +91,13 @@ var _throttle := 0.0
 var _reload_events := 0  ## quantos eventos da recarga já tocaram (pente sai, entra, ferrolho)
 const TORCH_HAND := Vector3(-0.2, 1.12, -0.55)
 const BAZOOKA_HAND := Vector3(-0.36, 1.04, -0.46)  ## tubo no ombro, à esquerda do olho (ADR-55)  ## mão com o lança-chamas (ADR-54)
+const BAZOOKA_SCALE := 0.72
+## Recarga da bazuca (ADR-72): tubo em pé na frente do peito, boca para cima; a mão direita pega
+## um foguete no suporte do tanque e o desce pela boca.
+const BAZOOKA_LOAD := Vector3(-0.1, 0.8, -0.5)
+const RACK_TAIL := Vector3(0.2, 1.0, -0.42)  ## cauda do foguete de cima no suporte
+const RACK_DIR := Vector3(0.0, -0.18, -1.0)  ## para onde os foguetes do suporte apontam
+const ROCKET_BODY := 0.45  ## m (antes da escala) da cauda até a base do nariz
 const ADS_DISTANCE := 0.56  ## m do olho até a pistola mirando (miras no centro da tela, ADR-49)
 var _recoil := 0.0  ## coice do tiro: 1 no disparo, some rápido; levado pelo braço
 var _brake := 0.0
@@ -181,11 +203,14 @@ func _physics_process(delta: float) -> void:
 		attack = weapon_input(intent, attack)
 		if auto_lance and loadout.holding(WeaponCatalog.LANCE) and not shield and not boosting:
 			attack = true  # baixa sozinha; aparar ainda manda (ADR-58)
-		aiming = gun.drawn and intent.shield and not boosting and not _fallen
+		# Mirar (F): pistola, metralhadora e bazuca (ADR-72).
+		var aims := gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.BAZOOKA)
+		aiming = aims and intent.shield and not boosting and not _fallen
 		if not loadout.holding(WeaponCatalog.LANCE):
 			shield = false  # sem a lança não há aparada; com a pistola, aparar vira mirar (ADR-48)
 		bazooka.step(lance_dt, rules, loadout.holding(WeaponCatalog.BAZOOKA) and not boosting and not _fallen)
 		_step_sword(lance_dt)
+		_step_machine_gun(lance_dt, intent.attack and not boosting and not _fallen)
 		gun.step(lance_dt, rules, gun_ammo_max)
 		if gun.drawn:
 			if attack and not _attack_was and not _fallen:
@@ -226,7 +251,11 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 	flame_wanted = false
 	if not _fallen and not boosting:
 		var changed := false
-		if intent.select >= 0:
+		if intent.select_pos >= 0 and intent.select_pos < loadout.order().size():
+			var id: StringName = loadout.order()[intent.select_pos]
+			changed = id != loadout.active
+			loadout.active = id
+		elif intent.select >= 0:
 			changed = loadout.select(intent.select)
 		elif intent.swap:
 			changed = loadout.cycle(intent.swap_dir)
@@ -245,8 +274,11 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 				Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 1.5)
 		_trigger_was = attack
 		return false
-	if loadout.holding(WeaponCatalog.SWORD):
-		# Espada (ADR-63): um clique, um corte vertical pela esquerda.
+	if loadout.holding(WeaponCatalog.MACHINE_GUN):
+		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
+		return false
+	if loadout.holding(WeaponCatalog.SWORD) or loadout.holding(WeaponCatalog.BAT):
+		# Espada (ADR-63) e bastão (ADR-72): um clique, um golpe vertical pela esquerda.
 		if attack and not _trigger_was and not _fallen and not boosting and sword.swing() and is_inside_tree():
 			Sfx.play_at(self, &"slash", global_position + Vector3(-1.0, 1.4, -0.5), -6.0 + 4.0 * sword.swing_charge,
 					1.1 - 0.2 * sword.swing_charge)
@@ -259,8 +291,12 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 
 func _step_sword(dt: float) -> void:
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
-	var holding := loadout.holding(WeaponCatalog.SWORD) and not boosting and not _fallen
-	sword.step(dt, rules, holding, grounded, sim.speed, sword_charge_scale)
+	var bat := loadout.holding(WeaponCatalog.BAT)
+	var holding := (loadout.holding(WeaponCatalog.SWORD) or bat) and not boosting and not _fallen
+	# O bastão não raspa: carrega sozinho na mão, mais devagar que a lâmina raspando (ADR-72).
+	sword.step(dt, rules, holding, grounded and not bat, sim.speed, sword_charge_scale)
+	if bat and holding and sword.phase == SwordState.Phase.IDLE:
+		sword.charge = minf(1.0, sword.charge + dt / (rules.sword_charge_time * 1.6))
 	if not is_inside_tree():
 		return
 	if sword.charge >= 1.0 and not _sword_full:
@@ -274,7 +310,11 @@ func _step_sword(dt: float) -> void:
 
 ## Troca o arsenal (ADR-54): a lança volta para a mão.
 func set_weapons(weapons: Array) -> void:
-	loadout = Loadout.new(weapons, maxi(Loadout.MAX_SLOTS, weapons.size()))
+	# Na arena livre vem o arsenal inteiro: o coldre aceita quantas da categoria vierem (ADR-72).
+	var most := 1
+	for c in WeaponCatalog.CATEGORIES:
+		most = maxi(most, weapons.filter(func(w: StringName) -> bool: return WeaponCatalog.slot_of(w) == c).size())
+	loadout = Loadout.new(weapons, most)
 	_sync_weapons()
 
 
@@ -285,19 +325,21 @@ func _sync_weapons() -> void:
 	lance_state.holstered = not loadout.holding(WeaponCatalog.LANCE)
 
 
-## Onde as chamas ficam na pista (mundo): logo atrás da moto, um pouco à esquerda, fora da vista
-## (o jato do bico aparece na mão). O árbitro põe as chamas aqui (ADR-54).
+## Onde as chamas ficam na pista (mundo): atrás da roda de trás, no rumo do escapamento. O
+## árbitro põe as chamas aqui (ADR-54; pós-combustor no ADR-72).
 func flame_ground() -> Vector3:
 	var forward := sim.forward_vector()
-	var right := forward.cross(sim.surface_up()).normalized()
-	return sim.world_position() - forward * 1.0 - right * 0.5 + sim.surface_up() * 0.05
+	return sim.world_position() - forward * 1.9 + sim.surface_up() * 0.05
 
 
-## De onde sai a labareda (bico do lança-chamas), para o FireFx.
+## Boca do escapamento (pós-combustor, ADR-72): o jato sai daqui PARA TRÁS.
 func flame_origin() -> Vector3:
-	if _torch != null and _torch.is_inside_tree():
-		return _torch.to_global(TorchModel.NOZZLE)
-	return flame_ground() + Vector3.UP * 0.6
+	return sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
+
+
+## Para onde o jato do pós-combustor vai: para trás da moto.
+func flame_direction() -> Vector3:
+	return -sim.forward_vector()
 
 
 ## Mira da arma na mão: o olhar (mouse preso), o rival à frente ou reto.
@@ -316,6 +358,8 @@ const ROCKET_LOCK_ANGLE := deg_to_rad(10.0)
 
 
 func _rocket_aim(muzzle: Vector3) -> Vector3:
+	if aiming and camera != null:
+		return camera.global_position - camera.global_transform.basis.z * 80.0  # mirando: o centro da luneta (ADR-72)
 	if not (free_aim and camera != null):
 		return _aim_point(muzzle)
 	var eye := camera.global_position
@@ -330,7 +374,7 @@ func _rocket_aim(muzzle: Vector3) -> Vector3:
 func _fire_bazooka() -> void:
 	var muzzle: Vector3 = _bazooka.to_global(BazookaModel.MUZZLE) if _bazooka != null and _bazooka.is_inside_tree() else global_transform * (BAZOOKA_HAND + Vector3(0, 0.1, -0.74))
 	var dir := (_rocket_aim(muzzle) - muzzle).normalized()
-	var spread := deg_to_rad(rules.rocket_spread)
+	var spread := deg_to_rad(rules.rocket_spread) * (rules.ads_spread_scale if aiming else 1.0)
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).normalized()
 	if _bazooka != null:
 		_bazooka.call("kick")
@@ -344,6 +388,61 @@ func _fire_bazooka() -> void:
 		Sfx.play_at(self, &"rocket", muzzle, -2.0)
 		ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.75, 0.35), 5.0, 8.0, 0.1)
 	rocket_fired.emit(muzzle, dir)
+
+
+## Metralhadora (ADR-72): segurando o clique, balas na cadência; o cano esquenta e abre o erro.
+func _step_machine_gun(dt: float, trigger: bool) -> void:
+	var holding := loadout.holding(WeaponCatalog.MACHINE_GUN)
+	var shots := machine_gun.pull(dt, rules, holding and trigger) if holding else 0
+	var was_reloading := machine_gun.reload_left > 0.0
+	_mg_firing = shots > 0 or (holding and trigger and machine_gun.cooldown > 0.0 and machine_gun.reload_left <= 0.0)
+	machine_gun.step(dt, rules, _mg_firing)
+	for k in shots:
+		_fire_mg()
+	if not is_inside_tree():
+		return
+	if machine_gun.reload_left > 0.0 and not was_reloading:
+		Sfx.play_at(self, &"mag_out", global_position + Vector3.UP * 1.1, -6.0, 0.7)
+		_mg_reload_sound = 0
+	if machine_gun.reload_left > 0.0:
+		var p := machine_gun.reload_progress(rules)
+		if _mg_reload_sound == 0 and p > 0.6:
+			_mg_reload_sound = 1
+			Sfx.play_at(self, &"mag_in", global_position + Vector3.UP * 1.1, -5.0, 0.75)
+		elif _mg_reload_sound == 1 and p > 0.88:
+			_mg_reload_sound = 2
+			Sfx.play_at(self, &"mag_in", global_position + Vector3.UP * 1.1, -5.0, 1.3)  # puxa o ferrolho
+
+
+func _fire_mg() -> void:
+	var muzzle: Vector3 = _mg.to_global(MachineGunModel.MUZZLE) if _mg != null and _mg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.8))
+	var dir := (_aim_point(muzzle) - muzzle).normalized()
+	var spread := deg_to_rad(rules.mg_spread + rules.mg_heat_spread * machine_gun.heat) * (rules.ads_spread_scale if aiming else 1.0)
+	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
+	if is_inside_tree():
+		if _mg != null:
+			_mg.call("kick")
+		_recoil = minf(1.0, _recoil + 0.45)
+		_arms.call("impulse", Vector3(0.5, _rng.randf_range(-0.3, 0.3), 0.0))
+		_shake = maxf(_shake, 0.09)
+		Sfx.play_at(self, &"mg", muzzle, -7.0, _rng.randf_range(0.92, 1.08))
+		if _rng.randf() < 0.35:
+			ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 2.5, 5.0, 0.04)
+		_eject_casing()
+	mg_fired.emit(muzzle, dir)
+
+
+## Cápsula voando pela janela da direita (ADR-72): leva a velocidade da moto e cai na pista.
+func _eject_casing() -> void:
+	if _casings == null:
+		_casings = CasingFx.new()
+		get_parent().add_child(_casings)
+	var at: Vector3 = _mg.to_global(MachineGunModel.EJECT) if _mg != null else global_position + Vector3.UP * 1.1
+	var right := global_transform.basis.x
+	var up := sim.surface_up()
+	var vel := sim.forward_vector() * sim.speed + right * _rng.randf_range(2.5, 4.0) + up * _rng.randf_range(1.8, 3.2) \
+			+ global_transform.basis.z * _rng.randf_range(0.5, 1.5)
+	_casings.call("eject", at, vel, sim.world_position(), up)
 
 
 func _fire_gun() -> void:
@@ -363,6 +462,86 @@ func _fire_gun() -> void:
 	Sfx.play_at(self, &"shot", muzzle, -4.0)
 	ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 5.0, 0.06)
 	fired.emit(muzzle, dir)
+
+
+## Ponto (espaço da moto) para onde a arma na mão aponta: o olhar, o rival à frente ou reto.
+func _aim_target_local(hand: Vector3) -> Vector3:
+	if free_aim and camera != null:
+		return camera.position + look_direction() * 60.0
+	if gun_target is Vector3 and is_inside_tree():
+		return to_local(gun_target)
+	return hand + Vector3(0, 0, -60.0)
+
+
+## Recarga da bazuca com a mão direita (ADR-72). Devolve o alvo da mão: {xf, blend, grip,
+## rocket (Transform3D do foguete solto, ou nada), grabbed}. Tempo (fração da recarga):
+## 0,05–0,25 a mão vai ao suporte; 0,25 pega; 0,25–0,55 leva o foguete para cima da boca;
+## 0,55–0,8 desce pela boca; 0,8 encaixa e a mão volta ao guidão.
+func _rocket_reload(p: float) -> Dictionary:
+	if p <= 0.0 or _bazooka_pivot == null:
+		return {}
+	var scale := BAZOOKA_SCALE
+	var rack := Transform3D(Basis.looking_at(RACK_DIR.normalized(), Vector3.UP), RACK_TAIL)
+	var tube: Transform3D = _bazooka_pivot.transform
+	var axis := tube.basis * Vector3.FORWARD  # para onde a boca aponta (para cima, na recarga)
+	var muzzle: Vector3 = tube * (BazookaModel.MUZZLE * scale)
+	var up := (tube.basis * Vector3.BACK).cross(axis).normalized()
+	if up.length() < 0.1:
+		up = Vector3.BACK
+	var over := Transform3D(Basis.looking_at(axis, up), muzzle + axis * 0.08)
+	var seated := Transform3D(over.basis, muzzle - axis * ROCKET_BODY * scale)
+	var rocket: Transform3D
+	if p < 0.25:
+		rocket = rack
+	elif p < 0.55:
+		rocket = rack.interpolate_with(over, smoothstep(0.25, 0.55, p))
+	else:
+		rocket = over.interpolate_with(seated, smoothstep(0.55, 0.8, p))
+	var grip := rocket * BazookaModel.rocket_grip(scale)
+	var blend := smoothstep(0.05, 0.22, p) * (1.0 - smoothstep(0.82, 0.98, p))
+	var out := {"xf": grip, "blend": blend, "grip": 1.0 if p >= 0.23 and p < 0.8 else 0.0, "grabbed": p >= 0.25}
+	if p >= 0.25 and p < BazookaModel.LOAD_END:
+		out.rocket = rocket
+	return out
+
+
+## Suporte de foguetes no lado direito do tanque: mostra a reserva (até 3).
+func _build_rocket_rack() -> void:
+	var steel := LowPoly.material(Color(0.28, 0.29, 0.33), 0.8)
+	var olive := LowPoly.material(Color(0.24, 0.27, 0.17), 0.1)
+	LowPoly.part(_rocket_rack, LowPoly.box(RACK_TAIL + Vector3(0.0, -0.05, -0.15), Vector3(0.13, 0.02, 0.36)), olive)
+	for z: float in [-0.05, -0.28]:
+		LowPoly.part(_rocket_rack, LowPoly.box(RACK_TAIL + Vector3(0.0, -0.02, z), Vector3(0.14, 0.05, 0.015)), steel)
+	for k in 3:
+		var r := Node3D.new()
+		r.name = "Rocket%d" % k
+		r.transform = Transform3D(Basis.looking_at(RACK_DIR.normalized(), Vector3.UP), RACK_TAIL + Vector3(-0.045 + k * 0.045, -0.006 * k, 0.0))
+		_rocket_rack.add_child(r)
+		BazookaModel.build_rocket(r, BAZOOKA_SCALE)
+
+
+func _update_rocket_props(show: bool, reload: Dictionary) -> void:
+	_rocket_rack.visible = show
+	var in_rack := bazooka.reserve - (1 if reload.get("grabbed", false) else 0)
+	for k in 3:
+		(_rocket_rack.get_node("Rocket%d" % k) as Node3D).visible = k < in_rack
+	var rocket: Variant = reload.get("rocket")
+	_loose_rocket.visible = show and rocket is Transform3D
+	if _loose_rocket.visible:
+		# O foguete vai com a mão (onde o braço conseguiu chegar).
+		var hand: Transform3D = _arms.get("right_xf")
+		_loose_rocket.transform = hand * BazookaModel.rocket_grip(BAZOOKA_SCALE).affine_inverse()
+
+
+## Pós-combustor aceso (ADR-72): clarão laranja que pisca atrás, retrovisores em brasa e um
+## tremor no guidão. O fogo em si sai do escapamento, para trás (FireFx).
+func _update_burner(dt: float) -> void:
+	var on := flame_on and not _fallen
+	_burner_light.visible = on
+	if on:
+		_burner_light.light_energy = 1.6 + 0.9 * sin(_sway_time * 37.0) * sin(_sway_time * 23.0)
+		_shake = maxf(_shake, 0.03)
+	_cockpit.call("set_afterburner", 1.0 if on else 0.0, dt)
 
 
 ## Pose da recarga com uma mão (ADR-48) por cima da mira, e os sons de cada etapa.
@@ -501,9 +680,35 @@ func _build_view_model() -> void:
 	_bazooka_pivot.visible = false
 	add_child(_bazooka_pivot)
 	_bazooka = BazookaModel.new()
-	_bazooka.scale = Vector3.ONE * 0.72  # menor que no mundo: colada no olho ela tomaria meia tela
+	_bazooka.scale = Vector3.ONE * BAZOOKA_SCALE  # menor que no mundo: colada no olho ela tomaria meia tela
+	_bazooka.set("hand_loading", true)  # o foguete da recarga vem na mão direita (ADR-72)
 	_bazooka.set("back_blast", false)  # o jato de trás passaria pela câmera
 	_bazooka_pivot.add_child(_bazooka)
+	# Metralhadora (ADR-72): mesma mão, na altura do quadril; mirando, sobe para o olho.
+	_mg_pivot = Node3D.new()
+	_mg_pivot.name = "MachineGunPivot"
+	_mg_pivot.position = RiderArmsModel.GUN_HAND
+	_mg_pivot.visible = false
+	add_child(_mg_pivot)
+	_mg = MachineGunModel.new()
+	_mg_pivot.add_child(_mg)
+	# Foguete solto da recarga, na mão direita, e o suporte com a reserva no tanque (ADR-72).
+	_loose_rocket = Node3D.new()
+	_loose_rocket.visible = false
+	add_child(_loose_rocket)
+	BazookaModel.build_rocket(_loose_rocket, BAZOOKA_SCALE)
+	_rocket_rack = Node3D.new()
+	_rocket_rack.visible = false
+	add_child(_rocket_rack)
+	_build_rocket_rack()
+	# Clarão do pós-combustor atrás da moto: acende o asfalto e o piloto de laranja.
+	_burner_light = OmniLight3D.new()
+	_burner_light.position = Vector3(0, 0.7, 1.6)
+	_burner_light.light_color = Color(1.0, 0.5, 0.15)
+	_burner_light.omni_range = 9.0
+	_burner_light.light_energy = 0.0
+	_burner_light.visible = false
+	add_child(_burner_light)
 	# Espada de neon (ADR-63): mão esquerda, lâmina enorme raspando no chão.
 	_sword_pivot = Node3D.new()
 	_sword_pivot.name = "SwordPivot"
@@ -513,6 +718,12 @@ func _build_view_model() -> void:
 	_sword.set("length", rules.sword_length)
 	_sword.set("trail_scale", 0.8)
 	_sword_pivot.add_child(_sword)
+	# Bastão (ADR-72): mesma mão e mesma pose da espada.
+	_bat = BatModel.new()
+	_bat.set("length", rules.sword_length)
+	_bat.set("trail_scale", 0.8)
+	_bat.visible = false
+	_sword_pivot.add_child(_bat)
 	_aura = ShieldAura.new()
 	add_child(_aura)
 	_boost_aura = ShieldAura.new()
@@ -681,36 +892,63 @@ func _update_lance_sway(dt: float) -> void:
 		gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.5 * _recoil), Vector3(0, 0.01, 0.06) * _recoil) * _reload_pose()
 	var torch := loadout.holding(WeaponCatalog.FIRE)
 	var tube := loadout.holding(WeaponCatalog.BAZOOKA)
+	var mg := loadout.holding(WeaponCatalog.MACHINE_GUN)
+	var right_hand := {}
+	if mg and camera != null:
+		# Metralhadora (ADR-72): no quadril apontando para a mira; mirando, a alça de transporte
+		# vem para a frente do olho. Na recarga ela tomba para a direita e o tambor cai.
+		var hand := RiderArmsModel.GUN_HAND + Vector3(0.0, -0.04, 0.06)
+		var target_local := _aim_target_local(hand)
+		var hip_basis := Basis.looking_at((target_local - hand).normalized(), Vector3.UP)
+		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(hip_basis, 1.0 - exp(-18.0 * dt))
+		var ads_basis := camera.basis.orthonormalized()
+		var ads_origin := camera.position + ads_basis * Vector3(0.0, -MachineGunModel.SIGHT_Y, -0.36)
+		var k := smoothstep(0.0, 1.0, _ads)
+		var rp := machine_gun.reload_progress(rules) if machine_gun.reload_left > 0.0 else -1.0
+		var tilt := smoothstep(0.0, 0.15, rp) * (1.0 - smoothstep(0.85, 1.0, rp)) if rp >= 0.0 else 0.0
+		var shake := Vector3(sin(_sway_time * 61.0), cos(_sway_time * 53.0), 0.0) * 0.006 * (1.0 if _mg_firing else 0.0)
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), hand.lerp(ads_origin, k) + shake)
+		gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.12 * _recoil) * Basis(Vector3.FORWARD, -0.7 * tilt) * Basis(Vector3.RIGHT, 0.25 * tilt),
+				Vector3(0.04 * tilt, -0.05 * tilt, 0.03 * _recoil))
+		_mg.set("heat", machine_gun.heat)
+		_mg.set("reload", rp)
 	if tube and camera != null:
-		# Bazuca no ombro apontando para a mira; na recarga desce, gira e volta (ADR-55).
+		# Bazuca no ombro apontando para a mira (ADR-55); mirando, a luneta vem para o olho (ADR-72).
 		var aim_local := to_local(_rocket_aim(to_global(BAZOOKA_HAND))) if is_inside_tree() else BAZOOKA_HAND + Vector3(0, 0, -60.0)
 		var want_basis := Basis.looking_at((aim_local - BAZOOKA_HAND).normalized(), Vector3.UP)
 		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(want_basis, 1.0 - exp(-12.0 * dt))
-		var p := bazooka.reload_progress(rules)
-		# Recarga (ADR-59): baixa e vira a boca para cima e para dentro, segura enquanto o foguete
-		# novo entra, dá um tranco quando ele encaixa e volta ao ombro.
-		var dip := smoothstep(0.0, 0.22, p) * (1.0 - smoothstep(0.82, 1.0, p))
-		var seat := exp(-pow((p - BazookaModel.LOAD_END) * 22.0, 2.0)) if p > 0.0 else 0.0
 		var kick := _tube_kick * _tube_kick  # sobe de uma vez e assenta suave
-		gun_want = Transform3D(_gun_aim_basis * Basis(Vector3.RIGHT, 0.55 * dip + 0.45 * kick + 0.08 * seat) * Basis(Vector3.FORWARD, -0.45 * dip),
-				BAZOOKA_HAND + Vector3(-0.08 * dip, -0.3 * dip + 0.03 * kick, 0.06 * dip + 0.2 * kick + 0.02 * seat))
+		var ads_basis := camera.basis.orthonormalized()
+		var scope := BazookaModel.SCOPE_EYE * BAZOOKA_SCALE
+		# A ocular fica um pouco abaixo e à frente do olho: o tubo aparece embaixo à esquerda e o
+		# centro da tela fica livre para o retículo (ADR-72).
+		var ads_origin := camera.position + ads_basis * (-scope + Vector3(0.0, -0.075, -0.3))
+		var k := smoothstep(0.0, 1.0, _ads)
+		var shoulder := Transform3D(_gun_aim_basis.slerp(ads_basis, k) * Basis(Vector3.RIGHT, 0.45 * kick),
+				BAZOOKA_HAND.lerp(ads_origin, k) + Vector3(0, 0.03 * kick, 0.2 * kick))
+		# Recarga (ADR-72): o tubo vem em pé para a frente do peito, a mão direita traz o foguete.
+		var p := bazooka.reload_progress(rules)
+		var dip := smoothstep(0.0, 0.18, p) * (1.0 - smoothstep(0.84, 1.0, p)) if p > 0.0 else 0.0
+		var load_xf := Transform3D(Basis(Vector3.UP, -0.35) * Basis(Vector3.RIGHT, 1.25) * Basis(Vector3.FORWARD, 0.2), BAZOOKA_LOAD)
+		var seat := exp(-pow((p - BazookaModel.LOAD_END) * 22.0, 2.0)) if p > 0.0 else 0.0
+		gun_want = shoulder.interpolate_with(load_xf, dip) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.025 * seat))
+		right_hand = _rocket_reload(p)
 		_bazooka.call("set_state", bazooka.loaded, p, bazooka.reserve)
 	if torch:
-		# Lança-chamas baixo, à esquerda, com o bico para o chão ao lado da roda da frente.
-		# ADR-60: o bico aponta para a frente (para onde vai o jato) e treme e recua enquanto solta fogo.
-		var firing := 1.0 if flame_on else 0.0
-		var shake := Vector3(sin(_sway_time * 47.0), cos(_sway_time * 39.0), 0.0) * 0.012 * firing
-		var nozzle_dir := Vector3(-0.07, -0.12, -0.99).normalized()
-		gun_want = Transform3D(Basis.looking_at(nozzle_dir, Vector3.UP) * Basis(Vector3.RIGHT, 0.05 * firing),
-				TORCH_HAND + shake + Vector3(0, 0, 0.04 * firing))
+		# Pós-combustor (ADR-72): as duas mãos no guidão; o fogo sai do escapamento, atrás.
+		pass
 	var blade := loadout.holding(WeaponCatalog.SWORD)
 	if blade:
 		var b := sword.blade(rules)
 		gun_want = Transform3D(SwordModel.basis_for(b[1]), b[0])
+	var bat := loadout.holding(WeaponCatalog.BAT)
+	if bat:
+		var b := sword.blade(rules)
+		gun_want = Transform3D(SwordModel.basis_for(b[1]), b[0])
 	var mode := RiderArmsModel.Mode.LANCE
-	if boosting:
+	if boosting or torch:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn or torch or tube or blade:
+	elif gun.drawn or tube or blade or mg or bat:
 		mode = RiderArmsModel.Mode.GUN
 	_arms.set("mode", mode)
 	_arms.call("animate", dt, {
@@ -719,21 +957,29 @@ func _update_lance_sway(dt: float) -> void:
 		"thrust": clampf(lance_state.thrust / maxf(rules.thrust_reach, 0.01), 0.0, 1.0),
 		"parry": lance_state.parry_swing(), "lowered": lance_state.lowered, "ads": _ads,
 		"trigger": _recoil,
+		"right": right_hand.get("xf", Transform3D.IDENTITY), "right_blend": right_hand.get("blend", 0.0),
+		"right_grip": right_hand.get("grip", 0.0),
 	})
 	# A arma fica onde a mão a levou.
 	_lance_pivot.transform = _arms.get("lance_xf")
 	_gun_pivot.transform = _arms.get("gun_xf")
 	_lance_pivot.visible = mode == RiderArmsModel.Mode.LANCE and not _fallen
 	_gun_pivot.visible = mode == RiderArmsModel.Mode.GUN and gun.drawn and not _fallen
-	_torch_pivot.transform = _arms.get("gun_xf")
-	_torch_pivot.visible = mode == RiderArmsModel.Mode.GUN and torch and not _fallen
+	_torch_pivot.visible = false  # o lança-chamas de mão saiu (ADR-72): o fogo é do escapamento
+	_mg_pivot.transform = _arms.get("gun_xf")
+	_mg_pivot.visible = mode == RiderArmsModel.Mode.GUN and mg and not _fallen
+	_update_rocket_props(tube and mode == RiderArmsModel.Mode.GUN and not _fallen, right_hand)
+	_update_burner(dt)
 	_bazooka_pivot.transform = _arms.get("gun_xf")
 	_bazooka_pivot.visible = mode == RiderArmsModel.Mode.GUN and tube and not _fallen
-	_sword_pivot.transform = gun_want if blade else _arms.get("gun_xf")  # a lâmina segue a pose; a mão vai atrás
-	_sword_pivot.visible = mode == RiderArmsModel.Mode.GUN and blade and not _fallen
-	_sword.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
-	_sword.set("swinging", blade and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
-	_sword.set("scraping", blade and sword.scraping and _sword_pivot.visible)
+	_sword_pivot.transform = gun_want if blade or bat else _arms.get("gun_xf")  # a lâmina segue a pose; a mão vai atrás
+	_sword_pivot.visible = mode == RiderArmsModel.Mode.GUN and (blade or bat) and not _fallen
+	_sword.visible = blade
+	_bat.visible = bat
+	var held: Node3D = _bat if bat else _sword
+	held.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
+	held.set("swinging", (blade or bat) and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+	held.set("scraping", blade and sword.scraping and _sword_pivot.visible)
 	_torch.set("firing", flame_on and torch and not _fallen)
 	_torch.set("fuel", fire_fuel)
 	var glow := Color(0, 0, 0, 0)

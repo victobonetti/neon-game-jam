@@ -335,11 +335,12 @@ func _step_boosts() -> void:
 
 
 ## Dispara uma bala de `owner` (ADR-46). `direction` no mundo, normalizada.
-func fire(owner: int, origin: Vector3, direction: Vector3) -> void:
+## `damage` escala o dano desta bala (metralhadora, ADR-72).
+func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0) -> void:
 	if over or fighters[owner].down:
 		return
 	bullets.append({"pos": origin, "vel": direction.normalized() * rules.bullet_speed, "owner": owner,
-			"traveled": 0.0, "reflected": false})
+			"traveled": 0.0, "reflected": false, "damage": damage})
 	shot_fired.emit(owner, origin, direction.normalized())
 
 
@@ -400,9 +401,10 @@ func _step_bullets(delta: float) -> void:
 				alive.append({"pos": point + back * 0.4, "vel": back * rules.bullet_speed * 1.2, "owner": best_i,
 						"traveled": 0.0, "reflected": true})
 			continue
-		if fighters[b.owner].bullet_damage != 1.0:
-			result.defender.rider_damage *= fighters[b.owner].bullet_damage
-			result.defender.bike_damage *= fighters[b.owner].bullet_damage
+		var scale: float = fighters[b.owner].bullet_damage * float(b.get("damage", 1.0))
+		if scale != 1.0:
+			result.defender.rider_damage *= scale
+			result.defender.bike_damage *= scale
 		_apply_effect(result.defender, best_i, b.owner)
 		if b.owner == 0:
 			energy = minf(1.0, energy + 0.04)
@@ -623,8 +625,8 @@ func _crush(a: int, b: int, point: Vector3) -> void:
 	e.rider_damage = rules.crush_rider
 	e.push = rules.crush_push
 	e.wobble = 0.7
-	e.stagger = 1.4
-	e.speed_keep = 0.35
+	e.stagger = 0.9  # ADR-72: 1,4 → 0,9
+	e.speed_keep = 0.5
 	e.knockback = 1.0
 	if def.boosted(clock):
 		var mult := atk.out_mult(clock) * atk.assist_out * def.dmg_in * def.assist_in
@@ -720,16 +722,17 @@ func _step_fire(delta: float) -> void:
 			_fire_damage(i, f.burn_owner, rules.fire_burn_rider * delta, rules.fire_burn_machine * delta)
 
 
-## Jato do lança-chamas (ADR-60): queima quem estiver no cone à frente de `i`.
+## Jato do pós-combustor (ADR-60, para trás no ADR-72): queima quem vem no cone ATRÁS de `i`.
 func _spray(i: int) -> void:
 	var f := fighters[i]
-	var origin := f.sim.world_position() + f.sim.surface_up() * 1.0
+	var back := -f.sim.forward_vector()
+	var origin := f.sim.world_position() + back * 1.0 + f.sim.surface_up() * 1.0
 	for j in fighters.size():
 		var other := fighters[j]
 		if j == i or other.down or other.sim.untouchable():
 			continue
 		var target := other.sim.world_position() + other.sim.surface_up() * 1.0
-		if not in_spray(origin, f.sim.forward_vector(), target, rules):
+		if not in_spray(origin, back, target, rules):
 			continue
 		if i == 0:
 			player_spray_hit = true

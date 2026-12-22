@@ -16,8 +16,8 @@ enum Turret { COOL, AIM, FIRE }
 var hit_scale := Vector3(3.6, 1.4, 2.7)
 var body_reach := 0.9
 var crusher := true
-var bullet_damage := 0.25
-var ram_chance := 0.7
+var bullet_damage := 0.16  ## ADR-72: 0,25 → 0,16
+var ram_chance := 0.55  ## ADR-72: 0,7 → 0,55
 var turret_state := Turret.COOL
 var _turret_t := 4.0
 var _shot_t := 0.0
@@ -25,12 +25,12 @@ var _overdrive := false
 var _rolled := false
 var _ramming := false
 var _lock_x := NAN
-const LOCK_DISTANCE := 30.0  ## m: daqui em diante o atropelo não corrige mais a mira
+const LOCK_DISTANCE := 40.0  ## ADR-72: 30 → 40, mais tempo para sair da frente  ## m: daqui em diante o atropelo não corrige mais a mira
 
 const AIM_TIME := 0.9
 const LOCK_TIME := 0.3
-const BURST_TIME := 1.1
-const COOL_TIME := 2.6
+const BURST_TIME := 0.85  ## ADR-72: 1,1 → 0,85
+const COOL_TIME := 3.4  ## ADR-72: 2,6 → 3,4
 const SHOT_EVERY := 0.09
 const SPREAD := 2.2  ## graus
 const RANGE := Vector2(10.0, 110.0)
@@ -39,8 +39,8 @@ const RANGE := Vector2(10.0, 110.0)
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	var fast: BikeStats = stats.duplicate()
-	fast.max_speed *= 1.3
-	fast.acceleration *= 1.5
+	fast.max_speed *= 1.15  # ADR-72: 1,3 → 1,15 (ainda mais rápido que você)
+	fast.acceleration *= 1.2
 	fast.max_lean = 0.04
 	fast.min_lean = 0.0
 	super(track, fast, target, p_rules, start_s, start_x, direction, palette, seed_value)
@@ -59,8 +59,8 @@ func stance() -> int:
 ## Sobrecarga (fase 2): mais rápido, atropela quase sempre, rajadas longas.
 func overdrive() -> void:
 	_overdrive = true
-	ram_chance = 0.9
-	sim.stats.max_speed *= 1.12
+	ram_chance = 0.75
+	sim.stats.max_speed *= 1.06
 	model.call("set_overdrive", true)
 
 

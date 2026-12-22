@@ -122,6 +122,14 @@ extends Resource
 @export var ads_spread_scale: float = 0.25  ## mirando (botão de aparar com a pistola, ADR-48): erro × isso
 @export var ads_fov: float = 42.0  ## graus de campo de visão mirando
 
+@export_group("Metralhadora (ADR-72)")
+@export var mg_ammo: int = 45  ## balas no pente
+@export var mg_rate: float = 13.0  ## balas por segundo segurando o gatilho
+@export var mg_reload: float = 3.4  ## s para recarregar (demora)
+@export var mg_damage: float = 0.55  ## dano de cada bala × o da pistola (8 no peito → 4,4)
+@export var mg_spread: float = 1.6  ## graus de erro (mirando: × ads_spread_scale)
+@export var mg_heat_spread: float = 1.4  ## graus a mais com o cano quente
+
 @export_group("Boost (ADR-48)")
 @export var boost_time: float = 4.0  ## s de boost por esfera
 @export var boost_speed_factor: float = 1.45  ## velocidade-alvo = máxima × isso
@@ -184,8 +192,8 @@ extends Resource
 @export var crate_radius: float = 2.6  ## m para pegar
 
 @export_group("Blindado (ADR-68)")
-@export var crush_rider: float = 18.0  ## atropelado: no piloto
-@export var crush_bike: float = 24.0  ## e na moto (espinhos)
+@export var crush_rider: float = 12.0  ## atropelado: no piloto (ADR-72: 18 → 12)
+@export var crush_bike: float = 16.0  ## e na moto, espinhos (ADR-72: 24 → 16)
 @export var crush_push: float = 9.0  ## m/s para o lado
 
 @export_group("Espada de neon (ADR-63)")

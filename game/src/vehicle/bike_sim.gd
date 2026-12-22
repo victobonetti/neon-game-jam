@@ -53,8 +53,9 @@ var _surface_vy := 0.0
 var _smashed := false  ## já bateu na parede da fenda neste voo
 var _air_from_field := false  ## o voo começou no platô (para a mureta segurar do lado certo)
 
-var _u_turn_left: float = 0.0
-var _u_turn_sign: int = 0
+## Direção livre (ADR-72): o rumo não tem limite. Passou de 90° da pista, o sentido inverte
+## sozinho e a curva continua; não existe mais meia-volta automática no freio.
+const TURNING_ANGLE := 1.0  ## rad: acima disso a moto está "virando" (HUD e IA)
 
 
 func _init(p_stats: BikeStats, p_track: RingTrack) -> void:
@@ -62,8 +63,9 @@ func _init(p_stats: BikeStats, p_track: RingTrack) -> void:
 	track = p_track
 
 
+## A moto aponta muito para o lado da pista: está no meio de uma curva para voltar.
 func is_u_turning() -> bool:
-	return _u_turn_left > 0.0
+	return mode == Mode.TRACK and absf(heading) > TURNING_ANGLE
 
 
 ## Impacto físico (ADR-27): empurrão lateral em +x, balanço, perda de controle e velocidade.
@@ -87,7 +89,7 @@ func step(intent: BikeIntent, dt: float) -> void:
 		var control := 0.25
 		intent = BikeIntent.new(intent.throttle * control, intent.brake, intent.steer * control)
 	if grip < 1.0:
-		# Gelo: o pneu patina; acelerar, frear e virar respondem pouco (a meia-volta não sai).
+		# Gelo: o pneu patina; acelerar, frear e virar respondem pouco (a curva fechada não sai).
 		intent = BikeIntent.new(intent.throttle * lerpf(0.4, 1.0, grip), intent.brake * grip, intent.steer * grip)
 	ghost = maxf(0.0, ghost - dt)
 	match mode:
@@ -104,13 +106,7 @@ func step(intent: BikeIntent, dt: float) -> void:
 	safe_s = s
 	safe_x = x
 	safe_dir = direction
-	if is_u_turning():
-		_step_u_turn(dt)
-	elif intent.brake >= 0.8 and absf(intent.steer) >= 0.8:
-		_start_u_turn(intent)
-		_step_u_turn(dt)
-	else:
-		_step_ride(intent, dt)
+	_step_ride(intent, dt)
 	_move(dt)
 
 
@@ -185,7 +181,7 @@ func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 	if free:
 		_steer_free(intent, dt)
 	else:
-		_steer_and_lean(intent.steer, ratio, dt)
+		_steer_and_lean(intent.steer, ratio, dt, drift_rate(intent, ratio))
 
 
 ## No platô (ADR-62) não há pista para seguir: o guidão gira o rumo no mundo, sem limite e sem
@@ -198,8 +194,7 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
 	steering = move_toward(steering, input, response * dt)
 	var cap := minf(maxf(speed, 3.0) * tan(stats.max_steer_angle) / stats.wheelbase, lerpf(SerraField.TURN_SLOW, SerraField.TURN_FAST, ratio))
-	if intent.brake >= 0.8 and absf(input) >= 0.8:
-		cap = maxf(cap, PI / stats.u_turn_duration * 0.6)
+	cap = maxf(cap, drift_rate(intent, ratio))
 	yaw = wrapf(yaw + steering * cap * dt, -PI, PI)
 	var target := steering * max_lean_at(speed)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
@@ -209,19 +204,24 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 ## Guidão, rumo e inclinação dependem da velocidade (curvas do legado, ADR-21 revisão).
 ## Devagar: guidão rápido, curva fechada, moto quase em pé. Rápido: guidão pesado,
 ## curva aberta, moto bem inclinada.
-func _steer_and_lean(input: float, ratio: float, dt: float) -> void:
+func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) -> void:
 	var holding := absf(input) > 0.01
 	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
 	steering = move_toward(steering, input, response * dt)
 
-	var turn_cap := minf(speed * tan(stats.max_steer_angle) / stats.wheelbase,
+	var turn_cap := minf(maxf(speed, stats.min_turn_speed) * tan(stats.max_steer_angle) / stats.wheelbase,
 			lerpf(stats.turn_rate_slow, stats.turn_rate_fast, pow(ratio, 0.52)))
+	turn_cap = maxf(turn_cap, drift)
 	if absf(steering) > 0.02:
 		heading += steering * turn_cap * dt
-	else:
+	elif absf(heading) < max_heading():
+		# Perto do rumo da pista, solto, a moto se alinha sozinha (como antes). Mais virada que
+		# isso, fica para onde o piloto deixou: a direção é livre (ADR-72).
 		heading *= exp(-lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio) * dt)
-	var limit := max_heading()
-	heading = clampf(heading, -limit, limit)
+	if absf(heading) > PI * 0.5:
+		# Passou da perpendicular: agora anda no outro sentido da pista. Mesma direção no mundo.
+		direction = -direction
+		heading = wrapf(heading - signf(heading) * PI, -PI, PI)
 
 	var target := steering * max_lean_at(speed)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
@@ -234,41 +234,29 @@ func max_lean_at(v: float) -> float:
 	return smoothstep(0.0, 1.0, v) * lerpf(stats.min_lean, stats.max_lean, pow(ratio, stats.lean_speed_curve))
 
 
+## Freio + direção fecha a curva (derrapada controlada, ADR-72): mais fechada quanto mais
+## devagar. É assim que se volta numa pista estreita, sem giro automático.
+func drift_rate(intent: BikeIntent, ratio: float) -> float:
+	var amount := clampf(intent.brake, 0.0, 1.0) * clampf(absf(intent.steer), 0.0, 1.0)
+	if amount < 0.2:
+		return 0.0
+	return amount * lerpf(stats.drift_turn_slow, stats.drift_turn_fast, ratio)
+
+
 ## Quanto o piloto pode apontar para os lados agora: menos em alta (deriva lateral contida).
 func max_heading() -> float:
 	return lerpf(stats.max_heading_slow, stats.max_heading_fast, clampf(speed / stats.max_speed, 0.0, 1.0))
 
 
-func _start_u_turn(intent: BikeIntent) -> void:
-	_u_turn_left = stats.u_turn_duration
-	_u_turn_sign = 1 if intent.steer > 0.0 else -1
-	speed *= stats.u_turn_speed_keep
-
-
-func _step_u_turn(dt: float) -> void:
-	var used := minf(dt, _u_turn_left)
-	heading += _u_turn_sign * PI * used / stats.u_turn_duration
-	_u_turn_left -= used
-	lean = lerpf(lean, _u_turn_sign * stats.max_lean * 0.6, 1.0 - exp(-10.0 * dt))
-	if _u_turn_left <= 0.0:
-		# Fim do giro: inverte o sentido; o rumo volta a ser relativo ao novo sentido.
-		direction = -direction
-		heading = clampf(wrapf(heading - _u_turn_sign * PI, -PI, PI), -max_heading(), max_heading())
-		steering = 0.0
-		_u_turn_sign = 0
-
-
 func _move(dt: float) -> void:
 	var old_height := track.height(x)
 	s = track.wrap_s(s + direction * speed * cos(heading) * dt)
-	# Na meia-volta a moto derrapa quase no lugar: o deslocamento lateral é reduzido.
-	var lateral_scale := 0.25 if is_u_turning() else 1.0
-	var new_x := x + direction * speed * sin(heading) * dt * lateral_scale + lateral_velocity * dt
+	var new_x := x + direction * speed * sin(heading) * dt + lateral_velocity * dt
 	lateral_velocity *= exp(-3.0 * dt)
 	_wobble_time += dt
 	wobble *= exp(-2.5 * dt)
 	var limit := track.half_width - stats.wall_margin
-	var inner_open := track.field != null and not is_u_turning() and not track.field.guarded(s)
+	var inner_open := track.field != null and not track.field.guarded(s)
 	if inner_open and new_x < -track.half_width:
 		# Borda de dentro aberta (ADR-62): sai da pista para o platô.
 		x = new_x
@@ -278,8 +266,8 @@ func _move(dt: float) -> void:
 		new_x = signf(new_x) * limit
 		hit_wall = true
 		lateral_velocity = -lateral_velocity * 0.3  # quica no muro
-		if not is_u_turning():
-			heading = 0.0
+		if absf(heading) < max_heading():
+			heading = 0.0  # de raspão: alinha com o muro. De bico, raspa e segue virando (ADR-72).
 		speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
 	x = new_x
 	_keep_head_inside()

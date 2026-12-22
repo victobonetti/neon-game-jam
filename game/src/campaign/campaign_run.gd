@@ -57,8 +57,8 @@ const POOL := {
 ## Orçamento de cada luta comum (índice da luta). As lutas 4 e 8 são chefes.
 const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0]
 ## Lutas que dão arma nova (sorteada entre as que ainda não caíram nesta corrida).
-const WEAPON_LEVELS := [1, 3, 5, 8]
-const WEAPON_POOL: Array[StringName] = [&"pistola", &"rastro", &"bazuca", &"espada"]
+const WEAPON_LEVELS := [1, 3, 5, 6, 8, 9]  ## seis armas (ADR-72): quase toda vitória traz uma escolha
+const WEAPON_POOL: Array[StringName] = [&"pistola", &"rastro", &"bazuca", &"espada", &"metralhadora", &"bastao"]
 ## Nomes das lutas comuns, sorteados sem repetir.
 const NAMES := ["AQUECIMENTO", "DUPLA", "ESCUDEIROS", "PÓLVORA", "VETERANOS", "ELITE", "BECO SEM SAÍDA", "FAÍSCAS",
 	"NEBLINA", "CROMO E OSSO", "MATILHA", "CONTRAMÃO", "LUZ BAIXA", "ÚLTIMA VOLTA", "FERRUGEM", "CURTO-CIRCUITO",
@@ -85,7 +85,7 @@ const RIVALS := {
 	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
-	&"blindado": {"health": 380.0, "dmg": 1.4, "armor": 0.85, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+	&"blindado": {"health": 300.0, "dmg": 1.0, "armor": 1.0,  # ADR-72: 380 → 300, dano 1,4 → 1,0, sem blindagem extra "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
@@ -275,7 +275,7 @@ static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 	while run.level < target:
 		var reward: StringName = run.level_data().get("reward", &"")
 		if run.receive(reward) == &"full":
-			run.keep_weapon(run.weapons[0])  # pulando lutas: a arma mais nova entra no lugar da mais velha
+			run.keep_weapon(run.rival_of(reward))  # pulando lutas: a arma nova entra no lugar da do mesmo coldre
 		var choices := run.offer()
 		if not choices.is_empty():
 			run.apply(choices[run.rng.randi() % choices.size()].id)
@@ -371,11 +371,19 @@ func apply(id: StringName) -> void:
 func receive(id: StringName) -> StringName:
 	if id == &"" or weapons.has(id):
 		return &""
-	if weapons.size() < Loadout.MAX_SLOTS:
+	if rival_of(id) == &"":
 		weapons.append(id)
 		return &"added"
 	pending_weapon = id
 	return &"full"
+
+
+## A arma que já ocupa o coldre (categoria, ADR-72) de `id`; vazio se o coldre está livre.
+func rival_of(id: StringName) -> StringName:
+	for w in weapons:
+		if WeaponCatalog.slot_of(w) == WeaponCatalog.slot_of(id):
+			return w
+	return &""
 
 
 ## Resolve a arma pendente: larga `drop` e fica com a nova, ou recusa a nova (`drop` vazio).

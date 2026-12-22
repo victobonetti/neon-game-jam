@@ -240,6 +240,7 @@ var mode: Mode = Mode.LANCE
 var lance_xf := Transform3D(Basis.IDENTITY, LANCE_GRIP)
 var gun_xf := Transform3D(Basis.IDENTITY, GUN_HAND)
 var head_offset := Vector3.ZERO
+var right_xf := Transform3D.IDENTITY  ## mão direita (punho) no espaço da moto, depois de `animate`
 
 ## Braço esquerdo da lança/pistola e o da direita, para quem precisa (testes, visibilidade).
 var left_arm: Node3D
@@ -357,12 +358,22 @@ func animate(dt: float, p: Dictionary) -> void:
 	var brake: float = p.get("brake", 0.0)
 	var right_target := bar_frame(true, -0.45 * throttle + sin(_t * 2.1) * 0.03)
 	right_target.origin += Vector3(0.0, 0.004 + absf(_off_vel.y) * 0.04, 0.0)
+	# Mão direita fora do guidão (recarga da bazuca, ADR-72): `right` é onde ela vai, `right_blend`
+	# quanto já saiu do punho.
+	var right_blend: float = clampf(float(p.get("right_blend", 0.0)), 0.0, 1.0)
+	if right_blend > 0.0:
+		right_target = right_target.interpolate_with(p.get("right", right_target) as Transform3D, right_blend)
 	var shoulder_r := chest * SHOULDER_R
-	var wrist_r := _arm_r.solve(shoulder_r, right_target.origin, chest_basis * Vector3(0.7, -0.6, 0.3).normalized())
+	var wrist_r := _arm_r.solve(shoulder_r, right_target.origin, chest_basis * Vector3(0.7, -0.6, 0.3 - 0.5 * right_blend).normalized())
 	_hand_r.transform = Transform3D(right_target.basis, wrist_r)
-	var lever := clampf(brake * 1.4, 0.0, 1.0)
+	right_xf = _hand_r.transform
+	var lever := clampf(brake * 1.4, 0.0, 1.0) * (1.0 - right_blend)
 	var loose := 0.12 * (1.0 - throttle) * (1.0 - lever)
 	_hand_r.targets = [lerpf(0.9 - loose, 0.2, lever), lerpf(0.9 - loose, 0.25, lever), 0.9 - loose, 0.88 - loose, 0.8]
+	if right_blend > 0.0:
+		var closed: float = float(p.get("right_grip", 0.0))
+		for k in 5:
+			_hand_r.targets[k] = lerpf(0.25, 0.95, closed)
 	_hand_l.apply(dt)
 	_hand_r.apply(dt)
 	# Pernas: joelhos apertam o tanque; o de dentro da curva abre.

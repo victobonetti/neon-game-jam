@@ -54,21 +54,42 @@ func test_steering_right_moves_to_riders_right_in_both_directions() -> void:
 		assert_true(sim.x * dir > 0.5, "direita do piloto com direction %d (x=%.2f)" % [dir, sim.x])
 
 
-func test_u_turn_reverses_direction_and_keeps_some_speed() -> void:
+## ADR-72: direção livre. Freio + direção fecha a curva; passou de 90°, o sentido inverte sozinho,
+## sem giro automático e sem atravessar a pista.
+func test_free_turn_reverses_direction_naturally() -> void:
 	var sim := _new_sim()
 	sim.speed = 40.0
+	sim.x = -8.0
 	sim.step(BikeIntent.new(0.0, 1.0, 1.0), DT)
-	assert_true(sim.is_u_turning(), "freio total + direção toda inicia a meia-volta")
-	_run(sim, BikeIntent.new(), sim.stats.u_turn_duration + 0.05)
-	assert_false(sim.is_u_turning(), "meia-volta termina")
-	assert_eq(sim.direction, -1, "sentido invertido")
-	assert_true(absf(sim.heading) < 0.1, "rumo alinhado ao novo sentido (%.3f)" % sim.heading)
-	assert_true(sim.speed > 10.0, "mantém parte da velocidade (%.1f)" % sim.speed)
-	assert_true(absf(sim.x) < 6.0, "não atravessa a pista na derrapagem (x=%.2f)" % sim.x)
+	assert_eq(sim.direction, 1, "nada de giro instantâneo")
+	var t := 0.0
+	while sim.direction == 1 and t < 4.0:
+		sim.step(BikeIntent.new(0.0, 1.0 if sim.speed > 12.0 else 0.0, 1.0), DT)
+		t += DT
+	assert_eq(sim.direction, -1, "a curva levou ao outro sentido (%.2f s)" % t)
+	assert_true(t > 0.4 and t < 3.0, "volta numa curva, não num estalo (%.2f s)" % t)
+	assert_true(absf(sim.x) <= sim.track.half_width, "dentro da pista")
+	t = 0.0
+	while sim.heading < -0.2 and t < 2.0:
+		sim.step(BikeIntent.new(0.6, 0.0, 1.0), DT)
+		t += DT
+	assert_true(t < 2.0, "segurando a direção, completa a volta (%.2f s)" % t)
+	_run(sim, BikeIntent.new(0.6), 1.0)
+	assert_true(absf(sim.heading) < 0.1, "solto, alinha com o novo sentido (%.2f)" % sim.heading)
 	var before := sim.s
 	_run(sim, BikeIntent.new(0.5), 0.5)
 	assert_true(wrapf(sim.s - before, -100.0, 100.0) < 0.0, "agora anda no sentido de s decrescente")
 
+
+func test_heading_is_free_beyond_the_old_limit() -> void:
+	var sim := _new_sim()
+	sim.speed = 10.0
+	_run(sim, BikeIntent.new(0.3, 0.0, 1.0), 0.8)
+	assert_true(absf(sim.heading) > sim.max_heading() + 0.1 or sim.direction == -1, "aponta além do antigo limite (%.2f)" % sim.heading)
+	var h := sim.heading
+	_run(sim, BikeIntent.new(0.3), 0.3)
+	if sim.direction == 1 and absf(h) > sim.max_heading():
+		assert_true(absf(sim.heading) > sim.max_heading(), "fora do cone, não volta sozinha")
 
 func test_walls_hold_the_bike_inside_the_track() -> void:
 	var sim := _new_sim()
@@ -87,10 +108,14 @@ func _climb_and_descend(descent_bonus: float) -> Array[float]:
 	sim.x = sim.track.bank_start
 	var start := sim.speed
 	var lowest := sim.speed
-	_run(sim, BikeIntent.new(0.0, 0.0, 1.0), 0.8)  # sobe a parede (direita = externo)
+	for i in int(0.8 / DT):  # sobe a parede (direita = externo), num ângulo fixo
+		sim.heading = 0.3
+		sim.step(BikeIntent.new(), DT)
 	assert_false(sim.hit_wall, "não encosta no muro ao subir")
 	lowest = minf(lowest, sim.speed)
-	_run(sim, BikeIntent.new(0.0, 0.0, -1.0), 2.0)  # desce de volta ao plano
+	for i in int(2.0 / DT):  # desce de volta ao plano
+		sim.heading = -0.3
+		sim.step(BikeIntent.new(), DT)
 	return [start, lowest, sim.speed, sim.x]
 
 
@@ -137,8 +162,7 @@ func test_steering_is_smooth_at_speed() -> void:
 	assert_true(sim.steering < 0.4, "guidão leva tempo para chegar ao fim (%.2f em 0,1 s)" % sim.steering)
 	assert_true(sim.lean < deg_to_rad(10.0), "inclinação cresce aos poucos (%.1f° em 0,1 s)" % rad_to_deg(sim.lean))
 	_run(sim, BikeIntent.new(1.0, 0.0, 1.0), 2.0)
-	var lateral := sim.speed * sin(sim.heading)
-	assert_true(lateral < 12.0, "deriva lateral contida na máxima (%.1f m/s)" % lateral)
+	assert_true(sim.heading < 0.8, "na máxima o rumo muda devagar, mesmo livre (%.2f rad em 2 s)" % sim.heading)
 
 
 func test_turns_tighter_when_slow() -> void:

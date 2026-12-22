@@ -28,6 +28,36 @@ var _rider_ratio := 1.0
 var _bike_ratio := 1.0
 var _leds := Vector2.ZERO  ## (esquerda, direita) ligados
 var _time := 0.0
+var _glass: ShaderMaterial
+var _burner := 0.0
+
+
+## Vidro dos retrovisores (ADR-72): escuro; com o pós-combustor aceso, mostra o fogo que vai
+## para trás, tremulando de baixo para cima.
+func _mirror_glass() -> ShaderMaterial:
+	if _glass == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode unshaded;
+uniform float burn = 0.0;
+void fragment() {
+	vec3 dark = vec3(0.05, 0.05, 0.07) + vec3(0.06, 0.05, 0.1) * (1.0 - UV.y);
+	float n = sin(UV.x * 23.0 + TIME * 19.0) * 0.5 + sin(UV.x * 41.0 - TIME * 27.0) * 0.3;
+	float flame = smoothstep(0.15, 0.85, 1.0 - abs(UV.y - 0.62 + n * 0.12) * 2.2);
+	vec3 fire = mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.85, 0.4), flame * flame);
+	ALBEDO = mix(dark, fire * (0.6 + flame), burn * (0.35 + 0.65 * flame));
+}
+"""
+		_glass = ShaderMaterial.new()
+		_glass.shader = sh
+	return _glass
+
+
+## 0 a 1: pós-combustor aceso (os retrovisores acendem e apagam suave).
+func set_afterburner(amount: float, dt: float) -> void:
+	_burner = move_toward(_burner, amount, dt * 6.0)
+	if _glass != null:
+		_glass.set_shader_parameter("burn", _burner)
 
 
 func _ready() -> void:
@@ -123,7 +153,7 @@ func _mirrors(red: Material, rubber: Material, steel_dark: Material) -> void:
 		LowPoly.part(self, LowPoly.frustum(base, head, 0.01, 0.008, 5), steel_dark)
 		var basis := Basis(Vector3.UP, side * deg_to_rad(-18.0))
 		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0), Vector3(0.13, 0.065, 0.03), basis), red)
-		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0.016), Vector3(0.11, 0.05, 0.004), basis), rubber)
+		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0.016), Vector3(0.11, 0.05, 0.004), basis), _mirror_glass())
 
 
 ## Vida (0 a 1): barras esvaziam da direita para a esquerda; abaixo de 25% piscam.

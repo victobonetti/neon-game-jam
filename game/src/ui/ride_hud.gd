@@ -58,10 +58,10 @@ func _process(_delta: float) -> void:
 	var lock: String = tilt_reader.call("orientation_lock_state") if tilt_reader != null else ""
 	if lock != "":
 		tilt += "   tela: %s" % lock
-	var state := "MEIA-VOLTA" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
+	var state := "VIRANDO" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
 	_info_label.visible = not compact
 	_speed_label.visible = not compact
-	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção toda = meia-volta" % [
+	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção = curva fechada" % [
 		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
 
 
