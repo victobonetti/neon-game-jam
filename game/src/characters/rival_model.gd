@@ -27,6 +27,16 @@ const LANCE_GRIP := LanceState.HAND
 const HIPS := Vector3(0, 1.05, 0.3)
 
 var palette: Dictionary = PALETTES[0]
+## Visual de chefe (ADR-69): &"ariete" ou &"rainha" acrescentam peças próprias; vazio = rival comum.
+var style: StringName = &""
+var _boss_plates: Array[Node3D] = []  ## placas do Aríete que caem na fase 2
+var _crown: Node3D  ## coroa de neon da Rainha (gira sobre o capacete)
+var _crown_mat: StandardMaterial3D
+var _cape: Array[MeshInstance3D] = []  ## segmentos da capa da Rainha
+var _furnace_mat: StandardMaterial3D  ## brasa da fornalha do Aríete
+var _boss_light: OmniLight3D
+var _phase := 1
+var _time := 0.0
 var lance_pivot: Node3D
 var lance: Node3D
 var aura: Node3D
@@ -90,6 +100,11 @@ func _ready() -> void:
 	add_child(aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.9, -0.6))
 	_sparks = ImpactFx.sparks(self, Vector3(0, 0.6, 0.5))
+	match style:
+		&"ariete":
+			_build_ariete(gold, steel, rubber)
+		&"rainha":
+			_build_rainha(white, blue, gold)
 	_add_flash_overlay(self)
 
 
@@ -207,6 +222,8 @@ func detach_rider() -> Node3D:
 
 
 func _process(delta: float) -> void:
+	_time += delta
+	_animate_boss(delta)
 	_flash = maxf(0.0, _flash - delta * 4.0)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter("amount", _flash * 0.85)
@@ -289,3 +306,140 @@ func _rider(white: Material, blue: Material, navy: Material, steel: Material, ru
 		LowPoly.part(_rider_body, LowPoly.box(foot + Vector3(0, -0.03, -0.05), Vector3(0.08, 0.06, 0.16)), rubber)
 
 
+
+
+# --- Visual dos chefes (ADR-69) -----------------------------------------------------------------
+
+## O ARÍETE: um aríete de cerco sobre rodas. Cabeça de carneiro de bronze com chifres enrolados
+## na frente, placas pretas rebitadas nos flancos (caem na fase 2), fornalha acesa atrás,
+## capacete com chifres e ombreiras enormes. Tudo 15% maior que uma moto comum.
+func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
+	scale = Vector3.ONE * 1.15
+	var bronze := LowPoly.material(palette.blue.lightened(0.15), 0.7)
+	var iron := LowPoly.material(Color(0.1, 0.1, 0.11), 0.6)
+	# Cabeça do aríete: cunha de bronze à frente do garfo, com testa reforçada.
+	LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.78, -0.95), Vector3(0, 0.74, -1.35), Vector3(0, 0.66, -1.62)]),
+			PackedVector2Array([Vector2(0.24, 0.26), Vector2(0.22, 0.22), Vector2(0.12, 0.14)]), 8, 1.4), bronze)
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.66, -1.66), Vector3(0.3, 0.22, 0.08)), iron)
+	# Chifres enrolados para os lados e para trás.
+	for side: float in [-1.0, 1.0]:
+		var pts := PackedVector3Array()
+		var radii := PackedVector2Array()
+		for k in 9:
+			var t := k / 8.0
+			var a := t * 4.2
+			pts.append(Vector3(side * (0.18 + 0.16 * sin(a) + 0.12 * t), 0.86 + 0.18 * cos(a) - 0.1 * t, -1.3 + 0.2 * t - 0.12 * sin(a)))
+			radii.append(Vector2.ONE * lerpf(0.075, 0.02, t))
+		LowPoly.part(self, LowPoly.tube(pts, radii, 6, 2.0), gold)
+	# Placas pretas rebitadas nos flancos: caem na fase 2.
+	for side: float in [-1.0, 1.0]:
+		for k in 3:
+			var plate := Node3D.new()
+			plate.position = Vector3(side * 0.31, 0.72, -0.55 + 0.45 * k)
+			add_child(plate)
+			LowPoly.part(plate, LowPoly.box(Vector3.ZERO, Vector3(0.05, 0.36, 0.42), Basis(Vector3.FORWARD, side * 0.12)), iron)
+			for r in 2:
+				LowPoly.part(plate, LowPoly.box(Vector3(side * 0.03, 0.1 - 0.2 * r, 0.0), Vector3(0.03, 0.04, 0.04)), gold)
+			_boss_plates.append(plate)
+	# Fornalha atrás: grade de ferro e brasa.
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.75, 1.0), Vector3(0.34, 0.3, 0.22)), iron)
+	_furnace_mat = LowPoly.material(Color(1.0, 0.45, 0.1), 0.0, 3.0)
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.75, 1.115), Vector3(0.24, 0.18, 0.02)), _furnace_mat)
+	for k in 3:
+		LowPoly.part(self, LowPoly.box(Vector3(-0.08 + 0.08 * k, 0.75, 1.125), Vector3(0.02, 0.22, 0.02)), iron)
+	# Chifres no capacete e ombreiras grandes.
+	var head := Vector3(0, 1.55, -0.08)
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(side * 0.12, 0.06, 0.0), head + Vector3(side * 0.28, 0.14, 0.02),
+				head + Vector3(side * 0.34, 0.3, -0.06)]), PackedVector2Array([Vector2(0.045, 0.045), Vector2(0.035, 0.035), Vector2(0.01, 0.01)]), 6, 2.0), gold)
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(side * 0.18, 1.5, 0.06), Vector3(side * 0.32, 1.47, 0.02), Vector3(side * 0.38, 1.33, 0.0)]),
+				PackedVector2Array([Vector2(0.1, 0.1), Vector2(0.16, 0.15), Vector2(0.12, 0.1)]), 8, 2.0), iron)
+	_boss_light = _make_boss_light(Color(1.0, 0.55, 0.2), Vector3(0, 1.1, 1.3))
+
+
+## A RAINHA: realeza de corrida. Coroa de neon magenta flutuando sobre o capacete (gira),
+## capa longa que tremula atrás, asas brancas com filete dourado na carenagem e um brilho magenta.
+func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
+	_crown_mat = LowPoly.material(Color(1.0, 0.3, 0.75), 0.0, 1.4)
+	_crown = Node3D.new()
+	_crown.position = Vector3(0, 1.86, -0.08)
+	_rider_body.add_child(_crown)
+	for k in 7:
+		var a := TAU * k / 7.0
+		var base := Vector3(cos(a) * 0.17, 0.0, sin(a) * 0.17)
+		LowPoly.part(_crown, LowPoly.frustum(base, base + Vector3(0, 0.12 + 0.06 * (k % 2), 0), 0.03, 0.005, 4), _crown_mat)
+	LowPoly.part(_crown, LowPoly.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, 0.02, 0)]),
+			PackedVector2Array([Vector2(0.19, 0.19), Vector2(0.19, 0.19)]), 14, 2.0, Vector3.FORWARD), _crown_mat)
+	# Capa: tiras do ombro até depois da garupa, animadas no _process.
+	var cape_mat := LowPoly.material(palette.blue)
+	for k in 6:
+		var seg := LowPoly.part(_rider_body, LowPoly.box(Vector3(0, -0.12, 0), Vector3(0.46 - 0.03 * k, 0.26, 0.025)), cape_mat)
+		seg.position = Vector3(0, 1.48 - 0.12 * k, 0.12 + 0.22 * k)
+		_cape.append(seg)
+	# Asas na carenagem.
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.42, 0.86, -0.25), Vector3(0.36, 0.03, 0.7),
+				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), white)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.56, 0.93, -0.38), Vector3(0.12, 0.035, 0.6),
+				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), gold)
+	# Joia no capacete.
+	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.66, -0.2), Vector3(0.05, 0.05, 0.05), Basis(Vector3.FORWARD, PI / 4)), _crown_mat)
+	_boss_light = _make_boss_light(Color(1.0, 0.3, 0.75), Vector3(0, 1.9, 0.0))
+
+
+func _make_boss_light(color: Color, at: Vector3) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = color
+	l.light_energy = 1.4
+	l.omni_range = 6.0
+	l.position = at
+	l.shadow_enabled = false
+	add_child(l)
+	return l
+
+
+## Fase 2 (ADR-69): o Aríete perde as placas (voam para os lados) e a fornalha ruge; a coroa
+## da Rainha fica vermelha e gira mais rápido.
+func set_phase(phase: int) -> void:
+	if phase == _phase:
+		return
+	_phase = phase
+	if style == &"ariete" and phase >= 2:
+		var falling := preload("res://src/weapons/falling_part.gd")
+		for plate in _boss_plates:
+			if not is_instance_valid(plate) or not plate.is_inside_tree():
+				continue
+			var xf := plate.global_transform
+			var part: Node3D = falling.new()
+			plate.get_parent().remove_child(plate)
+			for child in plate.get_children():
+				child.owner = null
+			part.add_child(plate)
+			plate.transform = Transform3D.IDENTITY
+			get_tree().current_scene.add_child(part)
+			part.global_transform = xf
+			part.set("velocity", global_transform.basis.x * signf(plate.position.x) * 4.0 + Vector3.UP * 4.0)
+			part.set("life", 2.5)
+		_boss_plates.clear()
+		if _furnace_mat != null:
+			_furnace_mat.albedo_color = Color(1.0, 0.25, 0.05)
+			_furnace_mat.emission_energy_multiplier = 6.0
+		if _boss_light != null:
+			_boss_light.light_energy = 2.5
+	elif style == &"rainha" and phase >= 2:
+		if _crown_mat != null:
+			_crown_mat.albedo_color = Color(1.0, 0.12, 0.12)
+			_crown_mat.emission = Color(1.0, 0.12, 0.12)
+		if _boss_light != null:
+			_boss_light.light_color = Color(1.0, 0.15, 0.2)
+			_boss_light.light_energy = 2.2
+
+
+func _animate_boss(_delta: float) -> void:
+	if _crown != null:
+		_crown.rotation.y = _time * (1.2 if _phase == 1 else 4.0)
+		_crown.position.y = 1.86 + sin(_time * 2.5) * 0.02
+	for k in _cape.size():
+		_cape[k].rotation.x = 0.5 + 0.12 * k + sin(_time * 9.0 - k * 0.9) * 0.12 * (k + 1) / _cape.size()
+	if _furnace_mat != null:
+		_furnace_mat.emission_energy_multiplier = (3.0 if _phase == 1 else 6.0) * (0.75 + 0.25 * sin(_time * 13.0))

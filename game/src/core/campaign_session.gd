@@ -5,10 +5,13 @@ extends "res://src/core/joust_session.gd"
 
 const CampaignOverlay := preload("res://src/ui/campaign_overlay.gd")
 const SerraArena := preload("res://src/tracks/serra_arena.gd")
+const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
+const Headlights := preload("res://src/vehicle/headlights.gd")
 const SCENE := "res://src/core/campaign_session.tscn"
 const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
 	&"rainha": {"white": Color(0.92, 0.9, 0.95), "blue": Color(0.62, 0.08, 0.32), "navy": Color(0.18, 0.03, 0.1), "gold": Color(1.0, 0.85, 0.4)},
+	&"blindado": {"white": Color(0.62, 0.64, 0.66), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
@@ -34,6 +37,7 @@ func _ready() -> void:
 		boss_id = data.boss
 		profiles = [boss_id]
 		rival_palettes = [BOSS_PALETTES[boss_id]]
+		rival_styles = [boss_id]  # visual próprio de cada chefe (ADR-68, ADR-69)
 	rival_count = profiles.size()
 	player_weapons = run.weapons.duplicate()  # coldres da corrida (ADR-54)
 	arena_fire_rival = -1
@@ -65,37 +69,91 @@ func _ready() -> void:
 	overlay.connect("restart_pressed", _restart)
 	overlay.connect("menu_pressed", _to_menu)
 	overlay.call("show_intro")
-	if is_serra():
+	if is_brejo():
+		_setup_brejo()
+	elif is_serra():
 		weather = SerraWeather.new(track as SerraTrack)
 		arena.set("follow", bike)
 		get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
 			overlay.call("banner", "A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."))
 
 
-func is_serra() -> bool:
+func map_id() -> StringName:
 	if run == null:
 		run = CampaignRun.current if CampaignRun.current != null else CampaignRun.start()
-	return CampaignRun.map_of(run.level) == &"serra"
+	return CampaignRun.map_of(run.level)
+
+
+func is_serra() -> bool:
+	return map_id() == &"serra"
+
+
+func is_brejo() -> bool:
+	return map_id() == &"brejo"
 
 
 func _make_track() -> RingTrack:
-	return SerraTrack.new() if is_serra() else super()
+	match map_id():
+		&"serra":
+			return SerraTrack.new()
+		&"brejo":
+			return BrejoTrack.new()
+	return super()
 
 
 func _make_arena() -> Node3D:
-	return SerraArena.new() if is_serra() else super()
+	match map_id():
+		&"serra":
+			return SerraArena.new()
+		&"brejo":
+			return BrejoArena.new()
+	return super()
 
 
 func _build_environment() -> void:
-	if not is_serra():
-		super()
-		return
-	SerraArena.make_environment(self)
+	match map_id():
+		&"serra":
+			SerraArena.make_environment(self)
+		&"brejo":
+			BrejoArena.make_environment(self)
+		_:
+			super()
+			return
 	add_child(PsxPost.new())
+
+
+## Brejo (ADR-67): noite, faróis em todas as motos (e no caminhão), vaga-lumes atrás de você.
+func _setup_brejo() -> void:
+	arena.set("follow", bike)
+	Headlights.attach(bike, true)
+	for r: Node3D in rivals:
+		Headlights.attach(r, false)
+	get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
+		overlay.call("banner", "O BREJO", "Noite fechada. Poças no asfalto seguram e escorregam."))
+
+
+func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
+		style: StringName = &"") -> int:
+	var index := super(start_s, start_x, direction, palette, seed_value, slot, style)
+	if is_brejo() and is_inside_tree() and bike != null and arena != null:
+		Headlights.attach(referee.get("fighters")[index].get("node"), false)  # lacaios que chegam no meio da luta
+	return index
 
 
 ## Vento e gelo em todas as motos de pé; aviso (assobio) antes da rajada.
 func _update_weather(delta: float) -> void:
+	if track is BrejoTrack:
+		var brejo := track as BrejoTrack
+		for f: Object in referee.get("fighters"):
+			var fs: BikeSim = f.get("sim")
+			if f.get("down"):
+				continue
+			var wet := brejo.apply_water(fs, delta)
+			if not wet:
+				fs.grip = 1.0
+			if f.get("node") == bike:
+				arena.call("set_splash", wet and fs.speed > 6.0)
+		return
 	if weather == null:
 		return
 	var clock: float = referee.get("clock")
@@ -180,7 +238,13 @@ func _boss_phase_two(boss: Object) -> void:
 	boss_phase = 2
 	var brain: RivalBrain = boss.get("node").get("brain")
 	brain.cruise_ratio = 1.0
-	if boss_id == &"ariete":
+	var model: Node3D = boss.get("node").get("model")
+	if model != null and model.has_method("set_phase"):
+		model.call("set_phase", 2)
+	if boss_id == &"blindado":
+		boss.get("node").call("overdrive")
+		overlay.call("banner", "SOBRECARGA!", "Espinhos em brasa e a metralhadora não para.")
+	elif boss_id == &"ariete":
 		overlay.call("banner", "AS PLACAS CAÍRAM!", "Ele chamou reforços.")
 		var p := bike.get("sim") as BikeSim
 		for k in 2:

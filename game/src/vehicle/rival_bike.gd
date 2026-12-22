@@ -12,6 +12,7 @@ var sim: BikeSim
 var brain: RivalBrain
 var rules: JoustRules
 var model: Node3D
+var model_style: StringName = &""  ## visual de chefe (ADR-69), lido pelo modelo
 var lance_state := LanceState.new()
 var intent := BikeIntent.new()
 ## Mira do pistoleiro para o laser (BulletFx): 0 a 1 até o tiro, e de onde para onde (mundo).
@@ -62,11 +63,17 @@ func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRu
 	sim.direction = direction
 	brain = RivalBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
-	model = RivalModel.new()
+	model = _make_model()
 	if not palette.is_empty():
 		model.set("palette", palette)
 	add_child(model)
 	_apply_transform()
+
+
+func _make_model() -> Node3D:
+	var m: Node3D = RivalModel.new()
+	m.set("style", model_style)
+	return m
 
 
 func team_color() -> Color:
@@ -302,5 +309,5 @@ func _set_boost_look(on: bool) -> void:
 		add_child(_boost_aura)
 	if _boost_aura != null:
 		_boost_aura.call("set_active", on)
-	if model != null and not on:
-		(model.get("lance_pivot") as Node3D).visible = true
+	if model != null and not on and model.get("lance_pivot") != null:
+		(model.get("lance_pivot") as Node3D).visible = sword == null

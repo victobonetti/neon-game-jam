@@ -34,6 +34,8 @@ signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
 signal slashed(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
 signal slash_parried(owner: int, target: int, perfect: bool, world_point: Vector3)
 signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala com a lâmina
+## Blindado (ADR-68): `a` passou por cima de `b`.
+signal crushed(a: int, b: int, world_point: Vector3)
 
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
@@ -50,6 +52,12 @@ class Fighter:
 	var sim: BikeSim
 	var lance: LanceState
 	var sword: SwordState  ## null para quem não tem espada (ADR-63)
+	## Veículos maiores (ADR-68): as zonas de acerto (HitZones) crescem por `hit_scale`, o choque
+	## pega `body_reach` m mais longe, `crusher` passa por cima e `bullet_damage` escala as balas.
+	var hit_scale := Vector3.ONE
+	var body_reach := 0.0
+	var crusher := false
+	var bullet_damage := 1.0
 	var team: Color
 	var rider := MAX_HEALTH
 	var machine := MAX_HEALTH
@@ -106,6 +114,16 @@ class Fighter:
 		sim = p_node.get("sim")
 		lance = p_node.get("lance_state")
 		sword = p_node.get("sword")
+		var hs: Variant = p_node.get("hit_scale")
+		if hs is Vector3:
+			hit_scale = hs
+		body_reach = float(p_node.get("body_reach")) if p_node.get("body_reach") != null else 0.0
+		crusher = bool(p_node.get("crusher")) if p_node.get("crusher") != null else false
+		bullet_damage = float(p_node.get("bullet_damage")) if p_node.get("bullet_damage") != null else 1.0
+
+	## Ponto do espaço da moto deste lutador para o espaço das HitZones (veículo maior, ADR-68).
+	func zone_space(p: Vector3) -> Vector3:
+		return p / hit_scale
 
 
 var rules: JoustRules
@@ -347,7 +365,7 @@ func _step_bullets(delta: float) -> void:
 			if i == b.owner or f.down:
 				continue
 			var inv := f.sim.pose().affine_inverse()
-			var hit := HitZones.first_hit(inv * from, inv * to, fighters[b.owner].assist_shot_reach)
+			var hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
 				best_i = i
@@ -382,6 +400,9 @@ func _step_bullets(delta: float) -> void:
 				alive.append({"pos": point + back * 0.4, "vel": back * rules.bullet_speed * 1.2, "owner": best_i,
 						"traveled": 0.0, "reflected": true})
 			continue
+		if fighters[b.owner].bullet_damage != 1.0:
+			result.defender.rider_damage *= fighters[b.owner].bullet_damage
+			result.defender.bike_damage *= fighters[b.owner].bullet_damage
 		_apply_effect(result.defender, best_i, b.owner)
 		if b.owner == 0:
 			energy = minf(1.0, energy + 0.04)
@@ -407,6 +428,9 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
 	var def_pose := def.sim.pose()
 	var local := to_defender_space(atk.lance.sample_points(rules, ratio), atk.sim.pose(), def_pose)
+	if def.hit_scale != Vector3.ONE:
+		for i in local.size():
+			local[i] = def.zone_space(local[i])
 	var prev: PackedVector3Array = _prev.get(key, PackedVector3Array())
 	_prev[key] = local
 	if over or _struck.get(key, false):
@@ -423,7 +447,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
 					shield_time, rules)
 			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
-					"point": def_pose * prev[index].lerp(local[index], hit[2])})
+					"point": def_pose * (prev[index].lerp(local[index], hit[2]) * def.hit_scale)})
 			return
 
 
@@ -510,8 +534,8 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var atk := fighters[a]
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
 	impact *= def.assist_unseat
-	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock):
-		def.unseated = true
+	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock) and not def.crusher:
+		def.unseated = true  # o Blindado não tem sela para perder (ADR-68)
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
 	if result.attacker.lance_breaks and not (atk.titanium and _rng.randf() < 0.5):
@@ -543,10 +567,14 @@ func _check_collisions(delta: float) -> void:
 				continue
 			var ram_a := fa.boosted(clock)
 			var ram_b := fb.boosted(clock)
-			var reach := rules.collision_distance * (rules.boost_collision_scale if ram_a or ram_b else 1.0)
-			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) and absf(fa.sim.x - fb.sim.x) < reach:
+			var reach := rules.collision_distance * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + fa.body_reach + fb.body_reach
+			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
+			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach:
 				_collision_cooldown[key] = COLLISION_COOLDOWN
-				var point := (fa.node.global_position + fb.node.global_position) * 0.5 + Vector3.UP * 0.8
+				var point := (fa.sim.world_position() + fb.sim.world_position()) * 0.5 + Vector3.UP * 0.8
+				if fa.crusher != fb.crusher:
+					_crush(a if fa.crusher else b, b if fa.crusher else a, point)
+					continue
 				if ram_a != ram_b:
 					_ram(a if ram_a else b, b if ram_a else a, point)
 					continue
@@ -574,12 +602,44 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	var def := fighters[b]
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.4 + atk.sim.forward_vector() * atk.sim.speed * 0.5 + Vector3.UP * 4.0
 	var impact := EncounterResolver.unseat_impact(1.0, atk.sim.speed / atk.sim.stats.max_speed, maxf(0.0, def.rider) / def.max_rider, rules)
-	if impact >= rules.unseat_threshold:
+	if impact >= rules.unseat_threshold and not def.crusher:
 		def.unseated = true
 	if a == 0:
 		energy = minf(1.0, energy + 0.1)
 	collided.emit(a, b, point)
 	rammed.emit(a, b, point)
+	_hit_stop()
+
+
+## Blindado (ADR-68): passa por cima. Quem leva sofre muito (espinhos e o peso), é jogado para
+## o lado e pode cair da moto; o blindado nem freia. Boost não protege de ser atropelado, mas
+## quem está de boost não cai.
+func _crush(a: int, b: int, point: Vector3) -> void:
+	var atk := fighters[a]
+	var def := fighters[b]
+	var e := EncounterResolver.Effect.new()
+	e.outcome = EncounterResolver.Outcome.COLLISION
+	e.bike_damage = rules.crush_bike
+	e.rider_damage = rules.crush_rider
+	e.push = rules.crush_push
+	e.wobble = 0.7
+	e.stagger = 1.4
+	e.speed_keep = 0.35
+	e.knockback = 1.0
+	if def.boosted(clock):
+		var mult := atk.out_mult(clock) * atk.assist_out * def.dmg_in * def.assist_in
+		def.rider -= e.rider_damage * 0.5 * mult
+		def.machine -= e.bike_damage * 0.5 * mult
+	else:
+		_apply_effect(e, b, a)
+		# Só derruba quem já está no fim: o atropelo dói, mas não acaba a luta de uma vez.
+		if maxf(0.0, def.rider) / def.max_rider < 0.3:
+			def.unseated = true
+	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.3 + atk.sim.forward_vector() * atk.sim.speed * 0.6 + Vector3.UP * 6.0
+	if atk.node.has_method("run_over"):
+		atk.node.call("run_over")
+	collided.emit(a, b, point)
+	crushed.emit(a, b, point)
 	_hit_stop()
 
 
@@ -727,7 +787,7 @@ func _step_swords() -> void:
 			if d == a or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
 				continue
 			var local := inv * def.sim.world_position()
-			if not SwordState.in_reach(local, rules, atk.assist_reach):
+			if not SwordState.in_reach(local, rules, atk.assist_reach + def.body_reach):
 				continue
 			atk.sword.struck.append(d)
 			var ratio := atk.sword.active_ratio(rules)
@@ -838,11 +898,11 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 			continue
 		var inv := f.sim.pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
-		var zone_hit := HitZones.first_hit(inv * from, inv * to, reach)
+		var zone_hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), reach)
 		if zone_hit[0] != HitZones.Zone.NONE:
 			return [from.lerp(to, float(zone_hit[1])), i]
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
-		if Geometry3D.get_closest_point_to_segment(center, from, to).distance_to(center) < 1.1 + reach:
+		if Geometry3D.get_closest_point_to_segment(center, from, to).distance_to(center) < 1.1 + f.body_reach + reach:
 			return [Geometry3D.get_closest_point_to_segment(center, from, to), i]
 	var track := fighters[0].sim.track
 	var t := track.project(to)
