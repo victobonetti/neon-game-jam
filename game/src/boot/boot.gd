@@ -34,5 +34,7 @@ func _try_code(text: String) -> void:
 		_code_edit.select_all()
 		_code_edit.edit()
 		return
-	CampaignRun.start_at(int(code.level), int(code.seed))
+	var run := CampaignRun.start_at(int(code.level), int(code.seed))
+	if code.get("sahur", false):
+		run.make_sahur(int(code.level))
 	get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")

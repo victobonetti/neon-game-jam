@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung"]
 
 static var _cache := {}
 
@@ -28,6 +28,9 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	match sound:
+		&"tung":  # Tung Tung Tung Sahur (ADR-71): três batidas ocas de bastão em madeira
+			var knock := _mix([_thump(170.0, 0.16, 26.0, 0.9), _bell([410.0, 1080.0], 0.12, 34.0), _noise(rng, 0.03, 90.0, 0.3)])
+			return _mix([knock, _delay(knock, 0.2), _delay(knock, 0.4)])
 		&"clang":  # lança acertando armadura: metal inarmônico curto
 			return _mix([_bell([620.0, 1310.0, 2050.0], 0.45, 9.0), _noise(rng, 0.06, 60.0, 0.5)])
 		&"crit":  # capacete: pancada grave + metal mais longo
@@ -240,6 +243,13 @@ static func _crush(src: PackedFloat32Array, bits: int) -> PackedFloat32Array:
 	var out := src.duplicate()
 	for i in out.size():
 		out[i] = round(out[i] * steps) / steps
+	return out
+
+
+static func _delay(src: PackedFloat32Array, seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * RATE))
+	out.append_array(src)
 	return out
 
 

@@ -34,7 +34,11 @@ const BOSSES := {
 	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
 	## Chefe final (ADR-68): só a partir do 3º ato.
 	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
+	## Chefe raro (ADR-71): nunca é sorteado como os outros; em SAHUR_CHANCE das corridas toma o
+	## lugar do chefe do 1º ou do 2º ato. Luta igual a um lacaio, com o bastão.
+	&"sahur": {"name": "TUNG TUNG TUNG SAHUR", "hint": "Tung tung tung. Ele bate com o bastão pela esquerda: apare na hora.", "from_act": 99},
 }
+const SAHUR_CHANCE := 0.08
 
 ## Quanto cada rival "custa" no orçamento de uma luta, de que luta em diante pode aparecer e a
 ## dica que ele dá na abertura (a do rival mais caro da luta).
@@ -77,6 +81,8 @@ const RIVALS := {
 	&"incendiario": {"health": 95.0, "dmg": 0.95, "read": 0.45, "feint": 0.25, "line": 0.3, "cruise": 0.85, "fire": 0.75},
 	&"espadachim": {"health": 95.0, "dmg": 1.0, "read": 0.5, "feint": 0.3, "line": 0.25, "cruise": 0.85, "sword": 0.8},
 	&"lacaio": {"health": 50.0, "dmg": 0.7, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8},
+	## Cérebro de lacaio, mais vida (é chefe) e o bastão no lugar da lança (mecânica da espada).
+	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
 	&"blindado": {"health": 380.0, "dmg": 1.4, "armor": 0.85, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
@@ -117,7 +123,7 @@ static func map_of(index: int) -> StringName:
 
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
-var levels: Array[Dictionary] = []  ## as 8 lutas geradas desta corrida
+var levels: Array[Dictionary] = []  ## as 12 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
@@ -148,6 +154,11 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(p_seed)
 	var bosses := pick_bosses(r)
+	# Chefe raro (ADR-71), com sorteio próprio para não mudar o resto da corrida desta semente.
+	var rare := RandomNumberGenerator.new()
+	rare.seed = hash(p_seed) + 7177
+	if rare.randf() < SAHUR_CHANCE:
+		bosses[rare.randi() % 2] = &"sahur"
 	var names: Array = NAMES.duplicate()
 	var weapons: Array[StringName] = WEAPON_POOL.duplicate()
 	var out: Array[Dictionary] = []
@@ -243,6 +254,8 @@ static func parse_code(text: String) -> Dictionary:
 		if not digits.is_valid_int():
 			return {}
 		number = int(digits) % 10000
+	if word == "SAHUR":  # tung tung tung: direto no chefe raro (ADR-71)
+		return {"level": PER_MAP - 1, "seed": number, "sahur": true}
 	var i := CODES.find(word)
 	if i < 0:
 		return {}
@@ -271,6 +284,17 @@ static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 	run.rider = run.stats.max_rider
 	run.machine = run.stats.max_machine
 	return run
+
+
+## Troca o chefe da luta `index` pelo Tung Tung Tung Sahur (código SAHUR, ADR-71).
+func make_sahur(index: int) -> void:
+	var data: Dictionary = levels[index]
+	if not data.has("boss"):
+		return
+	data.boss = &"sahur"
+	data.code = "SAHUR-%d" % seed_value
+	data.name = BOSSES[&"sahur"].name
+	data.hint = BOSSES[&"sahur"].hint
 
 
 static func upgrade(id: StringName) -> Dictionary:

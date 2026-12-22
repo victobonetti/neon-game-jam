@@ -12,6 +12,7 @@ const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
 	&"rainha": {"white": Color(0.92, 0.9, 0.95), "blue": Color(0.62, 0.08, 0.32), "navy": Color(0.18, 0.03, 0.1), "gold": Color(1.0, 0.85, 0.4)},
 	&"blindado": {"white": Color(0.62, 0.64, 0.66), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
+	&"sahur": {"white": Color(0.42, 0.27, 0.15), "blue": Color(0.85, 0.2, 0.15), "navy": Color(0.3, 0.18, 0.08), "gold": Color(1.0, 0.85, 0.5)},
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
@@ -62,6 +63,8 @@ func _ready() -> void:
 			_feedback = child
 	referee.connect("finished", _on_finished)
 	referee.connect("struck", _on_campaign_struck)
+	referee.connect("slashed", _on_bat)
+	referee.connect("slash_parried", _on_bat)
 	overlay = CampaignOverlay.new()
 	overlay.run = run
 	ui.add_child(overlay)
@@ -69,6 +72,8 @@ func _ready() -> void:
 	overlay.connect("restart_pressed", _restart)
 	overlay.connect("menu_pressed", _to_menu)
 	overlay.call("show_intro")
+	if boss_id == &"sahur":
+		Sfx.play(self, &"tung", 2.0)
 	if is_brejo():
 		_setup_brejo()
 	elif is_serra():
@@ -241,7 +246,10 @@ func _boss_phase_two(boss: Object) -> void:
 	var model: Node3D = boss.get("node").get("model")
 	if model != null and model.has_method("set_phase"):
 		model.call("set_phase", 2)
-	if boss_id == &"blindado":
+	if boss_id == &"sahur":
+		Sfx.play(self, &"tung", 2.0)
+		overlay.call("banner", "TUNG TUNG TUNG!", "Ele ficou bravo.")
+	elif boss_id == &"blindado":
 		boss.get("node").call("overdrive")
 		overlay.call("banner", "SOBRECARGA!", "Espinhos em brasa e a metralhadora não para.")
 	elif boss_id == &"ariete":
@@ -256,6 +264,12 @@ func _boss_phase_two(boss: Object) -> void:
 		brain.feint_chance = 0.75
 		arm_rival(boss.get("node"), 1.4, 0.9, 0.75)
 		overlay.call("banner", "ELA SACOU A PISTOLA!", "Aparada perfeita devolve a bala.")
+
+
+## Cada bastonada do Sahur faz tung, acertando ou aparada (ADR-71).
+func _on_bat(owner: int, _target: int, _extra: Variant, point: Vector3) -> void:
+	if boss_id == &"sahur" and owner == boss_index:
+		Sfx.play_at(self, &"tung", point, -2.0, 1.15)
 
 
 func _on_campaign_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:
