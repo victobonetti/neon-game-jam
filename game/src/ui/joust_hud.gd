@@ -300,8 +300,7 @@ func _flash_now(color: Color, strength: float) -> void:
 
 
 func _edge_material(tint: Color) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = VIGNETTE_SHADER
+	var shader := ShaderCache.from_code(VIGNETTE_SHADER)
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("tint", tint)

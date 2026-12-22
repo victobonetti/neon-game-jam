@@ -41,8 +41,7 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shader := Shader.new()
-	shader.code = SHADER
+	var shader := ShaderCache.from_code(SHADER)
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader
 	material = _mat
