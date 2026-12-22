@@ -19,7 +19,7 @@ const GOLD := Color(1.0, 0.85, 0.3)
 const RED := Color(1.0, 0.22, 0.18)
 const BLOOD := Color(0.5, 0.0, 0.03)
 const FLOAT_LIFE := 1.1  ## s (tempo real)
-const BAR_RANGE := 45.0  ## m: barras sobre rivais mais perto que isso
+var bar_range := 45.0  ## m: barras sobre rivais mais perto que isso (no online, mais longe)
 const LABEL_RANGE := 50.0  ## m: textos de golpes entre rivais
 const GHOST_DELAY := 0.45  ## s antes da parte perdida começar a escorrer
 const ARROW_LIFE := 1.2
@@ -383,12 +383,12 @@ func _draw_bars(camera: Camera3D) -> void:
 			continue
 		var head := node.global_position + Vector3.UP * 2.05
 		var distance := camera.global_position.distance_to(head)
-		if distance > BAR_RANGE or camera.is_position_behind(head):
+		if distance > bar_range or camera.is_position_behind(head):
 			continue
 		var at := camera.unproject_position(head)
 		var ui := MobileMode.ui_scale()
 		var w := clampf(420.0 / distance, 16.0, 40.0) * ui
-		var alpha := clampf((BAR_RANGE - distance) / 10.0, 0.0, 1.0)
+		var alpha := clampf((bar_range - distance) / 10.0, 0.0, 1.0)
 		var team: Color = f.get("team")
 		var max_r: float = float(f.get("max_rider")) if f.get("max_rider") != null else max_health
 		var max_m: float = float(f.get("max_machine")) if f.get("max_machine") != null else max_health

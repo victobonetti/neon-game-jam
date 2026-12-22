@@ -51,6 +51,7 @@ var rival_palettes: Array[Dictionary] = []
 var rival_styles: Array[StringName] = []  ## visual de chefe por rival (ADR-69)
 
 var rules := JoustRules.new()
+var feedback: CombatFeedback
 var mobile_assisted := false  ## a ajuda do celular já foi aplicada nesta luta (ADR-57)
 var rivals: Array[Node3D] = []
 var referee: Node
@@ -134,7 +135,7 @@ func _ready() -> void:
 	ui.add_child(joust_hud)
 	# Legenda dos comandos no PC e no gamepad (ADR-32); no celular os botões já estão na tela.
 	# Números, barras de vida, seta de dano e sangue na tela (ADR-39).
-	var feedback := CombatFeedback.new()
+	feedback = CombatFeedback.new()
 	feedback.referee = referee
 	feedback.camera_owner = bike
 	ui.add_child(feedback)
