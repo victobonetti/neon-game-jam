@@ -12,9 +12,22 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung", &"mg"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung", &"mg", &"skid"]
 
 static var _cache := {}
+static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
+
+
+## Gera o próximo som que ainda não existe e já o entrega ao navegador (ADR-75). Falso quando
+## não falta nenhum. Um por quadro no menu: gerar na hora do golpe travava a tela.
+static func warm_next() -> bool:
+	for sound in NAMES:
+		if not _cache.has(sound):
+			var wav := stream(sound)
+			if OS.has_feature("web"):
+				AudioServer.register_stream_as_sample(wav)
+			return true
+	return false
 
 
 static func stream(sound: StringName) -> AudioStreamWAV:
@@ -98,7 +111,7 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 
 ## Toca um som 3D no mundo e se descarta ao fim. `pitch` < 1 deixa mais grave.
 static func play_at(parent: Node, sound: StringName, where: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if muted or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(sound)
@@ -117,7 +130,7 @@ static func play_at(parent: Node, sound: StringName, where: Vector3, volume_db: 
 
 ## Toca um som sem posição (interface, câmera lenta).
 static func play(parent: Node, sound: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if muted or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(sound)

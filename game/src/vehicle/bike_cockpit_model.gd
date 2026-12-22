@@ -36,8 +36,7 @@ var _burner := 0.0
 ## para trás, tremulando de baixo para cima.
 func _mirror_glass() -> ShaderMaterial:
 	if _glass == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
+		var sh := ShaderCache.from_code("""shader_type spatial;
 render_mode unshaded;
 uniform float burn = 0.0;
 void fragment() {
@@ -47,7 +46,7 @@ void fragment() {
 	vec3 fire = mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.85, 0.4), flame * flame);
 	ALBEDO = mix(dark, fire * (0.6 + flame), burn * (0.35 + 0.65 * flame));
 }
-"""
+""")
 		_glass = ShaderMaterial.new()
 		_glass.shader = sh
 	return _glass

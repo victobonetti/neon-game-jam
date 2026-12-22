@@ -105,8 +105,8 @@ func test_start_at_grants_skipped_choices() -> void:
 	assert_eq(run.missing_slots().size(), 1, "duas armas em quatro escolhas")
 	assert_true(run.taken.size() >= 2, "e duas melhorias")
 	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
-	var late := CampaignRun.start_at(8, 5)
-	assert_true(late.missing_slots().is_empty(), "no terceiro ato, uma arma de cada tipo")
+	for i in 40:  # as cartas são sorteadas de novo a cada vez
+		assert_true(CampaignRun.start_at(8, i).missing_slots().is_empty(), "no terceiro ato, uma arma de cada tipo")
 	var first := CampaignRun.start_at(0)
 	assert_eq(first.weapons, [WeaponCatalog.LANCE] as Array[StringName], "luta 1: só o bastonete")
 	assert_true(first.taken.is_empty(), "e sem melhorias")

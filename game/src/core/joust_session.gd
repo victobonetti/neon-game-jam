@@ -58,6 +58,10 @@ var racks: Array[Node3D] = []
 
 func _ready() -> void:
 	super()
+	if DisplayServer.get_name() != "headless":
+		var warmup := FxWarmup.new()
+		warmup.session = self
+		add_child(warmup)
 	bike.set("rules", rules)
 	bike.set("combat", true)
 	referee = JoustReferee.new()

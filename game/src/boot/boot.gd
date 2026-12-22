@@ -26,6 +26,12 @@ func _ready() -> void:
 	_code_edit.text_submitted.connect(_try_code)
 
 
+## Os sons são gerados aos poucos enquanto o menu está aberto (ADR-75).
+func _process(_delta: float) -> void:
+	if not Sfx.warm_next():
+		set_process(false)
+
+
 ## Código de luta (ADR-47, ADR-64): pula direto para aquela luta; com o número, a mesma corrida.
 func _try_code(text: String) -> void:
 	var code := CampaignRun.parse_code(text)

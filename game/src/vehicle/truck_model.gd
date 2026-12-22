@@ -146,8 +146,7 @@ void fragment() {
 
 func _add_flash_overlay(node: Node) -> void:
 	if _flash_mat == null:
-		var shader := Shader.new()
-		shader.code = FLASH_SHADER
+		var shader := ShaderCache.from_code(FLASH_SHADER)
 		_flash_mat = ShaderMaterial.new()
 		_flash_mat.shader = shader
 	for child in node.get_children():

@@ -792,8 +792,7 @@ func _build_floor() -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Floor"
 	node.mesh = mesh
-	var shader := Shader.new()
-	shader.code = FLOOR_SHADER
+	var shader := ShaderCache.from_code(FLOOR_SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("lamp", LAMP)
@@ -842,8 +841,7 @@ func _build_puddles() -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Puddles"
 	node.mesh = st.commit()
-	var shader := Shader.new()
-	shader.code = PUDDLE_SHADER
+	var shader := ShaderCache.from_code(PUDDLE_SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	node.material_override = m
@@ -909,8 +907,7 @@ func _build_sky() -> void:
 			stars.add_vertex(v)
 	_add_shader_mesh(stars.commit(), STAR_SHADER, "Stars")
 	# Aurora: cortinas em arco, altas e longe, que ondulam (shader).
-	var shader := Shader.new()
-	shader.code = AURORA_SHADER
+	var shader := ShaderCache.from_code(AURORA_SHADER)
 	for k in 4:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -959,8 +956,7 @@ func _build_sky() -> void:
 
 
 func _add_shader_mesh(mesh: ArrayMesh, code: String, node_name: String) -> void:
-	var shader := Shader.new()
-	shader.code = code
+	var shader := ShaderCache.from_code(code)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	var node := MeshInstance3D.new()
@@ -1011,8 +1007,7 @@ func _build_fireflies() -> void:
 	_fireflies.color_ramp = blink
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.16, 0.16)
-	var glow := Shader.new()
-	glow.code = FIREFLY_SHADER
+	var glow := ShaderCache.from_code(FIREFLY_SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = glow
 	quad.material = m

@@ -260,6 +260,11 @@ static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 		run.deal()
 		var want_weapon := run.level % 2 == 0 and not run.missing_slots().is_empty()
 		var options := run.cards.filter(func(c: Dictionary) -> bool: return c.has("weapon_id") == want_weapon)
+		if want_weapon:  # quem entra por código chega com uma arma de cada tipo, sem depender da sorte
+			var missing := run.missing_slots()
+			options = options.filter(func(c: Dictionary) -> bool: return missing.has(WeaponCatalog.slot_of(c.weapon_id)))
+			if options.is_empty():
+				options.append({"weapon_id": run.weapon_options(missing[0])[0]})
 		if options.is_empty():
 			options = run.cards
 		run.take(options[run.rng.randi() % options.size()])

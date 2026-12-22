@@ -80,7 +80,7 @@ func _grow(pool: Array[MeshInstance3D], count: int) -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = _box
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.material_override = _laser if pool == _lasers else _amber
+		m.material_override = _laser if is_same(pool, _lasers) else _amber
 		add_child(m)
 		pool.append(m)
 

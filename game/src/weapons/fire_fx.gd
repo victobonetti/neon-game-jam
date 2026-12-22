@@ -180,8 +180,7 @@ static func _flame_mesh() -> ArrayMesh:
 
 
 static func _glow_shader() -> Shader:
-	var sh := Shader.new()
-	sh.code = """shader_type canvas_item;
+	var sh := ShaderCache.from_code("""shader_type canvas_item;
 uniform float strength = 1.0;
 void fragment() {
 	vec2 d = abs(UV - 0.5) * 2.0;
@@ -189,7 +188,7 @@ void fragment() {
 	float flick = 0.75 + 0.25 * sin(TIME * 23.0 + UV.x * 9.0) * sin(TIME * 17.0 + UV.y * 7.0);
 	COLOR = vec4(1.0, 0.38, 0.05, edge * 0.55 * strength * flick);
 }
-"""
+""")
 	return sh
 
 

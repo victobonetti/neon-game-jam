@@ -49,8 +49,7 @@ func _build(player: bool, big: bool) -> void:
 		return
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * (2.6 if big else 1.6)
-	var shader := Shader.new()
-	shader.code = GLARE_SHADER
+	var shader := ShaderCache.from_code(GLARE_SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	if big:
