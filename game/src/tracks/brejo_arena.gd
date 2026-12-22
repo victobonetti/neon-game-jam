@@ -1,5 +1,5 @@
 extends Node3D
-## O BREJO (ADR-67): o mapa do 3º ato. Não há concept art de pântano; ele leva a linguagem das
+## O BREJO (ADR-67; sucata, LED e neon no ADR-70): o mapa do 3º ato. Não há concept art de pântano; ele leva a linguagem das
 ## artes originais (arena.webp, serra.webp) para um bosque alagado à noite:
 ## - aterro de asfalto velho e molhado sobre água preta, com guarda-corpo de madeira e postes de
 ##   luz de sódio (as poças de luz laranja da arte);
@@ -52,11 +52,16 @@ func build(p_track: RingTrack) -> void:
 	_build_lamps()
 	_build_gantry()
 	_build_huts()
+	_build_junk()
+	_build_screens()
+	_build_track_panels()
+	_build_hut_neon()
 	_build_trees()
 	_build_markings()
 	_build_floor()
 	_build_puddles()
 	_commit()
+	_commit_cyber()
 	_build_sky()
 	_build_fireflies()
 
@@ -96,6 +101,7 @@ func _p(s: float, x: float, y: float) -> Vector3:
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 	var l := AMBIENT + AURORA * (maxf(0.0, n.y) * 0.55)
 	l += LAMP * (lamp_glow(p) * 1.6)
+	l += sign_glow(p)  # telas de LED e neon (ADR-70)
 	return Color(minf(base.r * l.r * 1.6, 1.0), minf(base.g * l.g * 1.6, 1.0), minf(base.b * l.b * 1.6, 1.0), base.a)
 
 
@@ -257,6 +263,7 @@ func _build_huts() -> void:
 	var hw := track.half_width
 	var st := track.section_starts()
 	for s: float in [st[0] + 50.0, st[0] + 115.0, st[2] + 40.0, st[2] + 100.0, st[1] + track.arc_length() * 0.5]:
+		_hut_s.append(s)
 		var x := hw + 9.0
 		var floor_y := 2.4
 		var c := _p(s, x, floor_y)
@@ -277,6 +284,388 @@ func _build_huts() -> void:
 			var head := c - out * 2.7 + fwd * (-1.8 + 1.2 * p) + Vector3.UP * 1.2
 			_scenery.box(head - Vector3.UP * 0.45, Basis(out * 0.18, Vector3.UP * 0.4, fwd * 0.2), Color(0.1, 0.1, 0.12))
 			_scenery.box(head, Basis.IDENTITY.scaled(Vector3(0.12, 0.12, 0.12)), Color(0.14, 0.12, 0.12))
+
+
+# --- Sucata cyberpunk (ADR-70) -------------------------------------------------------------------
+## O brejo é o quintal da cidade: contêineres e carros afundados, canos e tambores enferrujados,
+## torres de antena com luz de aviso, cabos caídos, outdoors de LED quebrados e neon queimado.
+
+const RUST := Color(0.46, 0.22, 0.1)
+const RUST_DARK := Color(0.26, 0.13, 0.07)
+const PATINA := Color(0.2, 0.36, 0.33)
+const CONTAINER_PAINT: Array[Color] = [Color(0.55, 0.16, 0.12), Color(0.16, 0.3, 0.45), Color(0.55, 0.42, 0.14), Color(0.22, 0.4, 0.26)]
+const NEON: Array[Color] = [Color(1.0, 0.2, 0.65), Color(0.15, 0.95, 1.0), Color(0.75, 0.3, 1.0), Color(1.0, 0.55, 0.1)]
+const SIGN_REACH := 22.0
+
+var _junk := SceneryBatch.new()
+var _hut_s: PackedFloat32Array = []
+## Telas de LED: centro, direita (meia largura), cima (meia altura), cor, semente. Viram uma
+## malha só com o shader de LED.
+var _screens: Array = []
+## Neon e luzes que piscam: caixa + cor + fase (0 = acesa fixa; > 0 = falhando).
+var _flickers: Array = []
+## Brilho que as telas jogam no cenário (luz pintada): [posição, cor].
+var _signs: Array = []
+
+
+## Ponto na água longe da pista e das palafitas. `side` −1 dentro, +1 fora.
+func _spot(side: float, near: float, far: float) -> Vector3:
+	for attempt in 30:
+		var s := rng.randf() * track.length()
+		var x := side * (track.half_width + rng.randf_range(near, far))
+		var p := _p(s, x, WATER_Y)
+		if absf(track.project(p).y) < track.half_width + near * 0.8:
+			continue
+		var ok := true
+		for hs in _hut_s:
+			if absf(wrapf(s - hs, -track.length() * 0.5, track.length() * 0.5)) < 10.0 and side > 0.0:
+				ok = false
+		if ok:
+			return p
+	return Vector3.INF
+
+
+func _build_junk() -> void:
+	# Contêineres meio afundados e tortos, com nervuras e ferrugem escorrendo.
+	for i in 30:
+		var p := _spot(-1.0 if i % 3 != 0 else 1.0, 3.5 if i < 12 else 8.0, 18.0 if i < 12 else 45.0)
+		if p == Vector3.INF:
+			continue
+		var paint: Color = CONTAINER_PAINT[rng.randi() % CONTAINER_PAINT.size()].lerp(RUST, rng.randf_range(0.2, 0.7))
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.35, 0.35)))
+		var c := p + Vector3.UP * rng.randf_range(-0.2, 0.9)
+		_junk.box(c, basis * Basis.from_scale(Vector3(1.2, 1.3, 3.0)), paint)
+		for k in 7:
+			var z := -2.6 + 0.87 * k
+			_junk.box(c + basis * Vector3(0, 0, z), basis * Basis.from_scale(Vector3(1.24, 1.32, 0.06)), paint.darkened(0.35))
+		_junk.box(c + basis * Vector3(1.21, -0.2, rng.randf_range(-2.0, 2.0)), basis * Basis.from_scale(Vector3(0.02, 0.9, 0.5)), RUST_DARK)
+		if i % 4 == 0:  # um adesivo de neon ainda aceso, ou quase
+			_flicker_box(c + basis * Vector3(1.23, 0.4, 0.0), basis * Basis.from_scale(Vector3(0.03, 0.08, 1.6)), NEON[i % NEON.size()], 0.6 if i % 8 == 0 else 0.0)
+	# Carcaças de carro: casco, cabine amassada, rodas sumidas, um farol ainda piscando.
+	for i in 14:
+		var p := _spot(-1.0 if i % 2 == 0 else 1.0, 3.0, 16.0)
+		if p == Vector3.INF:
+			continue
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.5, 0.5) if i % 3 == 0 else 0.0))
+		var c := p + Vector3.UP * 0.45
+		var body := Color(0.3, 0.32, 0.36).lerp(RUST, rng.randf_range(0.3, 0.8))
+		_junk.box(c, basis * Basis.from_scale(Vector3(0.9, 0.35, 2.1)), body)
+		_junk.box(c + basis * Vector3(0, 0.5, 0.25), basis * Basis.from_scale(Vector3(0.78, 0.25, 0.95)), body.darkened(0.25))
+		if i % 3 == 0:
+			_flicker_box(c + basis * Vector3(0.55, 0.05, -2.12), basis * Basis.from_scale(Vector3(0.14, 0.08, 0.04)), Color(0.9, 1.0, 1.0), 0.8)
+	# Tambores e canos saindo da água.
+	for i in 40:
+		var p := _spot(-1.0 if rng.randf() < 0.6 else 1.0, 4.0, 35.0)
+		if p == Vector3.INF:
+			continue
+		if i % 2 == 0:
+			var tilt := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+			var col := [RUST, PATINA, Color(0.6, 0.45, 0.1).lerp(RUST, 0.5)][i % 3] as Color
+			_junk.pipe(p + Vector3.UP * 0.3, p + Vector3.UP * 1.2 + tilt, 0.32, col, true, 7)
+			_junk.pipe(p + Vector3.UP * 0.75 + tilt * 0.5, p + Vector3.UP * 0.8 + tilt * 0.5, 0.34, col.darkened(0.4), true, 7)
+		else:
+			var a := p + Vector3.UP * rng.randf_range(-0.3, 0.3)
+			var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1.2), rng.randf_range(-1, 1)).normalized()
+			var b := a + dir * rng.randf_range(2.0, 6.0)
+			_junk.pipe(a, b, rng.randf_range(0.18, 0.45), RUST.darkened(rng.randf() * 0.4), true, 6)
+			_junk.pipe(b - dir * 0.05, b + dir * 0.12, rng.randf_range(0.5, 0.6), RUST_DARK, true, 6)  # flange
+	# Torres de antena enferrujadas com luz vermelha de aviso piscando.
+	for i in 5:
+		var p := _spot(-1.0 if i % 2 == 0 else 1.0, 25.0, 70.0)
+		if p == Vector3.INF:
+			continue
+		var h := rng.randf_range(22.0, 34.0)
+		var lean := Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
+		var legs: Array[Vector3] = [Vector3(-1.2, 0, -1.2), Vector3(1.2, 0, -1.2), Vector3(1.2, 0, 1.2), Vector3(-1.2, 0, 1.2)]
+		var top := p + Vector3.UP * h + lean
+		for k in 4:
+			_junk.beam(p + legs[k], top + legs[k] * 0.2, 0.14, 0.14, Vector3.UP, RUST)
+		var y := 2.0
+		while y < h - 2.0:
+			var t := y / h
+			for k in 4:
+				var a := p.lerp(top, t) + legs[k] * lerpf(1.0, 0.2, t)
+				var b := p.lerp(top, t + 2.5 / h) + legs[(k + 1) % 4] * lerpf(1.0, 0.2, t + 2.5 / h)
+				_junk.beam(a, b, 0.06, 0.06, Vector3.UP, RUST_DARK)
+			y += 2.5
+		_junk.box(top + Vector3.UP * 0.8, Basis.from_scale(Vector3(0.9, 0.06, 0.9)), RUST_DARK)  # pratos
+		_junk.pipe(top, top + Vector3.UP * 3.5, 0.06, RUST_DARK)
+		_flicker_box(top + Vector3.UP * 3.6, Basis.from_scale(Vector3(0.28, 0.28, 0.28)), Color(1.0, 0.1, 0.08), 0.15)
+		_flicker_box(p.lerp(top, 0.5) + Vector3.UP * 0.3, Basis.from_scale(Vector3(0.2, 0.2, 0.2)), Color(1.0, 0.1, 0.08), 0.35)
+	# Cabos caídos entre os postes de luz: catenária baixa, alguns arrebentados até a água.
+	for i in _lamp_s.size():
+		var s0 := _lamp_s[i]
+		var s1 := _lamp_s[(i + 1) % _lamp_s.size()]
+		if i % 3 == 2:
+			_cable(_p(s0, track.half_width + 0.9, track.bank_height + 6.0), _p(s0 + 6.0, track.half_width + 5.0, WATER_Y), 0.5)
+			continue
+		if absf(s1 - s0) > LAMP_EVERY * 1.5:
+			continue
+		_cable(_p(s0, track.half_width + 0.9, track.bank_height + 5.9), _p(s1, track.half_width + 0.9, track.bank_height + 5.9), 2.2)
+	# Barreira de aço enferrujada por dentro, emendada no guarda-corpo de madeira.
+	var s := 0.0
+	while s < track.length():
+		if rng.randf() < 0.55:
+			_ribbon(s, s + 8.0, Vector2(-track.half_width - 0.5, 0.35), Vector2(-track.half_width - 0.5, 0.62), RUST.lerp(Color(0.45, 0.45, 0.48), rng.randf() * 0.5), 0.3, _junk)
+		s += 8.0
+
+
+## Ferrugem e tinta precisam aparecer no escuro: um pouco mais de luz que o resto.
+func _junk_shade(p: Vector3, n: Vector3, base: Color) -> Color:
+	var c := shade(p, n, base)
+	return Color(minf(c.r + base.r * 0.3, 1.0), minf(c.g + base.g * 0.3, 1.0), minf(c.b + base.b * 0.3, 1.0), base.a)
+
+
+## Painéis de LED pequenos na beira da pista, em postes enferrujados, virados para quem vem.
+## Uns pendurados tortos por uma corrente só, uns quase apagados.
+func _build_track_panels() -> void:
+	var s := 18.0
+	var k := 0
+	while s < track.length() - 10.0:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var hw := track.half_width
+		var x := side * (hw + 1.6)
+		var ground := 0.0 if side < 0.0 else track.bank_height
+		var fwd := track.tangent(s)
+		var out := track.outward(s)
+		# Virado para quem chega (no sentido de s) e um pouco para dentro da pista.
+		var face := (-fwd * 0.75 - out * side * 0.65).normalized()
+		var right := face.cross(Vector3.UP).normalized()
+		var base := _p(s, x, ground)
+		var top := base + Vector3.UP * 3.0
+		_junk.beam(base, top, 0.12, 0.12, fwd, RUST)
+		var center := top - Vector3.UP * 0.2 + face * 0.2
+		var r := right * 1.4
+		var u := Vector3.UP * 0.7
+		if k % 3 == 1:  # pendurado torto
+			var tilt := rng.randf_range(0.3, 0.6) * (1.0 if rng.randf() < 0.5 else -1.0)
+			r = r.rotated(face, tilt)
+			u = u.rotated(face, tilt)
+			center -= Vector3.UP * 0.5
+			_cable(top + right * 1.2, center + r + u, 0.05)
+		else:
+			_junk.beam(top - right * 1.5, top + right * 1.5, 0.08, 0.08, Vector3.UP, RUST_DARK)
+		_junk.box(center - face * 0.08, Basis(r * 1.06, u * 1.12, face * 0.06), Color(0.1, 0.1, 0.11))
+		_screens.append([center, r, u, NEON[(k + 2) % NEON.size()], fmod(0.13 + k * 0.071, 1.0)])
+		_signs.append([center + face * 1.5, NEON[(k + 2) % NEON.size()] * 0.35])
+		s += 52.0
+		k += 1
+
+
+func _cable(a: Vector3, b: Vector3, sag: float) -> void:
+	var n := 8
+	var prev := a
+	for k in range(1, n + 1):
+		var t := float(k) / n
+		var p := a.lerp(b, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t)
+		_junk.pipe(prev, p, 0.03, Color(0.06, 0.06, 0.07), false, 4)
+		prev = p
+
+
+## Outdoors de LED em torres de aço enferrujado, de frente para a pista; um caído na água.
+func _build_screens() -> void:
+	var st := track.section_starts()
+	var spots := [[st[0] + 75.0, 1.0], [st[2] + 70.0, 1.0], [st[1] + track.arc_length() * 0.25, -1.0],
+			[st[3] + track.arc_length() * 0.75, -1.0], [st[0] + 20.0, -1.0], [st[2] + 135.0, -1.0]]
+	for i in spots.size():
+		var s: float = spots[i][0]
+		var side: float = spots[i][1]
+		var x := side * (track.half_width + 13.0)
+		var fwd := track.tangent(s)
+		var face := -track.outward(s) * side  # de frente para a pista
+		var w := rng.randf_range(4.5, 6.5)
+		var h := w * 0.5
+		var base := _p(s, x, WATER_Y)
+		var center := base + Vector3.UP * rng.randf_range(9.0, 12.0)
+		var tilt := rng.randf_range(-0.08, 0.08)
+		var right := fwd.rotated(face, tilt) * w
+		var up := Vector3.UP.rotated(face, tilt) * h
+		# Torre: duas colunas, passarela e moldura.
+		for k: float in [-0.6, 0.6]:
+			_junk.beam(base + fwd * w * k, center - up + fwd * w * k - face * 0.5, 0.35, 0.35, face, RUST)
+		_junk.box(center - up - Vector3.UP * 0.3 - face * 0.4, Basis(fwd * w * 1.05, Vector3.UP * 0.08, face * 0.7), RUST_DARK)
+		_junk.box(center - face * 0.25, Basis(fwd * (w + 0.35), Vector3.UP * (h + 0.35), face * 0.2), Color(0.12, 0.12, 0.13))
+		_screens.append([center + face * 0.02, right, up, NEON[i % NEON.size()], float(i) / spots.size() + 0.05])
+		_signs.append([center + face * 3.0, NEON[i % NEON.size()]])
+		_reflections.append([center, face, w, NEON[i % NEON.size()]])
+	# Um outdoor tombado, meio afundado e ainda falhando.
+	var p := _spot(-1.0, 18.0, 30.0)
+	if p != Vector3.INF:
+		var b := Basis.from_euler(Vector3(-1.1, rng.randf() * TAU, 0.2))
+		var c := p + Vector3.UP * 1.2
+		_junk.box(c - b.z * 0.25, Basis(b.x * 5.3, b.y * 2.8, b.z * 0.2), Color(0.12, 0.12, 0.13))
+		_screens.append([c + b.z * 0.02, b.x * 5.0, b.y * 2.5, NEON[1], 0.93])
+		_signs.append([c + b.z * 2.0, NEON[1]])
+	# Letreiros de LED nos pórticos vermelhos (faixa corrida por cima da pista).
+	for gs: float in [6.0, track.straight * 0.5]:
+		var c := _p(gs, 0.0, 8.7)
+		var fwd := track.tangent(gs)
+		var right := track.outward(gs) * 5.0
+		_screens.append([c - fwd * 0.3, right, Vector3.UP * 0.55, NEON[3], 0.71])
+		_screens.append([c + fwd * 0.3, -right, Vector3.UP * 0.55, NEON[0], 0.37])
+
+
+## Neon nas palafitas: letreiros de bar, um aceso, outro morrendo.
+func _build_hut_neon() -> void:
+	for i in _hut_s.size():
+		var s := _hut_s[i]
+		var c := _p(s, track.half_width + 9.0, 2.4)
+		var fwd := track.tangent(s)
+		var out := track.outward(s)
+		var col: Color = NEON[(i + 1) % NEON.size()]
+		var phase := 0.0 if i % 2 == 0 else 0.55
+		var front := c - out * 1.86 + Vector3.UP * 2.35
+		_flicker_box(front, Basis(out * 0.03, Vector3.UP * 0.05, fwd * 1.6), col, phase)
+		_flicker_box(front - Vector3.UP * 0.35, Basis(out * 0.03, Vector3.UP * 0.05, fwd * 1.6), col, phase)
+		for k in 4:
+			_flicker_box(front + fwd * (-1.2 + 0.8 * k) - Vector3.UP * 0.17, Basis(out * 0.03, Vector3.UP * 0.12, fwd * 0.05), col, phase)
+		# Telhado de zinco enferrujado por cima do original e um ar-condicionado velho.
+		_junk.box(c + Vector3.UP * 2.9 + fwd * 0.6, Basis(out * 1.4, Vector3.UP * 0.05, fwd * 1.2), RUST)
+		_junk.box(c + out * 1.95 + Vector3.UP * 1.6, Basis(out * 0.3, Vector3.UP * 0.35, fwd * 0.45), Color(0.4, 0.4, 0.38).lerp(RUST, 0.5))
+		_signs.append([front - out * 2.0, col * 0.6])
+
+
+func _flicker_box(center: Vector3, basis: Basis, color: Color, phase: float) -> void:
+	_flickers.append([center, basis, color, phase])
+
+
+## 0 a 1 por cor: quanto as telas e o neon pintam o ponto.
+func sign_glow(p: Vector3) -> Color:
+	var out := Color(0, 0, 0)
+	for sg: Array in _signs:
+		var d := p.distance_to(sg[0])
+		if d < SIGN_REACH:
+			var k := 1.0 - d / SIGN_REACH
+			out += (sg[1] as Color) * (k * k * 0.9)
+	return out
+
+
+const LED_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+varying vec4 v_col;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() { v_col = COLOR; }
+void fragment() {
+	float seed = v_col.a * 91.0;
+	float t = TIME;
+	vec2 grid = vec2(64.0, 32.0) * vec2(1.0, UV2.y);
+	vec2 uv = UV;
+	// Falha: uma faixa da tela escorrega de lado de vez em quando.
+	float glitch = step(0.93, hash(vec2(floor(t * 7.0), seed)));
+	float band = step(abs(uv.y - hash(vec2(floor(t * 7.0), seed + 1.0))), 0.08);
+	uv.x = fract(uv.x + glitch * band * 0.2);
+	vec2 cell = floor(uv * grid);
+	vec2 f = fract(uv * grid);
+	float led = smoothstep(0.55, 0.25, length(f - 0.5));
+	// Conteúdo: letreiro correndo em blocos + um anel pulsando (logo).
+	float scroll = floor(cell.x + t * 9.0 + seed * 13.0);
+	float rowband = step(0.3, fract(cell.y / 7.0 + 0.1));
+	float glyph = step(0.5, hash(vec2(floor(scroll / 1.0), floor(cell.y / 2.0) + seed))) * rowband;
+	vec2 c = (uv - vec2(0.2 + 0.6 * hash(vec2(seed, 3.0)), 0.5)) * vec2(2.0, 1.0);
+	float ring = smoothstep(0.06, 0.0, abs(length(c) - 0.25 - 0.06 * sin(t * 3.0 + seed)));
+	float mode = step(0.5, hash(vec2(floor(t * 0.25), seed)));
+	float content = max(glyph * (0.5 + 0.5 * mode), ring * (1.0 - mode * 0.6));
+	// Quebrada: blocos inteiros mortos, pixels mortos, rachadura e a tela piscando.
+	float dead = step(hash(floor(uv * vec2(5.0, 3.0)) + seed * 3.1), 0.2);
+	float px = step(0.06, hash(cell + seed));
+	float crack = smoothstep(0.015, 0.0, abs(uv.y - 0.5 - 0.35 * sin(uv.x * 6.0 + seed) * hash(vec2(seed, 9.0))));
+	float flick = 0.35 + 0.65 * step(0.12, hash(vec2(floor(t * 14.0), seed)));
+	vec3 col = v_col.rgb * content * led * px * (1.0 - dead) * flick;
+	col += v_col.rgb * glitch * band * hash(cell + floor(t * 20.0)) * 0.8;
+	col = mix(col, vec3(0.0), crack);
+	ALBEDO = col * 1.5 + vec3(0.012, 0.014, 0.02) * led;
+}
+"""
+
+const FLICKER_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	float phase = COLOR.a;
+	float on = 1.0;
+	if (phase > 0.01) {
+		// Falhando: apaga em pulsos irregulares; as luzes de aviso só piscam devagar.
+		float rate = phase < 0.4 ? 1.2 : 9.0 + phase * 10.0;
+		on = phase < 0.4 ? step(0.5, fract(TIME * rate + phase * 7.0)) : step(0.3, hash(vec2(floor(TIME * rate), phase * 50.0)));
+	}
+	ALBEDO = COLOR.rgb * mix(0.08, 1.6, on);
+}
+"""
+
+const REFLECT_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+void fragment() {
+	float wave = 0.6 + 0.4 * sin(UV.y * 40.0 - TIME * 3.0 + UV.x * 5.0);
+	float edge = smoothstep(0.0, 0.3, UV.x) * smoothstep(1.0, 0.7, UV.x);
+	ALBEDO = COLOR.rgb * (1.0 - UV.y) * edge * wave * 0.35;
+}
+"""
+
+var _reflections: Array = []
+
+
+func _commit_cyber() -> void:
+	_add(_junk.commit(_junk_shade, 0.1), _material(), "Junk")
+	# Telas de LED (uma malha). UV2.y = proporção da tela para os LEDs ficarem redondos.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sc: Array in _screens:
+		var c: Vector3 = sc[0]
+		var r: Vector3 = sc[1]
+		var u: Vector3 = sc[2]
+		var col: Color = sc[3]
+		col.a = sc[4]
+		var aspect := u.length() / maxf(0.01, r.length())
+		var corners := [[c - r - u, Vector2(0, 1)], [c + r - u, Vector2(1, 1)], [c + r + u, Vector2(1, 0)], [c - r + u, Vector2(0, 0)]]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.set_color(col)
+			st.set_uv(corners[idx][1])
+			st.set_uv2(Vector2(1.0, aspect))
+			st.add_vertex(corners[idx][0])
+	if not _screens.is_empty():
+		_add_shader_mesh(st.commit(), LED_SHADER, "LedScreens")
+	# Neon e luzes que falham (uma malha).
+	var fl := SurfaceTool.new()
+	fl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in _flickers:
+		var col: Color = f[2]
+		col.a = f[3]
+		_st_box(fl, f[0], f[1], col)
+	if not _flickers.is_empty():
+		_add_shader_mesh(fl.commit(), FLICKER_SHADER, "Neon")
+	# Reflexo colorido das telas na água.
+	var rf := SurfaceTool.new()
+	rf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: Array in _reflections:
+		var c: Vector3 = r[0]
+		var face: Vector3 = r[1]
+		var w: float = r[2]
+		var side := face.cross(Vector3.UP).normalized() * w * 0.9
+		var o := Vector3(c.x, WATER_Y + 0.03, c.z)
+		var corners := [[o - side, Vector2(0, 0)], [o + side, Vector2(1, 0)], [o + side + face * 14.0, Vector2(1, 1)], [o - side + face * 14.0, Vector2(0, 1)]]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			rf.set_color(r[3])
+			rf.set_uv(corners[idx][1])
+			rf.add_vertex(corners[idx][0])
+	if not _reflections.is_empty():
+		_add_shader_mesh(rf.commit(), REFLECT_SHADER, "Reflections")
+
+
+static func _st_box(st: SurfaceTool, c: Vector3, b: Basis, color: Color) -> void:
+	var x := b.x
+	var y := b.y
+	var z := b.z
+	var faces := [[c + y, x, -z], [c - y, x, z], [c + x, -z, y], [c - x, z, y], [c + z, x, y], [c - z, -x, y]]
+	for f: Array in faces:
+		var o: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		for p: Vector3 in [o - u - v, o + u - v, o + u + v, o - u - v, o + u + v, o - u + v]:
+			st.set_color(color)
+			st.add_vertex(p)
 
 
 # --- Árvores -------------------------------------------------------------------------------------
