@@ -925,7 +925,7 @@ func _update_camera_fx(dt: float) -> void:
 func _update_lance_sway(dt: float) -> void:
 	if _lance_pivot == null or sim == null or dt <= 0.0:
 		return
-	var yaw_rate := (sim.heading - _last_heading) / dt
+	var yaw_rate := wrapf(sim.heading - _last_heading, -PI * 0.5, PI * 0.5) / dt  # inverter o sentido não é giro
 	var accel := (sim.speed - _last_speed) / dt
 	_last_heading = sim.heading
 	_last_speed = sim.speed

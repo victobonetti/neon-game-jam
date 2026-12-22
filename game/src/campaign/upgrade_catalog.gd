@@ -29,7 +29,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"aura_longa", "tier": 0, "name": "AURA LONGA", "desc": "A aura fica acesa 0,25 s a mais", "stats": [["shield_bonus", "+", 0.25]]},
 	{"id": &"celula", "tier": 0, "name": "CÉLULA EXTRA", "desc": "A câmera lenta gasta 35% menos energia", "stats": [["focus_drain_scale", "*", 0.65]]},
 	{"id": &"motor", "tier": 0, "name": "MOTOR ENVENENADO", "desc": "+8% de velocidade máxima, +20% de aceleração", "bike": [["max_speed", "*", 1.08], ["acceleration", "*", 1.2]]},
-	{"id": &"pneus", "tier": 0, "name": "PNEUS MACIOS", "desc": "Curvas 25% mais fechadas e freio 25% mais forte", "bike": [["turn_rate_slow", "*", 1.25], ["turn_rate_fast", "*", 1.25], ["drift_turn_slow", "*", 1.25], ["drift_turn_fast", "*", 1.25], ["brake_deceleration", "*", 1.25]]},
+	{"id": &"pneus", "tier": 0, "name": "PNEUS MACIOS", "desc": "Curvas 25% mais fechadas e freio 25% mais forte", "bike": [["turn_rate_slow", "*", 1.25], ["turn_rate_fast", "*", 1.25], ["drift_turn_slow", "*", 1.25], ["drift_turn_fast", "*", 1.25], ["pivot_turn", "*", 1.25], ["brake_deceleration", "*", 1.25]]},
 	{"id": &"parachoque", "tier": 0, "name": "PARA-CHOQUE", "desc": "Choques entre motos doem metade; raspar no muro não dói", "stats": [["in_collision", "*", 0.5]], "perk": true},
 	{"id": &"ferro_velho", "tier": 0, "name": "FERRO-VELHO", "desc": "Cada rival que você derruba conserta 25 da moto", "perk": true},
 	{"id": &"folego", "tier": 0, "name": "SEGUNDO FÔLEGO", "desc": "Cada rival que você derruba cura 15 do piloto", "perk": true},

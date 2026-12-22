@@ -22,6 +22,11 @@ var stagger: float = 0.0  ## s com a direção sem resposta total
 var boost_speed: float = 0.0  ## m/s; > 0 = boost ligado (ADR-48): acelera até ela, sem frear
 var boost_accel: float = 30.0
 var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1 tira direção e freio
+## Virar rápido (ADR-74).
+var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
+var launch_left := 0.0  ## s de arrancada depois de uma derrapada longa
+var _slide_turned := 0.0  ## rad girados na derrapada atual
+var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
@@ -165,8 +170,10 @@ static func vector_yaw(v: Vector3) -> float:
 func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 	var ratio := clampf(speed / stats.max_speed, 0.0, 1.0)
 	var accel := 0.0
+	var drift := drift_rate(intent, ratio)
+	_update_slide(drift, dt)
 	if intent.throttle > 0.0 and speed < stats.max_speed:
-		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio)
+		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio) * (stats.launch_boost if launch_left > 0.0 else 1.0)
 	elif intent.throttle <= 0.0:
 		accel -= stats.coast_drag * speed
 	accel -= stats.brake_deceleration * intent.brake
@@ -174,14 +181,16 @@ func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 		accel -= stats.overspeed_decay * (speed - stats.max_speed)
 	if boost_speed > 0.0:
 		accel = maxf(accel, 0.0)  # no boost não freia nem perde embalo
-	speed = maxf(0.0, speed + accel * dt)
+	# Derrapando, o freio só vai até `slide_speed`: a moto gira andando, não para atravessada.
+	var least := minf(speed, stats.slide_speed) if drift > 0.0 and intent.brake > 0.0 else 0.0
+	speed = maxf(least, speed + accel * dt)
 	if boost_speed > 0.0 and speed < boost_speed:
 		speed = minf(boost_speed, speed + boost_accel * dt)
 
 	if free:
 		_steer_free(intent, dt)
 	else:
-		_steer_and_lean(intent.steer, ratio, dt, drift_rate(intent, ratio))
+		_steer_and_lean(intent.steer, ratio, dt, drift)
 
 
 ## No platô (ADR-62) não há pista para seguir: o guidão gira o rumo no mundo, sem limite e sem
@@ -194,7 +203,7 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
 	steering = move_toward(steering, input, response * dt)
 	var cap := minf(maxf(speed, 3.0) * tan(stats.max_steer_angle) / stats.wheelbase, lerpf(SerraField.TURN_SLOW, SerraField.TURN_FAST, ratio))
-	cap = maxf(cap, drift_rate(intent, ratio))
+	cap = maxf(pivot_cap(cap), drift_rate(intent, ratio))
 	yaw = wrapf(yaw + steering * cap * dt, -PI, PI)
 	var target := steering * max_lean_at(speed)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
@@ -211,9 +220,12 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 
 	var turn_cap := minf(maxf(speed, stats.min_turn_speed) * tan(stats.max_steer_angle) / stats.wheelbase,
 			lerpf(stats.turn_rate_slow, stats.turn_rate_fast, pow(ratio, 0.52)))
-	turn_cap = maxf(turn_cap, drift)
+	turn_cap = maxf(pivot_cap(turn_cap), drift)
 	if absf(steering) > 0.02:
 		heading += steering * turn_cap * dt
+	elif _align_left > 0.0:
+		# Acabou de inverter o sentido e soltou a direção: a moto termina de alinhar (ADR-74).
+		heading *= exp(-stats.align_rate * dt)
 	elif absf(heading) < max_heading():
 		# Perto do rumo da pista, solto, a moto se alinha sozinha (como antes). Mais virada que
 		# isso, fica para onde o piloto deixou: a direção é livre (ADR-72).
@@ -222,8 +234,9 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 		# Passou da perpendicular: agora anda no outro sentido da pista. Mesma direção no mundo.
 		direction = -direction
 		heading = wrapf(heading - signf(heading) * PI, -PI, PI)
+		_align_left = stats.align_time
 
-	var target := steering * max_lean_at(speed)
+	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
 
@@ -234,8 +247,29 @@ func max_lean_at(v: float) -> float:
 	return smoothstep(0.0, 1.0, v) * lerpf(stats.min_lean, stats.max_lean, pow(ratio, stats.lean_speed_curve))
 
 
-## Freio + direção fecha a curva (derrapada controlada, ADR-72): mais fechada quanto mais
-## devagar. É assim que se volta numa pista estreita, sem giro automático.
+## Devagar, só a direção já gira a moto (ADR-74): `pivot_turn` até `pivot_full_speed`, sumindo aos
+## poucos até `pivot_end_speed`. `cap` = a curva normal (rad/s).
+func pivot_cap(cap: float) -> float:
+	var k := 1.0 - smoothstep(stats.pivot_full_speed, stats.pivot_end_speed, speed)
+	return maxf(cap, lerpf(cap, stats.pivot_turn, k))
+
+
+## Conta a derrapada: quanto girou, e a arrancada para quem sai dela virado.
+func _update_slide(drift: float, dt: float) -> void:
+	launch_left = maxf(0.0, launch_left - dt)
+	_align_left = maxf(0.0, _align_left - dt)
+	var sliding := drift > 0.0 and speed > 2.0
+	slide = move_toward(slide, 1.0 if sliding else 0.0, dt * 7.0)
+	if sliding:
+		_slide_turned += absf(steering) * drift * dt
+	elif _slide_turned > 0.0:
+		if _slide_turned >= stats.launch_turn:
+			launch_left = stats.launch_time
+		_slide_turned = 0.0
+
+
+## Freio + direção: cavalo de pau (ADR-72, ADR-74), mais fechado quanto mais devagar. É assim
+## que se volta numa pista estreita, sem giro automático.
 func drift_rate(intent: BikeIntent, ratio: float) -> float:
 	var amount := clampf(intent.brake, 0.0, 1.0) * clampf(absf(intent.steer), 0.0, 1.0)
 	if amount < 0.2:

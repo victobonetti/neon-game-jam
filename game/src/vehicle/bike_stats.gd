@@ -34,9 +34,21 @@ extends Resource
 @export var lean_rate_release: float = 9.0  ## 1/s ao soltar a direção
 
 @export_group("Curva livre (ADR-72)")
-@export var drift_turn_slow: float = 3.4  ## rad/s: freio + direção toda devagar (volta em ~1 s)
-@export var drift_turn_fast: float = 0.9  ## rad/s: o mesmo na máxima
+@export var drift_turn_slow: float = 5.0  ## rad/s: freio + direção toda devagar (cavalo de pau, ADR-74)
+@export var drift_turn_fast: float = 1.9  ## rad/s: o mesmo na máxima
 @export var min_turn_speed: float = 4.0  ## m/s: abaixo disso a curva não fecha mais (manobra quase parada)
+
+@export_group("Virar rápido (ADR-74)")
+@export var pivot_turn: float = 3.4  ## rad/s só com a direção, devagar (0 = desligado)
+@export var pivot_full_speed: float = 14.0  ## m/s: até aqui a moto gira no máximo
+@export var pivot_end_speed: float = 28.0  ## m/s: daqui para cima, a curva é a normal
+@export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
+@export var slide_lean: float = 0.42  ## rad de inclinação na derrapada
+@export var launch_turn: float = 1.6  ## rad girados na derrapada que dão a arrancada
+@export var launch_time: float = 0.9  ## s de arrancada ao sair dela
+@export var launch_boost: float = 2.2  ## vezes a aceleração na arrancada
+@export var align_rate: float = 5.0  ## 1/s: solto depois de inverter o sentido, alinha com a pista
+@export var align_time: float = 1.2  ## s que essa ajuda dura
 
 @export_group("Parede inclinada")
 @export var gravity: float = 9.8

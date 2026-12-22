@@ -229,3 +229,67 @@ func test_impact_can_cost_speed() -> void:
 	sim.speed = 30.0
 	sim.apply_impact(0.0, 0.0, 0.0, 0.5)
 	assert_almost_eq(sim.speed, 15.0, 0.001)
+
+
+## Vira até apontar para o lado contrário. Devolve [s gastos, largura usada, bateu no muro].
+func _turn_back(speed: float, brake: float, throttle: float) -> Array:
+	var sim := _new_sim()
+	sim.speed = speed
+	var t := 0.0
+	var turned := 0.0
+	var low := 0.0
+	var high := 0.0
+	var wall := false
+	var last := sim.forward_vector()
+	while turned < PI - 0.15 and t < 6.0:
+		sim.step(BikeIntent.new(throttle, brake, 1.0), DT)
+		turned += absf(last.signed_angle_to(sim.forward_vector(), Vector3.UP))
+		last = sim.forward_vector()
+		low = minf(low, sim.x)
+		high = maxf(high, sim.x)
+		wall = wall or sim.hit_wall
+		t += DT
+	return [t, high - low, wall, sim]
+
+
+## ADR-74: devagar, só a direção já dá meia-volta, numa faixa estreita.
+func test_slow_bike_turns_back_with_steering_alone() -> void:
+	for speed: float in [5.0, 10.0, 15.0]:
+		var r := _turn_back(speed, 0.0, 0.25)
+		assert_true(r[0] < 1.5, "a %d m/s volta em %.2f s" % [speed, r[0]])
+		assert_true(r[1] < 11.0 and not r[2], "sem usar a pista toda (%.1f m)" % r[1])
+
+
+## ADR-74: freio + direção é o cavalo de pau: rápido, sem parar a moto e com arrancada na saída.
+func test_brake_turn_keeps_rolling_and_launches() -> void:
+	for speed: float in [15.0, 25.0, 40.0]:
+		var r := _turn_back(speed, 1.0, 0.0)
+		var sim: BikeSim = r[3]
+		assert_true(r[0] < 1.1 and not r[2], "a %d m/s volta em %.2f s sem muro" % [speed, r[0]])
+		assert_true(sim.speed >= sim.stats.slide_speed - 0.1, "sai andando (%.1f m/s)" % sim.speed)
+		assert_true(sim.slide > 0.9, "derrapando")
+		var v := sim.speed
+		_run(sim, BikeIntent.new(1.0), 0.5)
+		assert_true(sim.speed - v > sim.stats.acceleration * 0.5 * 1.5, "arrancada (%.1f m/s em 0,5 s)" % (sim.speed - v))
+		assert_true(absf(sim.heading) < 0.1, "alinhada (%.2f)" % sim.heading)
+
+
+## Soltou cedo, mas já virada para o outro lado: a moto termina de alinhar sozinha.
+func test_early_release_after_reversing_aligns() -> void:
+	var sim := _new_sim()
+	sim.speed = 25.0
+	while sim.direction == 1:
+		sim.step(BikeIntent.new(0.0, 1.0, 1.0), DT)
+	_run(sim, BikeIntent.new(0.6), 1.2)
+	assert_eq(sim.direction, -1)
+	assert_true(absf(sim.heading) < 0.1, "alinhada (%.2f rad)" % sim.heading)
+
+
+## Em velocidade de justa a curva normal não muda.
+func test_fast_cornering_is_untouched() -> void:
+	var sim := _new_sim()
+	for v: float in [28.0, 40.0, 62.0]:
+		sim.speed = v
+		assert_almost_eq(sim.pivot_cap(0.7), 0.7, 0.001, "a %d m/s" % v)
+	_run(sim, BikeIntent.new(0.0, 1.0), 4.0)
+	assert_eq(sim.speed, 0.0, "freio reto continua parando a moto")

@@ -16,7 +16,7 @@ enum Device { KEYBOARD, GAMEPAD }
 const ROWS := [
 	[[&"accelerate"], "acelerar"],
 	[[&"brake"], "frear"],
-	[[&"steer_left", &"steer_right"], "virar"],
+	[[&"steer_left", &"steer_right"], "virar · com o freio: cavalo de pau"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
@@ -29,7 +29,7 @@ const MOUSE_ROWS := [
 	[["ESQ"], "segurar: lança · toque: estocada"],
 	[["DIR", &"parry"], "aparar · arma de tiro: mirar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
-	[[&"steer_left", &"steer_right"], "virar"],
+	[[&"steer_left", &"steer_right"], "virar · com o freio: cavalo de pau"],
 	[[&"slow_motion"], "câmera lenta"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]

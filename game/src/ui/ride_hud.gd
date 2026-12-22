@@ -61,7 +61,7 @@ func _process(_delta: float) -> void:
 	var state := "VIRANDO" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
 	_info_label.visible = not compact
 	_speed_label.visible = not compact
-	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção = curva fechada" % [
+	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção = cavalo de pau" % [
 		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
 
 
