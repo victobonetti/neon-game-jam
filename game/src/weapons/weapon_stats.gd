@@ -1,0 +1,226 @@
+class_name WeaponStats
+extends RefCounted
+## Métricas das armas num lugar só (ADR-73): dano, cadência, pente, recarga, alcance.
+## - `TABLE` é a única fonte dos números. `JoustRules` lê daqui; as chaves têm o nome do campo lá.
+## - `rules_for` devolve as regras de UMA arma já com as melhorias do jogador (os rivais seguem
+##   nas regras base).
+## - `lines` transforma isso nas linhas que as cartas mostram, e `compare` no antes e depois.
+
+const TABLE := {
+	## BASTONETE MEDIEVAL: dano = hit_base + hit_speed_bonus × velocidade (0 a 1)
+	&"lanca": {
+		"lance_length": 4.55,  ## m da mão à ponta
+		"hit_base": 16.0,  ## no piloto (peito)
+		"hit_speed_bonus": 20.0,  ## a mais com o atacante na velocidade máxima
+		"crit_multiplier": 2.0,  ## capacete
+		"arm_multiplier": 0.5,  ## raspão no braço
+		"bike_hit_multiplier": 0.5,  ## golpe na moto (lança cansada: segurar direto não compensa)
+		"wheel_multiplier": 0.35,  ## golpe na roda (pouco dano, muita derrapagem)
+		"lance_fatigue_start": 1.6,  ## s nivelada até a ponta começar a pesar
+		"lance_wobble": 0.5,  ## graus de tremor base (cresce com fadiga e velocidade)
+		"thrust_reach": 0.7,  ## m que a estocada avança
+	},
+	## ESPADA DE LUZ
+	&"espada": {
+		"sword_length": 3.2,  ## m da mão à ponta: enorme
+		"sword_charge_time": 2.0,  ## s raspando no chão para carregar de 0 a 100%
+		"sword_charge_min_speed": 8.0,  ## m/s: abaixo disso a ponta não raspa de verdade
+		"sword_windup": 0.16,  ## s: a lâmina sobe e passa por cima do ombro
+		"sword_active": 0.2,  ## s: desce pela frente, cortando
+		"sword_recover": 0.45,  ## s: volta a raspar
+		"sword_cooldown": 0.35,  ## s depois de voltar, antes do próximo golpe
+		"sword_parried_recover": 0.9,  ## s a mais travado quando a aura apara
+		"sword_reach_in": 0.7,  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
+		"sword_reach_out": 3.3,  ## m: até aqui à esquerda
+		"sword_reach_front": 3.4,  ## m à frente do centro
+		"sword_reach_back": 2.4,  ## m atrás do centro
+		"sword_helmet_rider": 38.0,
+		"sword_chest_rider": 28.0,
+		"sword_chest_machine": 6.0,
+		"sword_bike_machine": 24.0,
+		"sword_charge_min_mult": 0.7,  ## dano sem carga
+		"sword_charge_max_mult": 1.3,  ## dano com a lâmina cheia
+		"sword_push": 5.0,  ## m/s: o golpe empurra a moto para fora
+	},
+	## BASTÃO TUNG TUNG: mesma mecânica da espada; só o que muda. Mais lento, bate mais forte e
+	## joga longe; não corta balas; carrega sozinho.
+	&"bastao": {
+		"sword_charge_time": 3.0,
+		"sword_windup": 0.22,
+		"sword_recover": 0.55,
+		"sword_cooldown": 0.45,
+		"sword_reach_out": 3.1,
+		"sword_helmet_rider": 44.0,
+		"sword_chest_rider": 33.0,
+		"sword_chest_machine": 8.0,
+		"sword_bike_machine": 32.0,
+		"sword_push": 9.0,
+	},
+	## PISTOLA
+	&"pistola": {
+		"gun_ammo": 6,  ## balas no pente
+		"gun_cooldown": 0.28,  ## s entre tiros
+		"gun_reload": 1.6,  ## s para recarregar sozinho quando esvazia
+		"gun_damage_rider": 8.0,  ## peito
+		"gun_damage_bike": 6.0,
+		"gun_helmet_multiplier": 1.8,
+		"gun_arm_multiplier": 0.6,
+		"player_gun_spread": 0.6,  ## graus de erro do jogador
+		"bullet_range": 200.0,  ## m até sumir
+	},
+	## CHAMAS do escapamento
+	&"rastro": {
+		"fire_fuel_time": 8.0,  ## s de fogo com o tanque cheio (ADR-60: 3,5 → 8)
+		"fire_regen_delay": 0.8,  ## s depois de soltar até o tanque voltar a encher
+		"fire_regen": 0.25,  ## fração do tanque por s (4 s do vazio ao cheio)
+		"fire_life": 5.0,  ## s de cada chama no chão
+		"fire_radius": 1.3,  ## m de alcance de cada chama
+		"fire_touch_rider": 5.0,  ## dano no contato (piloto)
+		"fire_touch_machine": 4.0,
+		"fire_touch_cooldown": 0.6,  ## s entre dois danos de contato no mesmo piloto
+		"fire_burn_time": 3.0,  ## s queimando depois do último contato
+		"fire_burn_rider": 3.0,  ## dano por s queimando
+		"fire_burn_machine": 2.0,
+		"fire_spray_range": 11.0,  ## m de alcance do jato
+		"fire_spray_angle": 18.0,  ## graus de abertura (meia) do cone
+		"fire_spray_width": 1.2,  ## m de largura do jato logo na boca
+		"fire_spray_rider": 6.0,  ## dano por lambida (piloto)
+		"fire_spray_machine": 4.0,
+		"fire_spray_cooldown": 0.3,  ## s entre duas lambidas no mesmo piloto
+	},
+	## METRALHADORA: o dano por bala é mg_damage × gun_damage_*
+	&"metralhadora": {
+		"mg_ammo": 45,  ## balas no pente
+		"mg_rate": 13.0,  ## balas por segundo segurando o gatilho
+		"mg_reload": 3.4,  ## s para recarregar (demora)
+		"mg_damage": 0.55,  ## dano de cada bala × o da pistola (8 no peito → 4,4)
+		"mg_spread": 1.6,  ## graus de erro (mirando: × ads_spread_scale)
+		"mg_heat_spread": 1.4,  ## graus a mais com o cano quente
+		"mg_reserve_start": 1,  ## pentes de reserva no começo da luta (ADR-73)
+		"mg_reserve_max": 3,  ## pentes de reserva que cabem
+		"mg_crate_mags": 1,  ## pentes por caixa de munição
+	},
+	## BAZUCA
+	&"bazuca": {
+		"bazooka_reload": 5.0,  ## s com a bazuca na mão para pôr um foguete novo
+		"bazooka_reserve_start": 0,  ## foguetes de reserva no começo da luta (ADR-73)
+		"bazooka_crate_rockets": 1,  ## foguetes por caixa de munição
+		"bazooka_reserve_max": 2,  ## foguetes de reserva (achados na pista)
+		"rocket_speed": 140.0,  ## m/s (ADR-59: 75 → 140, mais rápido; ainda se vê o rastro)
+		"rocket_range": 260.0,
+		"rocket_spread": 0.4,  ## graus
+		"blast_radius": 10.0,  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10)
+		"blast_rider": 55.0,  ## no centro; cai com a distância
+		"blast_machine": 70.0,
+		"blast_direct": 1.3,  ## acerto em cheio: × isso
+		"blast_push": 16.0,  ## m/s para longe da explosão
+		"blast_lift": 11.0,  ## m/s para cima
+	},
+}
+
+
+## Regras da arma `id` com as próprias diferenças (bastão) e os `mods` [[campo, op, valor], …].
+## Sem nada a mudar, devolve a própria `base` (sem cópia).
+static func rules_for(base: Resource, id: StringName, mods: Array = []) -> Resource:
+	var own: Dictionary = TABLE[id] if id == &"bastao" else {}
+	if own.is_empty() and mods.is_empty():
+		return base
+	var r := base.duplicate()
+	for field: String in own:
+		r.set(field, own[field])
+	for m: Array in mods:
+		r.set(m[0], apply_op(r.get(m[0]), m[1], m[2]))
+	return r
+
+
+static func apply_op(value: Variant, op: String, amount: Variant) -> Variant:
+	match op:
+		"+":
+			return value + amount
+		"*":
+			return roundi(value * amount) if value is int else value * amount
+	return amount  # "="
+
+
+## Linhas da ficha: [{label, text, value, better}]. `value` serve para comparar; `better` = +1 se
+## mais é melhor, −1 se menos é melhor.
+static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match id:
+		&"lanca":
+			var top: float = r.hit_base + r.hit_speed_bonus
+			out.append(_line("DANO", "%s a %s" % [num(r.hit_base), num(top)], top))
+			out.append(_line("CAPACETE", num(top * r.crit_multiplier), top * r.crit_multiplier))
+			out.append(_line("MOTO", num(top * r.bike_hit_multiplier), top * r.bike_hit_multiplier))
+			out.append(_line("CADÊNCIA", "1 por encontro", 1.0))
+			out.append(_line("ALCANCE", "%s m" % num(r.lance_length + r.thrust_reach), r.lance_length + r.thrust_reach))
+			out.append(_line("FÔLEGO", "%s s" % num(r.lance_fatigue_start), r.lance_fatigue_start))
+		&"espada", &"bastao":
+			var cycle: float = r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown
+			var k: float = r.sword_charge_max_mult
+			out.append(_line("DANO", "%s a %s" % [num(r.sword_chest_rider * r.sword_charge_min_mult), num(r.sword_chest_rider * k)], r.sword_chest_rider * k))
+			out.append(_line("CAPACETE", num(r.sword_helmet_rider * k), r.sword_helmet_rider * k))
+			out.append(_line("MOTO", num(r.sword_bike_machine * k), r.sword_bike_machine * k))
+			out.append(_line("CADÊNCIA", "%s golpes/s" % num(1.0 / cycle), 1.0 / cycle))
+			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
+			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
+			out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
+		&"pistola":
+			out.append(_line("DANO", num(r.gun_damage_rider), r.gun_damage_rider))
+			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))
+			out.append(_line("CADÊNCIA", "%s tiros/s" % num(1.0 / r.gun_cooldown), 1.0 / r.gun_cooldown))
+			out.append(_line("DANO/S", num(r.gun_damage_rider / r.gun_cooldown), r.gun_damage_rider / r.gun_cooldown))
+			out.append(_line("PENTE", "%d balas" % r.gun_ammo, r.gun_ammo))
+			out.append(_line("RECARGA", "%s s" % num(r.gun_reload), r.gun_reload, -1))
+			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
+		&"rastro":
+			var per_second: float = r.fire_spray_rider / r.fire_spray_cooldown
+			out.append(_line("DANO DO JATO", "%s/s" % num(per_second), per_second))
+			out.append(_line("PISAR NO FOGO", num(r.fire_touch_rider), r.fire_touch_rider))
+			out.append(_line("QUEIMADURA", "%s/s por %s s" % [num(r.fire_burn_rider), num(r.fire_burn_time)], r.fire_burn_rider * r.fire_burn_time))
+			out.append(_line("TANQUE", "%s s" % num(r.fire_fuel_time), r.fire_fuel_time))
+			out.append(_line("RECARGA", "%s s" % num(1.0 / r.fire_regen), 1.0 / r.fire_regen, -1))
+			out.append(_line("RASTRO DURA", "%s s" % num(r.fire_life), r.fire_life))
+			out.append(_line("ALCANCE", "%s m atrás" % num(r.fire_spray_range), r.fire_spray_range))
+		&"metralhadora":
+			var hit: float = r.gun_damage_rider * r.mg_damage
+			out.append(_line("DANO", num(hit), hit))
+			out.append(_line("CAPACETE", num(hit * r.gun_helmet_multiplier), hit * r.gun_helmet_multiplier))
+			out.append(_line("CADÊNCIA", "%s tiros/s" % num(r.mg_rate), r.mg_rate))
+			out.append(_line("DANO/S", num(hit * r.mg_rate), hit * r.mg_rate))
+			out.append(_line("PENTE", "%d balas" % r.mg_ammo, r.mg_ammo))
+			out.append(_line("RECARGA", "%s s" % num(r.mg_reload), r.mg_reload, -1))
+			out.append(_line("RESERVA", "%d de %d pentes" % [r.mg_reserve_start, r.mg_reserve_max], r.mg_reserve_start * 10 + r.mg_reserve_max))
+			out.append(_line("PRECISÃO", "%s° a %s°" % [num(r.mg_spread), num(r.mg_spread + r.mg_heat_spread)], r.mg_spread + r.mg_heat_spread, -1))
+		&"bazuca":
+			out.append(_line("DANO EM CHEIO", num(r.blast_rider * r.blast_direct), r.blast_rider * r.blast_direct))
+			out.append(_line("NA MOTO", num(r.blast_machine * r.blast_direct), r.blast_machine * r.blast_direct))
+			out.append(_line("EXPLOSÃO", "%s m" % num(r.blast_radius), r.blast_radius))
+			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.bazooka_reload), r.bazooka_reload, -1))
+			out.append(_line("RESERVA", "%d de %d foguetes" % [r.bazooka_reserve_start, r.bazooka_reserve_max], r.bazooka_reserve_start * 10 + r.bazooka_reserve_max))
+			out.append(_line("VELOCIDADE", "%s m/s" % num(r.rocket_speed), r.rocket_speed))
+	return out
+
+
+## O que muda na ficha entre duas regras da mesma arma: [{label, before, after, better}, …].
+static func compare(id: StringName, before: Resource, after: Resource) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var a := lines(id, before)
+	var b := lines(id, after)
+	for i in mini(a.size(), b.size()):
+		if a[i].text != b[i].text:
+			var gain: float = (float(b[i].value) - float(a[i].value)) * int(a[i].better)
+			out.append({"label": a[i].label, "before": a[i].text, "after": b[i].text, "better": gain > 0.0})
+	return out
+
+
+## Número curto, com vírgula: 28,6 · 13 · 0,8.
+static func num(v: float) -> String:
+	var text := "%.1f" % v
+	if text.ends_with(".0"):
+		text = text.left(-2)
+	return text.replace(".", ",")
+
+
+static func _line(label: String, text: String, value: float, better: int = 1) -> Dictionary:
+	return {"label": label, "text": text, "value": value, "better": better}

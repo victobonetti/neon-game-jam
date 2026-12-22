@@ -111,14 +111,6 @@ func test_thrown_bike_lands_back_on_the_ring() -> void:
 	assert_true(events.has(&"hard_land") or events.has(&"crooked_land"), "pouso que dói")
 
 
-func test_bazooka_reward_fills_the_holsters_and_asks() -> void:
-	var run := CampaignRun.start(3)
-	run.weapons = [WeaponCatalog.GUN, WeaponCatalog.MACHINE_GUN] as Array[StringName]
-	run.levels[run.level].reward = WeaponCatalog.BAZOOKA
-	run.win(80.0, 80.0, 0.0)
-	assert_eq(run.pending_weapon, WeaponCatalog.BAZOOKA, "a bazuca disputa o coldre PESADA com a metralhadora")
-
-
 ## ADR-59: foguete mais rápido, explosão maior e tremor que cai com a distância.
 func test_faster_rocket_and_quake_falloff() -> void:
 	var rules := JoustRules.new()

@@ -193,7 +193,7 @@ func _draw_gun_state() -> void:
 	var gun: GunState = camera_owner.get("gun")
 	if gun == null or not gun.drawn:
 		return
-	var rules: JoustRules = camera_owner.get("rules")
+	var rules: JoustRules = camera_owner.call("rules_of", WeaponCatalog.GUN)
 	var center := get_viewport_rect().size * 0.5
 	var ink := Color(1.0, 0.95, 0.85, 0.85)
 	var aiming := bool(camera_owner.get("aiming"))
@@ -208,7 +208,7 @@ func _draw_gun_state() -> void:
 			draw_line(center + d * gap, center + d * arm, ink, 1.0)
 		if aiming:
 			draw_rect(Rect2(center - Vector2(0.5, 0.5), Vector2(1, 1)), Color(1.0, 0.3, 0.2))
-	var max_ammo: int = int(camera_owner.get("gun_ammo_max"))
+	var max_ammo := rules.gun_ammo
 	var origin := center + Vector2(-max_ammo * 2.5, 40.0)
 	if gun.reload_left > 0.0:
 		var k := gun.reload_progress(rules)

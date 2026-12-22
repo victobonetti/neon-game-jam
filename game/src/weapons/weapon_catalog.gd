@@ -1,10 +1,10 @@
 class_name WeaponCatalog
 extends RefCounted
-## Catálogo das armas (ADR-54, coldres por categoria no ADR-72). A lança é a arma base: sempre
-## está com o piloto e não ocupa coldre. As outras têm uma CATEGORIA, e cada categoria é um
-## coldre (`Loadout`): FÍSICA (bastão, espada), LEVE (pistola, pós-combustor) e PESADA
-## (metralhadora, bazuca). Uma arma nova da mesma categoria obriga a escolher qual fica.
-## Arma nova = uma entrada aqui + o que ela faz em `bike.gd`.
+## Catálogo das armas (ADR-54; categorias no ADR-72, revistas no ADR-73). Cada arma tem uma
+## CATEGORIA, e cada categoria é um coldre (`Loadout`): PRIMÁRIA (bastonete medieval, bastão
+## tung tung, espada de luz), SECUNDÁRIA (pistola, chamas) e PESADA (metralhadora, bazuca).
+## O bastonete é a primária padrão: outra primária entra no lugar dele. Os números das armas
+## ficam em `WeaponStats`. Arma nova = uma entrada aqui, outra lá + o que ela faz em `bike.gd`.
 
 const LANCE := &"lanca"
 const GUN := &"pistola"
@@ -18,24 +18,24 @@ const PHYSICAL := &"fisica"
 const LIGHT := &"leve"
 const HEAVY := &"pesada"
 const CATEGORIES: Array[StringName] = [&"fisica", &"leve", &"pesada"]
-const CATEGORY_NAMES := {&"fisica": "FÍSICA", &"leve": "LEVE", &"pesada": "PESADA"}
+const CATEGORY_NAMES := {&"fisica": "PRIMÁRIA", &"leve": "SECUNDÁRIA", &"pesada": "PESADA"}
 
 ## id → nome na tela, nome curto (barra de armas), categoria, cor e o que faz.
 const DATA := {
-	&"lanca": {"name": "LANÇA", "short": "LANÇA", "slot": &"", "color": Color(1.0, 0.34, 0.24),
-		"desc": "Clique: baixar e acertar. Aparar com F."},
-	&"bastao": {"name": "BASTÃO", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
-		"desc": "Taco de madeira enorme. Carrega sozinho na mão. Clique: bastonada vertical pela esquerda."},
-	&"espada": {"name": "ESPADA DE NEON", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
-		"desc": "Raspa no chão à esquerda e carrega. Clique: corte vertical enorme pela esquerda. Corta balas."},
+	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "color": Color(1.0, 0.34, 0.24),
+		"desc": "Segure o clique: baixa e acerta quem vem de frente. Quebra ao acertar."},
+	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
+		"desc": "Taco lento e pesado, carrega sozinho. Clique: bastonada que joga longe."},
+	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
+		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Corta balas."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
-		"desc": "Clique: tiro. F: mirar. Sem aparar."},
-	&"rastro": {"name": "PÓS-COMBUSTOR", "short": "PÓS-COMB.", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
-		"desc": "Segure o clique: o escapamento cospe fogo para trás e deixa um rastro em chamas na pista."},
+		"desc": "Clique: tiro. F: mirar. Recarrega sozinha, munição sem fim."},
+	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
+		"desc": "Segure o clique: o escapamento cospe fogo para trás e deixa um rastro na pista."},
 	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "color": Color(0.95, 0.85, 0.55),
-		"desc": "Segure o clique: rajada contínua, pente enorme, muito dano. F: mirar. Recarga demorada."},
+		"desc": "Segure o clique: rajada contínua. F: mirar. Pentes só nas caixas da pista."},
 	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "color": Color(0.75, 0.85, 0.3),
-		"desc": "Um foguete: dano absurdo e todo mundo voa. F: mirar. Recarga lenta; foguetes só achando caixas na pista."},
+		"desc": "Dano absurdo em área e todo mundo voa. F: mirar. Foguetes só nas caixas da pista."},
 }
 
 
@@ -55,7 +55,7 @@ static func desc_of(id: StringName) -> String:
 	return DATA.get(id, {}).get("desc", "")
 
 
-## Categoria (coldre) da arma; vazia para a lança e armas desconhecidas.
+## Categoria (coldre) da arma; vazia para armas desconhecidas.
 static func slot_of(id: StringName) -> StringName:
 	return DATA.get(id, {}).get("slot", &"")
 

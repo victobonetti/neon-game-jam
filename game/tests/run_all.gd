@@ -2,6 +2,7 @@ extends SceneTree
 ## Runner mínimo de testes headless (ADR-10).
 ##
 ##   godot --headless --path game --script res://tests/run_all.gd
+##   … run_all.gd -- 2/4   (só a 2ª de 4 partes: dá para rodar as quatro ao mesmo tempo)
 ##
 ## Descobre todos os arquivos `test_*.gd` sob `res://tests/`, executa os métodos
 ## `test_*` de cada um e encerra com código 1 se houver qualquer falha.
@@ -28,6 +29,13 @@ class ErrorCounter extends Logger:
 
 func _initialize() -> void:
 	var total := 0
+	var seen := 0
+	var part := 0
+	var parts := 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.contains("/"):
+			part = arg.get_slice("/", 0).to_int() - 1
+			parts = maxi(1, arg.get_slice("/", 1).to_int())
 	var failed := 0
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
@@ -35,7 +43,7 @@ func _initialize() -> void:
 	paths.sort()
 	for path: String in paths:
 		var script := load(path) as GDScript
-		if script == null:
+		if script == null or not script.can_instantiate():
 			printerr("FALHOU  %s: não foi possível carregar o script" % path)
 			failed += 1
 			continue
@@ -43,6 +51,9 @@ func _initialize() -> void:
 		for method: Dictionary in script.get_script_method_list():
 			var method_name: String = method["name"]
 			if not method_name.begins_with("test_"):
+				continue
+			seen += 1
+			if (seen - 1) % parts != part:
 				continue
 			total += 1
 			case.call("reset_failures")

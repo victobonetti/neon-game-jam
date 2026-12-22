@@ -1,12 +1,10 @@
 class_name Loadout
 extends RefCounted
-## O que o piloto carrega (ADR-54, por categoria no ADR-72): a lança, sempre, mais um coldre
-## por categoria de arma: FÍSICA, LEVE e PESADA (`WeaponCatalog.CATEGORIES`). As teclas são
-## fixas: 1 lança, 2 física, 3 leve, 4 pesada. R e a roda passam por todas em ordem.
-## A arena livre (ADR-61) deixa levar mais de uma por categoria (`per_slot`): aí a mesma tecla
-## alterna entre as armas daquele coldre.
-
-const MAX_SLOTS := 3  ## coldres: um por categoria
+## O que o piloto carrega (ADR-54, por categoria no ADR-72 e ADR-73): um coldre por categoria:
+## PRIMÁRIA, SECUNDÁRIA e PESADA (`WeaponCatalog.CATEGORIES`). A primária nunca fica vazia: sem
+## outra, é o bastonete medieval. Teclas fixas: 1 primária, 2 secundária, 3 pesada. R e a roda
+## passam por todas em ordem. A arena livre (ADR-61) deixa levar mais de uma por categoria
+## (`per_slot`): aí a mesma tecla alterna entre as armas daquele coldre.
 
 var slots: Array[StringName] = []  ## armas guardadas, sempre na ordem das categorias
 var active: StringName = WeaponCatalog.LANCE
@@ -17,17 +15,18 @@ func _init(weapons: Array = [], p_per_slot: int = 1) -> void:
 	per_slot = maxi(1, p_per_slot)
 	for w in weapons:
 		add(w)
+	if in_slot(WeaponCatalog.PHYSICAL).is_empty():
+		add(WeaponCatalog.LANCE)
+	active = slots[0]
 
 
-## Lança primeiro, depois os coldres na ordem física, leve, pesada.
+## Primárias, secundárias e pesadas, nessa ordem.
 func order() -> Array[StringName]:
-	var out: Array[StringName] = [WeaponCatalog.LANCE]
-	out.append_array(slots)
-	return out
+	return slots.duplicate()
 
 
 func has(id: StringName) -> bool:
-	return id == WeaponCatalog.LANCE or slots.has(id)
+	return slots.has(id)
 
 
 ## Armas guardadas numa categoria.
@@ -39,61 +38,30 @@ func in_slot(slot: StringName) -> Array[StringName]:
 	return out
 
 
-## O coldre desta arma já está ocupado (é preciso largar uma para levar esta).
-func is_full_for(id: StringName) -> bool:
-	return in_slot(WeaponCatalog.slot_of(id)).size() >= per_slot
-
-
-## Todos os coldres cheios.
-func is_full() -> bool:
-	for c in WeaponCatalog.CATEGORIES:
-		if in_slot(c).size() < per_slot:
-			return false
-	return true
-
-
 ## Guarda a arma no coldre dela. Falso se já tem, se não tem categoria ou se o coldre está cheio.
 func add(id: StringName) -> bool:
-	if has(id) or WeaponCatalog.slot_of(id) == &"" or is_full_for(id):
+	var slot := WeaponCatalog.slot_of(id)
+	if has(id) or slot == &"" or in_slot(slot).size() >= per_slot:
 		return false
 	slots.append(id)
 	_sort()
 	return true
 
 
-## Larga `old` e guarda `new`.
-func replace(old: StringName, new: StringName) -> bool:
-	var i := slots.find(old)
-	if i < 0 or has(new):
-		return false
-	slots[i] = new
-	_sort()
-	if active == old:
-		active = WeaponCatalog.LANCE
-	return true
-
-
 ## Próxima arma (`dir` = +1 ou −1). Devolve verdadeiro se mudou.
 func cycle(dir: int = 1) -> bool:
-	var list := order()
-	if list.size() < 2:
+	if slots.size() < 2:
 		return false
-	var i := list.find(active)
-	active = list[posmod(i + dir, list.size())]
+	active = slots[posmod(slots.find(active) + dir, slots.size())]
 	return true
 
 
-## Escolhe pela tecla: 0 = lança, 1 = física, 2 = leve, 3 = pesada. Com duas armas no mesmo
+## Escolhe pela tecla: 0 = primária, 1 = secundária, 2 = pesada. Com mais de uma arma no mesmo
 ## coldre, apertar de novo alterna. Devolve verdadeiro se mudou.
 func select(index: int) -> bool:
-	if index == 0:
-		if active == WeaponCatalog.LANCE:
-			return false
-		active = WeaponCatalog.LANCE
-		return true
-	if index < 1 or index > WeaponCatalog.CATEGORIES.size():
+	if index < 0 or index >= WeaponCatalog.CATEGORIES.size():
 		return false
-	var list := in_slot(WeaponCatalog.CATEGORIES[index - 1])
+	var list := in_slot(WeaponCatalog.CATEGORIES[index])
 	if list.is_empty():
 		return false
 	var i := list.find(active)
@@ -103,19 +71,23 @@ func select(index: int) -> bool:
 	return true
 
 
-## Tecla (0 a 3) da arma: 0 lança, 1 física, 2 leve, 3 pesada.
+## Tecla (0 a 2) da arma: 0 primária, 1 secundária, 2 pesada.
 static func key_of(id: StringName) -> int:
-	return WeaponCatalog.CATEGORIES.find(WeaponCatalog.slot_of(id)) + 1
+	return WeaponCatalog.CATEGORIES.find(WeaponCatalog.slot_of(id))
 
 
 func holding(id: StringName) -> bool:
 	return active == id
 
 
+## A arma na mão é de corpo a corpo (dá para aparar com ela, ADR-73).
+func holding_primary() -> bool:
+	return WeaponCatalog.slot_of(active) == WeaponCatalog.PHYSICAL
+
+
 func _sort() -> void:
-	var keyed := slots.duplicate()
-	keyed.sort_custom(func(a: StringName, b: StringName) -> bool:
+	var ids := WeaponCatalog.DATA.keys()
+	slots.sort_custom(func(a: StringName, b: StringName) -> bool:
 		var ka := key_of(a)
 		var kb := key_of(b)
-		return ka < kb if ka != kb else WeaponCatalog.DATA.keys().find(a) < WeaponCatalog.DATA.keys().find(b))
-	slots.assign(keyed)
+		return ka < kb if ka != kb else ids.find(a) < ids.find(b))

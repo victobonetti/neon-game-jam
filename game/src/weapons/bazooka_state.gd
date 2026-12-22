@@ -8,6 +8,13 @@ var reserve := 0
 var reload_left := 0.0  ## s até o foguete novo entrar; 0 = parado
 
 
+## Começo de luta: um foguete no tubo e a reserva inicial.
+func refill(rules: JoustRules) -> void:
+	loaded = true
+	reserve = rules.bazooka_reserve_start
+	reload_left = 0.0
+
+
 func can_fire() -> bool:
 	return loaded
 
@@ -46,5 +53,5 @@ func reload_progress(rules: JoustRules) -> float:
 func add_rocket(rules: JoustRules) -> bool:
 	if reserve >= rules.bazooka_reserve_max:
 		return false
-	reserve += 1
+	reserve = mini(rules.bazooka_reserve_max, reserve + rules.bazooka_crate_rockets)
 	return true

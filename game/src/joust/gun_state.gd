@@ -31,13 +31,13 @@ func fire(rules: JoustRules) -> bool:
 	return true
 
 
-func step(dt: float, rules: JoustRules, ammo_max: int = -1) -> void:
+func step(dt: float, rules: JoustRules) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
 	if reload_left > 0.0:
 		reload_left -= dt
 		if reload_left <= 0.0:
 			reload_left = 0.0
-			ammo = ammo_max if ammo_max > 0 else rules.gun_ammo
+			ammo = rules.gun_ammo
 
 
 ## 0 = começou a recarregar, 1 = pronta (para a interface).

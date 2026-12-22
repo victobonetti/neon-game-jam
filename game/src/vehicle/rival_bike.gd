@@ -128,9 +128,9 @@ func _physics_process(delta: float) -> void:
 	sim.step(intent, delta)
 	_apply_transform()
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
-	var lance_pivot: Node3D = model.get("lance_pivot")
-	if (boosting or sword != null) and lance_pivot != null:
-		lance_pivot.visible = false
+	var lance_pivot: Variant = model.get("lance_pivot")  # some junto com o corpo de quem já caiu
+	if (boosting or sword != null) and is_instance_valid(lance_pivot):
+		(lance_pivot as Node3D).visible = false
 	if _sword != null:
 		_sword.visible = not eliminated and not boosting
 		var b := sword.blade(rules)
@@ -307,5 +307,5 @@ func _set_boost_look(on: bool) -> void:
 		add_child(_boost_aura)
 	if _boost_aura != null:
 		_boost_aura.call("set_active", on)
-	if model != null and not on and model.get("lance_pivot") != null:
+	if model != null and not on and is_instance_valid(model.get("lance_pivot")):
 		(model.get("lance_pivot") as Node3D).visible = sword == null

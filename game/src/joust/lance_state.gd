@@ -19,7 +19,8 @@ var shielding := false
 ## ADR-42: a aura é um pulso. Apertar acende por `shield_duration`; segurar não estende.
 ## Depois ela recarrega por `shield_cooldown` antes de poder acender de novo.
 var shield_cooldown := 0.0
-var shield_cooldown_scale := 1.0  ## melhoria "recarga curta" (ADR-45)
+var shield_cooldown_scale := 1.0  ## melhoria "aura ligeira" (ADR-45)
+var shield_bonus := 0.0  ## s a mais de aura acesa (AURA LONGA, ADR-73)
 var holstered := false  ## no coldre: a pistola está na mão (ADR-46); não baixa nem golpeia
 var _shield_was_held := false
 ## ADR-43: a aparada é um golpe da lança para cima e para dentro, como quem rebate a lança do
@@ -50,6 +51,7 @@ func clone() -> LanceState:
 	c.shielding = shielding
 	c.shield_cooldown = shield_cooldown
 	c.shield_cooldown_scale = shield_cooldown_scale
+	c.shield_bonus = shield_bonus
 	c.holstered = holstered
 	c._shield_was_held = _shield_was_held
 	c.parry_anim = parry_anim
@@ -109,7 +111,7 @@ func _step_shield(held: bool, dt: float, rules: JoustRules) -> void:
 			parry_anim = 0.0
 	if shielding:
 		shield_time += dt
-		if shield_time >= rules.shield_duration:
+		if shield_time >= rules.shield_duration + shield_bonus:
 			shielding = false
 			shield_time = 0.0
 			shield_cooldown = rules.shield_cooldown * shield_cooldown_scale

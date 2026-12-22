@@ -14,7 +14,7 @@ var thrust: bool = false  ## clique esquerdo rápido: estocada (só neste tick)
 var shield: bool = false  ## clique direito: aura
 var swap: bool = false  ## troca para a próxima arma (só neste tick, ADR-46/54)
 var swap_dir: int = 1  ## +1 próxima, −1 anterior (roda do mouse para baixo)
-var select: int = -1  ## escolhe pela tecla: 0 lança, 1 física, 2 leve, 3 pesada (só neste tick, ADR-72)
+var select: int = -1  ## escolhe pela tecla: 0 primária, 1 secundária, 2 pesada (só neste tick, ADR-73)
 var select_pos: int = -1  ## escolhe pela posição na barra (botões do celular), só neste tick
 var aim: float = 0.0  ## altura da lança: −1 moto, 0 peito, +1 capacete (ADR-31)
 

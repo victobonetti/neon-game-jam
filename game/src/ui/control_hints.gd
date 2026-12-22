@@ -21,22 +21,22 @@ const ROWS := [
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "câmera lenta"],
 	[[&"attack"], "lança (segurar) · estocada (toque)"],
-	[[&"parry"], "aparar (com a pistola: mirar)"],
+	[[&"parry"], "aparar (arma de tiro: mirar)"],
 ]
 ## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
 const MOUSE_ROWS := [
 	[["MOUSE"], "olhar · apontar a lança"],
 	[["ESQ"], "segurar: lança · toque: estocada"],
-	[["DIR", &"parry"], "aparar · com a pistola: mirar"],
+	[["DIR", &"parry"], "aparar · arma de tiro: mirar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
 	[[&"steer_left", &"steer_right"], "virar"],
 	[[&"slow_motion"], "câmera lenta"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
-const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 lança · 2 física · 3 leve · 4 pesada)"]  ## ADR-46, ADR-54
-const FIRE_ROW := [[&"attack"], "com o fogo na mão: segurar solta o rastro"]  ## ADR-51, ADR-54
-const BAZOOKA_ROW := [[&"attack"], "com a bazuca: um foguete · caixas na pista"]  ## ADR-55
+const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 primária · 2 secundária · 3 pesada)"]  ## ADR-46, ADR-54
+const FIRE_ROW := [[&"attack"], "com as chamas: segurar solta fogo para trás"]  ## ADR-51, ADR-54
+const BAZOOKA_ROW := [[&"attack"], "arma pesada: munição nas caixas da pista"]  ## ADR-55
 const SWORD_ROW := [[&"attack"], "com a espada: raspe para carregar · corte pela esquerda"]  ## ADR-63
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",

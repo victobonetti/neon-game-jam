@@ -109,8 +109,8 @@ func _make_rocket() -> Node3D:
 func _on_exploded(_owner: int, point: Vector3) -> void:
 	var parent := get_parent()
 	var radius := 10.0
-	if referee != null and referee.get("rules") != null:
-		radius = (referee.get("rules") as JoustRules).blast_radius
+	if referee != null:
+		radius = float(referee.get("last_blast_radius"))
 	Sfx.play_at(parent, &"boom", point, 4.0)
 	Sfx.play_at(parent, &"boom", point, -2.0, 0.6)  # o estrondo grave que sobra
 	ImpactFx.light_flash(parent, point + Vector3.UP, Color(1.0, 0.65, 0.35), 18.0, radius * 4.5, 0.5)

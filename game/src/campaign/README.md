@@ -12,5 +12,7 @@ Lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo (`CampaignRun.map_of(i)`, A
 ## Códigos (ADR-47, ADR-64)
 `PALAVRA-SEMENTE` (ex.: `CHIFRE-1234`). `parse_code()` devolve `{level, seed}`.
 
-## Coldres (ADR-54)
-`weapons` são as armas nos coldres (no máximo `Loadout.MAX_SLOTS`). As lutas 2, 4 e 6 dão uma arma sorteada de `WEAPON_POOL`. `receive()` guarda ou deixa em `pending_weapon`, e `keep_weapon()` resolve: larga uma ou recusa a nova. A tela ARSENAL CHEIO fica no `campaign_overlay.gd`.
+## Cartas (ADR-73)
+Depois de cada vitória, `deal()` põe três cartas em `cards`: duas melhorias do mesmo nível e uma arma. `reroll(i)` troca uma carta (uma vez cada) e `take(card)` fica com ela. `weapons` guarda uma arma por categoria e `equip()` substitui a da mesma.
+
+- `upgrade_catalog.gd`: todas as melhorias. `mods` muda campos das regras de uma arma, `stats` muda a corrida, `bike` muda a moto, `perk` liga um comportamento (código em `joust_referee.gd` ou `bike.gd`) e `instant` age na hora.

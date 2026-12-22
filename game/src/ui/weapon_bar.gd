@@ -1,6 +1,6 @@
 extends Control
-## Barra de armas (ADR-54), no canto de baixo à direita: a lança e os coldres, com a tecla
-## (1, 2, 3), o nome, munição da pistola e o tanque do fogo. A arma na mão fica acesa e
+## Barra de armas (ADR-54), no canto de baixo à direita: os coldres, com a tecla
+## (1 primária, 2 secundária, 3 pesada), o nome, munição da pistola e o tanque do fogo. A arma na mão fica acesa e
 ## emoldurada; as outras, apagadas. Pisca quando troca. No celular (ADR-56) vira a coluna de
 ## botões grandes da direita, nos lugares que os controles de toque escutam.
 
@@ -29,7 +29,7 @@ func _process(_delta: float) -> void:
 	var dt := minf((now - _last_usec) / 1_000_000.0, 0.1)
 	_last_usec = now
 	var loadout: Loadout = bike.get("loadout") if bike != null else null
-	visible = loadout != null and not loadout.slots.is_empty()
+	visible = loadout != null
 	if not visible:
 		return
 	if loadout.active != _last_active:
@@ -100,7 +100,7 @@ func _draw() -> void:
 			WeaponCatalog.BAZOOKA:
 				# Foguete no tubo (losango cheio ou vazio), reserva e a barra da recarga.
 				var baz: BazookaState = bike.get("bazooka")
-				var rules: JoustRules = bike.get("rules")
+				var rules: JoustRules = bike.call("rules_of", id)
 				var text := "+%d" % baz.reserve
 				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha * (1.0 if baz.reserve > 0 else 0.5)))
@@ -116,12 +116,12 @@ func _draw() -> void:
 						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * p, 2.0)
 						draw_rect(bar, Color(color, alpha))
 			WeaponCatalog.MACHINE_GUN:
-				# Pente da metralhadora (ADR-72): número e barrinha; recarregando, a barra enche.
+				# Pente da metralhadora (ADR-72) e os de reserva (ADR-73); recarregando, a barra enche.
 				var mg: MachineGunState = bike.get("machine_gun")
-				var rules: JoustRules = bike.get("rules")
-				var text := "%d" % mg.ammo if mg.reload_left <= 0.0 else "..."
+				var rules: JoustRules = bike.call("rules_of", id)
+				var text := "%s +%d" % [str(mg.ammo) if mg.reload_left <= 0.0 else "...", mg.reserve]
 				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.35, 0.3) if mg.is_dry() else Color(INK, alpha))
 				var fill := mg.reload_progress(rules) if mg.reload_left > 0.0 else float(mg.ammo) / float(rules.mg_ammo)
 				draw_rect(Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * fill, 2.0), Color(color, alpha * 0.8))
 			WeaponCatalog.SWORD, WeaponCatalog.BAT:

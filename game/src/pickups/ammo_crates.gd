@@ -1,14 +1,14 @@
 extends Node3D
-## Caixas de foguete da bazuca (ADR-55). Só aparecem com a bazuca no arsenal do jogador: até
-## `crate_max` na pista, uma nova a cada `crate_every` s, sempre à frente dele. Passar por uma
-## guarda um foguete de reserva (se couber). Caixa verde-oliva com faixas amarelas e foguete
-## pintado, girando no ar, com um facho de luz para ser vista de longe.
+## Caixas de munição pesada (ADR-55, metralhadora no ADR-73). Só aparecem com uma arma PESADA no
+## arsenal do jogador: até `crate_max` na pista, uma nova a cada `crate_every` s, sempre à frente
+## dele. Cada uma dá um foguete à bazuca e um pente cheio à metralhadora (o que couber). Caixa
+## verde-oliva com faixas amarelas e a munição pintada, girando no ar, com um facho de luz.
 
 const BEAM := Color(0.75, 0.9, 0.3)
 
 var track: RingTrack
 var bike: Node3D  ## bike.gd (loadout, bazooka, sim)
-var rules: JoustRules
+var rules: JoustRules  ## base da luta; as da arma pesada vêm da moto (melhorias)
 var referee: Node
 var crates: Array[Node3D] = []
 var _timer := 3.0
@@ -29,17 +29,18 @@ func _physics_process(delta: float) -> void:
 	if bike == null or track == null or rules == null or (referee != null and bool(referee.get("over"))):
 		return
 	var loadout: Loadout = bike.get("loadout")
-	if loadout == null or not loadout.has(WeaponCatalog.BAZOOKA):
+	var heavy := loadout.in_slot(WeaponCatalog.HEAVY) if loadout != null else ([] as Array[StringName])
+	if heavy.is_empty():
 		return
+	var own: JoustRules = bike.call("rules_of", heavy[0])
 	_timer -= delta
-	if _timer <= 0.0 and crates.size() < rules.crate_max:
-		_timer = rules.crate_every
-		_spawn()
+	if _timer <= 0.0 and crates.size() < own.crate_max:
+		_timer = own.crate_every
+		_spawn(heavy)
 	var sim: BikeSim = bike.get("sim")
 	var me := sim.world_position() + Vector3.UP * 0.9
-	var bazooka: BazookaState = bike.get("bazooka")
 	for c in crates.duplicate():
-		if c.global_position.distance_to(me) < rules.crate_radius and bazooka.add_rocket(rules):
+		if c.global_position.distance_to(me) < rules.crate_radius and _give(heavy):
 			Sfx.play_at(get_parent(), &"crate", c.global_position, -2.0)
 			ImpactFx.light_flash(get_parent(), c.global_position, BEAM, 5.0, 8.0, 0.2)
 			ImpactFx.burst(get_parent(), c.global_position, BEAM, 18, 4.0)
@@ -47,19 +48,32 @@ func _physics_process(delta: float) -> void:
 			c.queue_free()
 
 
+## Entrega a munição. Falso se não coube nada (a caixa fica na pista).
+func _give(heavy: Array[StringName]) -> bool:
+	var took := false
+	if heavy.has(WeaponCatalog.BAZOOKA):
+		took = (bike.get("bazooka") as BazookaState).add_rocket(bike.call("rules_of", WeaponCatalog.BAZOOKA)) or took
+	if heavy.has(WeaponCatalog.MACHINE_GUN):
+		took = (bike.get("machine_gun") as MachineGunState).add_mags(bike.call("rules_of", WeaponCatalog.MACHINE_GUN)) or took
+	if took and referee != null and referee.get("fighters")[0].has_perk(&"intendente"):
+		referee.get("fighters")[0].heal(0.0, 10.0)
+	return took
+
+
 ## Uma caixa entre 60 e 200 m à frente do jogador, numa faixa qualquer da pista.
-func _spawn() -> void:
+func _spawn(heavy: Array[StringName]) -> void:
 	var sim: BikeSim = bike.get("sim")
 	var ahead := _rng.randf_range(60.0, 200.0) * float(sim.direction)
 	var s_at := track.wrap_s(sim.s + ahead)
 	var x_at := _rng.randf_range(-track.half_width * 0.6, track.half_width * 0.5)
-	var crate := _make_crate()
+	var crate := _make_crate(not heavy.has(WeaponCatalog.BAZOOKA))
 	add_child(crate)
 	crate.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.0
 	crates.append(crate)
 
 
-func _make_crate() -> Node3D:
+## `bullets`: pinta uma fileira de balas no lugar do foguete.
+func _make_crate(bullets: bool = false) -> Node3D:
 	var root := Node3D.new()
 	var body := Node3D.new()
 	root.add_child(body)
@@ -70,6 +84,12 @@ func _make_crate() -> Node3D:
 	for x: float in [-0.4, 0.4]:
 		LowPoly.part(body, LowPoly.box(Vector3(x, 0, 0), Vector3(0.08, 0.62, 0.62)), stripe)
 	for z: float in [-0.305, 0.305]:
+		if bullets:
+			for k in 5:
+				var x := -0.24 + k * 0.12
+				LowPoly.part(body, LowPoly.box(Vector3(x, -0.05, z), Vector3(0.05, 0.22, 0.01)), stripe)
+				LowPoly.part(body, LowPoly.box(Vector3(x, 0.09, z), Vector3(0.035, 0.08, 0.01)), red)
+			continue
 		# Foguete pintado dos dois lados.
 		LowPoly.part(body, LowPoly.box(Vector3(-0.05, 0, z), Vector3(0.45, 0.1, 0.01)), red)
 		LowPoly.part(body, LowPoly.box(Vector3(0.22, 0, z), Vector3(0.1, 0.06, 0.01)), stripe)

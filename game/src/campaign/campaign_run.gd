@@ -3,7 +3,7 @@ extends RefCounted
 ## Uma corrida do modo ROGUELIKE (ADR-64; substitui as 8 lutas fixas da campanha do ADR-45):
 ## 12 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra e 4 no Brejo (ADR-67). A 4ª luta de
 ## cada mapa é sempre um chefe, sorteado entre os liberados para aquele ato (o Blindado só no 3º). Entre as lutas o
-## jogador escolhe 1 de 3 melhorias e recupera parte da vida; armas novas caem em lutas sorteadas.
+## jogador escolhe 1 de 3 cartas (duas melhorias e uma arma, ADR-73) e recupera parte da vida.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
 
 const BASE_HEALTH := 100.0
@@ -56,9 +56,11 @@ const POOL := {
 }
 ## Orçamento de cada luta comum (índice da luta). As lutas 4 e 8 são chefes.
 const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0]
-## Lutas que dão arma nova (sorteada entre as que ainda não caíram nesta corrida).
-const WEAPON_LEVELS := [1, 3, 5, 6, 8, 9]  ## seis armas (ADR-72): quase toda vitória traz uma escolha
-const WEAPON_POOL: Array[StringName] = [&"pistola", &"rastro", &"bazuca", &"espada", &"metralhadora", &"bastao"]
+## Cartas de cada rodada (ADR-73): 2 melhorias + 1 arma. A raridade é a mesma nas duas
+## melhorias e sai destes pesos [PRATA, OURO, PRISMÁTICA], por ato; depois de chefe, a última linha.
+const CARDS := 3
+const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [42.0, 45.0, 13.0], [22.0, 50.0, 28.0]]
+const BOSS_TIER_WEIGHTS := [0.0, 60.0, 40.0]
 ## Nomes das lutas comuns, sorteados sem repetir.
 const NAMES := ["AQUECIMENTO", "DUPLA", "ESCUDEIROS", "PÓLVORA", "VETERANOS", "ELITE", "BECO SEM SAÍDA", "FAÍSCAS",
 	"NEBLINA", "CROMO E OSSO", "MATILHA", "CONTRAMÃO", "LUZ BAIXA", "ÚLTIMA VOLTA", "FERRUGEM", "CURTO-CIRCUITO",
@@ -85,31 +87,12 @@ const RIVALS := {
 	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
-	&"blindado": {"health": 300.0, "dmg": 1.0, "armor": 1.0,  # ADR-72: 380 → 300, dano 1,4 → 1,0, sem blindagem extra "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+	&"blindado": {"health": 300.0, "dmg": 1.0, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
 
-## Melhorias (ADR-45). `rare`: só aparecem com mais frequência depois dos chefes.
-## `once`: não repete. Os efeitos ficam em `stats` e são aplicados no começo de cada luta.
-const UPGRADES: Array[Dictionary] = [
-	{"id": &"serrilhada", "name": "PONTA SERRILHADA", "desc": "+25% de dano no piloto", "rare": false},
-	{"id": &"couraca", "name": "COURAÇA", "desc": "+25 de vida máxima do piloto", "rare": false},
-	{"id": &"chassi", "name": "CHASSI BLINDADO", "desc": "+25 de vida máxima da moto", "rare": false},
-	{"id": &"reflexo", "name": "REFLEXO", "desc": "Aparada perfeita: janela +0,05 s", "rare": false},
-	{"id": &"recarga", "name": "RECARGA CURTA", "desc": "A aura recarrega 30% mais rápido", "rare": false},
-	{"id": &"celula", "name": "CÉLULA EXTRA", "desc": "A câmera lenta gasta 30% menos energia", "rare": false},
-	{"id": &"remendo", "name": "REMENDO", "desc": "Recupera 50 de piloto e de moto agora", "rare": false},
-	{"id": &"espinhos", "name": "AURA ESPINHOSA", "desc": "Aparar causa 15 de dano no piloto que bateu", "rare": true},
-	{"id": &"contragolpe", "name": "CONTRAGOLPE", "desc": "Após aparada perfeita: dano dobrado por 3 s", "rare": true, "once": true},
-	{"id": &"faminto", "name": "TEMPO FAMINTO", "desc": "Acertar na câmera lenta devolve 25% de energia", "rare": true},
-	{"id": &"adrenalina", "name": "ADRENALINA", "desc": "+30% de dano com menos de 30% de vida", "rare": true, "once": true},
-	{"id": &"titanio", "name": "LANÇA DE TITÂNIO", "desc": "A lança quebra metade das vezes", "rare": true, "once": true},
-	{"id": &"placas", "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "rare": true},
-	{"id": &"pente", "name": "PENTE ESTENDIDO", "desc": "+3 balas na pistola", "rare": false, "requires": &"pistola"},
-	{"id": &"lamina", "name": "LÂMINA FAMINTA", "desc": "A espada carrega 2x mais rápido raspando", "rare": false, "requires": &"espada"},
-]
 static var current: CampaignRun
 
 
@@ -127,16 +110,19 @@ var levels: Array[Dictionary] = []  ## as 12 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
-var weapons: Array[StringName] = []  ## armas nos coldres (ADR-46, ADR-54): no máximo Loadout.MAX_SLOTS
-var last_reward: StringName = &""  ## arma ganha na última vitória (para a tela)
-## Arma ganha com os coldres cheios (ADR-54): espera o jogador escolher o que largar.
-var pending_weapon: StringName = &""
+## Armas nos coldres, uma por categoria. Começa só com o bastonete medieval (ADR-73).
+var weapons: Array[StringName] = [WeaponCatalog.LANCE]
+## Cartas da rodada atual e quais já foram trocadas (cada carta troca uma vez, como no TFT).
+var cards: Array[Dictionary] = []
+var rerolled: Array[bool] = []
+## Categorias já mostradas neste giro: enquanto faltar uma arma de cada tipo, não repete tipo.
+var shown_slots: Array[StringName] = []
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
-	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "rider_dmg_out": 1.0, "dmg_in": 1.0,
-	"parry_bonus": 0.0, "cooldown_scale": 1.0, "focus_drain_scale": 1.0, "thorns": 0.0,
-	"counter_time": 0.0, "focus_hit_refill": 0.0, "adrenaline": false, "titanium": false,
-	"gun_ammo": 6, "sword_charge_scale": 1.0,
+	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_in": 1.0,
+	"in_bullet": 1.0, "in_fire": 1.0, "in_blast": 1.0, "in_collision": 1.0, "unseat": 1.0,
+	"parry_bonus": 0.0, "cooldown_scale": 1.0, "shield_bonus": 0.0, "focus_drain_scale": 1.0, "thorns": 0.0,
+	"counter_time": 0.0, "focus_hit_refill": 0.0, "adrenaline": false, "titanium": false, "heal_bonus": 0.0,
 }
 var rng := RandomNumberGenerator.new()
 
@@ -160,7 +146,6 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 	if rare.randf() < SAHUR_CHANCE:
 		bosses[rare.randi() % 2] = &"sahur"
 	var names: Array = NAMES.duplicate()
-	var weapons: Array[StringName] = WEAPON_POOL.duplicate()
 	var out: Array[Dictionary] = []
 	for i in LEVEL_COUNT:
 		var data := {"code": "%s-%d" % [CODES[i], p_seed], "map": map_of(i)}
@@ -176,8 +161,8 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 			data.name = names.pop_at(r.randi() % names.size())
 			data.hint = _hint_for(data.rivals)
 		data.health_scale = health_scale(i)
-		if WEAPON_LEVELS.has(i) and not weapons.is_empty():
-			data.reward = weapons.pop_at(r.randi() % weapons.size())
+		if i in [1, 3, 5, 6, 8, 9]:
+			r.randi()  # aqui saía a arma da luta: o sorteio fica para os códigos antigos darem as mesmas lutas
 		out.append(data)
 	return out
 
@@ -266,21 +251,19 @@ static func level_for_code(text: String) -> int:
 	return int(parse_code(text).get("level", -1))
 
 
-## Começa uma corrida já na luta `target` (ADR-47). Cada luta pulada conta como vencida: dá a
-## arma de recompensa e uma melhoria sorteada entre as oferecidas, como se o jogador tivesse
-## escolhido. A vida começa cheia.
+## Começa uma corrida já na luta `target` (ADR-47). Cada luta pulada conta como vencida e dá uma
+## escolha: enquanto faltar arma, uma rodada sim e outra não leva a arma; no resto, uma melhoria.
 static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 	var run := start(p_seed)
 	target = clampi(target, 0, LEVEL_COUNT - 1)
 	while run.level < target:
-		var reward: StringName = run.level_data().get("reward", &"")
-		if run.receive(reward) == &"full":
-			run.keep_weapon(run.rival_of(reward))  # pulando lutas: a arma nova entra no lugar da do mesmo coldre
-		var choices := run.offer()
-		if not choices.is_empty():
-			run.apply(choices[run.rng.randi() % choices.size()].id)
+		run.deal()
+		var want_weapon := run.level % 2 == 0 and not run.missing_slots().is_empty()
+		var options := run.cards.filter(func(c: Dictionary) -> bool: return c.has("weapon_id") == want_weapon)
+		if options.is_empty():
+			options = run.cards
+		run.take(options[run.rng.randi() % options.size()])
 		run.level += 1
-	run.last_reward = &""
 	run.rider = run.stats.max_rider
 	run.machine = run.stats.max_machine
 	return run
@@ -297,104 +280,216 @@ func make_sahur(index: int) -> void:
 	data.hint = BOSSES[&"sahur"].hint
 
 
-static func upgrade(id: StringName) -> Dictionary:
-	for u: Dictionary in UPGRADES:
-		if u.id == id:
-			return u
+# --- Cartas da rodada (ADR-73) ------------------------------------------------------------------
+
+## Dá as cartas depois de uma vitória: duas melhorias da mesma raridade e uma arma, embaralhadas.
+## Com alguma melhoria de arma equipada disponível, uma das duas é de arma. Uma carta de arma é
+## {"weapon_id": id}; uma de melhoria é a entrada do UpgradeCatalog.
+func deal() -> Array[Dictionary]:
+	cards = []
+	var tier := _roll_tier()
+	var first := pick_upgrade(tier, true)
+	if not first.is_empty():
+		cards.append(first)
+	while cards.size() < CARDS - 1:
+		var other := pick_upgrade(tier, false)
+		if other.is_empty():
+			break
+		cards.append(other)
+	var weapon := next_weapon()
+	if weapon != &"":
+		cards.append({"weapon_id": weapon})
+	for i in range(cards.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var c := cards[i]
+		cards[i] = cards[j]
+		cards[j] = c
+	rerolled = []
+	for c in cards:
+		rerolled.append(false)
+	return cards
+
+
+## Troca a carta `i` por outra (uma vez por carta): melhoria por melhoria da mesma raridade, arma
+## por outra arma da mesma categoria (ou de qualquer uma, com os três coldres cheios).
+func reroll(i: int) -> bool:
+	if i < 0 or i >= cards.size() or rerolled[i]:
+		return false
+	var fresh := {}
+	if cards[i].has("weapon_id"):
+		var now: StringName = cards[i].weapon_id
+		var options := weapon_options(WeaponCatalog.slot_of(now) if not missing_slots().is_empty() else &"")
+		options.erase(now)
+		if not options.is_empty():
+			fresh = {"weapon_id": options[rng.randi() % options.size()]}
+	else:
+		fresh = pick_upgrade(int(cards[i].tier), UpgradeCatalog.is_for_weapon(cards[i]))
+	if fresh.is_empty():
+		return false
+	cards[i] = fresh
+	rerolled[i] = true
+	return true
+
+
+## O jogador ficou com a carta.
+func take(card: Dictionary) -> void:
+	if card.has("weapon_id"):
+		equip(card.weapon_id)
+	else:
+		apply(card.id)
+	cards = []
+
+
+func _roll_tier() -> int:
+	var weights: Array = BOSS_TIER_WEIGHTS if is_boss() else TIER_WEIGHTS[clampi(level / PER_MAP, 0, TIER_WEIGHTS.size() - 1)]
+	var roll := rng.randf() * 100.0
+	for t in weights.size():
+		roll -= weights[t]
+		if roll < 0.0:
+			return t
+	return UpgradeCatalog.GOLD
+
+
+## Uma melhoria que ainda não saiu, não está na mesa e serve para as armas de agora. Sem nenhuma
+## da raridade pedida, procura nas vizinhas. `for_weapon`: prefere uma das armas equipadas.
+func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
+	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
+		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
+			return u.tier == t and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons))
+		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == for_weapon)
+		if not same.is_empty():
+			pool = same
+		if not pool.is_empty():
+			return pool[rng.randi() % pool.size()]
 	return {}
 
 
-## Três melhorias diferentes para escolher. Depois de chefe, as raras pesam mais.
-func offer(count: int = 3) -> Array[Dictionary]:
-	var pool: Array[Dictionary] = []
-	for u: Dictionary in UPGRADES:
-		if u.get("once", false) and taken.has(u.id):
-			continue
-		if u.has("requires") and not weapons.has(u.requires):
-			continue
-		pool.append(u)
-	var out: Array[Dictionary] = []
-	var rare_weight := 3.0 if is_boss() else 0.5
-	while out.size() < count and not pool.is_empty():
-		var total := 0.0
-		for u in pool:
-			total += rare_weight if u.rare else 1.0
-		var roll := rng.randf() * total
-		for i in pool.size():
-			roll -= rare_weight if pool[i].rare else 1.0
-			if roll <= 0.0 or i == pool.size() - 1:
-				out.append(pool[i])
-				pool.remove_at(i)
-				break
+## Categorias ainda sem arma escolhida (o bastonete padrão não conta como escolha).
+func missing_slots() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for slot in WeaponCatalog.CATEGORIES:
+		var held := weapon_in(slot)
+		if held == &"" or held == WeaponCatalog.LANCE:
+			out.append(slot)
 	return out
 
 
-func apply(id: StringName) -> void:
-	taken.append(id)
-	match id:
-		&"serrilhada":
-			stats.rider_dmg_out += 0.25
-		&"couraca":
-			stats.max_rider += 25.0
-			rider += 25.0
-		&"chassi":
-			stats.max_machine += 25.0
-			machine += 25.0
-		&"reflexo":
-			stats.parry_bonus += 0.05
-		&"recarga":
-			stats.cooldown_scale *= 0.7
-		&"celula":
-			stats.focus_drain_scale *= 0.7
-		&"remendo":
-			heal(50.0, 50.0)
-		&"espinhos":
-			stats.thorns += 15.0
-		&"contragolpe":
-			stats.counter_time = 3.0
-		&"faminto":
-			stats.focus_hit_refill += 0.25
-		&"adrenalina":
-			stats.adrenaline = true
-		&"titanio":
-			stats.titanium = true
-		&"placas":
-			stats.dmg_in *= 0.8
-		&"pente":
-			stats.gun_ammo += 3
-		&"lamina":
-			stats.sword_charge_scale *= 2.0
+## Arma da próxima carta. Enquanto faltar uma arma de cada tipo, só mostra tipos que faltam e não
+## repete um tipo antes de mostrar os outros. Com os três (ou se só falta trocar o bastonete e o
+## jogador já recusou uma primária), qualquer arma não equipada, sem repetir o tipo anterior.
+func next_weapon() -> StringName:
+	var missing := missing_slots()
+	var fresh := missing.filter(func(c: StringName) -> bool: return not shown_slots.has(c))
+	if fresh.is_empty():
+		var last: StringName = shown_slots.back() if not shown_slots.is_empty() else &""
+		var free := missing.is_empty() or (missing.size() == 1 and weapon_in(missing[0]) != &"")
+		var base: Array[StringName] = WeaponCatalog.CATEGORIES.duplicate() if free else missing
+		shown_slots.clear()
+		fresh = base.filter(func(c: StringName) -> bool: return c != last or base.size() == 1)
+	var slot: StringName = fresh[rng.randi() % fresh.size()]
+	shown_slots.append(slot)
+	var options := weapon_options(slot)
+	return options[rng.randi() % options.size()] if not options.is_empty() else &""
 
 
-## Recebe uma arma (ADR-54): "added" se coube num coldre, "full" se os coldres estão cheios
-## (fica em `pending_weapon` até `keep_weapon`), "" se não há arma ou já tem.
-func receive(id: StringName) -> StringName:
-	if id == &"" or weapons.has(id):
-		return &""
-	if rival_of(id) == &"":
-		weapons.append(id)
-		return &"added"
-	pending_weapon = id
-	return &"full"
+## Armas não equipadas da categoria (vazia = todas).
+func weapon_options(slot: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: StringName in WeaponCatalog.DATA:
+		if not weapons.has(id) and (slot == &"" or WeaponCatalog.slot_of(id) == slot):
+			out.append(id)
+	return out
 
 
-## A arma que já ocupa o coldre (categoria, ADR-72) de `id`; vazio se o coldre está livre.
-func rival_of(id: StringName) -> StringName:
+## A arma que ocupa a categoria; vazio se o coldre está livre.
+func weapon_in(slot: StringName) -> StringName:
 	for w in weapons:
-		if WeaponCatalog.slot_of(w) == WeaponCatalog.slot_of(id):
+		if WeaponCatalog.slot_of(w) == slot:
 			return w
 	return &""
 
 
-## Resolve a arma pendente: larga `drop` e fica com a nova, ou recusa a nova (`drop` vazio).
-func keep_weapon(drop: StringName) -> void:
-	if pending_weapon == &"":
-		return
-	var i := weapons.find(drop)
+## Põe a arma no coldre dela, no lugar da que estava. As melhorias da antiga ficam guardadas e
+## voltam a valer se ela voltar.
+func equip(id: StringName) -> void:
+	var i := weapons.find(weapon_in(WeaponCatalog.slot_of(id)))
 	if i >= 0:
-		weapons[i] = pending_weapon
-		last_reward = pending_weapon
-	pending_weapon = &""
+		weapons[i] = id
+	else:
+		weapons.append(id)
+
+
+# --- Melhorias ----------------------------------------------------------------------------------
+
+func apply(id: StringName) -> void:
+	var u := UpgradeCatalog.find(id)
+	if u.is_empty() or taken.has(id):
+		return
+	taken.append(id)
+	var before := Vector2(stats.max_rider, stats.max_machine)
+	for m: Array in u.get("stats", []):
+		stats[m[0]] = WeaponStats.apply_op(stats[m[0]], m[1], m[2])
+	# Vida máxima a mais já vem cheia; a menos corta o que passar.
+	rider = clampf(rider + maxf(0.0, stats.max_rider - before.x), 1.0, stats.max_rider)
+	machine = clampf(machine + maxf(0.0, stats.max_machine - before.y), 1.0, stats.max_machine)
+	if u.get("instant", false):
+		_instant(id)
+
+
+func _instant(id: StringName) -> void:
+	match id:
+		&"remendo":
+			heal(60.0, 60.0)
+		&"pacto":
+			_grant(UpgradeCatalog.PRISMATIC)
+		&"pilhagem":
+			_grant(UpgradeCatalog.GOLD)
+			_grant(UpgradeCatalog.GOLD)
+
+
+func _grant(tier: int) -> void:
+	var u := pick_upgrade(tier, rng.randf() < 0.5)
+	if not u.is_empty():
+		apply(u.id)
+
+
+## Melhorias que valem com as armas de agora.
+func active_upgrades() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in taken:
+		var u := UpgradeCatalog.find(id)
+		if UpgradeCatalog.fits(u, weapons):
+			out.append(u)
+	return out
+
+
+## Mudanças nos números da arma `id` pelas melhorias; `extra`: uma melhoria a mais (para as cartas).
+func weapon_mods(id: StringName, extra: Dictionary = {}) -> Array:
+	var out := []
+	var list: Array = taken.map(UpgradeCatalog.find)
+	if not extra.is_empty():
+		list.append(extra)
+	for u: Dictionary in list:
+		if u.get("weapon", &"") == id or (u.has("slot") and u.slot == WeaponCatalog.slot_of(id)):
+			out.append_array(u.get("mods", []))
+	return out
+
+
+func perks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for u in active_upgrades():
+		if u.get("perk", false):
+			out.append(u.id)
+	return out
+
+
+## Números da moto com as melhorias (cópia; `base` fica como está).
+func bike_stats(base: BikeStats) -> BikeStats:
+	var out: BikeStats = base.duplicate()
+	for u in active_upgrades():
+		for m: Array in u.get("bike", []):
+			out.set(m[0], WeaponStats.apply_op(out.get(m[0]), m[1], m[2]))
+	return out
 
 
 func heal(r: float, m: float) -> void:
@@ -408,10 +503,7 @@ func win(rider_left: float, machine_left: float, dealt_in_fight: float) -> void:
 	machine = maxf(1.0, machine_left)
 	dealt += dealt_in_fight
 	var boss := is_boss()
-	last_reward = level_data().get("reward", &"")
-	if receive(last_reward) != &"added":
-		last_reward = &""  # repetida ou esperando a escolha (pending_weapon)
-	heal(BOSS_HEAL if boss else HEAL_RIDER, BOSS_HEAL if boss else HEAL_MACHINE)
+	heal((BOSS_HEAL if boss else HEAL_RIDER) + stats.heal_bonus, (BOSS_HEAL if boss else HEAL_MACHINE) + stats.heal_bonus)
 
 
 func advance() -> void:
