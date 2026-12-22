@@ -118,9 +118,7 @@ func _physics_process(delta: float) -> void:
 		brain.update_fire(delta)
 		flame_wanted = brain.flame_now
 		_update_gun(delta)
-		model.call("show_torch", flame_wanted or flame_on, flame_on)
-		if flame_wanted or flame_on:
-			lance_state.holstered = true  # lança no coldre com o lança-chamas na mão (ADR-54)
+		model.call("show_torch", false, false)  # o fogo sai do escapamento, não da mão (ADR-72)
 		_update_sword(delta)
 		lance_state.step(brain.lance_down and sword == null, brain.shield_up, delta, rules)
 	var aim: Variant = null
@@ -287,15 +285,13 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 		throw_rider(sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0)
 
 
-## Onde a labareda do lança-chamas bate no chão: à esquerda da roda da frente (ADR-54).
+## Pós-combustor (ADR-72): o fogo fica na pista atrás da roda de trás.
 func flame_ground() -> Vector3:
-	var forward := sim.forward_vector()
-	var right := forward.cross(sim.surface_up()).normalized()
-	return sim.world_position() + forward * 0.6 - right * 0.8 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.forward_vector() * 1.9 + sim.surface_up() * 0.05
 
 
 func flame_origin() -> Vector3:
-	return model.call("torch_nozzle")
+	return sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
 
 
 func _apply_transform() -> void:

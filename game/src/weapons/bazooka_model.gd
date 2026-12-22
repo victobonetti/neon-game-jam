@@ -17,6 +17,8 @@ const LOAD_START := 0.35  ## fração da recarga em que o foguete novo aparece
 const LOAD_END := 0.8  ## fração em que ele termina de entrar
 const LED_GREEN := Color(0.3, 1.0, 0.4)
 const LED_RED := Color(1.0, 0.2, 0.15)
+## Ocular da luneta (lente virada para o olho), antes da escala: mirando, fica na frente do olho (ADR-72).
+const SCOPE_EYE := Vector3(TUBE_R + 0.04, TUBE_Y + 0.08, -0.04)
 
 var _warhead: Node3D
 var _loose: Node3D  ## foguete novo na mão durante a recarga
@@ -28,6 +30,7 @@ var _lens_mat: StandardMaterial3D
 var _flash_t := 0.0
 var _time := 0.0
 var back_blast := true  ## jato de fogo atrás no disparo (desligado na mão do jogador)
+var hand_loading := false  ## o foguete da recarga vem na mão de quem segura (jogador, ADR-72)
 
 
 func _ready() -> void:
@@ -119,6 +122,29 @@ static func _rocket_nose(parent: Node3D, muzzle: Vector3, red: Material, steel: 
 	LowPoly.part(parent, LowPoly.frustum(muzzle + Vector3(0, 0, -0.2), muzzle + Vector3(0, 0, -0.23), 0.012, 0.004, 6), steel)
 
 
+## Foguete inteiro solto (ADR-72): origem na cauda, apontando para −Z; corpo olivia com faixa,
+## aletas e o nariz vermelho. `s` = escala.
+static func build_rocket(parent: Node3D, s: float = 1.0) -> void:
+	var olive := LowPoly.material(Color(0.3, 0.34, 0.2), 0.1)
+	var stripe := LowPoly.material(Color(0.95, 0.75, 0.15), 0.0, 0.6)
+	var red := LowPoly.material(Color(0.9, 0.15, 0.1), 0.2, 0.8)
+	var steel := LowPoly.material(Color(0.32, 0.33, 0.37), 0.9)
+	var r := (TUBE_R - 0.012) * s
+	LowPoly.part(parent, LowPoly.frustum(Vector3.ZERO, Vector3(0, 0, -0.45 * s), r, r, 8), olive)
+	LowPoly.part(parent, LowPoly.frustum(Vector3(0, 0, -0.08 * s), Vector3(0, 0, -0.11 * s), r * 1.05, r * 1.05, 8), stripe)
+	for k in 4:
+		LowPoly.part(parent, LowPoly.box(Vector3(0, 0, -0.04 * s), Vector3(0.11 * s, 0.006 * s, 0.07 * s), Basis(Vector3.FORWARD, k * PI / 4.0)), steel)
+	LowPoly.part(parent, LowPoly.frustum(Vector3(0, 0, -0.43 * s), Vector3(0, 0, -0.55 * s), r, (TUBE_R - 0.004) * s, 8), red)
+	LowPoly.part(parent, LowPoly.frustum(Vector3(0, 0, -0.55 * s), Vector3(0, 0, -0.65 * s), (TUBE_R - 0.004) * s, 0.01 * s, 8), red)
+	LowPoly.part(parent, LowPoly.frustum(Vector3(0, 0, -0.65 * s), Vector3(0, 0, -0.68 * s), 0.012 * s, 0.004 * s, 6), steel)
+
+
+## Onde a mão direita fecha no foguete solto (no espaço dele): perto do nariz, dorso para cima.
+static func rocket_grip(s: float = 1.0) -> Transform3D:
+	var RiderArms := load("res://src/characters/rider_arms_model.gd")
+	return RiderArms.grip_frame(Vector3(0, 0, -0.38 * s), Vector3.FORWARD, Vector3(0.6, 1.0, 0.0), (TUBE_R - 0.012) * s)
+
+
 func set_loaded(on: bool) -> void:
 	if _warhead != null:
 		_warhead.visible = on
@@ -130,7 +156,7 @@ func set_state(loaded: bool, reload: float, reserve: int) -> void:
 		return
 	var inserting := not loaded and reload >= LOAD_START and reload < LOAD_END
 	set_loaded(loaded or reload >= LOAD_END)
-	_loose.visible = inserting
+	_loose.visible = inserting and not hand_loading
 	if inserting:
 		# Sobe de baixo e da frente, encosta na boca e desliza para dentro.
 		var k := (reload - LOAD_START) / (LOAD_END - LOAD_START)

@@ -163,20 +163,21 @@ func test_spray_cone() -> void:
 	assert_false(JoustReferee.in_spray(o, f, Vector3(5, 0, -3), rules), "do lado, perto")
 
 
-func test_spray_burns_rival_ahead() -> void:
+## ADR-72: o pós-combustor cospe o fogo para trás: queima quem vem atrás, não quem está na frente.
+func test_spray_burns_rival_behind() -> void:
 	var track := RingTrack.new()
 	var a := _make(track, 0.0, 0.0, 1)
-	var b := _make(track, 0.0, 0.0, -1)
-	b.sim.s = a.sim.s + 6.0 * signf(a.sim.forward_vector().dot(track.tangent(a.sim.s)))
+	var b := _make(track, 0.0, 0.0, 1)
+	b.sim.s = a.sim.s - 6.0 * signf(a.sim.forward_vector().dot(track.tangent(a.sim.s)))
 	var ref := _referee([a, b])
 	var fa: Object = ref.get("fighters")[0]
 	var fb: Object = ref.get("fighters")[1]
 	fa.set("fire_owned", true)
 	a.flame_wanted = true
 	_tick(ref, [a, b], 6, 0.0)
-	assert_true(float(fb.get("rider")) < 100.0, "o jato pegou o rival à frente")
+	assert_true(float(fb.get("rider")) < 100.0, "o jato pegou o rival atrás")
 	assert_true(fb.call("burning", float(ref.get("clock"))), "e ele pega fogo")
-	assert_true(bool(ref.get("player_spray_hit")), "a mira do jogador acende")
+	assert_true(bool(ref.get("player_spray_hit")), "o aviso QUEIMANDO ATRÁS acende")
 	ref.free()
 	a.free()
 	b.free()

@@ -39,9 +39,33 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## Retículo mirando (F) com as armas pesadas (ADR-72): a bazuca mostra o centro da luneta com
+## marcas de queda; a metralhadora, um círculo que abre com o cano quente.
+func _draw_reticle(loadout: Loadout) -> void:
+	if not bool(bike.get("aiming")):
+		return
+	var c := size * 0.5
+	if loadout.holding(WeaponCatalog.BAZOOKA):
+		var col := Color(1.0, 0.3, 0.25, 0.9)
+		for side: float in [-1.0, 1.0]:
+			draw_line(c + Vector2(side * 10.0, 0), c + Vector2(side * 34.0, 0), col, 1.5)
+		draw_line(c + Vector2(0, 8), c + Vector2(0, 40), col, 1.0)
+		for k in 3:
+			var y := 14.0 + k * 9.0
+			draw_line(c + Vector2(-5.0 + k, y), c + Vector2(5.0 - k, y), col, 1.0)
+		draw_polyline(PackedVector2Array([c + Vector2(-5, -9), c + Vector2(0, -3), c + Vector2(5, -9)]), col, 1.5)
+		draw_arc(c, 46.0, 0.0, TAU, 32, Color(col, 0.35), 1.0)
+	elif loadout.holding(WeaponCatalog.MACHINE_GUN):
+		var mg: MachineGunState = bike.get("machine_gun")
+		var r := 7.0 + 12.0 * mg.heat
+		draw_arc(c, r, 0.0, TAU, 20, Color(1.0, 0.85, 0.5, 0.85), 1.2)
+		draw_circle(c, 1.5, Color(1.0, 0.85, 0.5, 0.95))
+
+
 func _draw() -> void:
 	var loadout: Loadout = bike.get("loadout")
 	var font := ThemeDB.fallback_font
+	_draw_reticle(loadout)
 	var list := loadout.order()
 	var view := size
 	var mobile := MobileMode.active()
@@ -63,7 +87,7 @@ func _draw() -> void:
 		var baseline := rect.position.y + rect.size.y * 0.5 + fs * 0.36
 		var name_x := rect.position.x + 6.0
 		if not mobile:
-			draw_string(font, Vector2(rect.position.x + 3.0, baseline), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(color, alpha))
+			draw_string(font, Vector2(rect.position.x + 3.0, baseline), str(Loadout.key_of(id) + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(color, alpha))
 			name_x = rect.position.x + 14.0
 		draw_string(font, Vector2(name_x, baseline), WeaponCatalog.short_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
 		var right := rect.end.x - 3.0
@@ -91,7 +115,16 @@ func _draw() -> void:
 					if p > 0.0:
 						var bar := Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * p, 2.0)
 						draw_rect(bar, Color(color, alpha))
-			WeaponCatalog.SWORD:
+			WeaponCatalog.MACHINE_GUN:
+				# Pente da metralhadora (ADR-72): número e barrinha; recarregando, a barra enche.
+				var mg: MachineGunState = bike.get("machine_gun")
+				var rules: JoustRules = bike.get("rules")
+				var text := "%d" % mg.ammo if mg.reload_left <= 0.0 else "..."
+				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
+				var fill := mg.reload_progress(rules) if mg.reload_left > 0.0 else float(mg.ammo) / float(rules.mg_ammo)
+				draw_rect(Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * fill, 2.0), Color(color, alpha * 0.8))
+			WeaponCatalog.SWORD, WeaponCatalog.BAT:
 				# Carga da lâmina (ADR-63): enche raspando; cheia, pisca.
 				var sw: SwordState = bike.get("sword")
 				var bar := Rect2(right - 26.0, rect.position.y + rect.size.y * 0.5 - 2.0, 26.0, 4.0)

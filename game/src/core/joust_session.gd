@@ -26,7 +26,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas mais
 ## novas (ADR-55: bazuca e rastro de fogo).
-var player_weapons: Array[StringName] = [WeaponCatalog.GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.FIRE, WeaponCatalog.SWORD]  ## arena: arsenal completo (ADR-61, ADR-63)
+var player_weapons: Array[StringName] = [WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo, dois por coldre (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -89,6 +89,7 @@ func _ready() -> void:
 	referee.connect("fell", _on_fell)
 	referee.connect("respawned", _on_respawned)
 	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
+	bike.connect("mg_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir, rules.mg_damage))
 	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
 	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
 	var rocket_fx := RocketFx.new()

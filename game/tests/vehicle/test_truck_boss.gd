@@ -43,7 +43,7 @@ func test_truck_is_faster_and_never_lowers_a_lance() -> void:
 	var rules := JoustRules.new()
 	var me := _bike(track, 0.0, 0.0, 1)
 	var t := _truck(track, me.sim, rules, 40.0, 0.0)
-	assert_true(t.sim.stats.max_speed > BIKE_STATS.max_speed * 1.25, "bem mais rápido que uma moto")
+	assert_true(t.sim.stats.max_speed > BIKE_STATS.max_speed * 1.1, "mais rápido que uma moto (ADR-72: 1,3 → 1,15)")
 	assert_almost_eq(BIKE_STATS.max_speed, (BIKE_STATS as BikeStats).max_speed, 0.001, "não mexe nos stats compartilhados")
 	assert_true(t.lance_state.holstered, "sem lança")
 	assert_eq(t.stance(), EncounterResolver.Stance.NONE)
@@ -158,7 +158,18 @@ func test_bullet_damage_scales_with_the_shooter() -> void:
 	ref.add_fighter(me, Color.RED)
 	var t := _truck(track, me.sim, ref.rules, 40.0, 0.0)
 	ref.add_fighter(t, Color.BLUE)
-	assert_almost_eq(ref.fighters[1].bullet_damage, 0.25, 0.001, "cada bala da metralhadora vale um quarto de uma de pistola")
+	assert_true(ref.fighters[1].bullet_damage < 0.2, "cada bala da torre vale menos de um quinto de uma de pistola (ADR-72)")
 	assert_almost_eq(ref.fighters[0].bullet_damage, 1.0, 0.001)
 	t.free()
 	me.free()
+
+
+## ADR-72: o Blindado estava forte demais. Menos vida, menos dano, atropelo mais fraco e mais
+## tempo para sair da frente.
+func test_truck_is_toned_down() -> void:
+	var p: Dictionary = CampaignRun.RIVALS[&"blindado"]
+	assert_true(float(p.health) <= 300.0 and float(p.dmg) <= 1.0, "vida e dano menores")
+	var rules := JoustRules.new()
+	assert_true(rules.crush_rider <= 12.0 and rules.crush_bike <= 16.0, "atropelo dói menos")
+	assert_true(TruckBoss.LOCK_DISTANCE >= 40.0, "trava a mira mais cedo: dá para desviar")
+	assert_true(TruckBoss.COOL_TIME > TruckBoss.BURST_TIME * 3.0, "rajadas curtas, pausas longas")

@@ -104,11 +104,12 @@ func _process(delta: float) -> void:
 			var back := sim.world_position() - sim.forward_vector() * 1.0 + Vector3.UP * 0.55
 			if node.has_method("flame_ground"):
 				back = (node.call("flame_ground") as Vector3) + Vector3.UP * 0.25
-			if i != 0:  # o seu jato já está no bico do lança-chamas na mão (torch_model.gd)
-				var basis := Basis.looking_at(-sim.forward_vector(), Vector3.UP) * Basis(Vector3.RIGHT, -1.1)
-				_mm.set_instance_transform(n, Transform3D(basis.scaled(Vector3(0.6, 1.4, 0.6)), back))
-				_mm.set_instance_custom_data(n, Color(0.3 + i * 0.1, 1.0, 0, 0))
-				n += 1
+			# Labareda deitada saindo do escapamento para trás (ADR-72), em todos, você também.
+			var exhaust := sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.5
+			var basis := Basis.looking_at(-sim.forward_vector(), Vector3.UP) * Basis(Vector3.RIGHT, -1.35)
+			_mm.set_instance_transform(n, Transform3D(basis.scaled(Vector3(0.55, 1.7, 0.55)), exhaust))
+			_mm.set_instance_custom_data(n, Color(0.3 + i * 0.1, 1.0, 0, 0))
+			n += 1
 			_crackle[i] = float(_crackle.get(i, 0.0)) - delta
 			if float(_crackle[i]) <= 0.0:
 				_crackle[i] = CRACKLE_EVERY
@@ -128,12 +129,12 @@ func _process(delta: float) -> void:
 			(_glow.material as ShaderMaterial).set_shader_parameter("strength", clampf((float(me.get("burn_until")) - clock) / 1.0, 0.3, 1.0))
 
 
-## Jato do lança-chamas (ADR-60): baforadas que saem do bico para a frente, andam junto com a
-## moto e vão do branco-amarelo ao laranja e ao vermelho; um pouco de fumaça escura atrás.
+## Jato do pós-combustor (ADR-60, para trás no ADR-72): baforadas que saem do escapamento
+## PARA TRÁS da moto e vão do branco-amarelo ao laranja e ao vermelho; fumaça escura no fim.
 func _emit_spray(fi: Object, sim: BikeSim, node: Node3D) -> void:
-	var origin: Vector3 = node.call("flame_origin") if node.has_method("flame_origin") else sim.world_position() + sim.forward_vector() * 1.2 + Vector3.UP * 1.0
-	var forward := sim.forward_vector()
-	var carry := forward * sim.speed
+	var origin := sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
+	var forward := -sim.forward_vector()  # "frente" do jato: para trás da moto
+	var carry := sim.forward_vector() * sim.speed
 	for k in 2:
 		var dir := (forward + sim.surface_up() * -0.03 + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)) * 0.15).normalized()
 		var hot := Color(1.0, 0.75, 0.35, 0.42).lerp(Color(1.0, 0.4, 0.1, 0.42), randf())
@@ -211,8 +212,12 @@ class FireGauge extends Control:
 		var node: Node = fighters[0].get("node")
 		var loadout: Loadout = node.get("loadout") if node != null and "loadout" in node else null
 		var in_hand := loadout != null and loadout.holding(WeaponCatalog.FIRE)
-		if in_hand:
-			_draw_cone(view, bool(fighters[0].get("flaming")), bool(referee.get("player_spray_hit")), fuel < rules.fire_min_fuel)
+		if in_hand and bool(referee.get("player_spray_hit")):
+			# Alguém atrás está no fogo (ADR-72): seta para baixo, em brasa, sobre o tanque.
+			var c := Vector2(view.x * 0.5, view.y - 34.0)
+			var flick := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.04)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(9, -6), c + Vector2(0, 5) * flick]), Color(1.0, 0.6, 0.2, 0.95))
+			draw_string(ThemeDB.fallback_font, c + Vector2(14, 3), "QUEIMANDO ATRÁS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.75, 0.4))
 		var w := 90.0 * (1.4 if in_hand else 1.0)
 		var r := Rect2(view.x * 0.5 - w * 0.5, view.y - 20.0, w, 6.0 if in_hand else 4.0)
 		draw_rect(r.grow(1.0), Color(0, 0, 0, 0.6))

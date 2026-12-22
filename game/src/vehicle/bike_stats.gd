@@ -33,9 +33,10 @@ extends Resource
 @export var lean_rate_fast: float = 6.0  ## 1/s na máxima (a moto pesa)
 @export var lean_rate_release: float = 9.0  ## 1/s ao soltar a direção
 
-@export_group("Meia-volta")
-@export var u_turn_duration: float = 0.55  ## s
-@export var u_turn_speed_keep: float = 0.55  ## fração da velocidade mantida
+@export_group("Curva livre (ADR-72)")
+@export var drift_turn_slow: float = 3.4  ## rad/s: freio + direção toda devagar (volta em ~1 s)
+@export var drift_turn_fast: float = 0.9  ## rad/s: o mesmo na máxima
+@export var min_turn_speed: float = 4.0  ## m/s: abaixo disso a curva não fecha mais (manobra quase parada)
 
 @export_group("Parede inclinada")
 @export var gravity: float = 9.8

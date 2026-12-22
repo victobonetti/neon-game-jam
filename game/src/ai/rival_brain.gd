@@ -70,6 +70,8 @@ var _shield_at := 0.3  ## s antes do contato para acender a aura
 var _feinted := false
 var _read := false
 var _turn_cooldown := 0.0
+var _turn_sign := 0  ## curva de volta em andamento: lado da direção (ADR-72)
+var _turn_from := 1
 var _intent := BikeIntent.new()
 
 
@@ -110,6 +112,16 @@ func stance() -> int:
 	return EncounterResolver.Stance.NONE
 
 
+## Curva para voltar (ADR-72): freia até caber na pista, direção toda, e solta quando já
+## anda no outro sentido e quase alinhado.
+func _steer_around() -> void:
+	_intent.steer = float(_turn_sign)
+	_intent.brake = 1.0 if me.speed > 14.0 else 0.0
+	_intent.throttle = 0.6 if me.speed < 9.0 else 0.0
+	if me.direction != _turn_from and absf(me.heading) < 0.35:
+		_turn_sign = 0
+
+
 func think(dt: float) -> BikeIntent:
 	_turn_cooldown = maxf(0.0, _turn_cooldown - dt)
 	_intent.throttle = 0.0
@@ -124,7 +136,8 @@ func think(dt: float) -> BikeIntent:
 			_intent.throttle = 1.0
 		return _intent
 	_start_side = 0
-	if me.is_u_turning():
+	if _turn_sign != 0:
+		_steer_around()
 		return _intent
 	_update_ramp_plan()
 	if boosting:
@@ -151,9 +164,11 @@ func think(dt: float) -> BikeIntent:
 		# Mesmo sentido, ou já cruzou: segue e dá meia-volta para o próximo encontro.
 		_reset_encounter()
 		if _turn_cooldown <= 0.0 and me.speed > 8.0 and (not head_on() or ahead < -25.0):
-			_intent.brake = 1.0
-			_intent.steer = 1.0 if rng.randf() < 0.5 else -1.0
+			# Volta com uma curva de verdade (ADR-72): para o lado com mais pista.
+			_turn_sign = 1 if me.x * me.direction < 0.0 else -1
+			_turn_from = me.direction
 			_turn_cooldown = 3.0
+			_steer_around()
 			return _intent
 		if _lane_goal != null:
 			_cruise(_lane_goal)

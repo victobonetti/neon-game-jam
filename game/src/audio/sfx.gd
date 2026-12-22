@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung", &"mg"]
 
 static var _cache := {}
 
@@ -53,6 +53,8 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_sweep(110.0, 600.0, 0.45, 4.0, false), _lowpass(_noise(rng, 0.45, 5.0, 0.35, true), 0.12)])
 		&"shot":  # pistola (ADR-46): estalo seco, rabo grave curto, picotado
 			return _crush(_mix([_noise(rng, 0.18, 30.0, 1.0), _thump(110.0, 0.16, 18.0, 0.8)]), 4)
+		&"mg":  # metralhadora (ADR-72): tiro curtíssimo e mais grave, feito para repetir rápido
+			return _crush(_mix([_noise(rng, 0.07, 55.0, 1.0), _thump(85.0, 0.11, 30.0, 0.9)]), 3)
 		&"ricochet":  # bala desviada pela aura: assobio metálico descendo
 			return _mix([_sweep(2600.0, 900.0, 0.32, 9.0, false), _bell([1900.0, 3100.0], 0.25, 14.0), _noise(rng, 0.04, 80.0, 0.4)])
 		&"mag_out":  # pente saindo (ADR-48): clique metálico curto e agudo

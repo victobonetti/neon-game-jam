@@ -119,7 +119,7 @@ func show_upgrades(choices: Array[Dictionary]) -> void:
 		card.pressed.connect(_pick.bind(u))
 		row.add_child(card)
 	if run.last_reward != &"":
-		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 a 5 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
+		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 a 4 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
 	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
 		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 10, CYAN))
 
@@ -128,9 +128,10 @@ func show_upgrades(choices: Array[Dictionary]) -> void:
 ## largar e uma para recusar a nova. Depois segue para as melhorias.
 func show_arsenal() -> void:
 	var fresh := run.pending_weapon
-	_arsenal = run.weapons.duplicate()
-	_arsenal.append(&"")
-	var box := _open_panel("ARSENAL CHEIO", "Nova arma: %s. Escolha o que deixar para trás  (1, 2, 3)" % WeaponCatalog.name_of(fresh), GOLD)
+	# Só a arma do mesmo coldre disputa a vaga (ADR-72).
+	var slot := WeaponCatalog.slot_of(fresh)
+	_arsenal = [run.rival_of(fresh), &""] as Array[StringName]
+	var box := _open_panel("COLDRE %s OCUPADO" % WeaponCatalog.category_name(slot), "Nova arma: %s. Qual fica?  (1, 2)" % WeaponCatalog.name_of(fresh), GOLD)
 	box.add_child(_label(WeaponCatalog.desc_of(fresh), 10, WeaponCatalog.color_of(fresh)))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -150,7 +151,7 @@ func show_arsenal() -> void:
 		card.add_theme_font_size_override("font_size", 10)
 		card.pressed.connect(_pick_arsenal.bind(id))
 		row.add_child(card)
-	box.add_child(_label("Coldres: %d. A lança fica sempre com você." % Loadout.MAX_SLOTS, 10, CYAN))
+	box.add_child(_label("Um coldre por tipo: FÍSICA, LEVE e PESADA. A lança fica sempre com você.", 10, CYAN))
 
 
 func _pick_arsenal(drop: StringName) -> void:

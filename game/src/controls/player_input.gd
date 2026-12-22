@@ -144,8 +144,9 @@ func get_intent() -> BikeIntent:
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry") or touch_shield
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
 	_intent.swap_dir = _swap_dir if _swap else 1
-	_intent.select = touch_select
-	for i in 5:  # teclas 1 a 5 (ADR-54, ADR-61, ADR-63)
+	_intent.select = -1
+	_intent.select_pos = touch_select
+	for i in 4:  # teclas 1 a 4: lança, física, leve, pesada (ADR-72)
 		if Input.is_action_just_pressed(StringName("weapon_%d" % (i + 1))):
 			_intent.select = i
 	_look = Vector2.ZERO
