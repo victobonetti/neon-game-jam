@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --path game res://src/net/pvp_server.tscn
 ##
 ## Porta: variável PORT (hospedagens usam) ou `-- --port=9080`. Fala ws:// puro; o https/wss fica
-## com a hospedagem na frente. Cuida das conexões, da fila e das salas; cada sala é um PvpRoom.
+## com a hospedagem na frente. Cuida das conexões e das salas; cada sala é um PvpRoom.
 
 const DEFAULT_PORT := 9080
 const MAX_CLIENTS := 200
@@ -43,7 +43,6 @@ class Client:
 var port := DEFAULT_PORT
 var clients: Array[Client] = []
 var rooms: Array[PvpRoom] = []
-var queue: Array[Client] = []
 var _tcp := TCPServer.new()
 var _last := 0.0
 var _crypto := Crypto.new()
@@ -160,24 +159,20 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 		return
 	if not c.ready:
 		return
+	if c.room != null and c.room.seat_index(c) < 0:
+		c.room = null  # perdeu o lugar (não carregou a tempo)
 	match kind:
 		"quick":
-			if c.room == null and not queue.has(c):
-				queue.append(c)
-				c.send_json({"m": "queue", "online": clients.size()})
-				_pair(at)
+			if c.room == null:
+				_quick(c, _mode(msg), at)
 		"create":
-			if c.room == null and not queue.has(c):
+			if c.room == null:
 				var best := PvpRoom._int(msg.get("best_of"))
-				var room := _new_room(best if PvpMatch.BEST_OF.has(best) else 5, at)
-				room.add_seat(c.nick, _token(), c)
-				c.room = room
-				c.send_json({"m": "room", "code": room.code, "best_of": room.best_of})
+				_enter(c, _new_room(_mode(msg), best if PvpMatch.BEST_OF.has(best) else 5, at), at)
 		"join":
 			if c.room == null:
 				_join(c, PvpWire.clean_code(str(msg.get("code", "")).left(20)), at)
 		"leave":
-			queue.erase(c)
 			if c.room != null:
 				var room := c.room
 				c.room = null
@@ -193,8 +188,14 @@ func _token() -> String:
 	return _crypto.generate_random_bytes(12).hex_encode()
 
 
-func _new_room(best_of: int, at: float) -> PvpRoom:
+static func _mode(msg: Dictionary) -> StringName:
+	var mode := StringName(str(msg.get("mode", "")).left(20))
+	return mode if PvpMatch.MODES.has(mode) else PvpMatch.DUEL
+
+
+func _new_room(mode: StringName, best_of: int, at: float) -> PvpRoom:
 	var room := PvpRoom.new()
+	room.mode = mode
 	room.best_of = best_of
 	room.deadline = at + PvpRoom.WAIT_TIME
 	while room.code == "" or rooms.any(func(r: PvpRoom) -> bool: return r.code == room.code):
@@ -206,24 +207,27 @@ func _new_room(best_of: int, at: float) -> PvpRoom:
 	return room
 
 
-## Os dois primeiros da fila viram uma sala.
-func _pair(at: float) -> void:
-	while queue.size() >= 2:
-		var room := _new_room(5, at)
-		for i in 2:
-			var c: Client = queue.pop_front()
-			room.add_seat(c.nick, _token(), c)
-			c.room = room
-		room.begin(at)
+func _enter(c: Client, room: PvpRoom, at: float) -> void:
+	room.add_seat(c.nick, _token(), c)
+	c.room = room
+	room.waiting_changed(at)
+
+
+## Partida rápida: a primeira sala pública deste modo com lugar, ou uma nova.
+func _quick(c: Client, mode: StringName, at: float) -> void:
+	for room in rooms:
+		if room.public and room.mode == mode and room.has_place():
+			_enter(c, room, at)
+			return
+	var fresh := _new_room(mode, 5, at)
+	fresh.public = true
+	_enter(c, fresh, at)
 
 
 func _join(c: Client, code: String, at: float) -> void:
 	for room in rooms:
-		if room.code == code and room.phase == PvpRoom.Phase.WAITING and room.seats.size() == 1 and not room.dead:
-			queue.erase(c)
-			room.add_seat(c.nick, _token(), c)
-			c.room = room
-			room.begin(at)
+		if room.code == code and room.has_place():
+			_enter(c, room, at)
 			return
 	c.send_json({"m": "error", "code": "sala"})
 
@@ -250,7 +254,6 @@ func _rejoin(c: Client, token: String, at: float) -> void:
 
 func _gone(c: Client, at: float) -> void:
 	clients.erase(c)
-	queue.erase(c)
 	if c.room != null:
 		var seat := c.room.seat_index(c)
 		if seat >= 0:

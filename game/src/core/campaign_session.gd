@@ -83,27 +83,10 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 	var p: Dictionary = CampaignRun.RIVALS[profile_id]
 	# A vida varia com a luta da corrida (ADR-65): mais fracos no começo, mais fortes no fim.
 	var health: float = p.health * float(run.level_data().get("health_scale", CampaignRun.health_scale(run.level)))
-	referee.call("set_max_health", index, health, health)
 	var f: Object = referee.get("fighters")[index]
-	f.set("dmg_out", p.dmg)
-	f.set("dmg_in", p.get("armor", 1.0))
-	var brain: RivalBrain = f.get("node").get("brain")
-	brain.read_chance = p.read
-	brain.feint_chance = p.feint
-	brain.line_error = p.line
-	brain.cruise_ratio = p.cruise
-	brain.shield_timing = p.get("shield_timing", brain.shield_timing)
-	if p.has("fire"):
-		arm_fire(index, p.fire)
-	if p.has("sword"):
-		arm_sword(index, p.sword)
-	if p.has("gun"):
-		var g: Dictionary = p.gun
-		arm_rival(f.get("node"), g.spread, g.lead, g.telegraph)
-	if p.has("weights"):
-		var w: Dictionary = p.weights
-		brain.weights = {RivalBrain.Plan.CHEST: w.chest, RivalBrain.Plan.HELMET: w.helmet, RivalBrain.Plan.EARLY: w.early,
-				RivalBrain.Plan.SHIELD: w.shield, RivalBrain.Plan.NONE: w.none}
+	BossKit.configure(f, p, health)
+	if p.has("gun") and not bullet_fx.shooters.has(f.get("node")):
+		bullet_fx.shooters.append(f.get("node"))
 
 
 func _configure_player() -> void:

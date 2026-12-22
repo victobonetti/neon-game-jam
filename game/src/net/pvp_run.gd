@@ -7,10 +7,10 @@ extends CampaignRun
 
 const HEALTH := 150.0
 const UNSEAT := 0.6  ## capacete em alta não derruba no primeiro golpe; no segundo, sim
-## Fora do PvP: câmera lenta (não existe online), cura entre lutas (todo round começa cheio),
-## chefes, e o que depende de haver mais de um rival.
-const BANNED: Array[StringName] = [&"celula", &"faminto", &"gelo", &"senhor_tempo", &"remendo", &"kit", &"sobrevivente",
-	&"caca_chefes", &"ferro_velho", &"folego", &"frenesi", &"cercado", &"reacao", &"ricochete", &"atravessa"]
+## Fora do jogo online: câmera lenta (não existe lá) e cura entre lutas (todo round começa cheio).
+const BANNED: Array[StringName] = [&"celula", &"faminto", &"gelo", &"senhor_tempo", &"remendo", &"kit", &"sobrevivente"]
+const NEEDS_CROWD: Array[StringName] = [&"ferro_velho", &"folego", &"frenesi", &"cercado", &"reacao", &"ricochete", &"atravessa"]
+const NEEDS_BOSS: Array[StringName] = [&"caca_chefes"]
 
 var forced_tier := UpgradeCatalog.SILVER
 var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
@@ -18,8 +18,18 @@ var _extra: Array[int] = []
 
 
 func _init() -> void:
-	banned = BANNED.duplicate()
+	banned = banned_in(PvpMatch.DUEL, 2)
 	_reset_stats()
+
+
+## O que não entra nas cartas de cada modo.
+static func banned_in(mode: StringName, players: int) -> Array[StringName]:
+	var out := BANNED.duplicate()
+	if mode != PvpMatch.HUNT:
+		out.append_array(NEEDS_BOSS)
+		if players <= 2:
+			out.append_array(NEEDS_CROWD)
+	return out
 
 
 func _reset_stats() -> void:

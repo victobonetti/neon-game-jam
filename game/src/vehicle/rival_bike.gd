@@ -7,6 +7,12 @@ const SwordModel := preload("res://src/weapons/sword_model.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
+signal impacted(effect: EncounterResolver.Effect, from: Vector3)
+
+const BotStub := preload("res://src/vehicle/bot_stub.gd")
+
+## No servidor online (ADR-78): sem desenho nem som; quem dá os passos é a sala.
+var server_side := false
 
 var sim: BikeSim
 var brain: RivalBrain
@@ -63,7 +69,7 @@ func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRu
 	sim.direction = direction
 	brain = RivalBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
-	model = _make_model()
+	model = BotStub.new() if server_side else _make_model()
 	if not palette.is_empty():
 		model.set("palette", palette)
 	add_child(model)
@@ -127,6 +133,8 @@ func _physics_process(delta: float) -> void:
 	lance_state.aim_assist(aim, rules, delta)
 	sim.step(intent, delta)
 	_apply_transform()
+	if server_side:
+		return
 	model.call("show_lance", lance_state, rules, sim.speed / sim.stats.max_speed)
 	var lance_pivot: Variant = model.get("lance_pivot")  # some junto com o corpo de quem já caiu
 	if (boosting or sword != null) and is_instance_valid(lance_pivot):
@@ -157,6 +165,8 @@ func arm_sword(chance: float) -> void:
 	sword = SwordState.new()
 	sword_chance = chance
 	lance_state.holstered = true
+	if server_side:
+		return
 	# O Tung Tung Tung Sahur usa o bastão dele, com a mesma mecânica (ADR-71).
 	_sword = (load("res://src/weapons/bat_model.gd").new() if model_style == &"sahur" else SwordModel.new()) as Node3D
 	_sword.set("length", rules.sword_length)
@@ -190,7 +200,7 @@ func _update_sword(delta: float) -> void:
 	var ahead := local + rel_v * (rules.sword_windup + rules.sword_active * 0.25)
 	if SwordState.in_reach(ahead, rules, -0.2) and sword.swing():
 		_sword_go = false
-		if is_inside_tree():
+		if is_inside_tree() and not server_side:
 			Sfx.play_at(get_parent(), &"slash", global_position + Vector3.UP * 1.5, -4.0, 0.9)
 
 
@@ -218,7 +228,7 @@ func _update_gun(delta: float) -> void:
 		var dir := (lead - muzzle).normalized()
 		dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(xf.basis.x, _rng.randf_range(-spread, spread))
 		model.call("gun_kick")
-		if is_inside_tree():
+		if is_inside_tree() and not server_side:
 			Sfx.play_at(get_parent(), &"shot", muzzle, -6.0, 0.9)
 			ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 6.0, 0.06)
 		fired.emit(muzzle, dir.normalized())
@@ -255,7 +265,7 @@ func throw_rider(push: Vector3) -> void:
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 	_spin_rate = side * lerpf(1.2, 7.5, slow)
-	if is_inside_tree():
+	if is_inside_tree() and not server_side:
 		Sfx.play_at(get_parent(), &"crash", global_position, 0.0)
 	var body: Node3D = model.call("detach_rider")
 	if body == null or get_parent() == null:
@@ -266,6 +276,7 @@ func throw_rider(push: Vector3) -> void:
 
 
 func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -> void:
+	impacted.emit(effect, from)
 	# Lado do golpe no espaço da moto (+x = direita do piloto).
 	var side := 0.0
 	if from != Vector3.ZERO and is_inside_tree():
@@ -299,6 +310,8 @@ func _apply_transform() -> void:
 
 
 func _set_boost_look(on: bool) -> void:
+	if server_side:
+		return
 	if on and _boost_aura == null:
 		_boost_aura = preload("res://src/fx/shield_aura.gd").new()
 		_boost_aura.set("tint", Color(1.0, 0.7, 0.2))

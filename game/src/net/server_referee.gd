@@ -1,6 +1,9 @@
 extends "res://src/joust/joust_referee.gd"
-## O árbitro do PvP, no servidor (ADR-76): as mesmas regras de toda luta. Não fica na árvore: a
-## sala chama `step` no relógio da partida. Sem câmera lenta, sem hit-stop, sem previsão para a HUD.
+## O árbitro do jogo online, no servidor (ADR-76): as mesmas regras de toda luta. Não fica na
+## árvore: a sala chama `step` no relógio da partida. Sem câmera lenta, sem hit-stop, sem previsão
+## para a HUD. Vale para qualquer número de jogadores e equipes (ADR-78), e conta o dano de cada um.
+
+var dealt := {}  ## lutador → dano que causou em adversários
 
 
 func _predict_player() -> void:
@@ -9,3 +12,24 @@ func _predict_player() -> void:
 
 func toggle_slow() -> void:
 	pass
+
+
+func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:
+	var f := fighters[index]
+	var before := maxf(0.0, f.rider) + maxf(0.0, f.machine)
+	super(index, owner, rider_damage, machine_damage, kind)
+	if owner >= 0 and not allied(owner, index):
+		dealt[owner] = float(dealt.get(owner, 0.0)) + maxf(0.0, before - maxf(0.0, f.rider) - maxf(0.0, f.machine))
+
+
+## Acaba quando só há um lado de pé (ou nenhum).
+func _is_over() -> bool:
+	var first := -1
+	for i in fighters.size():
+		if fighters[i].down:
+			continue
+		if first < 0:
+			first = i
+		elif not allied(first, i):
+			return false
+	return true

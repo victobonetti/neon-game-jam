@@ -87,7 +87,8 @@ func _end() -> void:
 
 func test_flow_from_cards_to_fight() -> void:
 	_start()
-	assert_eq(str(a.last("match").rival), "BIA")
+	assert_eq(a.last("match").players, ["ANA", "BIA"])
+	assert_eq(b.last("match").players, ["BIA", "ANA"], "cada um se vê primeiro")
 	assert_eq(str(b.last("round").map), "anel")
 	assert_eq(room.phase, PvpRoom.Phase.PLAYING)
 	assert_almost_eq(float(a.last("go").t0), now + PvpRoom.COUNTDOWN, 0.001)
