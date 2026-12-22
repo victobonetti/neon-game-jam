@@ -33,7 +33,8 @@ limite de mensagens por segundo, de tamanho e de conexões. O que ele aceita por
 pilotagem dentro do possível: um cliente alterado poderia curvar melhor que a moto permite.
 
 **Hospedagem:** `server.Dockerfile` roda em qualquer lugar que aceite Docker e WebSocket;
-`render.yaml` deixa o Render pronto. O endereço entra no jogo pela variável `PVP_SERVER_URL` do
+`render.yaml` deixa o Render pronto. O endereço padrão fica em
+`project.godot` (`neon/pvp/server_url`) e pode ser trocado pela variável `PVP_SERVER_URL` do
 repositório, por `?servidor=` no link ou pelo campo do lobby. Sem endereço, o lobby avisa.
 
 ## Medido
