@@ -32,6 +32,7 @@ var bullet_fx: Node3D
 var arena_fire_rival := 1
 var fire_fx: Node3D
 var ammo_crates: Node3D
+var local_pickups := true  ## caixas de munição sorteadas aqui (no PvP vêm do servidor)
 ## Esferas de boost (ADR-48): na campanha, a partir da segunda luta.
 var orb_enabled := false
 var orb: Node3D
@@ -64,15 +65,10 @@ func _ready() -> void:
 		add_child(warmup)
 	bike.set("rules", rules)
 	bike.set("combat", true)
-	referee = JoustReferee.new()
+	referee = _make_referee()
 	referee.rules = rules
 	referee.call("add_fighter", bike, PLAYER_TEAM)
-	var count := clampi(rival_count, 1, SPAWNS.size())
-	for i in count:
-		var spawn: Array = SPAWNS[i]
-		var palette: Dictionary = rival_palettes[i] if i < rival_palettes.size() else RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
-		var style: StringName = rival_styles[i] if i < rival_styles.size() else &""
-		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13, -1, style)
+	_spawn_rivals()
 	add_child(referee)
 	bullet_fx = BulletFx.new()
 	bullet_fx.referee = referee
@@ -106,12 +102,13 @@ func _ready() -> void:
 	rocket_fx.referee = referee
 	rocket_fx.player = bike
 	add_child(rocket_fx)
-	ammo_crates = AmmoCrates.new()
-	ammo_crates.track = track
-	ammo_crates.bike = bike
-	ammo_crates.rules = rules
-	ammo_crates.referee = referee
-	add_child(ammo_crates)
+	if local_pickups:
+		ammo_crates = AmmoCrates.new()
+		ammo_crates.track = track
+		ammo_crates.bike = bike
+		ammo_crates.rules = rules
+		ammo_crates.referee = referee
+		add_child(ammo_crates)
 	referee.connect("shot_hit", _on_shot_hit)
 	referee.connect("shot_parried", _on_shot_parried)
 	referee.connect("struck", _on_struck)
@@ -164,6 +161,20 @@ func _ready() -> void:
 	_hints = hints
 	# A HUD de pilotagem fica só com os botões: nada de texto na justa.
 	hud.set("compact", true)
+
+
+## Quem julga a luta: o árbitro daqui ou, no PvP, o espelho do servidor (ADR-76).
+func _make_referee() -> Node:
+	return JoustReferee.new()
+
+
+func _spawn_rivals() -> void:
+	var count := clampi(rival_count, 1, SPAWNS.size())
+	for i in count:
+		var spawn: Array = SPAWNS[i]
+		var palette: Dictionary = rival_palettes[i] if i < rival_palettes.size() else RivalModel.PALETTES[i % RivalModel.PALETTES.size()]
+		var style: StringName = rival_styles[i] if i < rival_styles.size() else &""
+		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13, -1, style)
 
 
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no

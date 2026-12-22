@@ -125,6 +125,7 @@ var stats := {
 	"counter_time": 0.0, "focus_hit_refill": 0.0, "adrenaline": false, "titanium": false, "heal_bonus": 0.0,
 }
 var rng := RandomNumberGenerator.new()
+var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
 
 
 static func start(p_seed: int = -1) -> CampaignRun:
@@ -360,7 +361,7 @@ func _roll_tier() -> int:
 func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-			return u.tier == t and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons))
+			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons))
 		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == for_weapon)
 		if not same.is_empty():
 			pool = same
@@ -495,6 +496,26 @@ func bike_stats(base: BikeStats) -> BikeStats:
 		for m: Array in u.get("bike", []):
 			out.set(m[0], WeaponStats.apply_op(out.get(m[0]), m[1], m[2]))
 	return out
+
+
+## Põe os números e comportamentos das melhorias no lutador do árbitro (JoustReferee.Fighter).
+## A vida atual fica com quem chama. Usado na corrida e nos dois lados do PvP.
+func apply_to_fighter(f: Object) -> void:
+	f.set("max_rider", stats.max_rider)
+	f.set("max_machine", stats.max_machine)
+	f.set("perks", perks())
+	f.set("dmg_out", stats.dmg_out)
+	f.set("dmg_in", stats.dmg_in)
+	f.set("in_kind", {&"bullet": stats.in_bullet, &"fire": stats.in_fire, &"blast": stats.in_blast, &"collision": stats.in_collision})
+	f.set("unseat_scale", stats.unseat)
+	f.set("parry_bonus", stats.parry_bonus)
+	f.set("thorns", stats.thorns)
+	f.set("counter_time", stats.counter_time)
+	f.set("adrenaline", stats.adrenaline)
+	f.set("titanium", stats.titanium)
+	var lance: LanceState = f.get("lance")
+	lance.shield_cooldown_scale = stats.cooldown_scale
+	lance.shield_bonus = stats.shield_bonus
 
 
 func heal(r: float, m: float) -> void:

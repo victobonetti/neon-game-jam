@@ -1,0 +1,17 @@
+# Servidor do duelo online no Render (guia: docs/guias/servidor-pvp.md).
+services:
+  - type: web
+    name: justa-de-neon-pvp
+    runtime: docker
+    plan: free
+    region: virginia  # a mais perto do Brasil entre as que o Render tem
+    dockerfilePath: ./server.Dockerfile
+    dockerContext: .
+    branch: main
+    buildFilter:
+      paths:
+        - game/**
+        - server.Dockerfile
+        - server.Dockerfile.dockerignore
+      ignoredPaths:
+        - game/tests/**

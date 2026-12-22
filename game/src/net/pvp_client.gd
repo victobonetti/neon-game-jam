@@ -1,0 +1,434 @@
+class_name PvpClient
+extends Node
+## A ligação do jogador com o servidor do PvP (ADR-76). Fica na raiz e atravessa as trocas de
+## cena: guarda a sala, o placar, as melhorias dos dois, o relógio do servidor e a tela por cima
+## (cartas, contagem, resultado). Caiu a conexão no meio da partida: tenta voltar sozinho.
+
+signal changed  ## situação ou dados da sala mudaram
+signal failed(code: String)
+signal started(t0: float)
+signal events_received(list: Array)
+signal snapshot_received(data: Dictionary)
+signal sample_received(sample: BikeSample)
+signal round_ended(winner: int)
+
+enum State { OFFLINE, CONNECTING, MENU, QUEUE, ROOM, MATCH }
+const PvpOverlay := preload("res://src/ui/pvp_overlay.gd")
+const SESSION := "res://src/core/pvp_session.tscn"
+const LOBBY := "res://src/ui/pvp_lobby.tscn"
+const CONFIG := "user://pvp.cfg"
+const SETTING := "neon/pvp/server_url"
+const CONNECT_TIME := 80.0  ## s: hospedagem gratuita dorme e leva até um minuto para acordar
+const RETRY_EVERY := 1.5
+
+static var instance: PvpClient
+
+var state := State.OFFLINE
+var url := ""
+var nick := ""
+var online := 0
+var code := ""
+var best_of := 5
+var token := ""
+var rival_nick := "RIVAL"
+var scores: Array[int] = [0, 0]  ## [eu, rival]
+var round_index := 0
+var round_data := {}
+var cards_data := {}
+var run := PvpRun.new()
+var rival_run := PvpRun.new()
+var t0 := INF  ## relógio do servidor no "já!"
+var rival_online := true
+var rtt := 0.0
+var overlay: Control
+var _ws: WebSocketPeer
+var _since := 0.0  ## s nesta tentativa de conexão
+var _retry := 0.0
+var _lost_at := -1.0
+var _wish := {}  ## o que pedir assim que conectar
+var _offset := 0.0
+var _pings: Array[Vector2] = []  ## (rtt, diferença de relógio) das últimas medições
+var _ping_left := 0.0
+
+
+## O cliente único, criado na primeira vez.
+static func get_client(tree: SceneTree) -> PvpClient:
+	if instance == null or not is_instance_valid(instance):
+		instance = PvpClient.new()
+		instance.name = "PvpClient"
+		tree.root.add_child.call_deferred(instance)
+	return instance
+
+
+static func active() -> bool:
+	return instance != null and is_instance_valid(instance)
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	overlay = PvpOverlay.new()
+	overlay.set("client", self)
+	layer.add_child(overlay)
+
+
+# --- Endereço e preferências --------------------------------------------------------------------
+
+## De onde vem o servidor: `?servidor=` no link, o que o jogador digitou, ou o do build.
+static func default_url() -> String:
+	var from_link := web_param("servidor")
+	if from_link != "":
+		return clean_url(from_link)
+	var saved := str(load_pref("server", ""))
+	if saved != "":
+		return saved
+	return clean_url(str(ProjectSettings.get_setting(SETTING, "")))
+
+
+## Aceita "https://x", "wss://x" ou só "x"; sem protocolo, criptografado (menos na própria máquina).
+static func clean_url(text: String) -> String:
+	var u := text.strip_edges()
+	if u == "":
+		return ""
+	if u.begins_with("https://"):
+		u = "wss://" + u.substr(8)
+	elif u.begins_with("http://"):
+		u = "ws://" + u.substr(7)
+	elif not u.begins_with("ws://") and not u.begins_with("wss://"):
+		u = ("ws://" if u.begins_with("localhost") or u.begins_with("127.") else "wss://") + u
+	return u.trim_suffix("/")
+
+
+static func web_param(name: String) -> String:
+	if not OS.has_feature("web"):
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--%s=" % name):
+				return arg.substr(name.length() + 3)
+		return ""
+	var v: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % name, true)
+	return str(v) if v != null else ""
+
+
+static func load_pref(key: String, fallback: Variant) -> Variant:
+	var file := ConfigFile.new()
+	return file.get_value("pvp", key, fallback) if file.load(CONFIG) == OK else fallback
+
+
+static func save_pref(key: String, value: Variant) -> void:
+	var file := ConfigFile.new()
+	file.load(CONFIG)
+	file.set_value("pvp", key, value)
+	file.save(CONFIG)
+
+
+## Link para chamar um amigo direto para a sala.
+func invite_link() -> String:
+	if not OS.has_feature("web"):
+		return code
+	var base := str(JavaScriptBridge.eval("location.origin + location.pathname", true))
+	var link := "%s?sala=%s" % [base, code]
+	if web_param("servidor") != "":
+		link += "&servidor=" + web_param("servidor").uri_encode()
+	return link
+
+
+# --- Conexão ------------------------------------------------------------------------------------
+
+## Conecta (se preciso) e faz o pedido: {"m": "quick"}, {"m": "create", …} ou {"m": "join", …}.
+func ask(wish: Dictionary) -> void:
+	if state == State.MENU:
+		send(wish)
+		return
+	_wish = wish
+	if state != State.CONNECTING:
+		_open()
+
+
+## Recarregou a página no meio de uma partida: volta para ela, se ainda existir.
+func resume() -> void:
+	token = str(load_pref("token", ""))
+	if state == State.OFFLINE and token != "" and url != "":
+		_open()
+
+
+func _open() -> void:
+	if url == "":
+		failed.emit("sem_servidor")
+		return
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 262144
+	_ws.max_queued_packets = 4096
+	_since = 0.0
+	_pings.clear()
+	_ping_left = 0.0
+	if state != State.MATCH:
+		_set_state(State.CONNECTING)
+	if _ws.connect_to_url(url) != OK:
+		_ws = null
+		if state != State.MATCH:
+			_fail("conexao")
+
+
+func _set_state(s: State) -> void:
+	state = s
+	changed.emit()
+
+
+func _fail(why: String) -> void:
+	_ws = null
+	_wish = {}
+	_set_state(State.OFFLINE)
+	failed.emit(why)
+
+
+func send(d: Dictionary) -> void:
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send_text(JSON.stringify(d))
+
+
+func send_sample(s: BikeSample) -> void:
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send(s.write(), WebSocketPeer.WRITE_MODE_BINARY)
+
+
+## Relógio do servidor, estimado daqui.
+func now() -> float:
+	return Time.get_ticks_usec() / 1e6 + _offset
+
+
+## Sai da sala ou da partida e volta ao menu do PvP.
+func leave() -> void:
+	send({"m": "leave"})
+	_forget_match()
+	if _ws != null and state != State.CONNECTING:
+		_set_state(State.MENU)
+	else:
+		_ws = null
+		_wish = {}
+		_set_state(State.OFFLINE)
+
+
+## Larga a conexão sem barulho (trocou de nome ou de servidor).
+func disconnect_now() -> void:
+	if _ws != null:
+		_ws.close()
+	_ws = null
+	state = State.OFFLINE
+
+
+## Fecha tudo (voltar ao menu principal).
+func shut_down() -> void:
+	send({"m": "leave"})
+	if _ws != null:
+		_ws.poll()
+		_ws.close()
+	instance = null
+	queue_free()
+
+
+func _forget_match() -> void:
+	token = ""
+	code = ""
+	t0 = INF
+	rival_online = true
+	_lost_at = -1.0
+	save_pref("token", "")
+	overlay.call("clear")
+
+
+func _process(delta: float) -> void:
+	if _ws == null:
+		if state == State.MATCH:
+			_retry_later(delta)
+		return
+	_since += delta
+	_ws.poll()
+	match _ws.get_ready_state():
+		WebSocketPeer.STATE_CONNECTING:
+			if _since > CONNECT_TIME:
+				_ws.close()
+				_fail("conexao")
+		WebSocketPeer.STATE_OPEN:
+			if _ping_left == 0.0 and _pings.is_empty():
+				if not OS.has_feature("web"):
+					_ws.set_no_delay(true)
+				send({"m": "hello", "v": PvpWire.VERSION, "nick": nick, "token": token})
+			_ping_left -= delta
+			if _ping_left <= 0.0:
+				_ping_left = 0.25 if _pings.size() < 6 else 2.0
+				send({"m": "ping", "c": Time.get_ticks_usec() / 1e6})
+			while _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _ws.get_available_packet_count() > 0:
+				var data := _ws.get_packet()
+				if _ws.was_string_packet():
+					var msg: Variant = JSON.parse_string(data.get_string_from_utf8())
+					if msg is Dictionary:
+						_handle(msg)
+				else:
+					_handle_bytes(data)
+		WebSocketPeer.STATE_CLOSED:
+			_ws = null
+			if state != State.MATCH:
+				_fail("conexao")
+			elif _lost_at < 0.0:
+				_lost_at = 0.0
+				_retry = 0.0
+				changed.emit()
+
+
+## Caiu no meio da partida: insiste até o servidor desistir do lugar.
+func _retry_later(delta: float) -> void:
+	if _lost_at < 0.0:
+		return
+	_lost_at += delta
+	if _lost_at > PvpRoom.GRACE:
+		_forget_match()
+		_fail("caiu")
+		_to_lobby()
+		return
+	_retry -= delta
+	if _retry <= 0.0:
+		_retry = RETRY_EVERY
+		_open()
+
+
+func lost() -> bool:
+	return _lost_at >= 0.0
+
+
+# --- O que chega --------------------------------------------------------------------------------
+
+func _handle(msg: Dictionary) -> void:
+	match str(msg.get("m", "")):
+		"pong":
+			_clock(float(msg.c), float(msg.s))
+		"welcome":
+			online = int(msg.online)
+			if state == State.CONNECTING:
+				_set_state(State.MENU)
+				if not _wish.is_empty():
+					send(_wish)
+					_wish = {}
+		"error":
+			_on_error(str(msg.code))
+		"queue":
+			online = int(msg.online)
+			_set_state(State.QUEUE)
+		"room":
+			code = str(msg.code)
+			best_of = int(msg.best_of)
+			_set_state(State.ROOM)
+		"match":
+			token = str(msg.token)
+			save_pref("token", token)
+			rival_nick = str(msg.rival)
+			nick = str(msg.me)
+			best_of = int(msg.best_of)
+			_lost_at = -1.0
+			rival_online = true
+			_read_scores(msg)
+			_set_state(State.MATCH)
+		"cards":
+			cards_data = msg
+			round_index = int(msg.round)
+			_read_scores(msg)
+			run.load_state(msg.me)
+			rival_run.load_state(msg.rival)
+			t0 = INF
+			overlay.call("show_cards")
+		"round":
+			round_data = msg
+			round_index = int(msg.n)
+			_read_scores(msg)
+			run.load_state(msg.me)
+			rival_run.load_state(msg.rival)
+			t0 = INF
+			overlay.call("close_panel")
+			get_tree().paused = false
+			get_tree().change_scene_to_file(SESSION)
+		"go":
+			t0 = float(msg.t0)
+			started.emit(t0)
+		"ev":
+			events_received.emit(msg.l)
+		"round_end":
+			_read_scores(msg)
+			round_ended.emit(int(msg.winner))
+			overlay.call("show_round_end", int(msg.winner), str(msg.reason))
+		"match_end":
+			_read_scores(msg)
+			save_pref("token", "")
+			overlay.call("show_match_end", int(msg.winner) == 0, str(msg.reason))
+		"rival_offline":
+			rival_online = false
+			changed.emit()
+		"rival_online":
+			rival_online = true
+			changed.emit()
+		"rematch_wanted":
+			overlay.call("note", "%s QUER REVANCHE" % rival_nick)
+		"rival_left":
+			overlay.call("rival_left")
+		"closed":
+			_forget_match()
+			_set_state(State.MENU)
+			failed.emit("fechou")
+			_to_lobby()
+
+
+func _on_error(why: String) -> void:
+	match why:
+		"volta":  # a partida guardada já acabou
+			save_pref("token", "")
+			token = ""
+			if state == State.MATCH:
+				_forget_match()
+				_fail("caiu")
+				_to_lobby()
+		"ocupado":
+			if state == State.MATCH:
+				_ws.close()  # o servidor ainda não notou a queda: tenta de novo daqui a pouco
+				_ws = null
+			else:
+				token = ""
+		"versao":
+			_fail(why)
+		_:
+			failed.emit(why)
+
+
+func _to_lobby() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(LOBBY)
+
+
+func _read_scores(msg: Dictionary) -> void:
+	scores = [int(msg.scores[0]), int(msg.scores[1])]
+
+
+func _handle_bytes(data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	if data[0] == BikeSample.TYPE:
+		var s := BikeSample.read(data)
+		if s != null:
+			sample_received.emit(s)
+	elif data[0] == PvpWire.SNAPSHOT:
+		var snap := PvpWire.read_snapshot(data)
+		if not snap.is_empty():
+			snapshot_received.emit(snap)
+
+
+## Vale a medição que foi e voltou mais rápido: é a que tem menos fila no caminho.
+func _clock(sent: float, server: float) -> void:
+	var local := Time.get_ticks_usec() / 1e6
+	_pings.append(Vector2(local - sent, server - (sent + local) * 0.5))
+	if _pings.size() > 12:
+		_pings.pop_front()
+	var best := _pings[0]
+	for p in _pings:
+		if p.x < best.x:
+			best = p
+	rtt = best.x
+	_offset = best.y

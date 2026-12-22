@@ -193,7 +193,11 @@ static func free_target(look_from: Vector3, look_dir: Vector3, rules: JoustRules
 	var b := d.dot(m)
 	var c := m.length_squared() - rules.lance_length * rules.lance_length
 	var t := -b + sqrt(maxf(0.0, b * b - c))
-	var dir := (m + d * t).normalized()
+	return clamp_reach((m + d * t).normalized(), rules)
+
+
+## A direção mais perto de `dir` que o braço alcança.
+static func clamp_reach(dir: Vector3, rules: JoustRules) -> Vector3:
 	var yaw := clampf(atan2(-dir.x, -dir.z), -deg_to_rad(rules.free_yaw_right), deg_to_rad(rules.free_yaw_left))
 	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -deg_to_rad(rules.free_pitch_down), deg_to_rad(rules.free_pitch_up))
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))

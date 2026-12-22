@@ -82,6 +82,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [73](ADR-73-progressao-por-cartas.md) | Três cartas depois de cada vitória (duas melhorias e uma arma, com nível e troca); 94 melhorias; primária/secundária/pesada com o bastonete como primária padrão; metralhadora com munição das caixas; métricas das armas em `weapon_stats.gd` | Aceito |
 | [74](ADR-74-virar-rapido.md) | Virar rápido: giro maior em baixa velocidade só com a direção; cavalo de pau no freio + direção sem parar a moto, com arrancada na saída; alinhamento ao soltar depois de inverter o sentido | Aceito |
 | [75](ADR-75-aquecimento.md) | Aquecimento: shaders e sons prontos antes da luta, sem travar no primeiro impacto | Aceito |
+| [76](ADR-76-servidor-pvp.md) | Servidor do duelo online: o próprio jogo sem tela; cada um pilota a sua moto e o servidor julga | Aceito |
+| [77](ADR-77-regras-do-duelo.md) | Regras do duelo: melhor de 3/5/7, cartas para os dois, morte súbita, volta depois de cair | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
