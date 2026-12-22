@@ -25,7 +25,7 @@ simulações, mesmo árbitro: não existe uma segunda cópia do combate para man
 - No cliente, `NetReferee` transforma isso nos sinais de sempre, e a HUD, os sons e os efeitos não
   mudam. `RemoteBike` leva a última foto do rival até o agora com a mesma simulação e desfaz a
   diferença aos poucos.
-- Câmera lenta e hit-stop não existem online: o relógio é dos dois.
+- Hit-stop não existe online: o relógio é dos dois. A câmera lenta existe desde o ADR-81, igual para todos.
 
 **O servidor não acredita no cliente.** Ele confere tamanho, números, velocidade máxima, salto de
 posição e se a arma está no arsenal, e conta ele mesmo aura, carga, cadência, pente e recarga. Há

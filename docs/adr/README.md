@@ -87,6 +87,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [78](ADR-78-arena-e-cacada.md) | Online para até 4: arena por pontos e caçada em equipe a chefes reforçados | Aceito |
 | [79](ADR-79-servidor-fixo.md) | Endereço do servidor fixo no jogo; lobby só com nome e modo | Aceito |
 | [80](ADR-80-mira-da-metralhadora.md) | Retículo que mostra o erro real e mira holográfica na metralhadora | Aceito |
+| [81](ADR-81-camera-lenta-online.md) | Câmera lenta em todos os modos online: vale para a partida toda, com carga de 20 s por jogador e pausa entre usos | Aceito |
+| [82](ADR-82-tracao-depois-da-derrapada.md) | Depois do cavalo de pau a tração volta aos poucos, no ritmo em que a direção é acertada (substitui a arrancada do ADR-74) | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

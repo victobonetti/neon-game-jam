@@ -2,13 +2,13 @@ class_name PvpRun
 extends CampaignRun
 ## A progressão de um jogador numa partida PvP (ADR-77): as mesmas cartas e melhorias do
 ## roguelike, com os ajustes do duelo: mais vida, mais difícil de derrubar com um golpe só, sem as
-## melhorias que não servem num 1 contra 1 sem câmera lenta, e raridade igual para os dois lados.
+## melhorias que não servem num 1 contra 1, e raridade igual para os dois lados.
 ## O servidor tem a de verdade; cada cliente guarda um espelho (`load_state`).
 
 const HEALTH := 150.0
 const UNSEAT := 0.6  ## capacete em alta não derruba no primeiro golpe; no segundo, sim
-## Fora do jogo online: câmera lenta (não existe lá) e cura entre lutas (todo round começa cheio).
-const BANNED: Array[StringName] = [&"celula", &"faminto", &"gelo", &"senhor_tempo", &"remendo", &"kit", &"sobrevivente"]
+## Fora do jogo online: cura entre lutas (todo round começa cheio).
+const BANNED: Array[StringName] = [&"remendo", &"kit", &"sobrevivente"]
 const NEEDS_CROWD: Array[StringName] = [&"ferro_velho", &"folego", &"frenesi", &"cercado", &"reacao", &"ricochete", &"atravessa"]
 const NEEDS_BOSS: Array[StringName] = [&"caca_chefes"]
 

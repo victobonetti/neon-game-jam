@@ -47,6 +47,7 @@ func _ready() -> void:
 	arena_fire_rival = -1
 	orb_enabled = false
 	local_pickups = false
+	slow_speeds_lance = false  # a lança do servidor anda no relógio de todos
 	mobile_assisted = true  # sem ajuda de dano: no duelo os dois jogam com os mesmos números
 	super()
 	_place_bike()
@@ -69,8 +70,12 @@ func _ready() -> void:
 			f.set("down", true)
 	for b in bosses:
 		_aims(b)
-	controller.get("touch_controls").set("slow_available", false)
-	hints.slow_available = false
+	rules.focus_min_to_start = float(run.stats.focus_drain_scale)
+	controller.get("touch_controls").set("slow_min", rules.focus_min_to_start)
+	referee.connect("slow_denied", func(wait: float) -> void:
+		overlay.call("flash_note", "CÂMERA LENTA EM %d s" % ceili(wait))
+		Sfx.play(self, &"crack", -20.0, 1.6))
+	client.slowed.connect(_on_slowed)
 	hud.set("menu_action", func() -> void: overlay.call("ask_leave"))
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -237,7 +242,7 @@ func _after_step() -> void:
 	var clock: float = referee.get("clock")
 	if clock < _next_send or bool(referee.get("over")) or bool(referee.get("fighters")[0].get("down")):
 		return
-	_next_send = maxf(_next_send + SEND_EVERY, clock)
+	_next_send = maxf(_next_send + SEND_EVERY * minf(1.0, Engine.time_scale), clock)  # no ritmo de verdade
 	client.send_sample(make_sample(clock))
 	_events = 0
 	_hit_wall = false
@@ -289,9 +294,9 @@ func _on_sample(data: Dictionary) -> void:
 	if data.has("aim"):
 		if node.has_method("receive_boss"):
 			var target: Object = fighters[mini(int(data.target), fighters.size() - 1)]
-			node.call("receive_boss", data, client.now() - client.t0, target.get("sim"), target.get("down"))
+			node.call("receive_boss", data, client.clock(), target.get("sim"), target.get("down"))
 	elif node.has_method("receive"):
-		node.call("receive", data.sample, client.now() - client.t0)
+		node.call("receive", data.sample, client.clock())
 
 
 func _on_snapshot(snap: Dictionary) -> void:
@@ -311,6 +316,10 @@ func _on_round_ended(winner: int) -> void:
 func _exit_tree() -> void:
 	if overlay != null and is_instance_valid(overlay) and overlay.get("fight") == self:
 		overlay.set("fight", null)
+
+
+func _on_slowed(who: int) -> void:
+	overlay.call("flash_note", "CÂMERA LENTA" if who == 0 else "CÂMERA LENTA DE %s" % client.nicks[who])
 
 
 func _on_eliminated(index: int) -> void:

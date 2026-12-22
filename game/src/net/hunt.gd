@@ -251,9 +251,9 @@ func _tell_shot(b: Bot, kind: int, origin: Vector3, dir: Vector3) -> void:
 
 ## Uma foto de cada um para cada jogador.
 func send() -> void:
-	if room.t < _next_send:
+	if room.now < _next_send:
 		return
-	_next_send = room.t + SEND_EVERY
+	_next_send = room.now + SEND_EVERY  # tempo de verdade: na câmera lenta as fotos não rareiam
 	for b in bots:
 		if b.fighter.get("down"):
 			continue

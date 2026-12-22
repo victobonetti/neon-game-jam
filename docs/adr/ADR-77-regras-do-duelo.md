@@ -19,8 +19,9 @@
 - **Queda de conexão:** perde o round e tem 30 s para voltar, mesmo recarregando a página. Sair de
   propósito entrega a partida.
 - **Tempo:** 60 s para o arsenal inicial, 35 s por carta. Acabou, o servidor escolhe.
-- **Fora do duelo:** câmera lenta e as melhorias dela, cura entre lutas, caça-chefes e as que
-  precisam de mais de um rival (15 no total, em `PvpRun.BANNED`).
+- **Câmera lenta:** ficou de fora no começo; o ADR-81 a trouxe para todos os modos online, com as melhorias dela.
+- **Fora do duelo:** cura entre lutas, caça-chefes e as que
+  precisam de mais de um rival (11 no total, em `PvpRun.BANNED`).
 - **Celular:** só a mira ajuda. Dano, vida e aparada são iguais para os dois lados.
 
 Arena e caçada, para mais gente, estão no ADR-78.

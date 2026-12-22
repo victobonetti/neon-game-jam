@@ -45,7 +45,7 @@ func _run(time: float) -> void:
 				continue
 			var p := BikeSample.new()
 			var spawn := room._spawn(i)
-			p.t = now - room.t0
+			p.t = room.slow.at(now - room.t0)
 			p.s = spawn[0]
 			p.x = spawn[1]
 			p.direction = spawn[2]
@@ -190,9 +190,61 @@ func test_hunt_all_stages() -> void:
 
 ## Parados, os dois apanham até cair: a equipe perde uma vida e tenta de novo a mesma etapa.
 func test_hunt_boss_beats_idle_team() -> void:
-	_fight(PvpMatch.HUNT, 1)
+	_open(PvpMatch.HUNT, 1)
+	room.handle(0, {"m": "start"}, now)
+	room.game.stages[0] = [&"ariete"]  # o Sahur às vezes se quebra batendo na moto parada
+	_next_round()
 	_run(PvpRoom.COUNTDOWN + 300.0)
 	assert_eq(room.phase, PvpRoom.Phase.RESULT)
 	assert_eq([room.game.lives, room.game.stage], [2, 0])
 	print("      parado contra %s: caiu em %.0f s" % [room.game.bosses(), room.t])
+	room.free()
+
+
+## Câmera lenta (ADR-81): vale para a partida toda, com recarga por pessoa e pausa entre usos.
+func test_slow_motion_is_shared() -> void:
+	for mode: StringName in [PvpMatch.DUEL, PvpMatch.ARENA, PvpMatch.HUNT]:
+		_fight(mode, 2)
+		_run(PvpRoom.COUNTDOWN + 2.0)
+		room.handle(0, {"m": "slow"}, now)
+		assert_true(peers[1].last("slow").is_empty(), "carga pela metade: ainda não")
+		room.focus.fill(1.0)
+		var before := room.t
+		room.handle(0, {"m": "slow"}, now)
+		assert_eq(int(peers[0].last("slow").i), 0)
+		assert_eq(int(peers[1].last("slow").i), 1)
+		_run(2.0)
+		assert_true(room.t - before < 0.8, "%s andou %.2f s em 2" % [mode, room.t - before])
+		assert_eq(room.referee.get("slow_by"), 0)
+		assert_true(room.focus[0] < 0.2)
+		peers[0].last("slow").clear()
+		room.handle(1, {"m": "slow"}, now)
+		assert_eq(room.slow.starts.size(), 1, "o outro espera acabar e a pausa")
+		_run(1.0 + PvpRoom.FOCUS_GAP)
+		assert_eq(room.phase, PvpRoom.Phase.PLAYING)
+		assert_eq(room.referee.get("slow_by"), -1)
+		assert_true(room.delay < 0.15, "a rede não parece pior por causa dela: %.2f" % room.delay)
+		room.handle(1, {"m": "slow"}, now)
+		assert_eq(room.slow.starts.size(), 2)
+		room.free()
+
+
+## As cartas da câmera lenta: gastar menos, bater mais só na sua, recarregar acertando.
+func test_slow_motion_cards() -> void:
+	_fight(PvpMatch.ARENA, 2)
+	_run(PvpRoom.COUNTDOWN + 1.0)
+	room.game.runs[0].apply(&"senhor_tempo")
+	room.game.runs[0].apply(&"faminto")
+	room.focus.fill(0.5)
+	room.handle(1, {"m": "slow"}, now)
+	assert_eq(room.slow.starts.size(), 0)
+	room.handle(0, {"m": "slow"}, now)
+	assert_eq(room.slow.starts.size(), 1, "gasta 40% da carga")
+	assert_almost_eq(room.focus[0], 0.1, 0.02)
+	_run(0.5)
+	var hit := EncounterResolver.Result.new()
+	hit.defender.rider_damage = 10.0
+	room._hungry(1, hit)
+	room._hungry(0, hit)
+	assert_true(room.focus[0] > 0.34 and room.focus[1] < 0.6)
 	room.free()

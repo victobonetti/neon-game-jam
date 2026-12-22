@@ -229,6 +229,7 @@ func _on_wave_fired(origin: Vector3, dir: Vector3) -> void:
 
 var hints: ControlHints
 var _was_slow := false
+var slow_speeds_lance := true  ## na câmera lenta a sua lança anda no tempo de verdade
 
 
 func _process(_delta: float) -> void:
@@ -289,7 +290,7 @@ func _physics_process(_delta: float) -> void:
 	bike.set("aim_lateral", aim)
 	bike.set("auto_lance", auto_lance)
 	bike.set("aim_strength", strength)
-	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") else 1.0)
+	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") and slow_speeds_lance else 1.0)
 	bike.set("helmet_line", referee.get("player_helmet_line"))
 	var broken: bool = (bike.get("lance_state") as LanceState).broken
 	for rack in racks:
