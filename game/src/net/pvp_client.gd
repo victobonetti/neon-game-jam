@@ -7,6 +7,7 @@ extends Node
 signal changed  ## situação ou dados da sala mudaram
 signal failed(code: String)
 signal started(t0: float)
+signal slowed(who: int)  ## alguém ligou a câmera lenta
 signal events_received(list: Array)
 signal snapshot_received(data: Dictionary)
 signal sample_received(data: Dictionary)  ## {index, sample, …} (PvpWire.read_relay)
@@ -46,6 +47,11 @@ var cards_data := {}
 var run: PvpRun:
 	get:
 		return runs[0]
+var slow := SlowClock.new()  ## a câmera lenta da luta (ADR-81)
+var slow_free := 0.0  ## s desde o "já!" em que outro uso pode começar
+var focus_cost := 1.0
+var _focus := 0.0
+var _focus_at := 0.0
 var t0 := INF  ## relógio do servidor no "já!"
 var rtt := 0.0
 var overlay: Control
@@ -203,6 +209,24 @@ func now() -> float:
 	return Time.get_ticks_usec() / 1e6 + _offset
 
 
+## Tempo de verdade desde o "já!", e o relógio da luta, que a câmera lenta atrasa.
+func real() -> float:
+	return now() - t0
+
+
+func clock() -> float:
+	return slow.at(real())
+
+
+func focus() -> float:
+	return clampf(_focus + (real() - _focus_at) / PvpRoom.FOCUS_TIME, 0.0, 1.0) if t0 != INF else 0.0
+
+
+## Quanto falta para poder ligar a câmera lenta, em s (0 = já dá).
+func slow_wait() -> float:
+	return maxf(0.0, maxf(slow_free - real(), (focus_cost - focus()) * PvpRoom.FOCUS_TIME))
+
+
 ## Sai da sala ou da partida e volta ao menu do PvP.
 func leave() -> void:
 	send({"m": "leave"})
@@ -353,7 +377,17 @@ func _handle(msg: Dictionary) -> void:
 			get_tree().change_scene_to_file(SESSION)
 		"go":
 			t0 = float(msg.t0)
+			slow.reset()
+			slow_free = 0.0
 			started.emit(t0)
+		"slow":
+			slow.begin(float(msg.at))
+			slow_free = float(msg.free)
+			slowed.emit(int(msg.i))
+		"focus":
+			_focus = float(msg.v)
+			_focus_at = float(msg.at)
+			focus_cost = float(msg.cost)
 		"ev":
 			events_received.emit(msg.l)
 		"round_end":

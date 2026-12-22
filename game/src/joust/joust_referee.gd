@@ -323,6 +323,11 @@ func toggle_slow() -> void:
 		slow_active = true
 
 
+## A câmera lenta de agora é de `owner`? Fora do online, só o jogador tem.
+func _slowed_by(_owner: int) -> bool:
+	return slow_active
+
+
 func _ready() -> void:
 	process_priority = 100
 	_last_usec = Time.get_ticks_usec()
@@ -515,7 +520,7 @@ func _nearest_rival(owner: int, point: Vector3, reach: float, skip: Array = []) 
 	return best
 
 
-## GELO NAS VEIAS (ADR-73): só o jogador tem.
+## GELO NAS VEIAS (ADR-73).
 func _perfect_parry(index: int) -> void:
 	if fighters[index].has_perk(&"gelo"):
 		energy = 1.0
@@ -921,7 +926,7 @@ func _perk_mult(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
 		k *= 1.0 + 0.15 * maxi(0, alive_enemies(owner).size() - 1)
 	if atk.has_perk(&"caca_chefes") and me.is_boss:
 		k *= 1.25
-	if atk.has_perk(&"senhor_tempo") and slow_active:
+	if atk.has_perk(&"senhor_tempo") and _slowed_by(owner):
 		k *= 1.3
 	return k
 

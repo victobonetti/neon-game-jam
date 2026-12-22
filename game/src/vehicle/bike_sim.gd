@@ -24,7 +24,7 @@ var boost_accel: float = 30.0
 var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1 tira direção e freio
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
-var launch_left := 0.0  ## s de arrancada depois de uma derrapada longa
+var loose := 0.0  ## pneu solto depois da derrapada: 1 = acelera pouco, 0 = tração inteira (ADR-82)
 var _slide_turned := 0.0  ## rad girados na derrapada atual
 var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
@@ -173,7 +173,7 @@ func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 	var drift := drift_rate(intent, ratio)
 	_update_slide(drift, dt)
 	if intent.throttle > 0.0 and speed < stats.max_speed:
-		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio) * (stats.launch_boost if launch_left > 0.0 else 1.0)
+		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio) * lerpf(1.0, stats.regrip_accel, loose)
 	elif intent.throttle <= 0.0:
 		accel -= stats.coast_drag * speed
 	accel -= stats.brake_deceleration * intent.brake
@@ -254,18 +254,21 @@ func pivot_cap(cap: float) -> float:
 	return maxf(cap, lerpf(cap, stats.pivot_turn, k))
 
 
-## Conta a derrapada: quanto girou, e a arrancada para quem sai dela virado.
+## Conta a derrapada: quanto girou, e devolve a tração aos poucos na saída (ADR-82): devagar
+## enquanto o piloto ainda acerta a direção, mais rápido com a moto reta.
 func _update_slide(drift: float, dt: float) -> void:
-	launch_left = maxf(0.0, launch_left - dt)
 	_align_left = maxf(0.0, _align_left - dt)
 	var sliding := drift > 0.0 and speed > 2.0
 	slide = move_toward(slide, 1.0 if sliding else 0.0, dt * 7.0)
 	if sliding:
 		_slide_turned += absf(steering) * drift * dt
-	elif _slide_turned > 0.0:
-		if _slide_turned >= stats.launch_turn:
-			launch_left = stats.launch_time
-		_slide_turned = 0.0
+		loose = maxf(loose, minf(1.0, _slide_turned / stats.regrip_turn))
+		return
+	_slide_turned = 0.0
+	var crooked := absf(steering)
+	if mode == Mode.TRACK:
+		crooked = maxf(crooked, absf(heading) / stats.max_heading_slow)
+	loose = maxf(0.0, loose - dt / stats.regrip_time * lerpf(1.0, stats.regrip_turning, minf(1.0, crooked)))
 
 
 ## Freio + direção: cavalo de pau (ADR-72, ADR-74), mais fechado quanto mais devagar. É assim

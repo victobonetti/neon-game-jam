@@ -51,7 +51,6 @@ var gun_available := false  ## mostra a troca de arma (ADR-46): qualquer arma al
 var fire_available := false  ## mostra o rastro de fogo (ADR-51)
 var bazooka_available := false  ## mostra a bazuca (ADR-55)
 var sword_available := false  ## mostra a espada (ADR-63)
-var slow_available := true  ## no PvP não há câmera lenta (ADR-77)
 var device := Device.KEYBOARD
 var _time := 0.0
 var _touched := false
@@ -121,8 +120,6 @@ func _draw() -> void:
 			rows = rows + [BAZOOKA_ROW]
 		if sword_available:
 			rows = rows + [SWORD_ROW]
-	if not slow_available:
-		rows = rows.filter(func(row: Array) -> bool: return not row[0].has(&"slow_motion"))
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0

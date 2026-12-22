@@ -260,8 +260,8 @@ func test_slow_bike_turns_back_with_steering_alone() -> void:
 		assert_true(r[1] < 11.0 and not r[2], "sem usar a pista toda (%.1f m)" % r[1])
 
 
-## ADR-74: freio + direção é o cavalo de pau: rápido, sem parar a moto e com arrancada na saída.
-func test_brake_turn_keeps_rolling_and_launches() -> void:
+## ADR-74: freio + direção é o cavalo de pau: rápido, sem parar a moto. ADR-82: na saída a tração volta aos poucos.
+func test_brake_turn_keeps_rolling_and_regrips() -> void:
 	for speed: float in [15.0, 25.0, 40.0]:
 		var r := _turn_back(speed, 1.0, 0.0)
 		var sim: BikeSim = r[3]
@@ -270,8 +270,23 @@ func test_brake_turn_keeps_rolling_and_launches() -> void:
 		assert_true(sim.slide > 0.9, "derrapando")
 		var v := sim.speed
 		_run(sim, BikeIntent.new(1.0), 0.5)
-		assert_true(sim.speed - v > sim.stats.acceleration * 0.5 * 1.5, "arrancada (%.1f m/s em 0,5 s)" % (sim.speed - v))
+		assert_true(sim.speed - v < sim.stats.acceleration * 0.5 * 0.6, "sai devagar (%.1f m/s em 0,5 s)" % (sim.speed - v))
+		assert_true(sim.speed > v + 1.0, "mas sai")
+		_run(sim, BikeIntent.new(1.0), 1.5)
+		assert_eq(sim.loose, 0.0, "reta, a tração volta inteira")
 		assert_true(absf(sim.heading) < 0.1, "alinhada (%.2f)" % sim.heading)
+
+
+## Enquanto ainda corrige a direção, a moto acelera menos que com ela reta.
+func test_correcting_after_slide_keeps_it_gentle() -> void:
+	var straight: BikeSim = _turn_back(25.0, 1.0, 0.0)[3]
+	var crooked: BikeSim = _turn_back(25.0, 1.0, 0.0)[3]
+	var v := crooked.speed
+	_run(straight, BikeIntent.new(1.0), 1.0)
+	for k in 4:
+		_run(crooked, BikeIntent.new(1.0, 0.0, 1.0 if k % 2 == 0 else -1.0), 0.25)
+	assert_true(crooked.loose > straight.loose + 0.25, "%.2f e %.2f" % [crooked.loose, straight.loose])
+	assert_true(crooked.speed - v < 9.0, "ganhou %.1f m/s" % (crooked.speed - v))
 
 
 ## Soltou cedo, mas já virada para o outro lado: a moto termina de alinhar sozinha.

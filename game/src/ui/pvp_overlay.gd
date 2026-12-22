@@ -15,6 +15,8 @@ var _clock_label: Label
 var _deadline := 0.0  ## s locais em que as cartas vencem
 var _last_count := 0
 var _note := ""
+var _flash_text := ""  ## aviso curto na luta: câmera lenta
+var _flash_until := 0.0
 var _asked_leave := false
 
 
@@ -37,6 +39,11 @@ func close_panel() -> void:
 ## Texto pequeno no alto até a próxima tela.
 func note(text: String) -> void:
 	_note = text
+
+
+func flash_note(text: String) -> void:
+	_flash_text = text
+	_flash_until = _seconds() + 1.6
 
 
 func _mode() -> StringName:
@@ -334,6 +341,8 @@ func _draw() -> void:
 					Sfx.play(self, &"locked" if n > 0 else &"boost", -6.0)
 			var part := left - floorf(left)
 			_center(font, str(n) if n > 0 else "JÁ!", view.y * 0.4, int(44 + 24 * part), Color(GOLD, 1.0 if n > 0 else clampf((left + 0.8) / 0.4, 0.0, 1.0)))
+	if in_fight and _seconds() < _flash_until:
+		_center(font, _flash_text, view.y * 0.24, 12, Color(GOLD, clampf((_flash_until - _seconds()) * 3.0, 0.0, 1.0)))
 	var warn := _note
 	if bool(client.call("lost")):
 		warn = "CONEXÃO CAIU: VOLTANDO..."

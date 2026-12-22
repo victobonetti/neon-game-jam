@@ -3,11 +3,13 @@ extends "res://src/joust/joust_referee.gd"
 ## aqui os acontecimentos que ele manda viram os mesmos sinais de sempre, então a HUD, os sons e os
 ## efeitos não sabem que a luta é online. O lutador 0 é quem joga aqui; os outros jogadores vêm depois, e no fim os
 ## chefes (ADR-78).
-## Balas, foguetes e chamas são simulados só para desenhar. O tempo nunca muda de velocidade.
+## Balas, foguetes e chamas são simulados só para desenhar. A câmera lenta é da partida toda (ADR-81): o tempo daqui segue
+## o relógio que todos têm igual.
 
 signal pickup(event: Array)  ## esfera e caixas de munição
 signal sudden_death
 signal boss_event(event: Array)  ## reforços, segunda fase, guarda aberta, foguete travado
+signal slow_denied(wait: float)  ## ainda não carregou
 signal stepped  ## a moto daqui já andou neste passo
 
 var client: PvpClient
@@ -15,11 +17,20 @@ var started := false
 
 
 func _process(_delta: float) -> void:
-	pass  # sem câmera lenta nem hit-stop: o relógio é de duas pessoas
+	var running := started and not over
+	Engine.time_scale = client.slow.rate(client.real()) if running else 1.0
+	slow_active = running and client.slow.active(client.real())
+	energy = client.focus()
 
 
+## Não desliga antes da hora: o tempo é de todos.
 func toggle_slow() -> void:
-	pass
+	if not started or over or slow_active or fighters[0].down:
+		return
+	if client.slow_wait() > 0.0:
+		slow_denied.emit(client.slow_wait())
+	else:
+		client.send({"m": "slow"})
 
 
 func _hit_stop() -> void:
@@ -35,7 +46,7 @@ func step(delta: float) -> void:
 		return
 	_dt = delta
 	clock += delta
-	var gap := client.now() - client.t0 - clock
+	var gap := client.clock() - clock
 	clock = maxf(0.0, clock + (gap if absf(gap) > 0.25 else gap * minf(1.0, delta * 2.0)))
 	_predict_player()
 	_step_bullets(delta)

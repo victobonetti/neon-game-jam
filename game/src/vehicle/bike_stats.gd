@@ -44,9 +44,10 @@ extends Resource
 @export var pivot_end_speed: float = 28.0  ## m/s: daqui para cima, a curva é a normal
 @export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
 @export var slide_lean: float = 0.42  ## rad de inclinação na derrapada
-@export var launch_turn: float = 1.6  ## rad girados na derrapada que dão a arrancada
-@export var launch_time: float = 0.9  ## s de arrancada ao sair dela
-@export var launch_boost: float = 2.2  ## vezes a aceleração na arrancada
+@export var regrip_turn: float = 1.2  ## rad girados na derrapada que soltam o pneu por completo (ADR-82)
+@export var regrip_accel: float = 0.25  ## fração da aceleração logo ao sair dela
+@export var regrip_time: float = 1.3  ## s até a aceleração inteira, com a moto já reta
+@export var regrip_turning: float = 0.2  ## fração desse ritmo enquanto ainda se acerta a direção
 @export var align_rate: float = 5.0  ## 1/s: solto depois de inverter o sentido, alinha com a pista
 @export var align_time: float = 1.2  ## s que essa ajuda dura
 

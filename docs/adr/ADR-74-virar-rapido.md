@@ -20,7 +20,7 @@ Nada volta a ser automático: o piloto gira, e a moto ajuda.
 
 1. **Giro devagar:** até 14 m/s (50 km/h), só a direção gira a moto a 3,4 rad/s (`pivot_turn`). O efeito some aos poucos até 28 m/s (100 km/h). Acima disso a curva é a de sempre, para não mudar a mira na justa.
 2. **Cavalo de pau (freio + direção):** 5,0 rad/s devagar e 1,9 na máxima (eram 3,4 e 0,9). Enquanto derrapa, o freio não baixa de 10 m/s (`slide_speed`): a moto gira andando. Freio reto continua parando.
-3. **Arrancada:** sair de uma derrapada que girou mais de 1,6 rad dá aceleração ×2,2 por 0,9 s.
+3. **Arrancada (substituída pelo ADR-82):** sair de uma derrapada que girou mais de 1,6 rad dá aceleração ×2,2 por 0,9 s.
 4. **Alinhamento:** depois de inverter o sentido, soltar a direção em até 1,2 s termina de alinhar a moto com a pista.
 5. **Retorno:** a moto deita na derrapada, sai fumaça da roda de trás (também nos rivais) e o pneu canta (`src/fx/slide_fx.gd`).
 

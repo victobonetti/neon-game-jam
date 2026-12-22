@@ -29,6 +29,10 @@ const HUNT_EXTRA_TIME := 140.0  ## s a mais na caçada
 const SUDDEN_RATE := 0.02  ## fração da vida por s, subindo com o tempo
 const DONE_TIME := 90.0
 const WAIT_TIME := 1200.0
+## Câmera lenta (ADR-81): cada uso gasta a carga cheia (menos com CÉLULA EXTRA e SENHOR DO TEMPO).
+const FOCUS_TIME := 20.0  ## s para carregar de novo; no roguelike são uns 3
+const FOCUS_START := 0.5  ## carga no começo do round
+const FOCUS_GAP := 6.0  ## s de tempo normal entre dois usos, de quem for
 const PUBLIC_START := 15.0  ## s que a partida rápida espera por mais gente depois do 2º jogador
 const SNAPSHOT_EVERY := 0.05
 const MIN_DELAY := 0.03
@@ -76,7 +80,11 @@ var killers: Array[int] = []
 var t0 := 0.0
 var t := 0.0
 var dt := DT_DUEL
-var delay := 0.08
+var delay := 0.08  ## s de verdade
+var slow := SlowClock.new()
+var focus: Array[float] = []  ## carga de cada um, 0 a 1
+var _slow_by := -1
+var _slow_free := 0.0  ## a partir de quando (desde o "já!") outro uso pode começar
 var _live := false
 var _sudden := false
 var _events: Array[Dictionary] = []  ## {e: [nome, args...], n: índices no começo, to: −1 ou só esse lugar, but: menos esse}
@@ -309,6 +317,8 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 			if phase == Phase.LOADING and here[i] and _int(msg.get("n")) == game.round_index:
 				seats[i].ready = true
 				_try_go()
+		"slow":
+			_start_slow(i)
 		"rematch":
 			if phase == Phase.DONE:
 				seats[i].rematch = true
@@ -329,11 +339,12 @@ func sample(i: int, data: PackedByteArray, p_now: float) -> bool:
 	if phase != Phase.PLAYING or i >= bikes.size() or bikes[i].eliminated:
 		return true
 	var p := BikeSample.read(data)
-	var at := p_now - t0
+	var real := p_now - t0
+	var at := slow.at(real)
 	if p == null or not bikes[i].receive(p, at):
 		return false
 	var seat := seats[i]
-	seat.late = clampf(maxf(seat.late, at - p.t), 0.0, MAX_DELAY)
+	seat.late = clampf(maxf(seat.late, real - slow.real_of(p.t, real)), 0.0, MAX_DELAY)
 	# Com mais gente, metade das fotos basta para ver os outros; as que trazem acontecimento vão todas.
 	seat.thin = not seat.thin and seats.size() > 2
 	if seat.thin and p.events == 0:
@@ -461,10 +472,18 @@ func _open_round() -> void:
 		if on:
 			_push(["boost", i, snappedf(float(referee.get("fighters")[i].get("boost_until")) - t, 0.01)], 1))
 	referee.connect("eliminated", _on_eliminated)
+	referee.connect("iced", func(i: int) -> void: _add_focus(i, 1.0))
+	referee.connect("struck", func(a: int, _d: int, r: EncounterResolver.Result, _p: Vector3) -> void: _hungry(a, r))
+	referee.connect("slashed", func(a: int, _d: int, r: EncounterResolver.Result, _p: Vector3) -> void: _hungry(a, r))
 	t = 0.0
 	dt = DT_DUEL if mode == PvpMatch.DUEL else DT_CROWD
 	delay = 0.08
 	_live = false
+	slow.reset()
+	_slow_by = -1
+	_slow_free = 0.0
+	focus.resize(seats.size())
+	focus.fill(FOCUS_START)
 	_sudden = false
 	_events.clear()
 	_orb = Vector2.INF
@@ -549,6 +568,7 @@ func _go() -> void:
 	for i in seats.size():
 		if here[i] and seats[i].ready:
 			seats[i].send({"m": "go", "t0": t0})
+			_send_focus(i)
 		elif here[i]:
 			here[i] = false
 			_sit_out(i)
@@ -571,9 +591,12 @@ func _clear_round() -> void:
 # --- A luta -------------------------------------------------------------------------------------
 
 func _play(real_dt: float) -> void:
-	var at := now - t0
-	if at < 0.0:
+	var real := now - t0
+	if real < 0.0:
 		return
+	for i in focus.size():
+		focus[i] = minf(1.0, focus[i] + real_dt / FOCUS_TIME)
+	referee.set("slow_by", _slow_by if slow.active(real) else -1)
 	if not _live:
 		_live = true
 		for i in bikes.size():
@@ -587,7 +610,8 @@ func _play(real_dt: float) -> void:
 	var want := clampf(worst + 0.02, MIN_DELAY, MAX_DELAY)
 	delay = minf(want, delay + 0.25 * real_dt) if want > delay else maxf(want, delay - 0.04 * real_dt)
 	var steps := 0
-	while t + dt <= at - delay and steps < MAX_STEPS and not bool(referee.get("over")):
+	var until := slow.at(real - delay)
+	while t + dt <= until and steps < MAX_STEPS and not bool(referee.get("over")):
 		steps += 1
 		t += dt
 		_step()
@@ -600,10 +624,45 @@ func _play(real_dt: float) -> void:
 		_finish("luta")
 		return
 	for i in bikes.size():
-		if not bikes[i].eliminated and at - maxf(bikes[i].last_t, 0.0) > SILENCE:
+		if not bikes[i].eliminated and slow.at(real) - maxf(bikes[i].last_t, 0.0) > SILENCE:
 			_knock_out(i, "parou")
 			if phase != Phase.PLAYING:
 				return
+
+
+## Pediu câmera lenta. Começa daqui a um instante, para o aviso chegar a todos antes.
+func _start_slow(i: int) -> void:
+	var real := now - t0
+	if phase != Phase.PLAYING or real < 0.0 or bikes[i].eliminated or bool(referee.get("over")):
+		return
+	var cost := float(game.runs[i].stats.focus_drain_scale)
+	if focus[i] < cost - 0.03 or real < _slow_free:
+		_send_focus(i)  # os relógios divergiram um pouco: acerta o mostrador dele
+		return
+	var at := real + clampf(delay, 0.06, 0.2)
+	slow.begin(at)
+	_slow_by = i
+	_slow_free = at + SlowClock.TOTAL + FOCUS_GAP
+	focus[i] = maxf(0.0, focus[i] - cost)
+	for j in seats.size():
+		seats[j].send({"m": "slow", "i": PvpWire.index_for(i, j), "at": at, "free": _slow_free})
+	_send_focus(i)
+
+
+func _add_focus(i: int, amount: float) -> void:
+	if i < focus.size() and amount > 0.0:
+		focus[i] = minf(1.0, focus[i] + amount)
+		_send_focus(i)
+
+
+## TEMPO FAMINTO: acertar na sua câmera lenta devolve carga.
+func _hungry(attacker: int, r: EncounterResolver.Result) -> void:
+	if attacker < focus.size() and referee.get("slow_by") == attacker and r.defender.rider_damage + r.defender.bike_damage > 0.0:
+		_add_focus(attacker, float(game.runs[attacker].stats.focus_hit_refill))
+
+
+func _send_focus(i: int) -> void:
+	seats[i].send({"m": "focus", "v": focus[i], "at": maxf(0.0, now - t0), "cost": game.runs[i].stats.focus_drain_scale})
 
 
 func _step() -> void:
