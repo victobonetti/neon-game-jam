@@ -1,16 +1,18 @@
 extends "res://tests/test_case.gd"
-## ADR-45 e ADR-64: corrida do roguelike: 8 lutas geradas, chefes na 4ª e na 8ª, melhorias e cura entre lutas.
+## ADR-45, ADR-64 e ADR-66: corrida do roguelike: 12 lutas geradas em 3 atos (Anel, Serra,
+## Brejo), chefe na 4ª luta de cada ato, melhorias e cura entre lutas.
 
 
-func test_eight_generated_fights_bosses_fourth_on_each_map() -> void:
+func test_twelve_generated_fights_bosses_fourth_on_each_map() -> void:
+	var maps: Array[StringName] = [&"anel", &"serra", &"brejo"]
 	for seed_value in [0, 7, 1234, 9999]:
 		var levels := CampaignRun.generate(seed_value)
-		assert_eq(levels.size(), 8, "8 lutas")
+		assert_eq(levels.size(), 12, "12 lutas")
 		var bosses: Array[StringName] = []
-		for i in 8:
+		for i in 12:
 			var l: Dictionary = levels[i]
-			assert_eq(l.map, &"anel" if i < 4 else &"serra", "lutas 1–4 no Anel, 5–8 na Serra")
-			assert_eq(l.has("boss"), i == 3 or i == 7, "chefe só na 4ª luta de cada mapa (%d)" % (i + 1))
+			assert_eq(l.map, maps[i / 4], "4 lutas por mapa (%d)" % (i + 1))
+			assert_eq(l.has("boss"), i % 4 == 3, "chefe só na 4ª luta de cada mapa (%d)" % (i + 1))
 			if l.has("boss"):
 				bosses.append(l.boss)
 			else:
@@ -18,7 +20,21 @@ func test_eight_generated_fights_bosses_fourth_on_each_map() -> void:
 				for r: StringName in l.rivals:
 					assert_true(CampaignRun.RIVALS.has(r), "perfil %s existe" % r)
 			assert_true(l.name != "" and l.hint != "", "nome e dica")
-		assert_true(bosses.has(&"ariete") and bosses.has(&"rainha"), "os dois chefes, um por mapa")
+		assert_eq(bosses.size(), 3, "um chefe por ato")
+		assert_true(bosses.has(&"ariete") and bosses.has(&"rainha") and bosses.has(&"blindado"), "os três chefes, sem repetir")
+		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-67)")
+
+
+## ADR-67: um chefe só sai a partir do ato dele; os outros sorteiam a ordem.
+func test_boss_pool_respects_first_act() -> void:
+	var firsts := {}
+	for seed_value in range(40):
+		var r := RandomNumberGenerator.new()
+		r.seed = seed_value
+		var picked := CampaignRun.pick_bosses(r)
+		assert_true(picked[0] != &"blindado" and picked[1] != &"blindado", "Blindado fora dos atos 1 e 2")
+		firsts[picked[0]] = true
+	assert_true(firsts.has(&"ariete") and firsts.has(&"rainha"), "Aríete e Rainha se revezam no 1º ato")
 
 
 func test_generation_is_random_but_reproducible() -> void:
@@ -53,7 +69,7 @@ func test_weapons_drop_without_repeating() -> void:
 			assert_false(seen.has(l.reward), "arma não repete")
 			assert_true(CampaignRun.WEAPON_POOL.has(l.reward))
 			seen.append(l.reward)
-	assert_eq(seen.size(), 3, "três armas por corrida")
+	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as armas numa corrida de 12 lutas (ADR-66)")
 
 func test_offer_gives_three_different_upgrades() -> void:
 	var run := CampaignRun.start()
@@ -137,12 +153,13 @@ func test_start_at_grants_skipped_rewards() -> void:
 ## reforçado, qualquer que seja a ordem.
 func test_health_scales_with_the_level() -> void:
 	for i in range(1, CampaignRun.LEVEL_COUNT):
-		if i == 3 or i == 4:
-			continue  # o chefe 1 é enfraquecido; a luta 5 volta a subir a partir dele
+		if i % 4 == 3 or i % 4 == 0:
+			continue  # cada chefe tem a vida acertada à mão; o ato seguinte recomeça a curva
 		assert_true(CampaignRun.health_scale(i) > CampaignRun.health_scale(i - 1), "luta %d mais forte que a %d" % [i + 1, i])
 	assert_true(CampaignRun.health_scale(3) < 1.0, "primeiro chefe enfraquecido")
 	assert_true(CampaignRun.health_scale(7) > 1.0, "segundo chefe reforçado")
 	assert_true(CampaignRun.health_scale(4) > CampaignRun.health_scale(2), "a Serra começa acima do Anel")
+	assert_true(CampaignRun.health_scale(8) > CampaignRun.health_scale(6), "o Brejo começa acima da Serra")
 	for seed_value in [3, 42]:
 		var levels := CampaignRun.generate(seed_value)
 		var first: float = CampaignRun.RIVALS[levels[3].boss].health * float(levels[3].health_scale)

@@ -63,6 +63,8 @@ var boosting := false
 var seek_x: Variant = null
 
 var _line_offset := 0.0
+## Distância lateral da passada; NAN = `rules.ideal_distance`. O Blindado usa 0 para atropelar (ADR-67).
+var pass_distance := NAN
 var _lower_at := 1.0  ## s antes do contato para começar a baixar
 var _shield_at := 0.3  ## s antes do contato para acender a aura
 var _feinted := false
@@ -172,7 +174,8 @@ func think(dt: float) -> BikeIntent:
 		if rng.randf() < feint_chance:
 			_line_offset = clampf(_line_offset + rng.randf_range(-0.8, 0.8), -1.0, 1.0)
 	# De frente: alinha para o alvo passar à minha esquerda (esquerda = −x no meu sentido).
-	_cruise(target.x + me.direction * (rules.ideal_distance + _line_offset))
+	var gap := rules.ideal_distance if is_nan(pass_distance) else pass_distance
+	_cruise(target.x + me.direction * (gap + _line_offset))
 	if not decided and ttc <= 3.2:
 		_decide()
 	# Lê o jogador (ADR-17: telegrafar honesto): lança já baixada a 1,2-1,5 s do contato pede a

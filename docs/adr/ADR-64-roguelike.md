@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (revisado pelo ADR-65) |
+| **Status** | Aceito (revisado pelos ADR-65, ADR-66 e ADR-67) |
 | **Data** | 2026-12-21 |
 | **Revisa** | ADR-45 (as 8 lutas fixas saem), ADR-47 (o código passa a levar a semente), ADR-50 (ordem dos mapas) |
 | **Relacionados** | ADR-16 (máximo de rivais), ADR-54 (coldres), ADR-63 (espada) |

@@ -1,8 +1,8 @@
 class_name CampaignRun
 extends RefCounted
 ## Uma corrida do modo ROGUELIKE (ADR-64; substitui as 8 lutas fixas da campanha do ADR-45):
-## 8 lutas GERADAS a cada corrida, 4 no Anel e 4 na Serra. A 4ª luta de cada mapa é sempre um
-## chefe (os dois chefes saem em ordem sorteada; o segundo vem mais forte). Entre as lutas o
+## 12 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra e 4 no Brejo (ADR-66). A 4ª luta de
+## cada mapa é sempre um chefe, sorteado entre os liberados para aquele ato (o Blindado só no 3º). Entre as lutas o
 ## jogador escolhe 1 de 3 melhorias e recupera parte da vida; armas novas caem em lutas sorteadas.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
 
@@ -11,50 +11,54 @@ const HEAL_RIDER := 30.0  ## cura entre lutas (como no legado)
 const HEAL_MACHINE := 25.0
 const BOSS_HEAL := 50.0  ## depois de um chefe
 
-const LEVEL_COUNT := 8
+const LEVEL_COUNT := 12
 const PER_MAP := 4  ## lutas por mapa; a última de cada mapa é o chefe
 const MAX_RIVALS := 3
 ## Vida dos rivais por luta (ADR-65): sobe ao longo da corrida. O primeiro chefe vem enfraquecido
 ## (×0,75) e o segundo reforçado (×1,3), seja ele a Rainha ou o Aríete.
-const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3]
+const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0]
 ## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
-const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15}
+const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0}
 
-## Mapas (ADR-50): lutas 1–4 no Anel, 5–8 na Serra.
-const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA"}
+## Mapas (ADR-50, ADR-66): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo.
+const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO"}
+const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo"]
 
 ## Códigos de luta (ADR-47, revisado pelo ADR-64): a palavra diz a luta; o número, a semente
 ## da corrida (o mesmo código gera as mesmas lutas). "CHIFRE-1234" = luta 4 da corrida 1234.
-const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA"]
+const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA", "BREJO", "AURORA", "FAROL", "SUCATA"]
 
 ## Chefes: nome, dica e a fala da segunda fase ficam aqui; o que eles fazem, em campaign_session.
 const BOSSES := {
-	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda."},
-	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola."},
+	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "from_act": 0},
+	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
+	## Chefe final (ADR-67): só a partir do 3º ato.
+	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
 }
 
 ## Quanto cada rival "custa" no orçamento de uma luta, de que luta em diante pode aparecer e a
 ## dica que ele dá na abertura (a do rival mais caro da luta).
 const POOL := {
 	&"novato": {"cost": 1, "from": 0, "until": 2, "hint": "Baixe a lança no clique e acerte o rival."},
-	&"lacaio": {"cost": 1, "from": 0, "until": 7, "hint": "Fracos, mas em bando. Apare com F ou clique direito."},
-	&"comum": {"cost": 2, "from": 1, "until": 7, "hint": "Eles atacam de volta: F ou clique direito apara."},
-	&"muralha": {"cost": 3, "from": 2, "until": 7, "hint": "A Muralha apara bem: finte e mude a altura."},
-	&"pistoleiro": {"cost": 3, "from": 2, "until": 7, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
-	&"veterano": {"cost": 3, "from": 4, "until": 7, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
-	&"incendiario": {"cost": 4, "from": 4, "until": 7, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
-	&"espadachim": {"cost": 4, "from": 4, "until": 7, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
-	&"elite": {"cost": 5, "from": 5, "until": 7, "hint": "Campeão: lê suas aparadas. Varie a altura."},
-	&"elite_atirador": {"cost": 6, "from": 6, "until": 7, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
+	&"lacaio": {"cost": 1, "from": 0, "until": 11, "hint": "Fracos, mas em bando. Apare com F ou clique direito."},
+	&"comum": {"cost": 2, "from": 1, "until": 11, "hint": "Eles atacam de volta: F ou clique direito apara."},
+	&"muralha": {"cost": 3, "from": 2, "until": 11, "hint": "A Muralha apara bem: finte e mude a altura."},
+	&"pistoleiro": {"cost": 3, "from": 2, "until": 11, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
+	&"veterano": {"cost": 3, "from": 4, "until": 11, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
+	&"incendiario": {"cost": 4, "from": 4, "until": 11, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
+	&"espadachim": {"cost": 4, "from": 4, "until": 11, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
+	&"elite": {"cost": 5, "from": 5, "until": 11, "hint": "Campeão: lê suas aparadas. Varie a altura."},
+	&"elite_atirador": {"cost": 6, "from": 6, "until": 11, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
 }
 ## Orçamento de cada luta comum (índice da luta). As lutas 4 e 8 são chefes.
-const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0]
+const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0]
 ## Lutas que dão arma nova (sorteada entre as que ainda não caíram nesta corrida).
-const WEAPON_LEVELS := [1, 3, 5]
+const WEAPON_LEVELS := [1, 3, 5, 8]
 const WEAPON_POOL: Array[StringName] = [&"pistola", &"rastro", &"bazuca", &"espada"]
 ## Nomes das lutas comuns, sorteados sem repetir.
 const NAMES := ["AQUECIMENTO", "DUPLA", "ESCUDEIROS", "PÓLVORA", "VETERANOS", "ELITE", "BECO SEM SAÍDA", "FAÍSCAS",
-	"NEBLINA", "CROMO E OSSO", "MATILHA", "CONTRAMÃO", "LUZ BAIXA", "ÚLTIMA VOLTA", "FERRUGEM", "CURTO-CIRCUITO"]
+	"NEBLINA", "CROMO E OSSO", "MATILHA", "CONTRAMÃO", "LUZ BAIXA", "ÚLTIMA VOLTA", "FERRUGEM", "CURTO-CIRCUITO",
+	"LAMA", "VAGA-LUMES", "RAIZ PODRE", "NÉVOA VERDE", "FAROL BAIXO", "CHARCO"]
 
 ## Perfis de rival: vida, dano e cérebro (pesos de plano, leitura, finta, tempo da aura).
 const RIVALS := {
@@ -75,6 +79,8 @@ const RIVALS := {
 	&"lacaio": {"health": 50.0, "dmg": 0.7, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
+	&"blindado": {"health": 380.0, "dmg": 1.4, "armor": 0.85, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
@@ -107,7 +113,7 @@ static func health_scale(index: int) -> float:
 
 
 static func map_of(index: int) -> StringName:
-	return &"anel" if index < PER_MAP else &"serra"
+	return MAP_ORDER[clampi(index / PER_MAP, 0, MAP_ORDER.size() - 1)]
 
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
@@ -137,13 +143,11 @@ static func start(p_seed: int = -1) -> CampaignRun:
 	return current
 
 
-## As 8 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
+## As 12 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
 static func generate(p_seed: int) -> Array[Dictionary]:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(p_seed)
-	var bosses: Array[StringName] = [&"ariete", &"rainha"]
-	if r.randf() < 0.5:
-		bosses.reverse()
+	var bosses := pick_bosses(r)
 	var names: Array = NAMES.duplicate()
 	var weapons: Array[StringName] = WEAPON_POOL.duplicate()
 	var out: Array[Dictionary] = []
@@ -164,6 +168,18 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 		if WEAPON_LEVELS.has(i) and not weapons.is_empty():
 			data.reward = weapons.pop_at(r.randi() % weapons.size())
 		out.append(data)
+	return out
+
+
+## Um chefe por ato, sem repetir, entre os liberados para aquele ato (`from_act`).
+static func pick_bosses(r: RandomNumberGenerator) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for act in LEVEL_COUNT / PER_MAP:
+		var options: Array[StringName] = []
+		for id: StringName in BOSSES:
+			if int(BOSSES[id].from_act) <= act and not out.has(id):
+				options.append(id)
+		out.append(options[r.randi() % options.size()])
 	return out
 
 

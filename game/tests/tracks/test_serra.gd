@@ -101,3 +101,5 @@ func test_arena_builds_and_campaign_uses_it_after_four_fights() -> void:
 		assert_eq(CampaignRun.map_of(i), &"anel", "as 4 primeiras lutas no anel (%d)" % i)
 	for i in [4, 5, 6, 7]:
 		assert_eq(CampaignRun.map_of(i), &"serra", "luta %d na Serra (ADR-64)" % (i + 1))
+	for i in [8, 9, 10, 11]:
+		assert_eq(CampaignRun.map_of(i), &"brejo", "luta %d no Brejo (ADR-66)" % (i + 1))
