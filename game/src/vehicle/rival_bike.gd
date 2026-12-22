@@ -159,10 +159,12 @@ func arm_sword(chance: float) -> void:
 	sword = SwordState.new()
 	sword_chance = chance
 	lance_state.holstered = true
-	_sword = SwordModel.new()
+	# O Tung Tung Tung Sahur usa o bastão dele, com a mesma mecânica (ADR-71).
+	_sword = (load("res://src/weapons/bat_model.gd").new() if model_style == &"sahur" else SwordModel.new()) as Node3D
 	_sword.set("length", rules.sword_length)
-	var pal: Dictionary = model.get("palette")
-	_sword.set("glow_color", pal.get("blue", Color(0.25, 1.0, 0.95)).lerp(Color(0.3, 1.0, 0.95), 0.4))
+	if model_style != &"sahur":
+		var pal: Dictionary = model.get("palette")
+		_sword.set("glow_color", pal.get("blue", Color(0.25, 1.0, 0.95)).lerp(Color(0.3, 1.0, 0.95), 0.4))
 	add_child(_sword)
 
 

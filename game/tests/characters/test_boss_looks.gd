@@ -59,3 +59,21 @@ func test_truck_model_has_turret_spikes_and_rider_api() -> void:
 	assert_almost_eq((t.get("turret") as Node3D).rotation.y, -PI / 2, 0.01, "torre gira para a direita")
 	t.call("set_damage", 0.8, 0.8)
 	t.free()
+
+
+## ADR-71: o Sahur é um tronco com cara e usa o bastão no lugar da espada de neon.
+func test_sahur_skin_and_bat() -> void:
+	var plain := _model(&"")
+	var sahur := _model(&"sahur")
+	assert_true(_count_meshes(sahur) != _count_meshes(plain), "corpo próprio")
+	assert_true((sahur.get("_plates") as Array).is_empty(), "sem placas de armadura: é madeira")
+	plain.free()
+	sahur.free()
+	var bat: Node3D = load("res://src/weapons/bat_model.gd").new()
+	bat._ready()
+	for prop: String in ["length", "charge", "swinging", "scraping"]:
+		assert_true(prop in bat, "mesma interface da espada: %s" % prop)
+	bat.call("pose", Vector3(-0.45, 0.85, -0.4), Vector3(0, -0.5, -1))
+	assert_true(_count_meshes(bat) >= 5, "cabo, corpo, anéis")
+	bat.free()
+	assert_true(Sfx.NAMES.has(&"tung"), "tung tung tung")

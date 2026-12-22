@@ -71,7 +71,10 @@ func _ready() -> void:
 	_rider_body = Node3D.new()
 	_rider_body.position = -HIPS
 	rider_pivot.add_child(_rider_body)
-	_rider(white, blue, navy, steel, rubber)
+	if style == &"sahur":
+		_rider_sahur(rubber)
+	else:
+		_rider(white, blue, navy, steel, rubber)
 	lance_pivot = Node3D.new()
 	lance_pivot.position = LANCE_GRIP
 	_rider_body.add_child(lance_pivot)
@@ -385,6 +388,53 @@ func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
 	# Joia no capacete.
 	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.66, -0.2), Vector3(0.05, 0.05, 0.05), Basis(Vector3.FORWARD, PI / 4)), _crown_mat)
 	_boss_light = _make_boss_light(Color(1.0, 0.3, 0.75), Vector3(0, 1.9, 0.0))
+
+
+## TUNG TUNG TUNG SAHUR (ADR-71): o tronco de madeira com cara, braços e pernas de graveto. O
+## bastão é a "espada" dele (BatModel, preso à moto pelo rival_bike).
+func _rider_sahur(rubber: Material) -> void:
+	var wood := LowPoly.material(Color(0.82, 0.6, 0.36))
+	var grain := LowPoly.material(Color(0.6, 0.4, 0.22))
+	var dark := LowPoly.material(Color(0.08, 0.06, 0.05))
+	var eye := LowPoly.material(Color(0.97, 0.96, 0.92))
+	var hips := Vector3(0, 0.98, 0.3)
+	var top := Vector3(0, 1.92, 0.02)
+	# O tronco, um pouco inclinado para a frente, e o topo com os anéis da madeira.
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips, hips.lerp(top, 0.5), top]),
+			PackedVector2Array([Vector2.ONE * 0.2, Vector2.ONE * 0.22, Vector2.ONE * 0.21]), 10, 2.0), wood)
+	var up := (top - hips).normalized()
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([top, top + up * 0.012]),
+			PackedVector2Array([Vector2.ONE * 0.17, Vector2.ONE * 0.17]), 10, 2.0, Vector3.FORWARD), grain)
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([top + up * 0.012, top + up * 0.02]),
+			PackedVector2Array([Vector2.ONE * 0.09, Vector2.ONE * 0.09]), 10, 2.0, Vector3.FORWARD), wood)
+	for y: float in [1.2, 1.75]:  # veios em volta
+		var c := hips.lerp(top, (y - hips.y) / (top.y - hips.y))
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([c - up * 0.01, c + up * 0.01]),
+				PackedVector2Array([Vector2.ONE * 0.225, Vector2.ONE * 0.225]), 10, 2.0), grain)
+	# A cara: olhos grandes arregalados, pupilas, sobrancelhas grossas e a boca reta.
+	var face_z := -0.13
+	for side: float in [-1.0, 1.0]:
+		var e := Vector3(side * 0.085, 1.63, face_z)
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([e + Vector3(0, 0, 0.03), e]),
+				PackedVector2Array([Vector2.ONE * 0.06, Vector2.ONE * 0.06]), 10, 2.0, Vector3.UP), eye)
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([e, e - Vector3(0, 0, 0.012)]),
+				PackedVector2Array([Vector2.ONE * 0.028, Vector2.ONE * 0.028]), 8, 2.0, Vector3.UP), dark)
+		LowPoly.part(_rider_body, LowPoly.box(e + Vector3(side * 0.01, 0.085, -0.005), Vector3(0.1, 0.022, 0.02),
+				Basis(Vector3.BACK, side * 0.25)), dark)
+	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.53, face_z - 0.005), Vector3(0.035, 0.05, 0.03)), grain)  # nariz
+	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.45, face_z + 0.01), Vector3(0.15, 0.02, 0.02)), dark)  # boca
+	# Braços de graveto: o direito no guidão, o esquerdo na mão do bastão.
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.45, 0.08), Vector3(0.32, 1.2, -0.25), Vector3(0.3, 1.0, -0.55)]),
+			PackedVector2Array([Vector2.ONE * 0.03, Vector2.ONE * 0.028, Vector2.ONE * 0.025]), 5), wood)
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(-0.2, 1.45, 0.08), Vector3(-0.38, 1.15, -0.1), Vector3(-0.45, 0.88, -0.38)]),
+			PackedVector2Array([Vector2.ONE * 0.03, Vector2.ONE * 0.028, Vector2.ONE * 0.025]), 5), wood)
+	# Pernas de graveto e pezinhos.
+	for side: float in [-1.0, 1.0]:
+		var knee := Vector3(side * 0.22, 0.88, -0.2)
+		var foot := Vector3(side * 0.2, 0.5, 0.15)
+		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips + Vector3(side * 0.1, 0.02, 0), knee, foot]),
+				PackedVector2Array([Vector2.ONE * 0.035, Vector2.ONE * 0.03, Vector2.ONE * 0.03]), 5), wood)
+		LowPoly.part(_rider_body, LowPoly.box(foot + Vector3(0, -0.03, -0.05), Vector3(0.07, 0.05, 0.14)), rubber)
 
 
 func _make_boss_light(color: Color, at: Vector3) -> OmniLight3D:

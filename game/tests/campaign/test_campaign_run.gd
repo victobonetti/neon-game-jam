@@ -21,7 +21,10 @@ func test_twelve_generated_fights_bosses_fourth_on_each_map() -> void:
 					assert_true(CampaignRun.RIVALS.has(r), "perfil %s existe" % r)
 			assert_true(l.name != "" and l.hint != "", "nome e dica")
 		assert_eq(bosses.size(), 3, "um chefe por ato")
-		assert_true(bosses.has(&"ariete") and bosses.has(&"rainha") and bosses.has(&"blindado"), "os três chefes, sem repetir")
+		var first_two := [bosses[0], bosses[1]]
+		assert_true(bosses[0] != bosses[1], "sem repetir")
+		for b: StringName in first_two:
+			assert_true(b in [&"ariete", &"rainha", &"sahur"], "atos 1 e 2: Aríete, Rainha ou o raro Sahur")
 		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-68)")
 
 
@@ -165,3 +168,34 @@ func test_health_scales_with_the_level() -> void:
 		var first: float = CampaignRun.RIVALS[levels[3].boss].health * float(levels[3].health_scale)
 		var second: float = CampaignRun.RIVALS[levels[7].boss].health * float(levels[7].health_scale)
 		assert_true(second > first, "o segundo chefe tem mais vida que o primeiro (%.0f > %.0f)" % [second, first])
+
+
+## ADR-71: Tung Tung Tung Sahur é raro: nunca no sorteio normal, só em ~8% das corridas no
+## lugar do chefe do 1º ou 2º ato; o código SAHUR leva direto a ele.
+func test_sahur_is_rare_and_reachable_by_code() -> void:
+	var count := 0
+	for seed_value in range(400):
+		var levels := CampaignRun.generate(seed_value)
+		var seen := 0
+		for i in [3, 7, 11]:
+			if levels[i].boss == &"sahur":
+				seen += 1
+				assert_true(i != 11, "nunca no lugar do Blindado")
+		assert_true(seen <= 1, "no máximo um por corrida")
+		count += seen
+	assert_true(count >= 12 and count <= 60, "raro: %d em 400 corridas" % count)
+	var r := RandomNumberGenerator.new()
+	for k in 30:
+		r.seed = k
+		assert_false(CampaignRun.pick_bosses(r).has(&"sahur"), "fora do sorteio normal")
+	var code := CampaignRun.parse_code("sahur-12")
+	assert_eq(int(code.level), 3)
+	assert_eq(int(code.seed), 12)
+	assert_true(code.get("sahur", false))
+	var run := CampaignRun.start_at(int(code.level), int(code.seed))
+	run.make_sahur(3)
+	assert_eq(run.level_data().boss, &"sahur")
+	assert_eq(run.level_data().name, "TUNG TUNG TUNG SAHUR")
+	assert_true(CampaignRun.RIVALS[&"sahur"].has("sword"), "usa o bastão (mecânica da espada)")
+	assert_almost_eq(float(CampaignRun.RIVALS[&"sahur"].read), float(CampaignRun.RIVALS[&"lacaio"].read), 0.001, "cérebro de lacaio")
+	CampaignRun.current = null
