@@ -64,7 +64,7 @@ func test_mobile_assist_favors_the_player() -> void:
 	assert_almost_eq(me.machine, 100.0 - 10.0 * 0.8 * MobileAssist.DAMAGE_IN, 0.001, "jogador leva menos")
 	ref.call("_apply_effect", e, 1, 0)
 	assert_almost_eq(rival.machine, 100.0 - 10.0 * MobileAssist.DAMAGE_OUT, 0.001, "jogador bate mais")
-	ref.call("_fire_damage", 0, 1, 10.0, 0.0)
+	ref.call("_hurt", 0, 1, 10.0, 0.0, &"fire")
 	assert_almost_eq(me.rider, 100.0 - 10.0 * 0.8 * MobileAssist.DAMAGE_IN * 2.0, 0.001, "fogo e explosão também")
 	ref.free()
 	me.node.free()

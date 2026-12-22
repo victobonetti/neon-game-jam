@@ -12,6 +12,7 @@ const PsxPost := preload("res://src/fx/psx_post.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
 var track: RingTrack
+var bike_stats_override: BikeStats  ## moto do jogador com as melhorias (ADR-73)
 var arena: Node3D
 var bike: Node3D
 var controller: Node
@@ -39,7 +40,7 @@ func _ready() -> void:
 	add_child(controller)
 
 	bike = Bike.new()
-	bike.stats = BIKE_STATS
+	bike.stats = bike_stats_override if bike_stats_override != null else BIKE_STATS
 	add_child(bike)
 	bike.setup(track, controller, 0.0, -4.0)
 

@@ -41,12 +41,10 @@ func _ready() -> void:
 		rival_styles = [boss_id]  # visual próprio de cada chefe (ADR-68, ADR-69)
 	rival_count = profiles.size()
 	player_weapons = run.weapons.duplicate()  # coldres da corrida (ADR-54)
+	bike_stats_override = run.bike_stats(BIKE_STATS)
 	arena_fire_rival = -1
 	orb_enabled = run.level >= 1  # esferas de boost a partir da segunda luta (ADR-48)
 	super()
-	bike.set("gun_ammo_max", int(run.stats.gun_ammo))
-	(bike.get("gun") as GunState).ammo = int(run.stats.gun_ammo)
-	bike.set("sword_charge_scale", float(run.stats.sword_charge_scale))  # LÂMINA FAMINTA (ADR-63)
 	for i in rivals.size():
 		_configure_rival(i + 1, profiles[i])
 	if boss_id != &"":
@@ -55,6 +53,7 @@ func _ready() -> void:
 		# veio escalada em `_configure_rival`.
 		var bf: Object = referee.get("fighters")[boss_index]
 		bf.set("dmg_out", float(bf.get("dmg_out")) * float(data.get("dmg_scale", 1.0)))
+		bf.set("is_boss", true)
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -72,6 +71,9 @@ func _ready() -> void:
 	overlay.connect("restart_pressed", _restart)
 	overlay.connect("menu_pressed", _to_menu)
 	overlay.call("show_intro")
+	referee.connect("perk_fired", _on_perk_fired)
+	if run.perks().has(&"largada"):
+		referee.call("grant_boost", 0)
 	if boss_id == &"sahur":
 		Sfx.play(self, &"tung", 2.0)
 	if is_brejo():
@@ -206,9 +208,23 @@ func _configure_player() -> void:
 	var s := run.stats
 	referee.call("set_max_health", 0, s.max_rider, s.max_machine, false)
 	var me: Object = referee.get("fighters")[0]
+	# Melhorias (ADR-73): comportamentos no árbitro e na moto, números de cada arma nas regras dela.
+	var perks := run.perks()
+	me.set("perks", perks)
+	bike.set("perks", perks)
+	bike.call("build_weapon_rules", run.weapon_mods)
+	bike.call("refill_ammo")
+	if perks.has(&"sobrevivente"):
+		run.rider = maxf(run.rider, 0.7 * s.max_rider)
+		run.machine = maxf(run.machine, 0.7 * s.max_machine)
+	if perks.has(&"ima"):
+		rules.orb_respawn *= 0.5
+		_orb_timer *= 0.5
 	me.set("rider", run.rider)
 	me.set("machine", run.machine)
-	me.set("rider_dmg_out", s.rider_dmg_out)
+	me.set("dmg_out", s.dmg_out)
+	me.set("in_kind", {&"bullet": s.in_bullet, &"fire": s.in_fire, &"blast": s.in_blast, &"collision": s.in_collision})
+	me.set("unseat_scale", s.unseat)
 	me.set("dmg_in", s.dmg_in)
 	me.set("parry_bonus", s.parry_bonus)
 	me.set("thorns", s.thorns)
@@ -218,6 +234,19 @@ func _configure_player() -> void:
 	referee.set("focus_drain_scale", s.focus_drain_scale)
 	referee.set("focus_hit_refill", s.focus_hit_refill)
 	(bike.get("lance_state") as LanceState).shield_cooldown_scale = s.cooldown_scale
+	(bike.get("lance_state") as LanceState).shield_bonus = s.shield_bonus
+
+
+## Uma melhoria agiu (ADR-73): aviso curto e som.
+func _on_perk_fired(id: StringName, point: Vector3) -> void:
+	overlay.call("banner", UpgradeCatalog.find(id).name + "!")
+	match id:
+		&"tungtung":
+			Sfx.play_at(self, &"tung", point, 0.0, 1.1)
+		&"fenix":
+			Sfx.play(self, &"boost", 0.0)
+		_:
+			Sfx.play_at(self, &"crit", point, -2.0, 0.8)
 
 
 func _physics_process(delta: float) -> void:
@@ -292,10 +321,10 @@ func _on_finished(won: bool) -> void:
 		run.win(float(me.get("rider")), float(me.get("machine")), dealt)
 		if run.is_last():
 			overlay.call("show_victory")
-		elif run.pending_weapon != &"":
-			overlay.call("show_arsenal")  # coldres cheios: escolher o que largar (ADR-54)
 		else:
-			overlay.call("show_upgrades", run.offer())
+			run.deal()
+			hints.visible = false  # não disputar espaço com as cartas
+			overlay.call("show_cards")
 	else:
 		run.dealt += dealt
 		overlay.call("show_defeat")

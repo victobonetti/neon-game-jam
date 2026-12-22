@@ -64,39 +64,13 @@ func test_later_fights_are_harder() -> void:
 		assert_true(levels[7].dmg_scale > levels[3].dmg_scale, "e bate mais")
 
 
-func test_weapons_drop_without_repeating() -> void:
-	var levels := CampaignRun.generate(5)
-	var seen: Array = []
-	for l: Dictionary in levels:
-		if l.has("reward"):
-			assert_false(seen.has(l.reward), "arma não repete")
-			assert_true(CampaignRun.WEAPON_POOL.has(l.reward))
-			seen.append(l.reward)
-	assert_eq(seen.size(), CampaignRun.WEAPON_POOL.size(), "todas as seis armas numa corrida de 12 lutas (ADR-72)")
-
-func test_offer_gives_three_different_upgrades() -> void:
-	var run := CampaignRun.start()
-	for k in 20:
-		var offer := run.offer()
-		assert_eq(offer.size(), 3, "três opções")
-		assert_true(offer[0].id != offer[1].id and offer[1].id != offer[2].id and offer[0].id != offer[2].id, "sem repetir")
-
-
-func test_once_upgrades_do_not_come_back() -> void:
-	var run := CampaignRun.start()
-	run.apply(&"titanio")
-	for k in 30:
-		for u: Dictionary in run.offer():
-			assert_true(u.id != &"titanio", "titânio não volta")
-
-
 func test_upgrades_change_stats() -> void:
 	var run := CampaignRun.start()
 	run.apply(&"couraca")
 	assert_eq(run.stats.max_rider, 125.0, "couraça sobe a vida máxima")
 	assert_eq(run.rider, 125.0, "e enche o que subiu")
 	run.apply(&"recarga")
-	assert_almost_eq(run.stats.cooldown_scale, 0.7, 0.001)
+	assert_almost_eq(run.stats.cooldown_scale, 0.6, 0.001)
 	run.apply(&"placas")
 	assert_almost_eq(run.stats.dmg_in, 0.8, 0.001)
 
@@ -109,19 +83,6 @@ func test_win_keeps_health_and_heals_a_bit() -> void:
 	assert_eq(run.dealt, 55.0, "soma o dano")
 	run.advance()
 	assert_eq(run.level, 1, "próxima luta")
-
-
-func test_extended_magazine_needs_the_pistol() -> void:
-	var run := CampaignRun.start()
-	for k in 30:
-		for u: Dictionary in run.offer():
-			assert_true(u.id != &"pente", "sem pistola, sem pente")
-	run.receive(&"pistola")
-	var seen := false
-	for k in 60:
-		for u: Dictionary in run.offer():
-			seen = seen or u.id == &"pente"
-	assert_true(seen, "com a pistola, o pente aparece")
 
 
 func test_codes_jump_to_level_and_keep_the_seed() -> void:
@@ -138,18 +99,24 @@ func test_codes_jump_to_level_and_keep_the_seed() -> void:
 	assert_eq(str(again.level_data()), str(run.levels[2]), "o código refaz a mesma luta")
 
 
-func test_start_at_grants_skipped_rewards() -> void:
+func test_start_at_grants_skipped_choices() -> void:
 	var run := CampaignRun.start_at(4, 321)
 	assert_eq(run.level, 4, "começa na luta 5")
-	var expected := 0
-	for i in 4:
-		if run.levels[i].has("reward"):
-			expected += 1
-	assert_eq(run.weapons.size(), mini(expected, Loadout.MAX_SLOTS), "ganha as armas das lutas puladas")
-	assert_eq(run.taken.size(), 4, "uma melhoria por luta pulada")
+	assert_eq(run.missing_slots().size(), 1, "duas armas em quatro escolhas")
+	assert_true(run.taken.size() >= 2, "e duas melhorias")
 	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
+	var late := CampaignRun.start_at(8, 5)
+	assert_true(late.missing_slots().is_empty(), "no terceiro ato, uma arma de cada tipo")
 	var first := CampaignRun.start_at(0)
-	assert_true(first.weapons.is_empty() and first.taken.is_empty(), "luta 1 sem bônus")
+	assert_eq(first.weapons, [WeaponCatalog.LANCE] as Array[StringName], "luta 1: só o bastonete")
+	assert_true(first.taken.is_empty(), "e sem melhorias")
+
+
+## Um comentário engolia parte do perfil do Blindado: todo perfil tem de ter os campos do cérebro.
+func test_every_rival_profile_is_complete() -> void:
+	for id: StringName in CampaignRun.RIVALS:
+		for key in ["health", "dmg", "read", "feint", "line", "cruise"]:
+			assert_true(CampaignRun.RIVALS[id].has(key), "%s tem %s" % [id, key])
 
 
 ## ADR-65: a vida dos rivais varia com a luta. O primeiro chefe vem enfraquecido, o segundo

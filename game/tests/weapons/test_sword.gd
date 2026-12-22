@@ -77,8 +77,9 @@ func test_scraping_charges_the_blade() -> void:
 		air.step(DT, rules, true, false, 25.0)
 	assert_eq(air.charge, 0.0, "no ar não raspa")
 	var hungry := SwordState.new()
+	var fast := WeaponStats.rules_for(rules, WeaponCatalog.SWORD, [["sword_charge_time", "*", 0.5]])
 	for i in int(rules.sword_charge_time / DT * 0.5):
-		hungry.step(DT, rules, true, true, 25.0, 2.0)
+		hungry.step(DT, fast, true, true, 25.0)
 	assert_almost_eq(hungry.charge, 1.0, 0.02, "LÂMINA FAMINTA: 2x mais rápido")
 
 
@@ -213,7 +214,6 @@ func test_falling_blade_cuts_bullets() -> void:
 
 func test_sword_in_catalog_arena_and_roguelike() -> void:
 	assert_true(WeaponCatalog.DATA.has(WeaponCatalog.SWORD))
-	assert_true(CampaignRun.WEAPON_POOL.has(WeaponCatalog.SWORD), "cai no roguelike")
 	assert_true(CampaignRun.RIVALS[&"espadachim"].has("sword"), "o espadachim usa")
 	var script: GDScript = load("res://src/core/joust_session.gd")
 	var session: Node = script.new()

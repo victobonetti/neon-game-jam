@@ -79,6 +79,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [70](ADR-70-brejo-cyberpunk.md) | O Brejo é cyberpunk: contêineres, carros, canos e antenas enferrujados; telas de LED quebradas (pixels mortos, rachadura, falha); neon falhando; reflexos na água | Aceito |
 | [71](ADR-71-tung-tung-sahur.md) | Chefe raro Tung Tung Tung Sahur: tronco de madeira com cara numa moto, cérebro de lacaio, bastão com a mecânica da espada; 8% das corridas no lugar do chefe do ato 1 ou 2; código SAHUR | Aceito |
 | [72](ADR-72-armas-por-coldre-direcao-livre.md) | Metralhadora com cápsulas no chão; coldres FÍSICA/LEVE/PESADA (teclas 1–4); bastão; bazuca com mira e recarga pela mão direita; pós-combustor no lugar do lança-chamas (fogo para trás); direção livre sem meia-volta; Blindado mais fraco | Aceito |
+| [73](ADR-73-progressao-por-cartas.md) | Três cartas depois de cada vitória (duas melhorias e uma arma, com nível e troca); 94 melhorias; primária/secundária/pesada com o bastonete como primária padrão; metralhadora com munição das caixas; métricas das armas em `weapon_stats.gd` | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

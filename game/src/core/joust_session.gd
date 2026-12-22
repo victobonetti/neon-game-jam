@@ -24,9 +24,8 @@ const LED_RANGE := 70.0  ## m: rival fora da visão mais perto que isso acende o
 const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
-## Arsenal do jogador (ADR-54): armas nos coldres, além da lança. Arena livre: as duas mais
-## novas (ADR-55: bazuca e rastro de fogo).
-var player_weapons: Array[StringName] = [WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo, dois por coldre (ADR-61, ADR-72)
+## Arsenal do jogador (ADR-54): armas nos coldres. Arena livre: todas.
+var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -77,6 +76,7 @@ func _ready() -> void:
 		if (rival.get("brain") as RivalBrain).gun != null or rival.has_method("fire_burst"):
 			bullet_fx.shooters.append(rival)
 	bike.call("set_weapons", player_weapons)
+	bike.call("refill_ammo")
 	referee.get("fighters")[0].set("fire_owned", player_weapons.has(WeaponCatalog.FIRE))
 	if arena_fire_rival >= 0 and arena_fire_rival < rivals.size():
 		arm_fire(arena_fire_rival + 1, 0.45)
@@ -88,8 +88,10 @@ func _ready() -> void:
 	referee.connect("landed", _on_landed)
 	referee.connect("fell", _on_fell)
 	referee.connect("respawned", _on_respawned)
-	bike.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir))
-	bike.connect("mg_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", 0, origin, dir, rules.mg_damage))
+	bike.connect("fired", func(origin: Vector3, dir: Vector3, damage: float) -> void: referee.call("fire", 0, origin, dir, damage))
+	bike.connect("mg_fired", func(origin: Vector3, dir: Vector3, damage: float) -> void: referee.call("fire", 0, origin, dir, damage, WeaponCatalog.MACHINE_GUN))
+	bike.connect("wave_fired", _on_wave_fired)
+	bike.connect("swapped", func() -> void: referee.call("weapon_swapped"))
 	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
 	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
 	var rocket_fx := RocketFx.new()
@@ -139,11 +141,11 @@ func _ready() -> void:
 	incoming.camera_owner = bike
 	incoming.shooters = bullet_fx.shooters
 	ui.add_child(incoming)
-	var hints := ControlHints.new()
+	hints = ControlHints.new()
 	hints.referee = referee
-	hints.gun_available = not player_weapons.is_empty()
+	hints.gun_available = player_weapons.size() > 1
 	hints.fire_available = player_weapons.has(WeaponCatalog.FIRE)
-	hints.bazooka_available = player_weapons.has(WeaponCatalog.BAZOOKA)
+	hints.bazooka_available = player_weapons.has(WeaponCatalog.BAZOOKA) or player_weapons.has(WeaponCatalog.MACHINE_GUN)
 	hints.sword_available = player_weapons.has(WeaponCatalog.SWORD)
 	ui.add_child(hints)
 	# Arsenal na tela: lança e coldres, a arma na mão acesa (ADR-54).
@@ -197,6 +199,15 @@ func _build_racks() -> void:
 		racks.append(rack)
 
 
+## ONDA CORTANTE (ADR-73): 7 riscos de luz em leque a partir da espada.
+func _on_wave_fired(origin: Vector3, dir: Vector3) -> void:
+	var up := (bike.get("sim") as BikeSim).surface_up()
+	for k in 7:
+		referee.call("fire", 0, origin, dir.rotated(up, deg_to_rad((k - 3) * 3.0)), 1.6, WeaponCatalog.SWORD, true)
+	Sfx.play_at(self, &"zap", origin, -4.0, 0.7)
+
+
+var hints: ControlHints
 var _was_slow := false
 
 
@@ -207,6 +218,7 @@ func _process(_delta: float) -> void:
 		# Ajuda do celular (ADR-57): na primeira vez que o modo celular aparece nesta luta.
 		mobile_assisted = true
 		MobileAssist.apply(rules, referee.get("fighters")[0])
+		bike.call("build_weapon_rules")  # as cópias de cada arma pegam a ajuda
 	if controller.call("take_slow_request"):
 		referee.call("toggle_slow")
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
@@ -316,7 +328,8 @@ func _update_orb(delta: float) -> void:
 		if bool(f.get("down")):
 			continue
 		var fs: BikeSim = f.get("sim")
-		if (fs.pose() * Vector3(0, 1.0, 0)).distance_to(orb.global_position) < rules.orb_pickup_radius:
+		var reach := rules.orb_pickup_radius * (2.0 if f.call("has_perk", &"ima") else 1.0)
+		if (fs.pose() * Vector3(0, 1.0, 0)).distance_to(orb.global_position) < reach:
 			Sfx.play_at(self, &"pickup", orb.global_position, -4.0)
 			ImpactFx.light_flash(self, orb.global_position, Color(1.0, 0.75, 0.3), 6.0, 10.0, 0.25)
 			orb.queue_free()

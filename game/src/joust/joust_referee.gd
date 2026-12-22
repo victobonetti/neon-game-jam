@@ -28,6 +28,7 @@ signal fell(index: int, world_point: Vector3)  ## caiu do mapa (ADR-62)
 signal respawned(index: int, world_point: Vector3)  ## voltou à pista depois da queda
 ## Bazuca (ADR-55): foguete disparado, explosão e cada um que ela pegou.
 signal rocket_fired(owner: int, origin: Vector3, direction: Vector3)
+signal perk_fired(id: StringName, point: Vector3)  ## uma melhoria agiu: aviso na tela (ADR-73)
 signal exploded(owner: int, world_point: Vector3)
 signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
 ## Espada de neon (ADR-63)
@@ -37,6 +38,7 @@ signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala 
 ## Blindado (ADR-68): `a` passou por cima de `b`.
 signal crushed(a: int, b: int, world_point: Vector3)
 
+const HOMING_TURN := 240.0  ## °/s do foguete teleguiado (ele voa a 140 m/s)
 const MAX_HEALTH := 100.0
 const HIT_STOP_SCALE := 0.03
 const HIT_STOP_MS := 60
@@ -61,6 +63,18 @@ class Fighter:
 	var team: Color
 	var rider := MAX_HEALTH
 	var machine := MAX_HEALTH
+	## Melhorias do roguelike (ADR-73): comportamentos ativos, dano recebido por tipo e contadores.
+	var perks: Array[StringName] = []
+	var in_kind := {}  ## tipo de dano (KIND_*) → multiplicador
+	var unseat_scale := 1.0  ## força dos golpes que arrancam este piloto × isso
+	var is_boss := false
+	var last_hit_by := -1  ## quem causou o último dano (para contar a derrubada)
+	var player_struck := false  ## já levou um golpe do jogador (PRIMEIRO SANGUE)
+	var frenzy_until := -1.0
+	var swap_until := -1.0
+	var melee_hits := 0
+	var phoenix_used := false
+	var broken_for := 0.0
 	var down := false
 	var unseated := false  ## arrancado da moto por um golpe (ADR-35)
 	var fall_push := Vector3.ZERO  ## m/s no mundo: para onde o corpo voa ao cair
@@ -93,6 +107,30 @@ class Fighter:
 	var burn_owner := -1
 	var next_touch := -1.0
 
+	func has_perk(id: StringName) -> bool:
+		return perks.has(id)
+
+	## Regras da arma `id` deste lutador: o jogador tem as próprias (melhorias, ADR-73).
+	func rules_for(id: StringName, base: JoustRules) -> JoustRules:
+		return node.call("rules_of", id) if node != null and node.has_method("rules_of") else base
+
+	func melee_id() -> StringName:
+		return node.call("melee_id") if node != null and node.has_method("melee_id") else WeaponCatalog.SWORD
+
+	func heal(r: float, m: float) -> void:
+		if not down:
+			rider = minf(max_rider, rider + r)
+			machine = minf(max_machine, machine + m)
+
+	## s de aura acesa que contam para a aparada deste defensor (janela maior, REFLEXO TOTAL).
+	func shield_now() -> float:
+		var t := lance.shield_time
+		if t <= 0.0:
+			return 0.0
+		if has_perk(&"reflexo_total"):
+			return 0.0001
+		return maxf(0.0001, t - parry_bonus - assist_parry) if parry_bonus + assist_parry > 0.0 else t
+
 	func boosted(clock: float) -> bool:
 		return clock < boost_until
 
@@ -106,6 +144,10 @@ class Fighter:
 			m *= 2.0
 		if adrenaline and rider < max_rider * 0.3:
 			m *= 1.3
+		if clock <= frenzy_until:
+			m *= 1.4
+		if clock <= swap_until:
+			m *= 1.35
 		return m
 
 	func _init(p_node: Node3D, p_team: Color) -> void:
@@ -151,6 +193,9 @@ var _rng := RandomNumberGenerator.new()
 var bullets: Array[Dictionary] = []
 ## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
 var rockets: Array[Dictionary] = []
+## Explosões marcadas para daqui a pouco (FOGUETE DE CACHO, REAÇÃO EM CADEIA): {t, owner, point, power, radius}.
+var _pending_blasts: Array[Dictionary] = []
+var last_blast_radius := 10.0  ## m da última explosão (o visual usa)
 var _fire_trails: FireTrails  ## chamas no chão (ADR-51); criado no primeiro uso
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
@@ -284,7 +329,7 @@ func _physics_process(delta: float) -> void:
 			energy = minf(1.0, energy + rules.focus_passive_gain * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
 			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
-			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.boosted(clock):
+			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.boosted(clock) and not f.has_perk(&"parachoque"):
 				f.machine -= rules.wall_damage_per_second * delta
 	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
@@ -316,7 +361,7 @@ func grant_boost(index: int) -> void:
 	if f.down or over:
 		return
 	var was := f.boosted(clock)
-	f.boost_until = clock + rules.boost_time
+	f.boost_until = clock + rules.boost_time + (2.0 if f.has_perk(&"ima") else 0.0)
 	f.sim.boost_speed = f.sim.stats.max_speed * rules.boost_speed_factor
 	f.sim.boost_accel = rules.boost_accel
 	f.node.set("boosting", true)
@@ -336,11 +381,12 @@ func _step_boosts() -> void:
 
 ## Dispara uma bala de `owner` (ADR-46). `direction` no mundo, normalizada.
 ## `damage` escala o dano desta bala (metralhadora, ADR-72).
-func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0) -> void:
+## `weapon`: de que arma saiu (regras e melhorias dela). `wave`: leque de luz da espada (ciano).
+func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0, weapon: StringName = WeaponCatalog.GUN, wave: bool = false) -> void:
 	if over or fighters[owner].down:
 		return
 	bullets.append({"pos": origin, "vel": direction.normalized() * rules.bullet_speed, "owner": owner,
-			"traveled": 0.0, "reflected": false, "damage": damage})
+			"traveled": 0.0, "reflected": false, "damage": damage, "weapon": weapon, "wave": wave, "skip": []})
 	shot_fired.emit(owner, origin, direction.normalized())
 
 
@@ -363,7 +409,7 @@ func _step_bullets(delta: float) -> void:
 		var best_zone: int = HitZones.Zone.NONE
 		for i in fighters.size():
 			var f := fighters[i]
-			if i == b.owner or f.down:
+			if i == b.owner or f.down or (b.get("skip", []) as Array).has(i):
 				continue
 			var inv := f.sim.pose().affine_inverse()
 			var hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
@@ -380,36 +426,82 @@ func _step_bullets(delta: float) -> void:
 		var point := from.lerp(to, best_t)
 		var def := fighters[best_i]
 		if def.sword != null and def.sword.is_active() and (def.sim.pose().affine_inverse() * point).x < 0.1:
-			bullet_cut.emit(best_i, point)  # a lâmina descendo pela esquerda corta a bala (ADR-63)
-			continue
+			var bat := def.melee_id() == WeaponCatalog.BAT
+			if not bat:
+				bullet_cut.emit(best_i, point)  # a lâmina cortou a bala no ar (ADR-63)
+				continue
+			if def.has_perk(&"homerun") and not fighters[b.owner].down:
+				bullet_cut.emit(best_i, point)
+				alive.append(_send_back(b, best_i, point))  # HOME RUN: o bastão devolve
+				continue
 		if def.boosted(clock):
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
-		var shield_time := def.lance.shield_time
-		if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
-			shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
-		var result := EncounterResolver.shot(best_zone, shield_time, rules, b.reflected)
+		var shield_time := def.shield_now()
+		var atk := fighters[b.owner]
+		var weapon: StringName = b.get("weapon", &"")  # devolvida: nenhuma arma
+		var result := EncounterResolver.shot(best_zone, shield_time, atk.rules_for(weapon, rules), b.reflected)
 		var outcome := result.defender.outcome
 		if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 			var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
 			if best_i == 0:
 				energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)) * 0.5)
+			if perfect:
+				_perfect_parry(best_i)
 			shot_parried.emit(b.owner, best_i, perfect, point)
 			if perfect and not fighters[b.owner].down:
 				# Aparada perfeita devolve a bala para o peito de quem atirou.
-				var back := (chest_of(b.owner) - point).normalized()
-				alive.append({"pos": point + back * 0.4, "vel": back * rules.bullet_speed * 1.2, "owner": best_i,
-						"traveled": 0.0, "reflected": true})
+				alive.append(_send_back(b, best_i, point))
 			continue
 		var scale: float = fighters[b.owner].bullet_damage * float(b.get("damage", 1.0))
 		if scale != 1.0:
 			result.defender.rider_damage *= scale
 			result.defender.bike_damage *= scale
-		_apply_effect(result.defender, best_i, b.owner)
+		_apply_effect(result.defender, best_i, b.owner, &"bullet")
 		if b.owner == 0:
 			energy = minf(1.0, energy + 0.04)
 		shot_hit.emit(b.owner, best_i, result, point)
+		if weapon == WeaponCatalog.GUN and atk.has_perk(&"incendiaria"):
+			def.burn_until = maxf(def.burn_until, clock + 3.0)
+			def.burn_owner = b.owner
+		if weapon == WeaponCatalog.GUN and atk.has_perk(&"ricochete") and not b.get("bounced", false):
+			var next := _nearest_rival(b.owner, point, 70.0, [best_i])
+			if next >= 0:
+				var to_next := (chest_of(next) - point).normalized()
+				alive.append({"pos": point + to_next * 0.4, "vel": to_next * rules.bullet_speed, "owner": b.owner, "traveled": 0.0,
+						"reflected": false, "damage": float(b.get("damage", 1.0)) * 0.8, "weapon": weapon, "wave": false, "skip": [best_i], "bounced": true})
+		elif weapon == WeaponCatalog.MACHINE_GUN and atk.has_perk(&"atravessa"):
+			b.pos = point
+			(b.skip as Array).append(best_i)
+			alive.append(b)
 	bullets = alive
+
+
+## A bala volta para o peito de quem atirou (aparada perfeita, HOME RUN).
+func _send_back(b: Dictionary, by: int, point: Vector3) -> Dictionary:
+	var back := (chest_of(b.owner) - point).normalized()
+	return {"pos": point + back * 0.4, "vel": back * rules.bullet_speed * 1.2, "owner": by, "traveled": 0.0, "reflected": true}
+
+
+## Lutador de pé mais perto de `point` (menos `owner` e os de `skip`), até `reach` m; −1 = nenhum.
+func _nearest_rival(owner: int, point: Vector3, reach: float, skip: Array = []) -> int:
+	var best := -1
+	var best_d := reach
+	for i in fighters.size():
+		if i == owner or fighters[i].down or skip.has(i) or fighters[i].sim.untouchable():
+			continue
+		var d := chest_of(i).distance_to(point)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## GELO NAS VEIAS (ADR-73): só o jogador tem.
+func _perfect_parry(index: int) -> void:
+	if fighters[index].has_perk(&"gelo"):
+		energy = 1.0
+		fighters[index].heal(8.0, 0.0)
 
 
 ## Varre a lança de `a` contra `d`; um toque entra em `pending`.
@@ -427,9 +519,10 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		_prev.erase(key)
 		_struck.erase(key)
 		return
+	var own := atk.rules_for(WeaponCatalog.LANCE, rules)
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
 	var def_pose := def.sim.pose()
-	var local := to_defender_space(atk.lance.sample_points(rules, ratio), atk.sim.pose(), def_pose)
+	var local := to_defender_space(atk.lance.sample_points(own, ratio), atk.sim.pose(), def_pose)
 	if def.hit_scale != Vector3.ONE:
 		for i in local.size():
 			local[i] = def.zone_space(local[i])
@@ -438,16 +531,14 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	if over or _struck.get(key, false):
 		return
 	if prev.size() == local.size():
-		var hit := sweep(prev, local, atk.assist_reach)
+		var hit := sweep(prev, local, atk.assist_reach + (0.2 if atk.has_perk(&"ponta_ima") else 0.0))
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
 			var index: int = hit[1]
 			# Reflexo (ADR-45): a janela perfeita fica maior para quem tem `parry_bonus`.
-			var shield_time := def.lance.shield_time
-			if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
-				shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
+			var shield_time := def.shield_now()
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
-					shield_time, rules)
+					shield_time, own)
 			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
 					"point": def_pose * (prev[index].lerp(local[index], hit[2]) * def.hit_scale)})
 			return
@@ -535,7 +626,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var def := fighters[d]
 	var atk := fighters[a]
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
-	impact *= def.assist_unseat
+	impact *= def.assist_unseat * def.unseat_scale
 	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock) and not def.crusher:
 		def.unseated = true  # o Blindado não tem sela para perder (ADR-68)
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
@@ -544,10 +635,17 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 		fighters[a].lance.break_lance()
 	var parried := result.defender.outcome == EncounterResolver.Outcome.PARRIED \
 			or result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY
-	if parried and def.thorns > 0.0:
-		atk.rider -= def.thorns  # aura espinhosa
+	if parried:
+		_thorns(d, a)
+		if atk.has_perk(&"perfurante"):
+			var power := atk.rules_for(WeaponCatalog.LANCE, rules)
+			_hurt(d, a, (power.hit_base + power.hit_speed_bonus * ratio) * 0.5, 0.0, &"melee")
+	elif result.defender.rider_damage + result.defender.bike_damage > 0.0 and atk.has_perk(&"explosiva"):
+		explode(a, def.sim.world_position() + Vector3.UP, -1, 0.45, 7.0)
 	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY and def.counter_time > 0.0:
 		def.counter_until = clock + def.counter_time  # contragolpe
+	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+		_perfect_parry(d)
 	if a == 0 and slow_active and result.defender.rider_damage + result.defender.bike_damage > 0.0:
 		energy = minf(1.0, energy + focus_hit_refill)  # tempo faminto
 	# Energia da câmera lenta: acertar (e aparar) enche (ADR-29).
@@ -593,8 +691,9 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	var atk := fighters[a]
 	var e := EncounterResolver.Effect.new()
 	e.outcome = EncounterResolver.Outcome.COLLISION
-	e.bike_damage = rules.boost_ram_bike
-	e.rider_damage = rules.boost_ram_rider
+	var horns := 1.8 if atk.has_perk(&"chifres") else 1.0
+	e.bike_damage = rules.boost_ram_bike * horns
+	e.rider_damage = rules.boost_ram_rider * horns
 	e.push = rules.boost_ram_push
 	e.wobble = 0.6
 	e.stagger = 1.2
@@ -603,7 +702,7 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	_apply_effect(e, b, a)
 	var def := fighters[b]
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.4 + atk.sim.forward_vector() * atk.sim.speed * 0.5 + Vector3.UP * 4.0
-	var impact := EncounterResolver.unseat_impact(1.0, atk.sim.speed / atk.sim.stats.max_speed, maxf(0.0, def.rider) / def.max_rider, rules)
+	var impact := EncounterResolver.unseat_impact(1.0, atk.sim.speed / atk.sim.stats.max_speed, maxf(0.0, def.rider) / def.max_rider, rules) * def.unseat_scale
 	if impact >= rules.unseat_threshold and not def.crusher:
 		def.unseated = true
 	if a == 0:
@@ -629,9 +728,7 @@ func _crush(a: int, b: int, point: Vector3) -> void:
 	e.speed_keep = 0.5
 	e.knockback = 1.0
 	if def.boosted(clock):
-		var mult := atk.out_mult(clock) * atk.assist_out * def.dmg_in * def.assist_in
-		def.rider -= e.rider_damage * 0.5 * mult
-		def.machine -= e.bike_damage * 0.5 * mult
+		_hurt(b, a, e.rider_damage * 0.5, e.bike_damage * 0.5, &"collision")
 	else:
 		_apply_effect(e, b, a)
 		# Só derruba quem já está no fim: o atropelo dói, mas não acaba a luta de uma vez.
@@ -666,14 +763,17 @@ func _step_fire(delta: float) -> void:
 		return
 	for i in fighters.size():
 		var f := fighters[i]
+		var own := f.rules_for(WeaponCatalog.FIRE, rules)
 		var on_surface := f.sim.mode == BikeSim.Mode.TRACK or f.sim.mode == BikeSim.Mode.FIELD
 		var want := not f.down and f.fire_owned and bool(f.node.get("flame_wanted")) and not f.boosted(clock) and on_surface
 		if want and f.fuel > 0.0 and (f.flaming or f.fuel >= rules.fire_min_fuel):
-			f.fuel = maxf(0.0, f.fuel - delta / rules.fire_fuel_time)
+			f.fuel = maxf(0.0, f.fuel - delta / own.fire_fuel_time)
 			var pos := f.sim.world_position() - f.sim.forward_vector() * 1.1 + Vector3.UP * 0.05
 			if f.node.has_method("flame_ground"):
 				pos = f.node.call("flame_ground")  # lança-chamas na mão (ADR-54)
-			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK)
+			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK, own)
+			if f.has_perk(&"dragao"):
+				f.heal(5.0 * delta, 0.0)
 			if not f.flaming:
 				flame_changed.emit(i, true)
 			f.flaming = true
@@ -686,8 +786,8 @@ func _step_fire(delta: float) -> void:
 			f.fire_idle += delta
 			if want:
 				f.fire_idle = 0.0  # segurando com o tanque vazio não enche: solte para recarregar (ADR-60)
-			if f.fire_idle >= rules.fire_regen_delay:
-				f.fuel = minf(1.0, f.fuel + rules.fire_regen * delta)
+			if f.fire_idle >= own.fire_regen_delay:
+				f.fuel = minf(1.0, f.fuel + own.fire_regen * delta)
 		if "flame_on" in f.node:
 			f.node.set("flame_on", f.flaming)
 		if "fire_fuel" in f.node:
@@ -707,11 +807,12 @@ func _step_fire(delta: float) -> void:
 				if f.burning(clock):
 					_extinguish(i)
 				continue
+			var fr := fighters[src].rules_for(WeaponCatalog.FIRE, rules)
 			if clock >= f.next_touch:
-				f.next_touch = clock + rules.fire_touch_cooldown
-				_fire_damage(i, src, rules.fire_touch_rider, rules.fire_touch_machine)
+				f.next_touch = clock + fr.fire_touch_cooldown
+				_hurt(i, src, fr.fire_touch_rider, fr.fire_touch_machine, &"fire")
 				burned.emit(src, i, body + Vector3.UP)
-			f.burn_until = clock + rules.fire_burn_time
+			f.burn_until = clock + fr.fire_burn_time
 			f.burn_owner = src
 		elif f.burning(clock):
 			var iced := f.sim.mode == BikeSim.Mode.TRACK and f.sim.grip < 1.0
@@ -719,12 +820,14 @@ func _step_fire(delta: float) -> void:
 				_extinguish(i)
 				continue
 		if f.burning(clock):
-			_fire_damage(i, f.burn_owner, rules.fire_burn_rider * delta, rules.fire_burn_machine * delta)
+			var br := fighters[f.burn_owner].rules_for(WeaponCatalog.FIRE, rules) if f.burn_owner >= 0 else rules
+			_hurt(i, f.burn_owner, br.fire_burn_rider * delta, br.fire_burn_machine * delta, &"fire")
 
 
 ## Jato do pós-combustor (ADR-60, para trás no ADR-72): queima quem vem no cone ATRÁS de `i`.
 func _spray(i: int) -> void:
 	var f := fighters[i]
+	var own := f.rules_for(WeaponCatalog.FIRE, rules)
 	var back := -f.sim.forward_vector()
 	var origin := f.sim.world_position() + back * 1.0 + f.sim.surface_up() * 1.0
 	for j in fighters.size():
@@ -732,17 +835,17 @@ func _spray(i: int) -> void:
 		if j == i or other.down or other.sim.untouchable():
 			continue
 		var target := other.sim.world_position() + other.sim.surface_up() * 1.0
-		if not in_spray(origin, back, target, rules):
+		if not in_spray(origin, back, target, own):
 			continue
 		if i == 0:
 			player_spray_hit = true
 		if other.boosted(clock) or other.lance.shielding:
 			continue  # a aura e o boost seguram o fogo
 		if clock >= other.next_touch:
-			other.next_touch = clock + rules.fire_spray_cooldown
-			_fire_damage(j, i, rules.fire_spray_rider, rules.fire_spray_machine)
+			other.next_touch = clock + own.fire_spray_cooldown
+			_hurt(j, i, own.fire_spray_rider, own.fire_spray_machine, &"fire")
 			burned.emit(i, j, target)
-		other.burn_until = clock + rules.fire_burn_time
+		other.burn_until = clock + own.fire_burn_time
 		other.burn_owner = i
 
 
@@ -762,15 +865,51 @@ func _extinguish(index: int) -> void:
 	extinguished.emit(index, f.sim.world_position() + Vector3.UP)
 
 
-func _fire_damage(index: int, owner: int, rider_damage: float, machine_damage: float) -> void:
+## Todo dano passa por aqui (ADR-73): multiplicadores de quem bate, de quem leva e do tipo
+## (&"melee", &"bullet", &"fire", &"blast", &"collision", &"fall"), e as melhorias que reagem a
+## causar dano. `owner` −1 = ninguém (queda, pouso).
+func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:
 	var me := fighters[index]
-	var mult := me.dmg_in * me.assist_in
+	var mult: float = me.dmg_in * me.assist_in * float(me.in_kind.get(kind, 1.0))
 	var rider_mult := 1.0
-	if owner >= 0 and owner < fighters.size():
-		mult *= fighters[owner].out_mult(clock) * fighters[owner].assist_out
-		rider_mult = fighters[owner].rider_dmg_out
-	me.rider -= rider_damage * mult * rider_mult
-	me.machine -= machine_damage * mult
+	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
+	if atk != null:
+		mult *= atk.out_mult(clock) * atk.assist_out * _perk_mult(owner, atk, me, rider_damage + machine_damage)
+		rider_mult = atk.rider_dmg_out
+	var r := rider_damage * mult * rider_mult
+	var m := machine_damage * mult
+	me.rider -= r
+	me.machine -= m
+	if atk != null and owner != index and r + m > 0.0:
+		me.last_hit_by = owner
+		if atk.has_perk(&"vampiro"):
+			atk.heal((r + m) * 0.1, 0.0)
+
+
+## Melhorias que dependem de quem leva o golpe.
+func _perk_mult(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
+	if atk.perks.is_empty() or amount <= 0.0:
+		return 1.0
+	var k := 1.0
+	if atk.has_perk(&"executor") and me.rider < me.max_rider * 0.35:
+		k *= 1.4
+	if amount >= 2.0 and not me.player_struck:
+		me.player_struck = true  # as lambidas de fogo por tick não gastam o primeiro golpe
+		if atk.has_perk(&"primeiro_sangue"):
+			k *= 1.6
+	if atk.has_perk(&"cercado") and owner == 0:
+		k *= 1.0 + 0.15 * maxi(0, alive_rivals().size() - 1)
+	if atk.has_perk(&"caca_chefes") and me.is_boss:
+		k *= 1.25
+	if atk.has_perk(&"senhor_tempo") and slow_active:
+		k *= 1.3
+	return k
+
+
+func _thorns(def: int, atk: int) -> void:
+	if fighters[def].thorns > 0.0:
+		fighters[atk].rider -= fighters[def].thorns
+		fighters[atk].last_hit_by = def
 
 
 # --- Espada de neon (ADR-63) ------------------------------------------------------------------
@@ -784,44 +923,73 @@ func _step_swords() -> void:
 		var atk := fighters[a]
 		if atk.sword == null or not atk.sword.is_active() or atk.down or atk.sim.untouchable():
 			continue
+		var weapon := atk.melee_id()
+		var own := atk.rules_for(weapon, rules)
 		var inv := atk.sim.pose().affine_inverse()
 		for d in fighters.size():
 			var def := fighters[d]
 			if d == a or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
 				continue
 			var local := inv * def.sim.world_position()
-			if not SwordState.in_reach(local, rules, atk.assist_reach + def.body_reach):
+			if not SwordState.in_reach(local, own, atk.assist_reach + def.body_reach):
 				continue
 			atk.sword.struck.append(d)
-			var ratio := atk.sword.active_ratio(rules)
+			var ratio := atk.sword.active_ratio(own)
 			var zone := SwordState.zone_for(ratio)
 			var height := 1.55 if zone == HitZones.Zone.HELMET else (1.2 if zone == HitZones.Zone.CHEST else 0.7)
 			var point := def.sim.world_position() + def.sim.surface_up() * height
 			if def.boosted(clock):
 				slash_parried.emit(a, d, false, point)
 				continue
-			var shield_time := def.lance.shield_time
-			if shield_time > 0.0 and def.parry_bonus + def.assist_parry > 0.0:
-				shield_time = maxf(0.0001, shield_time - def.parry_bonus - def.assist_parry)
-			var result := slash_result(zone, shield_time, atk.sword.damage_mult(rules), rules)
+			var shield_time := def.shield_now()
+			var result := slash_result(zone, shield_time, atk.sword.damage_mult(own), own)
 			var outcome := result.defender.outcome
 			if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 				var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
-				atk.sword.parry(rules)
+				atk.sword.parry(own)
 				_apply_effect(result.attacker, a, d)
-				if def.thorns > 0.0:
-					atk.rider -= def.thorns
+				_thorns(d, a)
+				if perfect:
+					_perfect_parry(d)
 				if perfect and def.counter_time > 0.0:
 					def.counter_until = clock + def.counter_time
 				if d == 0:
 					energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)))
 				slash_parried.emit(a, d, perfect, point)
 				break  # aparado: o golpe acabou
+			_melee_perks(atk, def, weapon, result.defender, point)
 			_apply_effect(result.defender, d, a)
 			if a == 0:
+				energy = minf(1.0, energy + (focus_hit_refill if slow_active else 0.0))
 				energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
 			slashed.emit(a, d, result, point)
 			_hit_stop()
+
+
+## Melhorias da espada e do bastão num golpe que pegou (ADR-73).
+func _melee_perks(atk: Fighter, def: Fighter, weapon: StringName, e: EncounterResolver.Effect, point: Vector3) -> void:
+	if atk.perks.is_empty():
+		return
+	atk.melee_hits += 1
+	if weapon == WeaponCatalog.BAT:
+		if atk.has_perk(&"tungtung") and atk.melee_hits % 3 == 0:
+			e.rider_damage *= 2.5
+			e.bike_damage *= 2.5
+			e.stagger = 1.8
+			e.wobble = 0.5
+			perk_fired.emit(&"tungtung", point)
+		if atk.has_perk(&"nocaute") and atk.sword.swing_charge >= 0.99 and def.rider < def.max_rider * 0.5 \
+				and not def.crusher and not def.is_boss:
+			def.unseated = true
+			def.last_hit_by = fighters.find(atk)
+			def.fall_push = atk.sim.forward_vector() * 9.0 + Vector3.UP * 6.0
+			perk_fired.emit(&"nocaute", point)
+	else:
+		if atk.has_perk(&"ladrao_luz"):
+			atk.heal(7.0, 0.0)
+		if atk.has_perk(&"eletrica"):
+			e.stagger = maxf(e.stagger, 1.0)
+			e.speed_keep = minf(e.speed_keep, 0.6)
 
 
 ## Resultado de um corte de espada na `zone`, com a aura do defensor e o multiplicador da carga.
@@ -867,11 +1035,12 @@ static func slash_result(zone: int, shield_time: float, mult: float, rules: Jous
 func fire_rocket(owner: int, origin: Vector3, direction: Vector3) -> void:
 	if over or fighters[owner].down:
 		return
-	rockets.append({"pos": origin, "vel": direction.normalized() * rules.rocket_speed, "owner": owner, "traveled": 0.0})
+	rockets.append({"pos": origin, "vel": direction.normalized() * fighters[owner].rules_for(WeaponCatalog.BAZOOKA, rules).rocket_speed, "owner": owner, "traveled": 0.0})
 	rocket_fired.emit(owner, origin, direction.normalized())
 
 
 func _step_rockets(delta: float) -> void:
+	_step_pending_blasts(delta)
 	if over:
 		rockets.clear()
 	if rockets.is_empty():
@@ -879,18 +1048,79 @@ func _step_rockets(delta: float) -> void:
 	var alive: Array[Dictionary] = []
 	for r: Dictionary in rockets:
 		var from: Vector3 = r.pos
+		if fighters[int(r.owner)].has_perk(&"teleguiado"):
+			_home(r, delta)
 		var to: Vector3 = from + (r.vel as Vector3) * delta
 		var hit := _rocket_hit(from, to, int(r.owner))
 		if hit.size() > 0:
-			explode(int(r.owner), hit[0], int(hit[1]))
+			_rocket_blast(int(r.owner), hit[0], int(hit[1]))
 			continue
 		r.pos = to
 		r.traveled = float(r.traveled) + (to - from).length()
 		if float(r.traveled) >= rules.rocket_range:
-			explode(int(r.owner), to, -1)
+			_rocket_blast(int(r.owner), to, -1)
 			continue
 		alive.append(r)
 	rockets = alive
+
+
+## FOGUETE TELEGUIADO (ADR-73): vira até HOMING_TURN° por s. Trava no rival mais perto do
+## rumo dele e só troca se esse cair.
+func _home(r: Dictionary, delta: float) -> void:
+	var vel: Vector3 = r.vel
+	var dir := vel.normalized()
+	var best := int(r.get("target", -1))
+	var best_angle := deg_to_rad(60.0)
+	if best >= 0 and not fighters[best].down and not fighters[best].sim.untouchable():
+		best_angle = dir.angle_to(chest_of(best) - (r.pos as Vector3))
+		if best_angle > deg_to_rad(100.0):
+			return  # passou do alvo: segue reto
+	else:
+		best = -1
+		r.erase("target")
+	for i in fighters.size():
+		if best >= 0 and r.has("target"):
+			break
+		if i == int(r.owner) or fighters[i].down or fighters[i].sim.untouchable():
+			continue
+		var to := chest_of(i) - (r.pos as Vector3)
+		if to.length() < 180.0 and dir.angle_to(to) < best_angle:
+			best_angle = dir.angle_to(to)
+			best = i
+	if best < 0:
+		return
+	r["target"] = best
+	if best_angle < 0.001:
+		return
+	var want := (chest_of(best) - (r.pos as Vector3)).normalized()
+	r.vel = dir.slerp(want, minf(1.0, deg_to_rad(HOMING_TURN) * delta / best_angle)) * vel.length()
+
+
+## O foguete bateu: a explosão dele e o que as melhorias soltam junto (ADR-73).
+func _rocket_blast(owner: int, point: Vector3, direct: int) -> void:
+	explode(owner, point, direct)
+	var atk := fighters[owner]
+	var radius := atk.rules_for(WeaponCatalog.BAZOOKA, rules).blast_radius
+	if atk.has_perk(&"terra_arrasada"):
+		fires().scatter(owner, point, radius, clock, atk.sim.track, atk.rules_for(WeaponCatalog.FIRE, rules))
+	if atk.has_perk(&"cacho"):
+		for k in 4:
+			var a := TAU * k / 4.0 + _rng.randf_range(-0.3, 0.3)
+			_pending_blasts.append({"t": 0.18 + 0.09 * k, "owner": owner, "point": point + Vector3(cos(a), 0.0, sin(a)) * radius * 0.7,
+					"power": 0.4, "radius": radius * 0.6})
+
+
+func _step_pending_blasts(delta: float) -> void:
+	if over:
+		_pending_blasts.clear()
+	var due: Array[Dictionary] = []
+	for b in _pending_blasts:
+		b.t -= delta
+		if b.t <= 0.0:
+			due.append(b)
+	for b in due:
+		_pending_blasts.erase(b)
+		explode(b.owner, b.point, -1, b.power, b.radius)
 
 
 ## [ponto, quem levou em cheio (-1 = chão/muro)] ou [] se passou livre.
@@ -921,7 +1151,12 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 
 ## Explosão: quem estiver a até `blast_radius` leva dano (mais perto, mais) e voa. Quem atirou
 ## não se machuca; quem está no boost é imortal (ADR-48).
-func explode(owner: int, point: Vector3, direct: int = -1) -> void:
+## `power` e `radius` (m) servem às explosões menores das melhorias; −1 = o raio da bazuca.
+func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, radius: float = -1.0) -> void:
+	var own := fighters[owner].rules_for(WeaponCatalog.BAZOOKA, rules)
+	if radius <= 0.0:
+		radius = own.blast_radius
+	last_blast_radius = radius
 	exploded.emit(owner, point)
 	for i in fighters.size():
 		var f := fighters[i]
@@ -929,24 +1164,24 @@ func explode(owner: int, point: Vector3, direct: int = -1) -> void:
 			continue
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
 		var d := center.distance_to(point)
-		if d > rules.blast_radius and i != direct:
+		if d > radius and i != direct:
 			continue
-		var k := 1.0 - clampf(d / rules.blast_radius, 0.0, 1.0)
+		var k := 1.0 - clampf(d / radius, 0.0, 1.0)
 		if i == direct:
-			k = rules.blast_direct
+			k = own.blast_direct
 		k = maxf(k, 0.15)
-		_fire_damage(i, owner, rules.blast_rider * k, rules.blast_machine * k)
+		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast")
 		# Para longe do ponto e para cima. O lado conta menos (a moto não sai da pista voando).
 		var away := center - point
 		away.y = 0.0
 		if away.length() < 0.2:
 			away = f.sim.forward_vector()
 		away = away.normalized()
-		var push := away * rules.blast_push * minf(k, 1.0)
+		var push := away * own.blast_push * minf(k, 1.0) * sqrt(power)
 		if f.sim.mode == BikeSim.Mode.TRACK:
 			var side := f.sim.track.outward(f.sim.s)
 			push -= side * push.dot(side) * 0.65
-		push += Vector3.UP * rules.blast_lift * clampf(k, 0.5, 1.0)
+		push += Vector3.UP * own.blast_lift * clampf(k, 0.5, 1.0) * sqrt(power)
 		f.sim.blast(push)
 		f.fall_push = push * 1.4 + f.sim.forward_vector() * f.sim.speed * 0.5 + Vector3.UP * 5.0
 		blasted.emit(owner, i, k, point)
@@ -968,7 +1203,7 @@ func _step_jump_events() -> void:
 					launched.emit(i, at)
 				&"fall":
 					if not safe:
-						_fire_damage(i, -1, rules.fall_rider, rules.fall_machine)
+						_hurt(i, -1, rules.fall_rider, rules.fall_machine, &"fall")
 					if f.burning(clock):
 						f.burn_until = -1.0
 					fell.emit(i, f.sim.fall_point)
@@ -978,23 +1213,22 @@ func _step_jump_events() -> void:
 					if not safe:
 						match ev:
 							&"hard_land":
-								_fire_damage(i, -1, 0.0, rules.hard_land_machine)
+								_hurt(i, -1, 0.0, rules.hard_land_machine, &"fall")
 							&"crooked_land":
-								_fire_damage(i, -1, rules.crooked_land_rider, rules.crooked_land_machine)
+								_hurt(i, -1, rules.crooked_land_rider, rules.crooked_land_machine, &"fall")
 							&"smash":
-								_fire_damage(i, -1, 0.0, rules.smash_machine)
+								_hurt(i, -1, 0.0, rules.smash_machine, &"fall")
 					landed.emit(i, ev, at)
 
 
 ## Dano, empurrão para longe do outro e aviso ao visual de quem sofreu.
-func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int) -> void:
+func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int, kind: StringName = &"melee") -> void:
 	var me := fighters[me_index]
 	var other := fighters[other_index]
 	if me.boosted(clock):
 		return  # imortal no boost (ADR-48)
-	var mult := other.out_mult(clock) * other.assist_out * me.dmg_in * me.assist_in
-	me.rider -= e.rider_damage * mult * other.rider_dmg_out
-	me.machine -= e.bike_damage * mult
+	_hurt(me_index, other_index, e.rider_damage, e.bike_damage,
+			&"collision" if e.outcome == EncounterResolver.Outcome.COLLISION else kind)
 	var away := signf(me.sim.x - other.sim.x)
 	if away == 0.0:
 		away = 1.0 if me_index < other_index else -1.0
@@ -1007,6 +1241,12 @@ func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int)
 func _check_racks(index: int) -> void:
 	var f := fighters[index]
 	if not f.lance.broken or f.down or over:
+		f.broken_for = 0.0
+		return
+	f.broken_for += get_physics_process_delta_time()
+	if f.has_perk(&"descartavel") and f.broken_for >= 3.0:
+		f.lance.rearm()  # HASTE RESERVA (ADR-73)
+		rearmed.emit(index, f.sim.world_position() + Vector3.UP * 1.2)
 		return
 	var sim := f.sim
 	if sim.x < rack_x(sim.track) - rules.rack_lane:
@@ -1031,6 +1271,9 @@ func _check_end() -> void:
 	for i in fighters.size():
 		var f := fighters[i]
 		if not f.down and (f.unseated or f.rider <= 0.0 or f.machine <= 0.0):
+			if f.has_perk(&"fenix") and not f.phoenix_used:
+				_rise(i)
+				continue
 			f.down = true
 			if f.fall_push == Vector3.ZERO:
 				f.fall_push = f.sim.forward_vector() * f.sim.speed * 0.6 + Vector3.UP * 2.0
@@ -1042,6 +1285,8 @@ func _check_end() -> void:
 				if f.node.has_method("throw_rider"):
 					f.node.call("throw_rider", f.fall_push)
 			eliminated.emit(i)
+			if i > 0 and f.last_hit_by == 0 and not fighters[0].down:
+				_kill_perks(f)
 	if endless:
 		return
 	var player_down := fighters[0].down
@@ -1052,6 +1297,39 @@ func _check_end() -> void:
 	player_won = not player_down
 	_end_slow_until = Time.get_ticks_msec() + END_SLOW_MS
 	finished.emit(player_won)
+
+
+## FÊNIX (ADR-73): cairia, mas levanta com 40% da vida, jogando todo mundo para longe.
+func _rise(index: int) -> void:
+	var f := fighters[index]
+	f.phoenix_used = true
+	f.unseated = false
+	f.fall_push = Vector3.ZERO
+	f.burn_until = -1.0
+	f.rider = f.max_rider * 0.4
+	f.machine = maxf(f.machine, f.max_machine * 0.4)
+	grant_boost(index)
+	explode(index, f.sim.world_position() + Vector3.UP * 0.5, -1, 0.5, 14.0)
+	perk_fired.emit(&"fenix", f.sim.world_position() + Vector3.UP)
+
+
+## O jogador derrubou `victim` (ADR-73).
+func _kill_perks(victim: Fighter) -> void:
+	var me := fighters[0]
+	if me.has_perk(&"ferro_velho"):
+		me.heal(0.0, 25.0)
+	if me.has_perk(&"folego"):
+		me.heal(15.0, 0.0)
+	if me.has_perk(&"frenesi"):
+		me.frenzy_until = clock + 6.0
+	if me.has_perk(&"reacao"):
+		_pending_blasts.append({"t": 0.25, "owner": 0, "point": victim.sim.world_position() + Vector3.UP * 0.8, "power": 0.7, "radius": 12.0})
+
+
+## O jogador trocou de arma (TROCA RÁPIDA, ADR-73).
+func weapon_swapped() -> void:
+	if fighters[0].has_perk(&"troca_rapida"):
+		fighters[0].swap_until = clock + 3.0
 
 
 func _hit_stop() -> void:

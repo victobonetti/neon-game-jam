@@ -1,20 +1,21 @@
 class_name JoustRules
 extends Resource
 ## Números do combate (ADR-17, ADR-27). Calibrados no protótipo sem mudar as regras.
+## Os números das ARMAS vêm de `WeaponStats.TABLE` (ADR-73): mude lá, não aqui.
 
 @export_group("Linha de passagem")
 @export var ideal_distance: float = 2.3  ## m entre os centros das motos: a ponta foi feita para essa linha
 @export var collision_distance: float = 1.0  ## m: mais perto que isso as motos se chocam
 
 @export_group("Lança (ADR-27)")
-@export var lance_length: float = 4.55  ## m da mão à ponta
+@export var lance_length: float = WeaponStats.TABLE.lanca.lance_length
 @export var lance_lower_time: float = 0.6  ## s para baixar de erguida a nivelada
 @export var lance_raise_time: float = 0.35  ## s para erguer ao soltar
 @export var lance_raised_angle: float = 20.0  ## graus acima da linha nivelada (passa por cima do rival, mesmo inclinando)
-@export var lance_fatigue_start: float = 1.6  ## s nivelada até a ponta começar a pesar
+@export var lance_fatigue_start: float = WeaponStats.TABLE.lanca.lance_fatigue_start
 @export var lance_fatigue_span: float = 2.5  ## s até a queda máxima
 @export var lance_max_droop: float = 9.0  ## graus abaixo da linha com fadiga total (acerta a moto/roda)
-@export var lance_wobble: float = 0.5  ## graus de tremor base (cresce com fadiga e velocidade)
+@export var lance_wobble: float = WeaponStats.TABLE.lanca.lance_wobble
 @export var lance_assist: float = 10.0  ## graus que o ímã corrige para os lados na reta final (jogador, ADR-31)
 @export var ai_lance_assist: float = 4.0  ## graus que o braço do bot corrige para os lados, mirando o peito
 @export var scoring_length: float = 0.8  ## m finais da lança que contam como ponta; o resto é haste
@@ -31,7 +32,7 @@ extends Resource
 @export var free_yaw_right := 30.0  ## graus para a direita, cruzando o corpo
 @export var free_pitch_up := 35.0
 @export var free_pitch_down := 12.0  ## mais que isso a ponta raspa no chão
-@export var thrust_reach := 0.7  ## m que a estocada avança
+@export var thrust_reach: float = WeaponStats.TABLE.lanca.thrust_reach
 @export var thrust_out := 0.035  ## s
 @export var thrust_hold := 0.08  ## s
 @export var thrust_back := 0.12  ## s
@@ -73,12 +74,12 @@ extends Resource
 }
 
 @export_group("Dano")
-@export var hit_base: float = 16.0  ## no piloto (peito)
-@export var hit_speed_bonus: float = 20.0  ## a mais com o atacante na velocidade máxima
-@export var crit_multiplier: float = 2.0  ## capacete
-@export var arm_multiplier: float = 0.5  ## raspão no braço
-@export var bike_hit_multiplier: float = 0.5  ## golpe na moto (lança cansada: segurar direto não compensa)
-@export var wheel_multiplier: float = 0.35  ## golpe na roda (pouco dano, muita derrapagem)
+@export var hit_base: float = WeaponStats.TABLE.lanca.hit_base
+@export var hit_speed_bonus: float = WeaponStats.TABLE.lanca.hit_speed_bonus
+@export var crit_multiplier: float = WeaponStats.TABLE.lanca.crit_multiplier
+@export var arm_multiplier: float = WeaponStats.TABLE.lanca.arm_multiplier
+@export var bike_hit_multiplier: float = WeaponStats.TABLE.lanca.bike_hit_multiplier
+@export var wheel_multiplier: float = WeaponStats.TABLE.lanca.wheel_multiplier
 @export var ricochet_bike_damage: float = 20.0  ## na moto de quem atacou um escudo
 @export var perfect_parry_damage: float = 35.0  ## aparada perfeita
 @export var collision_base: float = 10.0  ## na moto, para os dois
@@ -100,17 +101,17 @@ extends Resource
 @export var rack_lane: float = 3.5  ## m a partir do muro externo
 
 @export_group("Armas de fogo (ADR-46)")
-@export var gun_ammo: int = 6  ## balas no pente
-@export var gun_cooldown: float = 0.28  ## s entre tiros
-@export var gun_reload: float = 1.6  ## s para recarregar sozinho quando esvazia
+@export var gun_ammo: int = WeaponStats.TABLE.pistola.gun_ammo
+@export var gun_cooldown: float = WeaponStats.TABLE.pistola.gun_cooldown
+@export var gun_reload: float = WeaponStats.TABLE.pistola.gun_reload
 @export var bullet_speed: float = 600.0  ## m/s (ADR-49: ainda mais rápida)
-@export var bullet_range: float = 200.0  ## m até sumir
-@export var gun_damage_rider: float = 8.0  ## peito
-@export var gun_damage_bike: float = 6.0
-@export var gun_helmet_multiplier: float = 1.8
-@export var gun_arm_multiplier: float = 0.6
+@export var bullet_range: float = WeaponStats.TABLE.pistola.bullet_range
+@export var gun_damage_rider: float = WeaponStats.TABLE.pistola.gun_damage_rider
+@export var gun_damage_bike: float = WeaponStats.TABLE.pistola.gun_damage_bike
+@export var gun_helmet_multiplier: float = WeaponStats.TABLE.pistola.gun_helmet_multiplier
+@export var gun_arm_multiplier: float = WeaponStats.TABLE.pistola.gun_arm_multiplier
 @export var reflect_multiplier: float = 1.5  ## bala devolvida pela aparada perfeita
-@export var player_gun_spread: float = 0.6  ## graus de erro do jogador
+@export var player_gun_spread: float = WeaponStats.TABLE.pistola.player_gun_spread
 @export var gun_telegraph: float = 0.8  ## s de laser antes do tiro do rival (ADR-53: 0,55 → 0,8)
 ## ADR-53: a mira do rival segue a posição lateral do alvo com atraso (s). Quem corta de lado
 ## escapa; quem anda reto leva.
@@ -123,12 +124,15 @@ extends Resource
 @export var ads_fov: float = 42.0  ## graus de campo de visão mirando
 
 @export_group("Metralhadora (ADR-72)")
-@export var mg_ammo: int = 45  ## balas no pente
-@export var mg_rate: float = 13.0  ## balas por segundo segurando o gatilho
-@export var mg_reload: float = 3.4  ## s para recarregar (demora)
-@export var mg_damage: float = 0.55  ## dano de cada bala × o da pistola (8 no peito → 4,4)
-@export var mg_spread: float = 1.6  ## graus de erro (mirando: × ads_spread_scale)
-@export var mg_heat_spread: float = 1.4  ## graus a mais com o cano quente
+@export var mg_ammo: int = WeaponStats.TABLE.metralhadora.mg_ammo
+@export var mg_rate: float = WeaponStats.TABLE.metralhadora.mg_rate
+@export var mg_reload: float = WeaponStats.TABLE.metralhadora.mg_reload
+@export var mg_damage: float = WeaponStats.TABLE.metralhadora.mg_damage
+@export var mg_spread: float = WeaponStats.TABLE.metralhadora.mg_spread
+@export var mg_heat_spread: float = WeaponStats.TABLE.metralhadora.mg_heat_spread
+@export var mg_reserve_start: int = WeaponStats.TABLE.metralhadora.mg_reserve_start
+@export var mg_reserve_max: int = WeaponStats.TABLE.metralhadora.mg_reserve_max
+@export var mg_crate_mags: int = WeaponStats.TABLE.metralhadora.mg_crate_mags
 
 @export_group("Boost (ADR-48)")
 @export var boost_time: float = 4.0  ## s de boost por esfera
@@ -144,28 +148,28 @@ extends Resource
 
 
 @export_group("Rastro de fogo (ADR-51)")
-@export var fire_fuel_time: float = 8.0  ## s de fogo com o tanque cheio (ADR-60: 3,5 → 8)
+@export var fire_fuel_time: float = WeaponStats.TABLE.rastro.fire_fuel_time
 @export var fire_min_fuel: float = 0.15  ## fração mínima para acender
-@export var fire_regen_delay: float = 0.8  ## s depois de soltar até o tanque voltar a encher
-@export var fire_regen: float = 0.25  ## fração do tanque por s (4 s do vazio ao cheio)
+@export var fire_regen_delay: float = WeaponStats.TABLE.rastro.fire_regen_delay
+@export var fire_regen: float = WeaponStats.TABLE.rastro.fire_regen
 @export var fire_spacing: float = 1.2  ## m mínimos entre chamas
 @export var fire_spacing_time: float = 0.04  ## s: em alta, uma chama a cada v × isso
-@export var fire_life: float = 5.0  ## s de cada chama no chão
+@export var fire_life: float = WeaponStats.TABLE.rastro.fire_life
 @export var fire_arm: float = 0.25  ## s até a chama recém-posta queimar
-@export var fire_radius: float = 1.3  ## m de alcance de cada chama
-@export var fire_touch_rider: float = 5.0  ## dano no contato (piloto)
-@export var fire_touch_machine: float = 4.0
-@export var fire_touch_cooldown: float = 0.6  ## s entre dois danos de contato no mesmo piloto
-@export var fire_burn_time: float = 3.0  ## s queimando depois do último contato
-@export var fire_burn_rider: float = 3.0  ## dano por s queimando
-@export var fire_burn_machine: float = 2.0
+@export var fire_radius: float = WeaponStats.TABLE.rastro.fire_radius
+@export var fire_touch_rider: float = WeaponStats.TABLE.rastro.fire_touch_rider
+@export var fire_touch_machine: float = WeaponStats.TABLE.rastro.fire_touch_machine
+@export var fire_touch_cooldown: float = WeaponStats.TABLE.rastro.fire_touch_cooldown
+@export var fire_burn_time: float = WeaponStats.TABLE.rastro.fire_burn_time
+@export var fire_burn_rider: float = WeaponStats.TABLE.rastro.fire_burn_rider
+@export var fire_burn_machine: float = WeaponStats.TABLE.rastro.fire_burn_machine
 ## Jato para a frente (ADR-60): quem estiver no cone à frente do bico pega fogo na hora.
-@export var fire_spray_range: float = 11.0  ## m de alcance do jato
-@export var fire_spray_angle: float = 18.0  ## graus de abertura (meia) do cone
-@export var fire_spray_width: float = 1.2  ## m de largura do jato logo na boca
-@export var fire_spray_rider: float = 6.0  ## dano por lambida (piloto)
-@export var fire_spray_machine: float = 4.0
-@export var fire_spray_cooldown: float = 0.3  ## s entre duas lambidas no mesmo piloto
+@export var fire_spray_range: float = WeaponStats.TABLE.rastro.fire_spray_range
+@export var fire_spray_angle: float = WeaponStats.TABLE.rastro.fire_spray_angle
+@export var fire_spray_width: float = WeaponStats.TABLE.rastro.fire_spray_width
+@export var fire_spray_rider: float = WeaponStats.TABLE.rastro.fire_spray_rider
+@export var fire_spray_machine: float = WeaponStats.TABLE.rastro.fire_spray_machine
+@export var fire_spray_cooldown: float = WeaponStats.TABLE.rastro.fire_spray_cooldown
 
 @export_group("Salto da fenda e queda (ADR-52, ADR-62)")
 @export var fall_rider: float = 0.0  ## cair do mapa: o piloto volta inteiro...
@@ -176,17 +180,19 @@ extends Resource
 @export var smash_machine: float = 10.0  ## bater na parede da fenda do outro lado
 
 @export_group("Bazuca (ADR-55)")
-@export var bazooka_reload: float = 5.0  ## s com a bazuca na mão para pôr um foguete novo
-@export var bazooka_reserve_max: int = 2  ## foguetes de reserva (achados na pista)
-@export var rocket_speed: float = 140.0  ## m/s (ADR-59: 75 → 140, mais rápido; ainda se vê o rastro)
-@export var rocket_range: float = 260.0
-@export var rocket_spread: float = 0.4  ## graus
-@export var blast_radius: float = 10.0  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10)
-@export var blast_rider: float = 55.0  ## no centro; cai com a distância
-@export var blast_machine: float = 70.0
-@export var blast_direct: float = 1.3  ## acerto em cheio: × isso
-@export var blast_push: float = 16.0  ## m/s para longe da explosão
-@export var blast_lift: float = 11.0  ## m/s para cima
+@export var bazooka_reload: float = WeaponStats.TABLE.bazuca.bazooka_reload
+@export var bazooka_reserve_start: int = WeaponStats.TABLE.bazuca.bazooka_reserve_start
+@export var bazooka_reserve_max: int = WeaponStats.TABLE.bazuca.bazooka_reserve_max
+@export var bazooka_crate_rockets: int = WeaponStats.TABLE.bazuca.bazooka_crate_rockets
+@export var rocket_speed: float = WeaponStats.TABLE.bazuca.rocket_speed
+@export var rocket_range: float = WeaponStats.TABLE.bazuca.rocket_range
+@export var rocket_spread: float = WeaponStats.TABLE.bazuca.rocket_spread
+@export var blast_radius: float = WeaponStats.TABLE.bazuca.blast_radius
+@export var blast_rider: float = WeaponStats.TABLE.bazuca.blast_rider
+@export var blast_machine: float = WeaponStats.TABLE.bazuca.blast_machine
+@export var blast_direct: float = WeaponStats.TABLE.bazuca.blast_direct
+@export var blast_push: float = WeaponStats.TABLE.bazuca.blast_push
+@export var blast_lift: float = WeaponStats.TABLE.bazuca.blast_lift
 @export var crate_every: float = 8.0  ## s entre caixas de foguete na pista (com a bazuca no coldre)
 @export var crate_max: int = 2  ## caixas na pista ao mesmo tempo
 @export var crate_radius: float = 2.6  ## m para pegar
@@ -197,25 +203,25 @@ extends Resource
 @export var crush_push: float = 9.0  ## m/s para o lado
 
 @export_group("Espada de neon (ADR-63)")
-@export var sword_length: float = 3.2  ## m da mão à ponta: enorme
-@export var sword_charge_time: float = 2.0  ## s raspando no chão para carregar de 0 a 100%
-@export var sword_charge_min_speed: float = 8.0  ## m/s: abaixo disso a ponta não raspa de verdade
-@export var sword_windup: float = 0.16  ## s: a lâmina sobe e passa por cima do ombro
-@export var sword_active: float = 0.2  ## s: desce pela frente, cortando
-@export var sword_recover: float = 0.45  ## s: volta a raspar
-@export var sword_cooldown: float = 0.35  ## s depois de voltar, antes do próximo golpe
-@export var sword_parried_recover: float = 0.9  ## s a mais travado quando a aura apara
-@export var sword_reach_in: float = 0.7  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
-@export var sword_reach_out: float = 3.3  ## m: até aqui à esquerda
-@export var sword_reach_front: float = 3.4  ## m à frente do centro
-@export var sword_reach_back: float = 2.4  ## m atrás do centro
-@export var sword_helmet_rider: float = 38.0
-@export var sword_chest_rider: float = 28.0
-@export var sword_chest_machine: float = 6.0
-@export var sword_bike_machine: float = 24.0
-@export var sword_charge_min_mult: float = 0.7  ## dano sem carga
-@export var sword_charge_max_mult: float = 1.3  ## dano com a lâmina cheia
-@export var sword_push: float = 5.0  ## m/s: o golpe empurra a moto para fora
+@export var sword_length: float = WeaponStats.TABLE.espada.sword_length
+@export var sword_charge_time: float = WeaponStats.TABLE.espada.sword_charge_time
+@export var sword_charge_min_speed: float = WeaponStats.TABLE.espada.sword_charge_min_speed
+@export var sword_windup: float = WeaponStats.TABLE.espada.sword_windup
+@export var sword_active: float = WeaponStats.TABLE.espada.sword_active
+@export var sword_recover: float = WeaponStats.TABLE.espada.sword_recover
+@export var sword_cooldown: float = WeaponStats.TABLE.espada.sword_cooldown
+@export var sword_parried_recover: float = WeaponStats.TABLE.espada.sword_parried_recover
+@export var sword_reach_in: float = WeaponStats.TABLE.espada.sword_reach_in
+@export var sword_reach_out: float = WeaponStats.TABLE.espada.sword_reach_out
+@export var sword_reach_front: float = WeaponStats.TABLE.espada.sword_reach_front
+@export var sword_reach_back: float = WeaponStats.TABLE.espada.sword_reach_back
+@export var sword_helmet_rider: float = WeaponStats.TABLE.espada.sword_helmet_rider
+@export var sword_chest_rider: float = WeaponStats.TABLE.espada.sword_chest_rider
+@export var sword_chest_machine: float = WeaponStats.TABLE.espada.sword_chest_machine
+@export var sword_bike_machine: float = WeaponStats.TABLE.espada.sword_bike_machine
+@export var sword_charge_min_mult: float = WeaponStats.TABLE.espada.sword_charge_min_mult
+@export var sword_charge_max_mult: float = WeaponStats.TABLE.espada.sword_charge_max_mult
+@export var sword_push: float = WeaponStats.TABLE.espada.sword_push
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

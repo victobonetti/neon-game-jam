@@ -53,8 +53,9 @@ func _process(delta: float) -> void:
 		var b: Dictionary = bullets[i]
 		var vel: Vector3 = b.vel
 		var dir := vel.normalized()
-		_stretch(t, b.pos - dir * TRACER_LENGTH * 0.5, dir, TRACER_LENGTH, 0.05)
-		t.material_override = _cyan if b.reflected else _amber
+		var wave: bool = b.get("wave", false)  # leque de luz da espada (ADR-73): risco mais grosso
+		_stretch(t, b.pos - dir * TRACER_LENGTH * 0.5, dir, TRACER_LENGTH, 0.14 if wave else 0.05)
+		t.material_override = _cyan if b.reflected or wave else _amber
 	_grow(_lasers, shooters.size())
 	for i in _lasers.size():
 		var l := _lasers[i]

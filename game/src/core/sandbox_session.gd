@@ -10,8 +10,7 @@ var _down_time: Array[float] = []
 func _ready() -> void:
 	var weapons: Array[StringName] = []
 	for id: StringName in WeaponCatalog.DATA:
-		if id != WeaponCatalog.LANCE:
-			weapons.append(id)
+		weapons.append(id)
 	player_weapons = weapons
 	arena_fire_rival = -1
 	super()
@@ -57,6 +56,7 @@ func _protect_player() -> void:
 	me.set("fuel", 1.0)
 	referee.set("energy", 1.0)
 	(bike.get("bazooka") as BazookaState).reserve = rules.bazooka_reserve_max
+	(bike.get("machine_gun") as MachineGunState).reserve = rules.mg_reserve_max
 	var lance := bike.get("lance_state") as LanceState
 	if lance.broken:
 		lance.rearm()

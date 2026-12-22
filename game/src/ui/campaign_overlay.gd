@@ -1,6 +1,7 @@
 extends Control
-## Telas do roguelike por cima da luta (ADR-45, ADR-64): abertura da luta, avisos dos chefes, escolha
-## de melhoria depois da vitória, derrota e vitória final. Mouse ou teclas 1/2/3 e Enter.
+## Telas do roguelike por cima da luta (ADR-45, ADR-64): abertura da luta, avisos dos chefes, as
+## três cartas depois da vitória (ADR-73), derrota e vitória final.
+## Cartas: mouse ou 1/2/3 escolhem; Q/W/E trocam cada carta uma vez.
 
 signal continue_pressed
 signal restart_pressed
@@ -12,15 +13,15 @@ const GOLD := Color(1.0, 0.82, 0.32)
 const INK := Color(0.95, 0.93, 0.88)
 const INTRO_TIME := 3.2
 const BANNER_TIME := 2.2
+const REROLL_KEYS := [KEY_Q, KEY_W, KEY_E]
+const CARD_SIZE := Vector2(192, 188)
 
 var run: CampaignRun
 var _intro_t := -1.0
 var _banner_t := -1.0
 var _banner := ["", ""]
 var _panel: Control
-var _choices: Array[Dictionary] = []
-## Coldres cheios (ADR-54): o que dá para largar; vazio = recusar a arma nova.
-var _arsenal: Array[StringName] = []
+var _choosing := false  ## as cartas estão na mesa
 var _last_usec := 0
 
 
@@ -59,13 +60,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _panel == null or not (event is InputEventKey) or not (event as InputEventKey).pressed:
 		return
 	var key := (event as InputEventKey).physical_keycode
-	if not _arsenal.is_empty() and key >= KEY_1 and key < KEY_1 + _arsenal.size():
-		get_viewport().set_input_as_handled()
-		_pick_arsenal(_arsenal[key - KEY_1])
+	if not _choosing:
 		return
-	if not _choices.is_empty() and key >= KEY_1 and key < KEY_1 + _choices.size():
+	if key >= KEY_1 and key < KEY_1 + run.cards.size():
 		get_viewport().set_input_as_handled()  # antes: escolher troca de cena e tira este nó da árvore
-		_pick(_choices[key - KEY_1])
+		_pick(key - KEY_1)
+	elif REROLL_KEYS.has(key):
+		get_viewport().set_input_as_handled()
+		_reroll(REROLL_KEYS.find(key))
 
 
 func _draw() -> void:
@@ -99,67 +101,111 @@ func _center(font: Font, text: String, y: float, size: int, color: Color) -> voi
 
 # --- Telas de fim de luta -----------------------------------------------------------------------
 
-func show_upgrades(choices: Array[Dictionary]) -> void:
-	_choices = choices
-	var box := _open_panel("VITÓRIA", "Escolha uma melhoria  (1, 2, 3)", GOLD)
+## Três cartas: duas melhorias e uma arma, com os números de `WeaponStats` (ADR-73).
+func show_cards() -> void:
+	_choosing = true
+	var box := _open_panel("ESCOLHA UMA CARTA", "1, 2, 3 escolhem   •   Q, W, E trocam a carta (uma vez cada)", GOLD, 20)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
-	for i in choices.size():
-		var u: Dictionary = choices[i]
-		var card := Button.new()
-		card.custom_minimum_size = Vector2(150, 74)
-		card.text = "%d  %s\n%s%s" % [i + 1, u.name, u.desc, "\n— RARA —" if u.rare else ""]
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.focus_mode = Control.FOCUS_NONE
-		card.add_theme_font_size_override("font_size", 10)
-		if u.rare:
-			card.add_theme_color_override("font_color", GOLD)
-		card.pressed.connect(_pick.bind(u))
-		row.add_child(card)
-	if run.last_reward != &"":
-		box.add_child(_label("NOVA ARMA: %s   •   R, roda do mouse ou 1 a 4 trocam a arma" % WeaponCatalog.name_of(run.last_reward), 12, RED))
+	for i in run.cards.size():
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 3)
+		row.add_child(column)
+		column.add_child(_card(i, run.cards[i]))
+		var again := _button("TROCADA" if run.rerolled[i] else "%s  TROCAR CARTA" % ["Q", "W", "E"][i], _reroll.bind(i))
+		again.disabled = run.rerolled[i]
+		again.custom_minimum_size = Vector2(CARD_SIZE.x, 18)
+		again.add_theme_font_size_override("font_size", 9)
+		column.add_child(again)
+	var held: Array[String] = []
+	for slot in WeaponCatalog.CATEGORIES:
+		var id := run.weapon_in(slot)
+		held.append("%s: %s" % [WeaponCatalog.category_name(slot), WeaponCatalog.name_of(id) if id != &"" else "vazia"])
+	box.add_child(_label("   •   ".join(held), 10, CYAN))
 	box.add_child(_label("Piloto %d/%d   •   Moto %d/%d   (já com a cura entre lutas)" % [
-		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 10, CYAN))
+		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)], 9, INK))
+	if not run.taken.is_empty():
+		var names := run.taken.map(func(id: StringName) -> String: return UpgradeCatalog.find(id).name)
+		var list := _label("SUAS MELHORIAS: " + ", ".join(names), 8, Color(INK, 0.75))
+		list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.custom_minimum_size = Vector2(CARD_SIZE.x * 3.0, 0)
+		box.add_child(list)
 
 
-## Coldres cheios (ADR-54): a arma ganha só entra se outra sair. Uma carta por arma que dá para
-## largar e uma para recusar a nova. Depois segue para as melhorias.
-func show_arsenal() -> void:
-	var fresh := run.pending_weapon
-	# Só a arma do mesmo coldre disputa a vaga (ADR-72).
-	var slot := WeaponCatalog.slot_of(fresh)
-	_arsenal = [run.rival_of(fresh), &""] as Array[StringName]
-	var box := _open_panel("COLDRE %s OCUPADO" % WeaponCatalog.category_name(slot), "Nova arma: %s. Qual fica?  (1, 2)" % WeaponCatalog.name_of(fresh), GOLD)
-	box.add_child(_label(WeaponCatalog.desc_of(fresh), 10, WeaponCatalog.color_of(fresh)))
+func _card(i: int, data: Dictionary) -> Button:
+	var is_weapon := data.has("weapon_id")
+	var color: Color = WeaponCatalog.color_of(data.weapon_id) if is_weapon else UpgradeCatalog.TIER_COLORS[data.tier]
+	var card := Button.new()
+	card.custom_minimum_size = CARD_SIZE
+	card.focus_mode = Control.FOCUS_NONE
+	card.clip_contents = true
+	for state: Array in [["normal", 0.1, 1], ["hover", 0.28, 2], ["pressed", 0.4, 2]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.03, 0.03, 0.07).lerp(color, state[1])
+		style.bg_color.a = 0.95
+		style.border_color = color
+		style.set_border_width_all(state[2])
+		style.border_width_top = 4
+		card.add_theme_stylebox_override(state[0], style)
+	card.pressed.connect(_pick.bind(i))
+	var body := VBoxContainer.new()
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation", 2)
+	card.add_child(body)
+	var rules := JoustRules.new()
+	if is_weapon:
+		var id: StringName = data.weapon_id
+		_text(body, "%d   ARMA %s" % [i + 1, WeaponCatalog.category_name(WeaponCatalog.slot_of(id))], 8, color)
+		_text(body, WeaponCatalog.name_of(id), 13, INK)
+		_text(body, WeaponCatalog.desc_of(id), 8, Color(INK, 0.8))
+		for line in WeaponStats.lines(id, WeaponStats.rules_for(rules, id, run.weapon_mods(id))):
+			_stat_row(body, line.label, line.text, color)
+		var old := run.weapon_in(WeaponCatalog.slot_of(id))
+		if old != &"":
+			_text(body, "Entra no lugar de: %s" % WeaponCatalog.name_of(old), 8, RED)
+	else:
+		_text(body, "%d   %s  •  %s" % [i + 1, UpgradeCatalog.TIER_NAMES[data.tier], UpgradeCatalog.scope_name(data)], 8, color)
+		_text(body, data.name, 13, INK)
+		_text(body, data.desc, 10, Color(INK, 0.9))
+		if data.has("weapon"):
+			var id: StringName = data.weapon
+			for line in WeaponStats.compare(id, WeaponStats.rules_for(rules, id, run.weapon_mods(id)),
+					WeaponStats.rules_for(rules, id, run.weapon_mods(id, data))):
+				_stat_row(body, line.label, "%s > %s" % [line.before, line.after], color)
+	return card
+
+
+func _text(parent: Control, text: String, size: int, color: Color) -> void:
+	var l := _label(text, size, color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(CARD_SIZE.x - 16.0, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_constant_override("line_spacing", -1)
+	parent.add_child(l)
+
+
+## Rótulo à esquerda, número à direita.
+func _stat_row(parent: Control, label: String, value: String, color: Color) -> void:
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
-	for i in _arsenal.size():
-		var id: StringName = _arsenal[i]
-		var card := Button.new()
-		card.custom_minimum_size = Vector2(150, 74)
-		if id == &"":
-			card.text = "%d  RECUSAR\nFica com o que tem.\n%s fica para trás." % [i + 1, WeaponCatalog.name_of(fresh)]
-		else:
-			card.text = "%d  LARGAR %s\n%s" % [i + 1, WeaponCatalog.name_of(id), WeaponCatalog.desc_of(id)]
-			card.add_theme_color_override("font_color", WeaponCatalog.color_of(id))
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.focus_mode = Control.FOCUS_NONE
-		card.add_theme_font_size_override("font_size", 10)
-		card.pressed.connect(_pick_arsenal.bind(id))
-		row.add_child(card)
-	box.add_child(_label("Um coldre por tipo: FÍSICA, LEVE e PESADA. A lança fica sempre com você.", 10, CYAN))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	var left := _label(label, 8, Color(INK, 0.65))
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(left)
+	var right := _label(value, 8, color.lerp(Color.WHITE, 0.4))
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(right)
 
 
-func _pick_arsenal(drop: StringName) -> void:
-	if _arsenal.is_empty():
-		return
-	_arsenal = []
-	run.keep_weapon(drop)
-	show_upgrades(run.offer())
+func _reroll(i: int) -> void:
+	if _choosing and run.reroll(i):
+		show_cards()
 
 
 func show_defeat() -> void:
@@ -183,15 +229,15 @@ func _end_buttons(box: VBoxContainer) -> void:
 	row.add_child(_button("MENU", func() -> void: menu_pressed.emit()))
 
 
-func _pick(u: Dictionary) -> void:
-	if _choices.is_empty():
+func _pick(i: int) -> void:
+	if not _choosing or i >= run.cards.size():
 		return
-	_choices = []
-	run.apply(u.id)
+	_choosing = false
+	run.take(run.cards[i])
 	continue_pressed.emit()
 
 
-func _open_panel(title: String, subtitle: String, color: Color) -> VBoxContainer:
+func _open_panel(title: String, subtitle: String, color: Color, size: int = 28) -> VBoxContainer:
 	if _panel != null:
 		_panel.queue_free()
 	var shade := ColorRect.new()
@@ -204,9 +250,9 @@ func _open_panel(title: String, subtitle: String, color: Color) -> VBoxContainer
 	shade.add_child(center)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 5)
 	center.add_child(box)
-	box.add_child(_label(title, 28, color))
+	box.add_child(_label(title, size, color))
 	box.add_child(_label(subtitle, 11, INK))
 	return box
 

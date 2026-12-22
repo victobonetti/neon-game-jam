@@ -38,7 +38,7 @@ var _extra_recover := 0.0
 
 
 ## `in_hand`: espada na mão e livre (sem boost, sem cair). `grounded`: rodas no chão.
-func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: float, charge_scale: float = 1.0) -> void:
+func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: float) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
 	if not in_hand:
 		phase = Phase.IDLE
@@ -64,7 +64,7 @@ func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: fl
 				_extra_recover = 0.0
 	scraping = phase == Phase.IDLE and grounded and speed >= rules.sword_charge_min_speed
 	if scraping:
-		charge = minf(1.0, charge + dt * charge_scale / maxf(rules.sword_charge_time, 0.01))
+		charge = minf(1.0, charge + dt / maxf(rules.sword_charge_time, 0.01))
 
 
 func can_swing() -> bool:

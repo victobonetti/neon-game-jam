@@ -24,6 +24,27 @@ func test_holding_the_trigger_empties_the_mag_then_reloads_slowly() -> void:
 	assert_eq(mg.pull(1.0 / 120.0, rules, false), 0, "sem gatilho, sem tiro")
 
 
+## ADR-73: os pentes vêm das caixas, como os foguetes da bazuca. Cada caixa enche um pente.
+func test_needs_ammo_from_crates() -> void:
+	var rules := JoustRules.new()
+	var mg := MachineGunState.new(rules)
+	assert_eq(mg.reserve, rules.mg_reserve_start)
+	mg.reserve = 0
+	mg.ammo = 1
+	mg.pull(1.0, rules, true)
+	mg.step(10.0, rules, false)
+	assert_eq(mg.ammo, 0, "sem reserva não recarrega")
+	assert_true(mg.is_dry())
+	assert_true(mg.add_mags(rules), "pegou uma caixa")
+	assert_true(mg.reload_left > 0.0, "e já começa a trocar o pente")
+	mg.step(rules.mg_reload + 0.1, rules, false)
+	assert_eq(mg.ammo, rules.mg_ammo, "um pente inteiro")
+	assert_eq(mg.reserve, 0, "gastou a reserva")
+	for k in rules.mg_reserve_max:
+		mg.add_mags(rules)
+	assert_false(mg.add_mags(rules), "reserva cheia: a caixa fica na pista")
+
+
 func test_burst_damage_beats_the_pistol() -> void:
 	var rules := JoustRules.new()
 	var mg_per_second := rules.mg_rate * rules.mg_damage
