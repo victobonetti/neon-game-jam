@@ -1,5 +1,5 @@
 extends Node3D
-## O BREJO (ADR-67): o mapa do 3º ato. Não há concept art de pântano; ele leva a linguagem das
+## O BREJO (ADR-67; sucata, LED e neon no ADR-70): o mapa do 3º ato. Não há concept art de pântano; ele leva a linguagem das
 ## artes originais (arena.webp, serra.webp) para um bosque alagado à noite:
 ## - aterro de asfalto velho e molhado sobre água preta, com guarda-corpo de madeira e postes de
 ##   luz de sódio (as poças de luz laranja da arte);
