@@ -149,8 +149,9 @@ func test_upgrades_that_grant_others() -> void:
 		assert_eq(loot.taken.size(), 3 + chained, "duas de ouro junto")
 		var pact := CampaignRun.start(9)
 		pact.apply(&"pacto")
-		assert_eq(pact.taken.size(), 2, "e uma prismática")
-		assert_eq(int(UpgradeCatalog.find(pact.taken[-1]).tier), UpgradeCatalog.PRISMATIC)
+		chained = 2 if pact.taken.has(&"pilhagem") else 0
+		assert_eq(pact.taken.size(), 2 + chained, "e uma prismática")
+		assert_eq(int(UpgradeCatalog.find(pact.taken[1]).tier), UpgradeCatalog.PRISMATIC)
 	CampaignRun.current = null
 
 
