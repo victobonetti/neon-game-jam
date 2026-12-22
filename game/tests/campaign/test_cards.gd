@@ -142,12 +142,15 @@ func test_every_upgrade_is_wired() -> void:
 
 
 func test_upgrades_that_grant_others() -> void:
-	var run := CampaignRun.start(9)
-	run.apply(&"pilhagem")
-	assert_eq(run.taken.size(), 3, "duas de ouro junto")
-	run.apply(&"pacto")
-	assert_eq(run.taken.size(), 5, "e uma prismática")
-	assert_eq(int(UpgradeCatalog.find(run.taken[-1]).tier), UpgradeCatalog.PRISMATIC)
+	for i in 60:  # o sorteio muda a cada vez
+		var loot := CampaignRun.start(9)
+		loot.apply(&"pilhagem")
+		var chained := 1 if loot.taken.has(&"pacto") else 0  # o pacto sorteado dá mais uma
+		assert_eq(loot.taken.size(), 3 + chained, "duas de ouro junto")
+		var pact := CampaignRun.start(9)
+		pact.apply(&"pacto")
+		assert_eq(pact.taken.size(), 2, "e uma prismática")
+		assert_eq(int(UpgradeCatalog.find(pact.taken[-1]).tier), UpgradeCatalog.PRISMATIC)
 	CampaignRun.current = null
 
 
