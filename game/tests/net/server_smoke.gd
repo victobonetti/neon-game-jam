@@ -13,7 +13,7 @@ class Bot:
 	var room := {}  ## compartilhado na sala: {code}
 	var mode := "duelo"
 	var players := 2
-	var rules := {"maps": ["torcido"], "rounds": 1, "life": 2, "cards": 2}  ## o servidor antigo ignora (ADR-104)
+	var rules := {"maps": ["torcido"], "order": ["torcido", "serra"], "rounds": 1, "life": 2, "cards": 2}  ## o servidor antigo ignora (ADR-104)
 	var began := false
 	var said_hello := false
 	var joined := false

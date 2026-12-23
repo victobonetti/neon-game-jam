@@ -204,14 +204,14 @@ func _refresh() -> void:
 			_wait_title.add_theme_font_size_override("font_size", 20)
 			if not bool(room.host) or _panel_code != client.code:
 				_panel_code = client.code
-				_panel.show_rules(client.rules, client.mode, bool(room.host))
+				_panel.show_rules(client.rules, client.mode, bool(room.host), room.rules.has("order"))
 		for i in _best_buttons.size():
 			_best_buttons[i].set_pressed_no_signal(PvpMatch.BEST_OF[i] == client.best_of)
 			_light(_best_buttons[i], PvpMatch.BEST_OF[i] == client.best_of)
 		if not by_hand:
 			_wait_note.text = "Mande o convite: começa quando o rival entrar."
 		elif bool(room.host):
-			_wait_note.text = ("Os mapas acesos entram no sorteio. Comece quando todos chegarem." if custom else "Comece quando todos chegarem.") if enough else "Mande o convite. Os mapas acesos entram no sorteio." if custom else "Mande o convite: precisa de mais gente para começar."
+			_wait_note.text = "Comece quando todos chegarem." if enough else "Mande o convite: precisa de mais gente para começar."
 		else:
 			_wait_note.text = "Esperando %s começar." % names[0]
 	elif names.size() < 2:

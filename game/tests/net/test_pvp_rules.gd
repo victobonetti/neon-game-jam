@@ -63,6 +63,40 @@ func test_clean_accepts_anything() -> void:
 	assert_eq(PvpRules.clean({"maps": ["torcido", "anel", "anel"], "life": 3.0}), _rules({"maps": ["anel", "torcido"], "life": 3}))
 
 
+func test_order_is_followed_round_by_round() -> void:
+	var order := ["torcido", "anel", "torcido", "serra"]
+	assert_eq(PvpRules.clean({"order": order}).order, order)
+	assert_eq(PvpRules.clean({"order": ["lua", 3, "anel"]}).order, ["anel"], "só mapas que existem")
+	assert_eq(PvpRules.clean({"order": range(99).map(func(_i: int) -> String: return "anel")}).order.size(), PvpRules.ORDER_SIZE)
+	for mode: StringName in [PvpMatch.DUEL, PvpMatch.HUNT]:
+		var game := PvpMatch.new(7, -1, mode, 2, _rules({"maps": ["brejo"], "order": order}))
+		for k in 6:
+			assert_eq(str(game.map_id()), order[k % 4], "%s, round %d" % [mode, k + 1])
+			game.round_index += 1
+			game.stage += 1
+
+
+func test_panel_builds_an_order() -> void:
+	var panel := RoomRules.new()
+	var sent: Array[Dictionary] = []
+	panel.changed.connect(func(r: Dictionary) -> void: sent.append(r))
+	panel.show_rules(_rules({"maps": ["anel", "serra"], "rounds": 1}), PvpMatch.DUEL, true)
+	panel._toggle_order()
+	assert_eq(sent.back().order.slice(0, 3), ["anel", "serra", "anel"], "começa dos mapas acesos")
+	for id: String in ["torcido", "torcido", "brejo"]:
+		panel._toggle_map(id)
+	assert_eq(sent.back().order.slice(0, 3), ["torcido", "torcido", "brejo"], "cada toque preenche um round")
+	panel._toggle_map("anel")
+	assert_eq(sent.back().order.slice(0, 3), ["anel", "torcido", "brejo"], "depois do último, volta ao primeiro")
+	assert_eq(PvpRules.clean(JSON.parse_string(JSON.stringify(sent.back()))), sent.back(), "chega igual do outro lado")
+	panel._toggle_order()
+	assert_eq(sent.back().order, [], "volta ao sorteio")
+	assert_eq(sent.back().maps, ["anel", "serra"], "com os mesmos mapas acesos")
+	panel.show_rules(_rules({"order": ["anel"]}), PvpMatch.DUEL, true, false)
+	assert_eq(panel.rules.order, [], "servidor antigo: só sorteio")
+	panel.free()
+
+
 func test_only_chosen_maps_show_up() -> void:
 	for mode: StringName in [PvpMatch.DUEL, PvpMatch.ARENA, PvpMatch.HUNT]:
 		var game := PvpMatch.new(7, 5, mode, 2, _rules({"maps": ["brejo", "torcido"]}))

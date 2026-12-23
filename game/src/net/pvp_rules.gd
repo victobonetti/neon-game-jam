@@ -1,7 +1,8 @@
 class_name PvpRules
 extends RefCounted
 ## As regras que o dono da sala escolhe (ADR-104). Pela rede vai um dicionário: `maps` (ids) e, para
-## cada opção, o número do valor na lista dela. `clean` aceita qualquer coisa e devolve regras válidas:
+## cada opção, o número do valor na lista dela. `order`: o mapa de cada round, ou vazio para sortear
+## entre os `maps` (ADR-105). `clean` aceita qualquer coisa e devolve regras válidas:
 ## o servidor passa por ela tudo o que chega.
 
 ## `values`: [texto, valor]. `at`: o padrão, que é o jogo de sempre (e o da partida rápida).
@@ -15,6 +16,7 @@ const OPTIONS := {
 	&"boost": {"name": "BOOST NA PISTA", "at": 1, "values": [["NENHUM", 0.0], ["NORMAL", 1.0], ["MUITO", 3.0]]},
 	&"time": {"name": "MORTE SÚBITA", "at": 1, "values": [["CEDO", 0.55], ["NORMAL", 1.0], ["TARDE", 2.0]]},
 }
+const ORDER_SIZE := 7  ## a lista cobre a partida mais longa; os rounds a mais (empates) recomeçam dela
 ## Atalhos: só o que muda do padrão.
 const PRESETS := {
 	"PADRÃO": {},
@@ -25,7 +27,7 @@ const PRESETS := {
 
 
 static func defaults() -> Dictionary:
-	var out := {"maps": all_maps()}
+	var out := {"maps": all_maps(), "order": []}
 	for id: StringName in OPTIONS:
 		out[str(id)] = int(OPTIONS[id].at)
 	return out
@@ -48,7 +50,14 @@ static func clean(raw: Variant) -> Dictionary:
 		var some := all_maps().filter(func(m: String) -> bool: return asked.has(m))
 		if not some.is_empty():
 			out.maps = some
+	if raw.get("order") is Array:
+		out.order = (raw.order as Array).slice(0, ORDER_SIZE).filter(func(m: Variant) -> bool: return m is String and all_maps().has(m))
 	return out
+
+
+## Uma ordem completa a partir dos mapas acesos: é por onde o dono começa a mexer.
+static func first_order(rules: Dictionary) -> Array:
+	return range(ORDER_SIZE).map(func(i: int) -> String: return rules.maps[i % rules.maps.size()])
 
 
 static func value(rules: Dictionary, id: StringName) -> Variant:
@@ -64,10 +73,11 @@ static func rounds_index(best_of: int) -> int:
 	return PvpMatch.BEST_OF.find(best_of)
 
 
-## As regras com o atalho `preset`; os mapas e os rounds ficam como estavam.
+## As regras com o atalho `preset`; os mapas, a ordem e os rounds ficam como estavam.
 static func with_preset(rules: Dictionary, preset: String) -> Dictionary:
 	var out := defaults()
 	out.maps = rules.maps
+	out.order = rules.order
 	out.rounds = rules.rounds
 	for id: StringName in PRESETS[preset]:
 		out[str(id)] = PRESETS[preset][id]

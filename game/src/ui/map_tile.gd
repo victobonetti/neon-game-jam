@@ -9,6 +9,7 @@ const COLORS := {"anel": Color(0.31, 1.0, 0.88), "serra": Color(1.0, 0.72, 0.36)
 static var _plans := {}  ## id → pontos de 0 a 1
 
 var id := ""
+var note := ""  ## rounds em que ele cai, na ordem escolhida (ADR-105)
 
 
 static func plan(map: String) -> PackedVector2Array:
@@ -50,5 +51,7 @@ func _draw() -> void:
 		line.append(center + p * 38.0)
 	draw_polyline(line, Color(color, 0.3) if button_pressed else Color(TitleLogo.CREAM, 0.08), 5.0, true)
 	draw_polyline(line, color.lightened(0.25) if button_pressed else Color(TitleLogo.CREAM, 0.35), 1.5, true)
+	if note != "":
+		draw_string(get_theme_default_font(), Vector2(6, 13), note, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, 10, color.lightened(0.4))
 	var name: String = CampaignRun.MAPS[StringName(id)]
 	draw_string(get_theme_default_font(), Vector2(0, size.y - 6.0), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 10, TitleLogo.CREAM if button_pressed else Color(TitleLogo.CREAM, 0.45))

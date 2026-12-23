@@ -73,9 +73,11 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 	for list: Array[int] in [scores, kills, picks_left, bonus, last_gain]:
 		list.resize(players)
 		list.fill(0)
-	for m: String in rules.maps:
+	var chosen: Array = rules.order
+	for m: String in (rules.maps if chosen.is_empty() else chosen):
 		maps.append(StringName(m))
-	_shuffle(maps)
+	if chosen.is_empty():
+		_shuffle(maps)
 	var bosses := MINI_BOSSES.duplicate()
 	_shuffle(bosses)
 	for b in bosses:
