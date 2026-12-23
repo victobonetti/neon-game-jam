@@ -860,10 +860,7 @@ func _stick(delta: float) -> void:
 	_soft_seen = at
 	if before == Vector2.INF:
 		return
-	var off := Vector2(wrapf(at.x - look.x, -PI, PI), at.y - look.y)
-	var weight := 1.0 - smoothstep(0.35, 1.0, off.length() / deg_to_rad(AimHelp.STICK_ANGLE))
-	var moved := Vector2(wrapf(at.x - before.x, -PI, PI), at.y - before.y).limit_length(2.5 * delta)
-	look += (moved * AimHelp.STICK + off * minf(1.0, AimHelp.STICK_PULL * delta)) * weight
+	look = AimHelp.follow(look, before, at, delta)
 
 
 ## Mãos soltas e arma branca na mão: a moto vai para a linha em que o golpe pega (ADR-98).

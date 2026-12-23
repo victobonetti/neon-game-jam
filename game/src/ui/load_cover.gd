@@ -6,7 +6,7 @@ extends ColorRect
 const TIPS: Array[String] = [
 	"Esterçar fora da mira de um rival é a melhor defesa.",
 	"Mirando perto de um rival, a arma procura o peito dele.",
-	"Capacete vale o dobro com a lança.",
+	"Capacete vale quase o dobro.",
 	"Golpe forte pede velocidade: venha embalado.",
 	"Aparar na hora certa devolve o golpe e enche a skill.",
 	"Metralhadora: rajadas curtas espalham menos.",

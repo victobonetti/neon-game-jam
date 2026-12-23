@@ -464,6 +464,7 @@ func _open_round() -> void:
 		AimHelp.apply(f, true)
 		if mode == PvpMatch.HUNT:
 			f.set("side", 0)
+			f.set("assist_in", AimHelp.DAMAGE_IN)  # contra os rivais da casa, como na campanha
 		seats[i].ready = false
 		seats[i].late = 0.06
 		here.append(seats[i].peer != null)

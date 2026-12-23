@@ -116,3 +116,19 @@ func test_machine_gun_is_worth_a_slot() -> void:
 	var gun := rules.gun_damage_rider / rules.gun_cooldown
 	assert_true(mg > gun * 1.5, "dano por segundo %.0f e %.0f" % [mg, gun])
 	assert_true(rules.gun_damage_rider * rules.sg_damage * rules.sg_pellets > 36.0, "a escopeta não perdeu força")
+
+
+## O alvo cruza a tela por 0,5 s com o mouse parado: sobra menos da metade do erro, mas a mira não faz tudo.
+func test_aim_follows_part_of_the_target_motion() -> void:
+	for start: float in [0.0, 30.0]:
+		var look := Vector2(deg_to_rad(start), 0.0)
+		var at := Vector2.ZERO
+		for i in 60:
+			var before := at
+			at.x -= deg_to_rad(12.0) / 120.0
+			look = AimHelp.follow(look, before, at, 1.0 / 120.0)
+		var error := rad_to_deg(look.distance_to(at))
+		if start == 0.0:
+			assert_true(error > 0.3 and error < 2.8, "perto do alvo sobram %.1f de 6 graus" % error)
+		else:
+			assert_almost_eq(error, 36.0, 0.05, "longe dele o mouse manda sozinho")

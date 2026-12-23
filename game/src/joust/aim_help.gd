@@ -80,6 +80,14 @@ static func bend(origin: Vector3, direction: Vector3, weapon: StringName, target
 	return direction.slerp(best, minf(1.0, pull / best_angle)).normalized()
 
 
+## O olhar depois de um passo em que o alvo foi de `before` para `at` na tela (guinada e arfagem).
+static func follow(look: Vector2, before: Vector2, at: Vector2, delta: float) -> Vector2:
+	var off := Vector2(wrapf(at.x - look.x, -PI, PI), at.y - look.y)
+	var weight := 1.0 - smoothstep(0.35, 1.0, off.length() / deg_to_rad(STICK_ANGLE))
+	var moved := Vector2(wrapf(at.x - before.x, -PI, PI), at.y - before.y).limit_length(2.5 * delta)
+	return look + (moved * STICK + off * minf(1.0, STICK_PULL * delta)) * weight
+
+
 ## Guidão (−1 a 1) que leva a moto para passar a `ideal` m, com o rival a `lateral` m à esquerda.
 static func line_steer(lateral: float, ideal: float) -> float:
 	var off := lateral - ideal
