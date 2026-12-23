@@ -92,6 +92,21 @@ func _draw() -> void:
 				var text := "%d" % gun.ammo if gun.reload_left <= 0.0 else "..."
 				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, alpha))
+			WeaponCatalog.SHOTGUN:
+				# Cartuchos (ADR-91); no malabarismo, a barra enche.
+				var sg: ShotgunState = bike.get("shotgun")
+				var rules: JoustRules = bike.call("rules_of", id)
+				for k in rules.sg_ammo:
+					var r := Rect2(right - (rules.sg_ammo - k) * 6.0, rect.position.y + rect.size.y * 0.5 - 4.0, 4.0, 8.0)
+					draw_rect(r, Color(color, alpha) if k < sg.ammo else Color(1, 1, 1, 0.18 * alpha))
+				if sg.reload_left > 0.0:
+					draw_rect(Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * sg.reload_progress(rules), 2.0), Color(color, alpha))
+			WeaponCatalog.NUKE:
+				var nuke: NukeState = bike.get("nuke")
+				var most: int = (bike.call("rules_of", id) as JoustRules).nuke_max
+				for k in most:
+					var c := Vector2(right - 4.0 - (most - 1 - k) * 10.0, rect.position.y + rect.size.y * 0.5)
+					draw_circle(c, 3.5, Color(color, alpha) if k < nuke.charges else Color(1, 1, 1, 0.18 * alpha))
 			WeaponCatalog.BAZOOKA:
 				# Foguete no tubo (losango cheio ou vazio), reserva e a barra da recarga.
 				var baz: BazookaState = bike.get("bazooka")

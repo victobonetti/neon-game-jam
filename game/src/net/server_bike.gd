@@ -18,6 +18,8 @@ var sword := SwordState.new()
 var gun := GunState.new()
 var machine_gun := MachineGunState.new()
 var bazooka := BazookaState.new()
+var shotgun := ShotgunState.new()
+var nuke := NukeState.new()
 var weapon := WeaponCatalog.LANCE
 var boosting := false
 var flame_wanted := false
@@ -55,6 +57,8 @@ func setup(track: RingTrack, stats: BikeStats, p_rules: JoustRules, p_run: PvpRu
 	gun.ammo = rules_of(WeaponCatalog.GUN).gun_ammo
 	machine_gun.refill(rules_of(WeaponCatalog.MACHINE_GUN))
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
+	shotgun.refill(rules_of(WeaponCatalog.SHOTGUN))
+	nuke.refill(rules_of(WeaponCatalog.NUKE))
 	_place()
 
 
@@ -213,6 +217,8 @@ func _step_weapons(dt: float) -> void:
 	_tokens = minf(4.0, _tokens + dt * mg.mg_rate * 1.05)
 	machine_gun.step(dt, mg, _since_mg < 0.15)
 	bazooka.step(dt, rules_of(WeaponCatalog.BAZOOKA), weapon == WeaponCatalog.BAZOOKA and not boosting)
+	shotgun.step(dt, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN and not boosting)
+	nuke.step(dt)
 	flame_wanted = p.flame and weapon == WeaponCatalog.FIRE and not boosting
 
 
@@ -227,7 +233,11 @@ func _step_shots(t: float) -> void:
 		if damage <= 0.0:
 			continue
 		var origin: Vector3 = shot.origin
-		if origin.distance_to(sim.world_position()) > 5.0 + sim.speed * 0.05:
+		if int(shot.kind) == BikeSample.Shot.NUKE:
+			# O alvo no chão: no máximo até onde a mira alcança.
+			var to := origin - sim.world_position()
+			origin = sim.world_position() + to.limit_length(NukeState.REACH_MAX + 10.0)
+		elif origin.distance_to(sim.world_position()) > 5.0 + sim.speed * 0.05:
 			origin = sim.world_position() + sim.surface_up() * 1.1
 		ready_shots.append({"kind": shot.kind, "origin": origin, "dir": shot.dir, "damage": damage})
 
@@ -272,6 +282,25 @@ func _spend(kind: int, at: float) -> float:
 			if bazooka.reload_left > 0.0 and bazooka.reload_left <= TOLERANCE:
 				bazooka.step(TOLERANCE, rules_of(WeaponCatalog.BAZOOKA), true)
 			return 1.0 if bazooka.fire() else 0.0
+		BikeSample.Shot.SHOTGUN:
+			var own := rules_of(WeaponCatalog.SHOTGUN)
+			if weapon != WeaponCatalog.SHOTGUN:
+				return 0.0
+			if shotgun.reload_left > 0.0 and shotgun.reload_left <= TOLERANCE:
+				shotgun.step(TOLERANCE, own, true)
+			if shotgun.cooldown <= TOLERANCE:
+				shotgun.cooldown = 0.0
+			return 1.0 if shotgun.fire(own) else 0.0
+		BikeSample.Shot.SHOTGUN_AIR:
+			if weapon != WeaponCatalog.SHOTGUN or not run.perks().has(&"disparo_ar"):
+				return 0.0
+			return 1.0 if shotgun.air_shot(rules_of(WeaponCatalog.SHOTGUN), TOLERANCE) else 0.0
+		BikeSample.Shot.NUKE:
+			if weapon != WeaponCatalog.NUKE:
+				return 0.0
+			if nuke.cooldown <= TOLERANCE:
+				nuke.cooldown = 0.0
+			return 1.0 if nuke.fire(rules_of(WeaponCatalog.NUKE)) else 0.0
 		BikeSample.Shot.WAVE:
 			if not _wave_ready or not sword.is_swinging() or sword.swing_charge < 0.95 or not run.perks().has(&"onda"):
 				return 0.0
@@ -287,6 +316,8 @@ func take_crate() -> bool:
 		took = bazooka.add_rocket(rules_of(WeaponCatalog.BAZOOKA)) or took
 	if run.weapons.has(WeaponCatalog.MACHINE_GUN):
 		took = machine_gun.add_mags(rules_of(WeaponCatalog.MACHINE_GUN)) or took
+	if run.weapons.has(WeaponCatalog.NUKE):
+		took = nuke.add_bomb(rules_of(WeaponCatalog.NUKE)) or took
 	return took
 
 

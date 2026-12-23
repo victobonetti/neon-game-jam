@@ -34,6 +34,8 @@ const COLLAPSE_RADIUS := 9.0  ## m do COLAPSO (ADR-89)
 
 signal perk_fired(id: StringName, point: Vector3)  ## uma melhoria agiu: aviso na tela (ADR-73)
 signal exploded(owner: int, world_point: Vector3)
+signal nuke_called(owner: int, world_point: Vector3)  ## apertaram o botão (ADR-92)
+signal nuked(owner: int, world_point: Vector3)  ## a bomba chegou ao chão
 signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
 ## Espada de neon (ADR-63)
 signal slashed(owner: int, target: int, result: EncounterResolver.Result, world_point: Vector3)
@@ -109,6 +111,9 @@ class Fighter:
 	var flaming := false
 	var fire_idle := 0.0
 	var burn_until := -1.0
+	var volley_target := -1  ## último rival que levou um tiro da escopeta (SEGUNDA DOSE)
+	var volley_id := 0
+	var volley_at := -10.0
 	var burn_owner := -1
 	var next_touch := -1.0
 
@@ -201,6 +206,10 @@ var _rng := RandomNumberGenerator.new()
 ## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
 var _echoes: Array[Dictionary] = []  ## golpes do ECO DO VAZIO a caminho
 var bullets: Array[Dictionary] = []
+var _volley_id := 0
+var _stopped := {}  ## (tiro da escopeta, alvo) que a aura, a lâmina ou o boost já parou
+## Bombas caindo (ADR-92): {owner, point, left, delay}.
+var nukes: Array[Dictionary] = []
 ## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
 var rockets: Array[Dictionary] = []
 ## Explosões marcadas para daqui a pouco (FOGUETE DE CACHO, REAÇÃO EM CADEIA): {t, owner, point, power, radius}.
@@ -378,6 +387,7 @@ func step(delta: float) -> void:
 	_check_collisions(delta)
 	_step_bullets(delta)
 	_step_rockets(delta)
+	_step_nukes(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -422,6 +432,46 @@ func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0, 
 	shot_fired.emit(owner, origin, direction.normalized())
 
 
+## Um cartucho da escopeta (ADR-91): vários chumbos num cone, contados como um golpe só.
+func fire_volley(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0) -> void:
+	if over or fighters[owner].down:
+		return
+	var own := fighters[owner].rules_for(WeaponCatalog.SHOTGUN, rules)
+	_volley_id += 1
+	for d in ShotgunState.pellets(direction, own.sg_pellets, own.sg_spread):
+		bullets.append({"pos": origin, "vel": d * rules.bullet_speed, "owner": owner, "traveled": 0.0, "reflected": false,
+				"damage": damage * own.sg_damage, "weapon": WeaponCatalog.SHOTGUN, "wave": false, "skip": [], "volley": _volley_id, "reach": own.sg_range})
+	shot_fired.emit(owner, origin, direction.normalized())
+
+
+## Os chumbos de um tiro que pegaram em `v.target` neste passo viram um golpe só.
+func _apply_volley(v: Dictionary) -> void:
+	var atk := fighters[int(v.owner)]
+	var def := fighters[int(v.target)]
+	var result: EncounterResolver.Result = v.result
+	var e := result.defender
+	e.wobble = minf(e.wobble, 0.45)
+	if atk.has_perk(&"segunda_dose"):
+		if atk.volley_target == int(v.target) and atk.volley_id != int(v.id) and clock - atk.volley_at < 0.6:
+			e.rider_damage *= 1.6
+			e.bike_damage *= 1.6
+	atk.volley_target = int(v.target)
+	atk.volley_id = int(v.id)
+	atk.volley_at = clock
+	if atk.has_perk(&"coice_mula") and int(v.hits) >= 3 and chest_of(int(v.target)).distance_to(chest_of(int(v.owner))) < 15.0:
+		e.push = 9.0
+		e.stagger = 0.9
+		e.wobble = 0.7
+		e.speed_keep = 0.75
+	if atk.has_perk(&"cartucho_fogo"):
+		def.burn_until = maxf(def.burn_until, clock + 3.0)
+		def.burn_owner = int(v.owner)
+	_apply_effect(e, int(v.target), int(v.owner), &"bullet")
+	if int(v.owner) == 0:
+		energy = minf(1.0, energy + 0.06)
+	shot_hit.emit(int(v.owner), int(v.target), result, v.point)
+
+
 ## Peito de um lutador no mundo (alvo das balas devolvidas e da mira automática).
 func chest_of(index: int) -> Vector3:
 	return fighters[index].sim.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
@@ -433,6 +483,9 @@ func _step_bullets(delta: float) -> void:
 		bullets.clear()
 		return
 	var alive: Array[Dictionary] = []
+	var volleys := {}  # (tiro, alvo) → chumbos que pegaram neste passo
+	if bullets.is_empty():
+		_stopped.clear()
 	for b: Dictionary in bullets:
 		var from: Vector3 = b.pos
 		var to: Vector3 = from + (b.vel as Vector3) * delta
@@ -452,11 +505,16 @@ func _step_bullets(delta: float) -> void:
 		if best_i < 0:
 			b.pos = to
 			b.traveled += (to - from).length()
-			if b.traveled < rules.bullet_range:
+			if b.traveled < float(b.get("reach", rules.bullet_range)):
 				alive.append(b)
 			continue
 		var point := from.lerp(to, best_t)
 		var def := fighters[best_i]
+		var volley := Vector2i(int(b.get("volley", 0)), best_i)
+		if volley.x > 0:
+			if _stopped.has(volley):
+				continue  # a lâmina ou a aura já parou este tiro: vale para todos os chumbos
+			_stopped[volley] = true  # retirado abaixo se o chumbo acertar
 		if def.sword != null and def.sword.is_active() and (def.sim.pose().affine_inverse() * point).x < 0.1:
 			var bat := def.melee_id() == WeaponCatalog.BAT
 			if not bat:
@@ -493,6 +551,25 @@ func _step_bullets(delta: float) -> void:
 		if scale != 1.0:
 			result.defender.rider_damage *= scale
 			result.defender.bike_damage *= scale
+		if volley.x > 0:
+			_stopped.erase(volley)
+			var far := ShotgunState.falloff(atk.rules_for(weapon, rules), float(b.traveled) + from.distance_to(point))
+			result.defender.rider_damage *= far
+			result.defender.bike_damage *= far
+			if not volleys.has(volley):
+				volleys[volley] = {"id": volley.x, "owner": b.owner, "target": best_i, "result": result, "point": point, "hits": 1}
+				continue
+			var v: Dictionary = volleys[volley]
+			v.hits += 1
+			var sum: EncounterResolver.Result = v.result
+			if result.attacker.outcome == EncounterResolver.Outcome.CRIT:
+				sum.attacker.outcome = result.attacker.outcome
+				sum.defender.outcome = result.attacker.outcome
+				v.point = point
+			sum.defender.rider_damage += result.defender.rider_damage
+			sum.defender.bike_damage += result.defender.bike_damage
+			sum.defender.wobble += result.defender.wobble
+			continue
 		_apply_effect(result.defender, best_i, b.owner, &"bullet")
 		if b.owner == 0:
 			energy = minf(1.0, energy + 0.04)
@@ -511,6 +588,8 @@ func _step_bullets(delta: float) -> void:
 			(b.skip as Array).append(best_i)
 			alive.append(b)
 	bullets = alive
+	for v: Dictionary in volleys.values():
+		_apply_volley(v)
 
 
 ## A bala volta para o peito de quem atirou (aparada perfeita, HOME RUN).
@@ -1194,6 +1273,55 @@ func _rocket_blast(owner: int, point: Vector3, direct: int) -> void:
 					"power": 0.4, "radius": radius * 0.6})
 
 
+# --- Nuke (ADR-92) --------------------------------------------------------------------------------
+
+const NUKE_CHASE := 24.0  ## m/s: BOMBA VIVA
+
+## Apertaram o botão: a bomba já vem.
+func call_nuke(owner: int, point: Vector3, age: float = 0.0) -> void:
+	if over or fighters[owner].down:
+		return
+	var delay := fighters[owner].rules_for(WeaponCatalog.NUKE, rules).nuke_delay
+	var at := NukeState.ground(fighters[0].sim.track, point)
+	nukes.append({"owner": owner, "point": at, "left": maxf(0.05, delay - age), "delay": delay})
+	nuke_called.emit(owner, at)
+
+
+## Cai um pouco mais; devolve as que chegaram ao chão.
+func _drop_nukes(delta: float) -> Array[Dictionary]:
+	var landed: Array[Dictionary] = []
+	for n in nukes:
+		n.left = float(n.left) - delta
+		if fighters[int(n.owner)].has_perk(&"bomba_viva"):
+			var prey := _nearest_rival(int(n.owner), n.point, 60.0)
+			if prey >= 0:
+				var goal := fighters[prey].sim.world_position()
+				n.point = NukeState.ground(fighters[0].sim.track, (n.point as Vector3).move_toward(goal, NUKE_CHASE * delta))
+		if float(n.left) <= 0.0:
+			landed.append(n)
+	return landed
+
+
+func _step_nukes(delta: float) -> void:
+	if over:
+		nukes.clear()
+	for n in _drop_nukes(delta):
+		nukes.erase(n)
+		var owner := int(n.owner)
+		var atk := fighters[owner]
+		var own := atk.rules_for(WeaponCatalog.NUKE, rules)
+		var point: Vector3 = (n.point as Vector3) + Vector3.UP * 0.3
+		explode(owner, point, -1, 1.0, -1.0, WeaponCatalog.NUKE)
+		nuked.emit(owner, point)
+		if atk.has_perk(&"inverno"):
+			fires().scatter(owner, point, own.blast_radius, clock, atk.sim.track, atk.rules_for(WeaponCatalog.FIRE, rules))
+		if atk.has_perk(&"mirv"):
+			for k in 5:
+				var a := TAU * k / 5.0 + _rng.randf_range(-0.2, 0.2)
+				_pending_blasts.append({"t": 0.35 + 0.14 * k, "owner": owner, "point": point + Vector3(cos(a), 0.0, sin(a)) * own.blast_radius * 0.9,
+						"power": 0.45, "radius": own.blast_radius * 0.6, "weapon": WeaponCatalog.NUKE})
+
+
 func _step_pending_blasts(delta: float) -> void:
 	if over:
 		_pending_blasts.clear()
@@ -1204,7 +1332,7 @@ func _step_pending_blasts(delta: float) -> void:
 			due.append(b)
 	for b in due:
 		_pending_blasts.erase(b)
-		explode(b.owner, b.point, -1, b.power, b.radius)
+		explode(b.owner, b.point, -1, b.power, b.radius, b.get("weapon", WeaponCatalog.BAZOOKA))
 
 
 ## [ponto, quem levou em cheio (-1 = chão/muro)] ou [] se passou livre.
@@ -1235,9 +1363,10 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 
 ## Explosão: quem estiver a até `blast_radius` leva dano (mais perto, mais) e voa. Quem atirou
 ## não se machuca; quem está no boost é imortal (ADR-48).
-## `power` e `radius` (m) servem às explosões menores das melhorias; −1 = o raio da bazuca.
-func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, radius: float = -1.0) -> void:
-	var own := fighters[owner].rules_for(WeaponCatalog.BAZOOKA, rules)
+## `power` e `radius` (m) servem às explosões menores das melhorias; −1 = o raio de `weapon`.
+func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, radius: float = -1.0,
+		weapon: StringName = WeaponCatalog.BAZOOKA) -> void:
+	var own := fighters[owner].rules_for(weapon, rules)
 	if radius <= 0.0:
 		radius = own.blast_radius
 	last_blast_radius = radius

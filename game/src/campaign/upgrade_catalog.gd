@@ -107,6 +107,15 @@ const ALL: Array[Dictionary] = [
 	{"id": &"ricochete", "tier": 1, "weapon": &"pistola", "name": "RICOCHETE", "desc": "A bala que acerta salta para outro rival com 80% do dano", "perk": true},
 	{"id": &"incendiaria", "tier": 1, "weapon": &"pistola", "name": "BALA INCENDIÁRIA", "desc": "Quem leva tiro pega fogo por 3 s", "perk": true},
 	{"id": &"tiro_duplo", "tier": 2, "weapon": &"pistola", "name": "CANO DUPLO", "desc": "Cada disparo solta duas balas pelo preço de uma", "perk": true},
+	# --- Escopeta remendada (ADR-91) ---
+	{"id": &"chumbo_grosso", "tier": 0, "weapon": &"escopeta", "name": "CHUMBO GROSSO", "desc": "+3 chumbos por tiro", "mods": [["sg_pellets", "+", 3]]},
+	{"id": &"estrangulador", "tier": 0, "weapon": &"escopeta", "name": "ESTRANGULADOR", "desc": "Cone 45% mais fechado e +40% de alcance", "mods": [["sg_spread", "*", 0.55], ["sg_range", "*", 1.4], ["sg_near", "*", 1.4]]},
+	{"id": &"malabarista", "tier": 0, "weapon": &"escopeta", "name": "MALABARISTA", "desc": "O malabarismo da recarga é 40% mais rápido", "mods": [["sg_reload", "*", 0.6]]},
+	{"id": &"coice_mula", "tier": 1, "weapon": &"escopeta", "name": "COICE DE MULA", "desc": "Tiro a menos de 15 m joga o rival longe e o atordoa", "perk": true},
+	{"id": &"cartucho_fogo", "tier": 1, "weapon": &"escopeta", "name": "CARTUCHO DRAGÃO", "desc": "Os chumbos põem fogo por 3 s", "perk": true},
+	{"id": &"segunda_dose", "tier": 1, "weapon": &"escopeta", "name": "SEGUNDA DOSE", "desc": "O segundo tiro seguido no mesmo rival causa +60%", "perk": true},
+	{"id": &"quatro_canos", "tier": 2, "weapon": &"escopeta", "name": "QUATRO CANOS", "desc": "Quatro tiros antes de recarregar", "mods": [["sg_ammo", "+", 2]]},
+	{"id": &"disparo_ar", "tier": 2, "weapon": &"escopeta", "name": "DISPARO NO AR", "desc": "Girando no ar, a escopeta atira sozinha no rival mais perto", "perk": true},
 	# --- Chamas ---
 	{"id": &"tanque", "tier": 0, "weapon": &"rastro", "name": "TANQUE RESERVA", "desc": "+60% de tanque e enche 50% mais rápido", "mods": [["fire_fuel_time", "*", 1.6], ["fire_regen", "*", 1.5]]},
 	{"id": &"mistura", "tier": 0, "weapon": &"rastro", "name": "MISTURA RICA", "desc": "+40% de dano do jato e do rastro", "mods": [["fire_spray_rider", "*", 1.4], ["fire_spray_machine", "*", 1.4], ["fire_touch_rider", "*", 1.4], ["fire_touch_machine", "*", 1.4]]},
@@ -132,6 +141,14 @@ const ALL: Array[Dictionary] = [
 	{"id": &"terra_arrasada", "tier": 1, "weapon": &"bazuca", "name": "TERRA ARRASADA", "desc": "A explosão deixa um círculo de fogo na pista", "perk": true},
 	{"id": &"teleguiado", "tier": 2, "weapon": &"bazuca", "name": "FOGUETE TELEGUIADO", "desc": "O foguete persegue o rival mais próximo do rumo dele", "perk": true},
 	{"id": &"cacho", "tier": 2, "weapon": &"bazuca", "name": "FOGUETE DE CACHO", "desc": "A explosão solta mais 4 explosões menores em volta", "perk": true},
+	# --- Nuke (ADR-92) ---
+	{"id": &"paiol", "tier": 0, "weapon": &"nuke", "name": "PAIOL", "desc": "Começa com +1 bomba; cabe +1", "mods": [["nuke_start", "+", 1], ["nuke_max", "+", 1]]},
+	{"id": &"gravidade", "tier": 0, "weapon": &"nuke", "name": "GRAVIDADE DOBRADA", "desc": "A bomba cai em metade do tempo", "mods": [["nuke_delay", "*", 0.5]]},
+	{"id": &"uranio", "tier": 0, "weapon": &"nuke", "name": "URÂNIO RICO", "desc": "+30% de dano da bomba", "mods": [["blast_rider", "*", 1.3], ["blast_machine", "*", 1.3]]},
+	{"id": &"cratera", "tier": 1, "weapon": &"nuke", "name": "CRATERA LARGA", "desc": "+35% de raio", "mods": [["blast_radius", "*", 1.35]]},
+	{"id": &"inverno", "tier": 1, "weapon": &"nuke", "name": "CHÃO RADIOATIVO", "desc": "A cratera fica em chamas depois da explosão", "perk": true},
+	{"id": &"bomba_viva", "tier": 1, "weapon": &"nuke", "name": "BOMBA VIVA", "desc": "Caindo, o círculo persegue o rival mais perto dele", "perk": true},
+	{"id": &"mirv", "tier": 2, "weapon": &"nuke", "name": "OGIVA MÚLTIPLA", "desc": "Depois da grande, mais 5 explosões em volta", "perk": true},
 ]
 
 

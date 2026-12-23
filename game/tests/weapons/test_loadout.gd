@@ -91,9 +91,10 @@ func test_fire_is_a_hand_weapon_fired_with_the_click() -> void:
 ## ADR-61/72/73: a arena dá o arsenal completo; a tecla alterna dentro do coldre.
 func test_arena_loadout_many_per_slot() -> void:
 	var l := Loadout.new(WeaponCatalog.DATA.keys(), 3)
-	assert_eq(l.order().size(), 7, "as sete armas")
+	assert_eq(l.order().size(), 9, "três por coldre")
 	assert_true(l.select(2) and l.holding(WeaponCatalog.MACHINE_GUN), "tecla 3: a primeira PESADA")
 	assert_true(l.select(2) and l.holding(WeaponCatalog.BAZOOKA), "de novo: a outra")
+	assert_true(l.select(2) and l.holding(WeaponCatalog.NUKE), "e a terceira")
 	assert_true(l.select(2) and l.holding(WeaponCatalog.MACHINE_GUN), "e volta")
 
 

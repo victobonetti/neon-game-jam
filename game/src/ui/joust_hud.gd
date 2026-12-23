@@ -150,6 +150,7 @@ func _draw() -> void:
 	_draw_shield_state()
 	_draw_gun_state()
 	_draw_mg_sight(camera)
+	_draw_shotgun_sight(camera)
 	_draw_boost()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
@@ -254,9 +255,43 @@ func _draw_mg_sight(camera: Camera3D) -> void:
 	draw_rect(Rect2(center - Vector2.ONE, Vector2(2, 2)), color)
 
 
-## Há um adversário de pé na linha do olho até a mira?
-func _on_target(from: Vector3, aim: Vector3) -> bool:
-	var to := from + (aim - from).normalized() * float((referee.get("rules") as JoustRules).bullet_range)
+## Escopeta (ADR-91): o círculo é o cone dos chumbos. Vermelho = tem alguém no alcance, e os
+## cartuchos que restam ficam embaixo.
+func _draw_shotgun_sight(camera: Camera3D) -> void:
+	if camera == null or camera_owner == null:
+		return
+	var loadout: Loadout = camera_owner.get("loadout")
+	if loadout == null or not loadout.holding(WeaponCatalog.SHOTGUN) or bool(camera_owner.get("boosting")):
+		return
+	var center := get_viewport_rect().size * 0.5
+	var aim := camera.global_position - camera.global_basis.z * 40.0
+	if not bool(camera_owner.get("free_aim")):
+		aim = camera_owner.call("_aim_point", camera.global_position)
+		if camera.is_position_behind(aim):
+			return
+		center = camera.unproject_position(aim)
+	var rules: JoustRules = camera_owner.call("rules_of", WeaponCatalog.SHOTGUN)
+	var sg: ShotgunState = camera_owner.get("shotgun")
+	var radius := tan(deg_to_rad(rules.sg_spread)) / tan(deg_to_rad(camera.fov) * 0.5) * get_viewport_rect().size.y * 0.5
+	if sg.reload_left > 0.0:
+		draw_arc(center, 11.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 3.5)
+		draw_arc(center, 11.0, -PI * 0.5, -PI * 0.5 + TAU * sg.reload_progress(rules), 24, GOLD, 2.0)
+		return
+	var color := RED if _on_target(camera.global_position, aim, rules.sg_range) else Color(1.0, 0.95, 0.85)
+	for k in 4:
+		var a := PI * 0.5 * k + PI * 0.25
+		draw_arc(center, radius, a - 0.5, a + 0.5, 12, Color(0, 0, 0, 0.5), 3.5)
+		draw_arc(center, radius, a - 0.5, a + 0.5, 12, Color(color, 0.95), 1.5)
+	draw_rect(Rect2(center - Vector2.ONE, Vector2(2, 2)), color)
+	for k in rules.sg_ammo:
+		var at := center + Vector2(-rules.sg_ammo * 3.5 + k * 7.0, radius + 8.0)
+		draw_rect(Rect2(at, Vector2(5, 9)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(4, 8)), Color(0.95, 0.25, 0.18) if k < sg.ammo else Color(1, 1, 1, 0.2))
+
+
+## Há um adversário de pé na linha do olho até a mira? `reach` < 0 = o alcance das balas.
+func _on_target(from: Vector3, aim: Vector3, reach: float = -1.0) -> bool:
+	var to := from + (aim - from).normalized() * (reach if reach > 0.0 else float((referee.get("rules") as JoustRules).bullet_range))
 	var fighters: Array = referee.get("fighters")
 	for i in range(1, fighters.size()):
 		var f: Object = fighters[i]

@@ -97,6 +97,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [88](ADR-88-digitar-no-celular.md) | Digitar no celular: campo nativo da página sobre cada caixa de texto, no topo da tela enquanto se digita | Aceito |
 | [89](ADR-89-machado-do-vazio.md) | Machado do Vazio: primária que acende na mão, com lâmina de plasma sem forma fixa, e atravessa a aura | Aceito |
 | [90](ADR-90-serra-sem-tunel-e-chao-continuo.md) | Serra: chão contínuo no platô, fenda mais fácil de saltar e grampo norte sem túnel | Aceito |
+| [91](ADR-91-escopeta-remendada.md) | Escopeta remendada: dois tiros colados e recarga de malabarista | Aceito |
+| [92](ADR-92-nuke.md) | NUKE: um botão, um círculo no chão e uma bomba que cai do céu | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

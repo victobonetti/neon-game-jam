@@ -700,6 +700,10 @@ func _fire(i: int, shot: Dictionary) -> void:
 		BikeSample.Shot.WAVE:
 			for d in wave_fan(dir, bikes[i].sim.surface_up()):
 				referee.call("fire", i, origin, d, shot.damage, WeaponCatalog.SWORD, true)
+		BikeSample.Shot.SHOTGUN, BikeSample.Shot.SHOTGUN_AIR:
+			referee.call("fire_volley", i, origin, dir, shot.damage)
+		BikeSample.Shot.NUKE:
+			referee.call("call_nuke", i, origin)
 		BikeSample.Shot.MACHINE_GUN:
 			referee.call("fire", i, origin, dir, shot.damage, WeaponCatalog.MACHINE_GUN)
 		_:
