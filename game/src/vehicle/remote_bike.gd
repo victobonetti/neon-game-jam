@@ -166,6 +166,7 @@ func _step_arms(delta: float) -> void:
 	model.call("show_torch", false, false)
 	var local_aim := global_transform.basis.inverse() * p.aim_dir
 	model.call("show_gun", weapon == WeaponCatalog.GUN and not boosting, local_aim)
+	model.call("look_toward", global_position + p.aim_dir * 40.0 if p.aim_dir.length() > 0.1 else null)
 	var pivot: Variant = model.get("lance_pivot")
 	if is_instance_valid(pivot):
 		(pivot as Node3D).visible = lance and not boosting
@@ -176,6 +177,7 @@ func _step_arms(delta: float) -> void:
 			continue
 		var at := sword.blade(own)
 		blade.call("pose", at[0], at[1])
+		model.call("hold", blade.transform)
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
 		blade.set("scraping", sword.scraping)
@@ -186,6 +188,7 @@ func _step_arms(delta: float) -> void:
 		gun.visible = weapon == id and not boosting
 		if gun.visible and local_aim.length() > 0.1:
 			gun.basis = Basis.looking_at(local_aim, Vector3.UP).scaled(gun.scale)
+			model.call("hold", gun.transform, gun.scale.x)
 
 
 ## O rival atirou: coice, clarão e som.
@@ -214,3 +217,4 @@ func show_shot(kind: int, _dir: Vector3) -> void:
 func _kick(id: StringName) -> void:
 	if _heavies.has(id) and is_instance_valid(_heavies[id]):
 		(_heavies[id] as Node).call("kick")
+		model.call("kick_body", 0.35 if id == WeaponCatalog.MACHINE_GUN else 2.5)

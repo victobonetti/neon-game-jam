@@ -9,6 +9,7 @@ extends Node3D
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
 const GunModel := preload("res://src/weapons/gun_model.gd")
+const RiderArms := preload("res://src/characters/rider_arms_model.gd")
 const TorchModel := preload("res://src/weapons/torch_model.gd")
 
 ## Paletas das equipes (ADR-29): "white" = carenagem e capacete, "blue" = cor da equipe
@@ -24,7 +25,7 @@ const YELLOW := Color(1.0, 0.88, 0.35)
 const GLASS := Color(0.25, 0.3, 0.75, 0.5)
 
 const LANCE_GRIP := LanceState.HAND
-const HIPS := Vector3(0, 1.05, 0.3)
+const HIPS := RiderBody.PELVIS
 
 const FRONT_AXLE := Vector3(0, 0.32, -0.72)
 const REAR_AXLE := Vector3(0, 0.32, 0.72)
@@ -32,6 +33,7 @@ const LIVERY_SUN := preload("res://src/vehicle/livery/side_sun.png")
 const LIVERY_BOLT := preload("res://src/vehicle/livery/side_bolt.png")
 const LIVERY_MOON := preload("res://src/vehicle/livery/side_moon.png")
 const LIVERY_FLAME := preload("res://src/vehicle/livery/side_flame.png")
+const CROWN_AT := Vector3(0, 1.84, -0.13)
 const SPIN_MAX := 26.0  ## rad/s: acima disso os raios pareceriam parados na tela
 
 var _wheels: Array = []  ## as duas rodas: giram com o quanto a moto andou
@@ -43,7 +45,7 @@ var style: StringName = &""
 var _boss_plates: Array[Node3D] = []  ## placas do Aríete que caem na fase 2
 var _crown: Node3D  ## coroa de neon da Rainha (gira sobre o capacete)
 var _crown_mat: StandardMaterial3D
-var _cape: Array[MeshInstance3D] = []  ## segmentos da capa da Rainha
+var _cape: Cape  ## capa de pano da Rainha
 var _furnace_mat: StandardMaterial3D  ## brasa da fornalha do Aríete
 var _boss_light: OmniLight3D
 var _phase := 1
@@ -56,11 +58,15 @@ var _gun: Node3D
 var _torch_pivot: Node3D
 var _torch: Node3D
 var rider_pivot: Node3D  ## no quadril
-var _rider_body: Node3D
-var _plates: Array[Node3D] = []  ## placas de armadura, na ordem em que caem
+var _rider_body: RiderBody  ## o corpo com esqueleto (ADR-86); as armas de mão são filhas dele
+var _look_at: Variant = null  ## ponto do mundo que o piloto acompanha com a cabeça
+var _hold: Variant = null  ## punho da arma pedido por quem a segura (espada, bastão, metralhadora)
+var _last_heading := NAN
+var _speed := 0.0
+var _accel := 0.0
+var _yaw_rate := 0.0
 var _smoke: CPUParticles3D
 var _sparks: CPUParticles3D
-var _knock := 0.0
 var _hit_amp := 0.0
 var _hit_side := 0.0
 var _hit_t := 10.0
@@ -71,7 +77,6 @@ var _fallen := false
 func _ready() -> void:
 	var white := LowPoly.material(palette.white)
 	var blue := LowPoly.material(palette.blue)
-	var navy := LowPoly.material(palette.navy, 0.0, 0.0, LowPoly.Finish.CLOTH)
 	var gold := LowPoly.material(palette.gold, 0.6)
 	var rubber := LowPoly.material(RUBBER)
 	var steel := LowPoly.material(STEEL, 0.85)
@@ -79,13 +84,10 @@ func _ready() -> void:
 	rider_pivot = Node3D.new()
 	rider_pivot.position = HIPS
 	add_child(rider_pivot)
-	_rider_body = Node3D.new()
+	_rider_body = RiderBody.new()
 	_rider_body.position = -HIPS
 	rider_pivot.add_child(_rider_body)
-	if style == &"sahur":
-		_rider_sahur(rubber)
-	else:
-		_rider(white, blue, navy, steel, rubber)
+	_dress()
 	lance_pivot = Node3D.new()
 	lance_pivot.position = LANCE_GRIP
 	_rider_body.add_child(lance_pivot)
@@ -120,9 +122,36 @@ func _ready() -> void:
 		&"rainha":
 			_build_rainha(white, blue, gold)
 	LowPoly.fuse(self, [], ink_color(), livery())
-	LowPoly.fuse(_rider_body, _plates + _cape, ink_color())
 	_add_flash_overlay(self)
 	GroundShadow.attach(self, Vector2(1.5, 2.9), team_glow(palette.blue))
+
+
+## A escultura de cada piloto e as cores dela.
+func _dress() -> void:
+	var colors := palette
+	var body := &"rider"
+	match style:
+		&"ariete", &"rainha":
+			body = style
+		&"sahur":
+			body = style
+			colors = {"white": Color(0.97, 0.96, 0.92), "blue": Color(0.78, 0.55, 0.32), "navy": Color(0.07, 0.05, 0.045), "gold": Color(0.52, 0.32, 0.16)}
+	_rider_body.setup(body, colors, ink_color())
+	var m := _rider_body.skin.material
+	m.set_shader_parameter("glow_team", team_glow(palette.blue))
+	m.set_shader_parameter("lamp", team_glow(palette.blue))
+	match style:
+		&"sahur":
+			m.set_shader_parameter("gold_metal", 0.0)
+			m.set_shader_parameter("wood", 1.0)
+		&"ariete":
+			m.set_shader_parameter("steel", Color(0.2, 0.2, 0.22))
+			m.set_shader_parameter("lamp", Color(1.0, 0.42, 0.08))
+			m.set_shader_parameter("lamp_energy", 3.0)
+		&"rainha":
+			m.set_shader_parameter("steel", Color(0.78, 0.77, 0.84))
+		_:
+			m.set_shader_parameter("emblem_on", {LIVERY_SUN: Vector4(1, 0, 0, 0), LIVERY_BOLT: Vector4(0, 1, 0, 0), LIVERY_MOON: Vector4(0, 0, 1, 0), LIVERY_FLAME: Vector4(0, 0, 0, 1)}[livery().livery_tex])
 
 
 ## Contorno de nanquim: preto de perto, na cor da equipe (escura) de longe (ADR-85).
@@ -161,6 +190,7 @@ void fragment() {
 """
 var _flash_mat: ShaderMaterial
 var _flash := 0.0
+var _flash_color := Color.WHITE
 
 
 ## A cor da equipe acesa: mesmo tom, clara e viva, para o contorno e o brilho no chão.
@@ -187,6 +217,7 @@ func flash(color: Color, strength: float = 1.0) -> void:
 	if _flash_mat == null:
 		return
 	_flash_mat.set_shader_parameter("tint", color)
+	_flash_color = color
 	_flash = maxf(_flash, strength)
 
 
@@ -230,12 +261,35 @@ func torch_nozzle() -> Vector3:
 func gun_kick() -> void:
 	if _gun != null:
 		_gun.call("kick")
+	kick_body(1.0)
+
+
+## Coice no corpo de quem atira.
+func kick_body(amount: float) -> void:
+	if rider_pivot != null:
+		_rider_body.recoil(amount)
+
+
+## A cabeça e o tronco acompanham este ponto do mundo (nulo = olha a pista).
+func look_toward(point: Variant) -> void:
+	_look_at = point
+
+
+## A mão esquerda segura a arma que está em `weapon` (espaço da moto). Vale por um quadro.
+func hold(weapon: Transform3D, size: float = 1.0) -> void:
+	_hold = _grip_on(weapon, size)
+
+
+static func _grip_on(weapon: Transform3D, size: float) -> Transform3D:
+	var grip := RiderArms.gun_hand_frame()
+	return weapon.orthonormalized() * Transform3D(grip.basis, grip.origin * size)
 
 
 ## Golpe recebido: o piloto é jogado para trás (0 a 1) e torce para o lado do golpe
 ## (`side`: +1 golpe vindo da direita dele, −1 da esquerda), balançando como mola (ADR-39).
 func knock(amount: float, side: float = 0.0) -> void:
-	_knock = maxf(_knock, amount)
+	if rider_pivot != null:
+		_rider_body.hit(amount, side)
 	_hit_amp = maxf(amount, 0.25)
 	_hit_side = side
 	_hit_t = 0.0
@@ -243,11 +297,9 @@ func knock(amount: float, side: float = 0.0) -> void:
 
 ## Dano acumulado (0 a 1) no piloto e na moto.
 func set_damage(rider_loss: float, bike_loss: float) -> void:
-	var lost := clampi(floori(rider_loss * (_plates.size() + 1)), 0, _plates.size())
-	for i in _plates.size():
-		# O corpo pode já ter voado da moto e sumido (ADR-35).
-		if is_instance_valid(_plates[i]):
-			_plates[i].visible = i >= lost
+	if is_instance_valid(_rider_body):  # o corpo pode já ter voado da moto e sumido (ADR-35)
+		var plates := _rider_body.plate_count
+		_rider_body.skin.set_lost(clampi(floori(rider_loss * (plates + 1)), 0, plates))
 	_smoke.emitting = bike_loss > 0.3
 	_sparks.emitting = bike_loss > 0.6
 
@@ -257,10 +309,16 @@ func fall() -> void:
 	_fallen = true
 
 
-## Arrancado da moto (ADR-35): entrega o corpo (com a lança) para voar sozinho; a moto fica.
+## Arrancado da moto (ADR-35): entrega o corpo para voar sozinho; a lança voa à parte; a moto fica.
 func detach_rider() -> Node3D:
 	var body := rider_pivot
 	rider_pivot = null
+	if is_inside_tree():
+		_rider_body.let_go()
+		if lance_pivot.visible and get_parent() != null and get_parent().get_parent() != null:
+			# A lança escapa da mão e voa para o lado.
+			var push := global_transform.basis * Vector3(-2.5, 4.5, -_speed * 0.7)
+			WeaponDrop.let_go(lance_pivot, get_parent().get_parent(), push, global_transform.basis * Vector3(3.0, 5.0, 1.0), global_position.y + 0.1)
 	if aura != null:
 		aura.call("set_active", false)
 	return body
@@ -268,25 +326,57 @@ func detach_rider() -> Node3D:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_animate_boss(delta)
+	_measure(delta)
 	_spin_wheels(delta)
 	_flash = maxf(0.0, _flash - delta * 4.0)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter("amount", _flash * 0.85)
-	if rider_pivot == null:
-		return
-	_knock = maxf(0.0, _knock - delta * 1.8)
+		if is_instance_valid(_rider_body):
+			_rider_body.skin.set_flash(_flash_color, _flash * 0.85)
 	_hit_t += delta
 	if _fallen:
 		_fall = minf(1.0, _fall + delta * 1.5)
-	var back := _knock * 0.9 + _fall * 1.3
-	# Mola amortecida: o tronco torce e volta, balançando algumas vezes.
-	var spring := _hit_amp * exp(-5.0 * _hit_t) * cos(17.0 * _hit_t)
-	var twist := -_hit_side * spring * 0.6
-	var roll := -_hit_side * spring * 0.45
-	rider_pivot.rotation = Vector3(back + absf(spring) * 0.15, twist, roll - _fall * 0.4)
-	position.y = absf(spring) * 0.06
-	rotation.z = _fall * 1.2
+	if rider_pivot != null:
+		_ride(delta)
+		# A moto sacode junto com o golpe.
+		position.y = absf(_hit_amp * exp(-5.0 * _hit_t) * cos(17.0 * _hit_t)) * 0.06
+		rotation.z = _fall * 1.2
+	_animate_boss(delta)
+
+
+## Velocidade, aceleração e giro, tirados do próprio movimento: serve para bots e para a rede.
+func _measure(delta: float) -> void:
+	if delta <= 0.0 or not is_inside_tree():
+		return
+	var ahead := -global_transform.basis.z.normalized()
+	var heading := atan2(-ahead.x, -ahead.z)
+	if _last_at != Vector3.INF and not is_nan(_last_heading):
+		var moved := global_position - _last_at
+		if moved.length() < 5.0:  # salto de posição (volta à pista) não é velocidade
+			var k := 1.0 - exp(-9.0 * delta)
+			var now := moved.dot(ahead) / delta
+			_accel = lerpf(_accel, clampf((now - _speed) / delta, -30.0, 30.0), k * 0.4)
+			_speed = lerpf(_speed, now, k)
+			_yaw_rate = lerpf(_yaw_rate, clampf(wrapf(heading - _last_heading, -PI, PI) / delta, -4.0, 4.0), k)
+	_last_heading = heading
+
+
+## O corpo montado: para onde a mão vai e para onde ele olha.
+func _ride(delta: float) -> void:
+	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate}
+	if _hold is Transform3D:
+		p.grip = _hold
+	elif _gun_pivot.visible:
+		p.grip = _grip_on(_gun_pivot.transform, _gun.scale.x)
+	elif lance_pivot.visible:
+		p.grip = lance_pivot.transform * RiderArms.lance_hand_frame()
+	_hold = null
+	if _look_at is Vector3 and is_inside_tree():
+		var to := global_transform.affine_inverse() * (_look_at as Vector3) - RiderBody.HEAD
+		if to.length() > 0.5 and to.z < to.length() * 0.35:  # quem ficou para trás não é seguido
+			p.look = to
+	rider_pivot.rotation = Vector3(_fall * 1.3, 0.0, -_fall * 0.4)
+	_rider_body.animate(delta, p)
 
 
 func _spin_wheels(delta: float) -> void:
@@ -410,60 +500,6 @@ func _controls(blue: Material, plastic: Material, rubber: Material, steel: Mater
 		LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.07, -0.022), Vector2(-0.05, 0.034), Vector2(0.05, 0.034), Vector2(0.068, 0.0), Vector2(0.04, -0.034), Vector2(-0.045, -0.034)]), 0.035, 0.011, Transform3D(Basis.IDENTITY, Vector3(side * 0.36, 1.1, -0.72))), blue)
 
 
-func _rider(white: Material, blue: Material, navy: Material, steel: Material, rubber: Material) -> void:
-	var hips := Vector3(0, 1.05, 0.3)
-	var chest := Vector3(0, 1.42, 0.0)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips, chest]), PackedVector2Array([Vector2(0.17, 0.12), Vector2(0.2, 0.14)]), 8, 2.4), blue)
-	# Peitoral de aço em lâminas e ombreira esquerda (caem com o dano).
-	_plates.append(LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips.lerp(chest, 0.35) + Vector3(0, 0, -0.03), chest + Vector3(0, 0.02, -0.04)]),
-			PackedVector2Array([Vector2(0.18, 0.13), Vector2(0.21, 0.15)]), 8, 2.6), steel))
-	_plates.push_front(LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(-0.2, 1.5, 0.05), Vector3(-0.27, 1.46, 0.0), Vector3(-0.3, 1.36, -0.02)]),
-			PackedVector2Array([Vector2(0.08, 0.08), Vector2(0.12, 0.11), Vector2(0.09, 0.08)]), 8, 2.0), steel))
-	# Ombreira direita e placa do braço (as primeiras a cair).
-	_plates.push_front(LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.48, 0.05), Vector3(0.26, 1.44, 0.0), Vector3(0.28, 1.36, -0.02)]),
-			PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.1, 0.1), Vector2(0.08, 0.07)]), 8, 2.0), steel))
-	# Capacete branco, viseira escura com filete aceso, queixeira e crista na cor da equipe.
-	var head := Vector3(0, 1.57, -0.08)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(0, 0, 0.17), head + Vector3(0, 0.01, 0.12), head + Vector3(0, 0.01, 0.03),
-			head + Vector3(0, 0, -0.07), head + Vector3(0, -0.015, -0.14), head + Vector3(0, -0.03, -0.17)]),
-			PackedVector2Array([Vector2(0.05, 0.06), Vector2(0.11, 0.125), Vector2(0.14, 0.155), Vector2(0.135, 0.145), Vector2(0.095, 0.1), Vector2(0.05, 0.05)]), 10, 2.2), white)
-	# Viseira larga e saltada, presa por dois pivôs dourados, e gola de couro.
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(0, 0.025, 0.0), head + Vector3(0, 0.022, -0.09), head + Vector3(0, 0.014, -0.15), head + Vector3(0, 0.008, -0.182)]),
-			PackedVector2Array([Vector2(0.1445, 0.05), Vector2(0.139, 0.055), Vector2(0.112, 0.052), Vector2(0.075, 0.042)]), 10, 3.2), LowPoly.material(Color(0.07, 0.08, 0.16), 0.9))
-	for side: float in [-1.0, 1.0]:  # respiros da queixeira
-		LowPoly.part(_rider_body, LowPoly.box(head + Vector3(side * 0.05, -0.062, -0.148), Vector3(0.045, 0.012, 0.014), Basis(Vector3.UP, side * -0.6) * Basis(Vector3.BACK, side * 0.35)), rubber)
-	for side: float in [-1.0, 1.0]:
-		LowPoly.part(_rider_body, LowPoly.lathe(head + Vector3(side * 0.138, 0.02, -0.015), Vector3(side, 0, 0), PackedVector2Array([Vector2(0, 0.032), Vector2(0.01, 0.03), Vector2(0.013, 0.022), Vector2(0.013, 0)]), 14), LowPoly.material(palette.gold, 0.8))
-		LowPoly.part(_rider_body, LowPoly.box(head + Vector3(side * 0.07, 0.125, -0.02), Vector3(0.03, 0.02, 0.09), Basis(Vector3.RIGHT, -0.25) * Basis(Vector3.BACK, side * -0.5)), rubber)
-	LowPoly.part(_rider_body, LowPoly.lathe(Vector3(0, 1.43, -0.01), Vector3(0, 1, -0.3), PackedVector2Array([Vector2(0, 0.12), Vector2(0.015, 0.128), Vector2(0.035, 0.126), Vector2(0.05, 0.11)]), 16), rubber)
-	LowPoly.part(_rider_body, LowPoly.box(head + Vector3(0, 0.07, -0.158), Vector3(0.12, 0.01, 0.012)), LowPoly.material(team_glow(palette.blue), 0.0, 1.6))
-	LowPoly.part(_rider_body, LowPoly.box(head + Vector3(0, 0.15, 0.03), Vector3(0.03, 0.045, 0.22)), blue)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips + Vector3(0, -0.02, 0), hips + Vector3(0, 0.05, -0.03)]),
-			PackedVector2Array([Vector2(0.18, 0.13), Vector2(0.18, 0.13)]), 8, 2.4), rubber)  # cinto
-	LowPoly.part(_rider_body, LowPoly.box(Vector3(0.3, 0.99, -0.57), Vector3(0.09, 0.08, 0.11)), rubber)
-	# Costas do casaco: faixas claras, fivelas do cinto e luva de punho largo.
-	for side: float in [-1.0, 1.0]:
-		LowPoly.part(_rider_body, LowPoly.box(Vector3(side * 0.075, 1.27, 0.29), Vector3(0.03, 0.34, 0.012), Basis(Vector3.RIGHT, -0.68)), white)
-		LowPoly.part(_rider_body, LowPoly.box(Vector3(side * 0.12, 1.07, 0.16), Vector3(0.045, 0.05, 0.02)), steel)
-		LowPoly.part(_rider_body, LowPoly.lathe(Vector3(side * 0.22, 0.88, -0.225), Vector3(side * 0.1, 0.15, -1), PackedVector2Array([Vector2(0, 0.075), Vector2(0.03, 0.072), Vector2(0.05, 0.045), Vector2(0.055, 0)]), 14), steel)
-	LowPoly.part(_rider_body, LowPoly.lathe(Vector3(0.3, 1.055, -0.47), Vector3(0, -0.6, -1), PackedVector2Array([Vector2(0, 0.062), Vector2(0.012, 0.066), Vector2(0.07, 0.05), Vector2(0.075, 0.03)]), 14), rubber)
-	# Braço direito no guidão, esquerdo de armadura segurando a lança.
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.45, 0.02), Vector3(0.3, 1.2, -0.25), Vector3(0.3, 1.0, -0.55)]),
-			PackedVector2Array([Vector2(0.06, 0.06), Vector2(0.055, 0.05), Vector2(0.045, 0.04)]), 6, 2.0), blue)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(-0.27, 1.38, 0.0), Vector3(-0.45, 1.1, -0.05), LANCE_GRIP]),
-			PackedVector2Array([Vector2(0.075, 0.07), Vector2(0.07, 0.065), Vector2(0.06, 0.055)]), 8, 2.4), steel)
-	# Pernas: calça azul-marinho e botas brancas.
-	for side: float in [-1.0, 1.0]:
-		var knee := Vector3(side * 0.22, 0.88, -0.2)
-		var foot := Vector3(side * 0.2, 0.5, 0.15)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips + Vector3(side * 0.1, 0, 0), knee]),
-				PackedVector2Array([Vector2(0.09, 0.09), Vector2(0.07, 0.07)]), 6, 2.0), navy)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([knee, foot]), PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.06, 0.06)]), 6, 2.0), white)
-		LowPoly.part(_rider_body, LowPoly.box(foot + Vector3(0, -0.03, -0.05), Vector3(0.08, 0.06, 0.16)), rubber)
-
-
-
-
 # --- Visual dos chefes (ADR-69) -----------------------------------------------------------------
 
 ## O ARÍETE: um aríete de cerco sobre rodas. Cabeça de carneiro de bronze com chifres enrolados
@@ -503,13 +539,6 @@ func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
 	LowPoly.part(self, LowPoly.box(Vector3(0, 0.75, 1.115), Vector3(0.24, 0.18, 0.02)), _furnace_mat)
 	for k in 3:
 		LowPoly.part(self, LowPoly.box(Vector3(-0.08 + 0.08 * k, 0.75, 1.125), Vector3(0.02, 0.22, 0.02)), iron)
-	# Chifres no capacete e ombreiras grandes.
-	var head := Vector3(0, 1.55, -0.08)
-	for side: float in [-1.0, 1.0]:
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(side * 0.12, 0.06, 0.0), head + Vector3(side * 0.28, 0.14, 0.02),
-				head + Vector3(side * 0.34, 0.3, -0.06)]), PackedVector2Array([Vector2(0.045, 0.045), Vector2(0.035, 0.035), Vector2(0.01, 0.01)]), 6, 2.0), gold)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(side * 0.18, 1.5, 0.06), Vector3(side * 0.32, 1.47, 0.02), Vector3(side * 0.38, 1.33, 0.0)]),
-				PackedVector2Array([Vector2(0.1, 0.1), Vector2(0.16, 0.15), Vector2(0.12, 0.1)]), 8, 2.0), iron)
 	_boss_light = _make_boss_light(Color(1.0, 0.55, 0.2), Vector3(0, 1.1, 1.3))
 
 
@@ -518,7 +547,7 @@ func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
 func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
 	_crown_mat = LowPoly.material(Color(1.0, 0.3, 0.75), 0.0, 1.4)
 	_crown = Node3D.new()
-	_crown.position = Vector3(0, 1.86, -0.08)
+	_crown.position = CROWN_AT
 	_rider_body.add_child(_crown)
 	for k in 7:
 		var a := TAU * k / 7.0
@@ -526,68 +555,15 @@ func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
 		LowPoly.part(_crown, LowPoly.frustum(base, base + Vector3(0, 0.12 + 0.06 * (k % 2), 0), 0.03, 0.005, 4), _crown_mat)
 	LowPoly.part(_crown, LowPoly.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, 0.02, 0)]),
 			PackedVector2Array([Vector2(0.19, 0.19), Vector2(0.19, 0.19)]), 14, 2.0, Vector3.FORWARD), _crown_mat)
-	# Capa: tiras do ombro até depois da garupa, animadas no _process.
-	var cape_mat := LowPoly.material(palette.blue, 0.0, 0.0, LowPoly.Finish.CLOTH)
-	for k in 6:
-		var seg := LowPoly.part(_rider_body, LowPoly.box(Vector3(0, -0.12, 0), Vector3(0.46 - 0.03 * k, 0.26, 0.025)), cape_mat)
-		seg.position = Vector3(0, 1.48 - 0.12 * k, 0.12 + 0.22 * k)
-		_cape.append(seg)
+	_cape = Cape.make(palette.blue, palette.navy, palette.gold)
+	add_child(_cape)
 	# Asas na carenagem.
 	for side: float in [-1.0, 1.0]:
 		LowPoly.part(self, LowPoly.box(Vector3(side * 0.42, 0.86, -0.25), Vector3(0.36, 0.03, 0.7),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), white)
 		LowPoly.part(self, LowPoly.box(Vector3(side * 0.56, 0.93, -0.38), Vector3(0.12, 0.035, 0.6),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), gold)
-	# Joia no capacete.
-	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.66, -0.2), Vector3(0.05, 0.05, 0.05), Basis(Vector3.FORWARD, PI / 4)), _crown_mat)
 	_boss_light = _make_boss_light(Color(1.0, 0.3, 0.75), Vector3(0, 1.9, 0.0))
-
-
-## TUNG TUNG TUNG SAHUR (ADR-71): o tronco de madeira com cara, braços e pernas de graveto. O
-## bastão é a "espada" dele (BatModel, preso à moto pelo rival_bike).
-func _rider_sahur(rubber: Material) -> void:
-	var wood := LowPoly.material(Color(0.82, 0.6, 0.36))
-	var grain := LowPoly.material(Color(0.6, 0.4, 0.22))
-	var dark := LowPoly.material(Color(0.08, 0.06, 0.05))
-	var eye := LowPoly.material(Color(0.97, 0.96, 0.92))
-	var hips := Vector3(0, 0.98, 0.3)
-	var top := Vector3(0, 1.92, 0.02)
-	# O tronco, um pouco inclinado para a frente, e o topo com os anéis da madeira.
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips, hips.lerp(top, 0.5), top]),
-			PackedVector2Array([Vector2.ONE * 0.2, Vector2.ONE * 0.22, Vector2.ONE * 0.21]), 10, 2.0), wood)
-	var up := (top - hips).normalized()
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([top, top + up * 0.012]),
-			PackedVector2Array([Vector2.ONE * 0.17, Vector2.ONE * 0.17]), 10, 2.0, Vector3.FORWARD), grain)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([top + up * 0.012, top + up * 0.02]),
-			PackedVector2Array([Vector2.ONE * 0.09, Vector2.ONE * 0.09]), 10, 2.0, Vector3.FORWARD), wood)
-	for y: float in [1.2, 1.75]:  # veios em volta
-		var c := hips.lerp(top, (y - hips.y) / (top.y - hips.y))
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([c - up * 0.01, c + up * 0.01]),
-				PackedVector2Array([Vector2.ONE * 0.225, Vector2.ONE * 0.225]), 10, 2.0), grain)
-	# A cara: olhos grandes arregalados, pupilas, sobrancelhas grossas e a boca reta.
-	var face_z := -0.13
-	for side: float in [-1.0, 1.0]:
-		var e := Vector3(side * 0.085, 1.63, face_z)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([e + Vector3(0, 0, 0.03), e]),
-				PackedVector2Array([Vector2.ONE * 0.06, Vector2.ONE * 0.06]), 10, 2.0, Vector3.UP), eye)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([e, e - Vector3(0, 0, 0.012)]),
-				PackedVector2Array([Vector2.ONE * 0.028, Vector2.ONE * 0.028]), 8, 2.0, Vector3.UP), dark)
-		LowPoly.part(_rider_body, LowPoly.box(e + Vector3(side * 0.01, 0.085, -0.005), Vector3(0.1, 0.022, 0.02),
-				Basis(Vector3.BACK, side * 0.25)), dark)
-	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.53, face_z - 0.005), Vector3(0.035, 0.05, 0.03)), grain)  # nariz
-	LowPoly.part(_rider_body, LowPoly.box(Vector3(0, 1.45, face_z + 0.01), Vector3(0.15, 0.02, 0.02)), dark)  # boca
-	# Braços de graveto: o direito no guidão, o esquerdo na mão do bastão.
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.45, 0.08), Vector3(0.32, 1.2, -0.25), Vector3(0.3, 1.0, -0.55)]),
-			PackedVector2Array([Vector2.ONE * 0.03, Vector2.ONE * 0.028, Vector2.ONE * 0.025]), 5), wood)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(-0.2, 1.45, 0.08), Vector3(-0.38, 1.15, -0.1), Vector3(-0.45, 0.88, -0.38)]),
-			PackedVector2Array([Vector2.ONE * 0.03, Vector2.ONE * 0.028, Vector2.ONE * 0.025]), 5), wood)
-	# Pernas de graveto e pezinhos.
-	for side: float in [-1.0, 1.0]:
-		var knee := Vector3(side * 0.22, 0.88, -0.2)
-		var foot := Vector3(side * 0.2, 0.5, 0.15)
-		LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips + Vector3(side * 0.1, 0.02, 0), knee, foot]),
-				PackedVector2Array([Vector2.ONE * 0.035, Vector2.ONE * 0.03, Vector2.ONE * 0.03]), 5), wood)
-		LowPoly.part(_rider_body, LowPoly.box(foot + Vector3(0, -0.03, -0.05), Vector3(0.07, 0.05, 0.14)), rubber)
 
 
 func _make_boss_light(color: Color, at: Vector3) -> OmniLight3D:
@@ -638,14 +614,19 @@ func set_phase(phase: int) -> void:
 			_boss_light.light_energy = 2.2
 
 
-func _animate_boss(_delta: float) -> void:
+func _animate_boss(delta: float) -> void:
 	# A coroa e a capa vão com o corpo quando a Rainha cai.
-	if is_instance_valid(_crown):
-		_crown.rotation.y = _time * (1.2 if _phase == 1 else 4.0)
-		_crown.position.y = 1.86 + sin(_time * 2.5) * 0.02
-	for k in _cape.size():
-		if not is_instance_valid(_cape[k]):
-			break
-		_cape[k].rotation.x = 0.5 + 0.12 * k + sin(_time * 9.0 - k * 0.9) * 0.12 * (k + 1) / _cape.size()
+	if is_instance_valid(_crown) and is_instance_valid(_rider_body):
+		var spin := Basis(Vector3.UP, _time * (1.2 if _phase == 1 else 4.0))
+		_crown.transform = _rider_body.head * Transform3D(spin, CROWN_AT + Vector3.UP * sin(_time * 2.5) * 0.02)
+	if is_instance_valid(_cape) and _cape.is_inside_tree():
+		if is_instance_valid(_rider_body) and _rider_body.is_inside_tree():
+			_cape.anchor = _rider_body.chest
+			var tumble := _rider_body.get_parent().get_parent() as RiderTumble
+			_cape.wind = tumble.velocity if tumble != null else -global_transform.basis.z.normalized() * _speed
+			_cape.step(delta, _rider_body.global_transform.orthonormalized())
+			_cape.visible = is_visible_in_tree() or tumble != null
+		else:
+			_cape.visible = false
 	if _furnace_mat != null:
 		_furnace_mat.emission_energy_multiplier = (3.0 if _phase == 1 else 6.0) * (0.75 + 0.25 * sin(_time * 13.0))

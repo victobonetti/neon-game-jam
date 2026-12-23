@@ -1,0 +1,252 @@
+class_name RiderBody
+extends Node3D
+## O corpo de quem é visto de fora (ADR-86): rivais, chefes e os outros jogadores.
+##
+## Montado, tudo parte da bacia: o tronco é uma cadeia de três ossos numa mola, levada pela curva,
+## pela aceleração e pelos golpes; a cabeça compensa a inclinação e procura o alvo; o braço esquerdo
+## vai aonde a arma está e o direito torce o acelerador; o joelho de dentro abre na curva e, no
+## cavalo de pau, o pé sai da pedaleira. Arrancado da moto, os braços e pernas ficam soltos: pontos
+## com peso presos às juntas, que arrastam no chão.
+## As medidas são as da escultura (tools/personagens/receitas.py). Espaço da moto: −Z à frente.
+
+const PELVIS := Vector3(0, 0.98, 0.3)
+const SPINE := Vector3(0, 1.1, 0.23)
+const CHEST := Vector3(0, 1.27, 0.09)
+const NECK := Vector3(0, 1.445, -0.055)
+const HEAD := Vector3(0, 1.505, -0.1)
+const UPPER := 0.31
+const FORE := 0.29
+const THIGH := 0.45
+const SHIN := 0.44
+const BAR := Vector3(0.31, 0.995, -0.565)  ## punho direito do guidão
+const RAG_GRAVITY := 14.0
+const PLATED: Array[StringName] = [&"rider", &"ariete", &"rainha"]
+
+var skin: CharacterSkin
+var model: StringName = &"rider"
+var plate_count := 0
+var chest := Transform3D.IDENTITY  ## quanto o peito saiu da pose de descanso (para a capa)
+var head := Transform3D.IDENTITY
+var loose := false  ## arrancado da moto
+
+var _id := {}
+var _torso := Spring3.new(2.6, 0.5)
+var _shift := Spring3.new(3.2, 0.7)
+var _gaze := Spring3.new(3.0, 0.8)
+var _foot_out := [0.0, 0.0]
+var _t := 0.0
+var _phase := 0.0
+var _limbs: Array[Dictionary] = []
+var _bounces := 0
+
+
+func setup(p_model: StringName, colors: Dictionary, far_ink: Color) -> void:
+	model = p_model
+	skin = CharacterSkin.make(model, colors, far_ink)
+	skin.set_meta(&"ink", true)  # o brilho de golpe dele é no próprio material
+	skin.mesh.lod_bias = 0.35  # visto de longe: troca cedo para a malha leve
+	add_child(skin)
+	plate_count = 3 if PLATED.has(model) else 0
+	for i in skin.skeleton.get_bone_count():
+		_id[StringName(skin.skeleton.get_bone_name(i))] = i
+	_phase = randf() * TAU
+	animate(0.0, {})
+
+
+func _joint(name: StringName) -> Vector3:
+	return skin.rest(_id[name]).origin
+
+
+## Um quadro montado. `p`: speed (m/s), accel (m/s²), yaw_rate (rad/s, + = esquerda), grip
+## (Transform3D: punho esquerdo; ausente = no guidão), look (Vector3: para onde olha), shake (0 a 1).
+func animate(dt: float, p: Dictionary) -> void:
+	_t += dt
+	var speed: float = p.get("speed", 0.0)
+	var yaw_rate: float = clampf(p.get("yaw_rate", 0.0), -3.0, 3.0)
+	var ratio := clampf(speed / 40.0, 0.0, 1.0)
+	var look: Vector3 = p.get("look", Vector3.FORWARD)
+	var yaw := clampf(atan2(-look.x, -look.z), -1.2, 1.2)
+	var pitch := clampf(atan2(look.y, Vector2(look.x, look.z).length()), -0.6, 0.6)
+	var curve := clampf(yaw_rate * speed * 0.014, -0.34, 0.34)
+	var on_bar := not p.has("grip")
+	var want := Vector3(
+		-0.15 * ratio + clampf(float(p.get("accel", 0.0)) * 0.012, -0.16, 0.16) - (0.12 if on_bar else 0.0),
+		yaw * 0.22 + (0.0 if on_bar else -0.1),
+		curve)
+	if dt > 0.0:
+		_torso.step(want, dt)
+		_shift.step(Vector3(-curve * 0.2, -0.012 * ratio, 0.03 * ratio), dt)
+		_gaze.step(Vector3(pitch, yaw, 0.0), dt)
+	var rot := _torso.value.clamp(Vector3(-0.7, -0.9, -0.6), Vector3(0.8, 0.9, 0.6))
+	var breath := sin(_t * 1.9 + _phase) * 0.012 * (1.0 - 0.6 * ratio)
+	var buzz := Vector3(sin(_t * 71.0 + _phase), sin(_t * 83.0), 0.0) * 0.0016 * ratio
+	var pelvis := LimbIk.about(PELVIS, Basis.from_euler(rot * 0.22))
+	pelvis.origin += _shift.value + buzz
+	var spine := pelvis * LimbIk.about(SPINE, Basis.from_euler(rot * 0.36))
+	chest = spine * LimbIk.about(CHEST, Basis.from_euler(rot * 0.42 + Vector3(breath, 0, 0)))
+	# Mão esquerda: na arma ou no guidão. Longe demais, o peito vai atrás dela.
+	var left: Transform3D = p.get("grip", _bar(false, 0.0))
+	var shoulder := chest * _joint(&"arm_l")
+	var short := (left.origin - shoulder).length() - (UPPER + FORE) * 0.97
+	if short > 0.0:
+		chest.origin += (left.origin - shoulder).normalized() * minf(short, 0.16)
+	# A direita não larga o guidão: se o tronco girou demais, ele cede.
+	var right := _bar(true, -0.35 * clampf(float(p.get("accel", 0.0)) * 0.12, 0.0, 1.0))
+	var far := chest * _joint(&"arm_r")
+	short = (right.origin - far).length() - (UPPER + FORE) * 0.985
+	if short > 0.0:
+		chest.origin += (right.origin - far).normalized() * minf(short, 0.2)
+	# Cabeça: olha o alvo e fica quase em pé mesmo com o corpo deitado na curva.
+	var face := Basis.from_euler(Vector3(_gaze.value.x, _gaze.value.y, rot.z * 0.35))
+	var turn := (chest.basis.inverse() * face).get_rotation_quaternion()
+	var neck := chest * LimbIk.about(NECK, Basis(Quaternion.IDENTITY.slerp(turn, 0.4)))
+	head = neck * LimbIk.about(HEAD, Basis(Quaternion.IDENTITY.slerp(turn, 0.6)))
+	for pair: Array in [[&"pelvis", pelvis], [&"spine", spine], [&"chest", chest], [&"neck", neck], [&"head", head]]:
+		skin.place(_id[pair[0]], (pair[1] as Transform3D) * skin.rest(_id[pair[0]]))
+	_arm("l", left, Vector3(-0.8, -0.45, 0.35))
+	_arm("r", right, Vector3(0.75, -0.6, 0.25))
+	for i in 2:
+		var s := "l" if i == 0 else "r"
+		var side := -1.0 if i == 0 else 1.0
+		var inner := clampf(yaw_rate * -side, 0.0, 3.0)  # curva para este lado
+		_foot_out[i] = lerpf(_foot_out[i], smoothstep(1.3, 2.0, inner) * smoothstep(6.0, 14.0, speed), 1.0 - exp(-7.0 * dt))
+		var out: float = _foot_out[i]
+		var hip := pelvis * _joint(StringName("thigh_" + s))
+		var ankle := _joint(StringName("foot_" + s)) + Vector3(side * 0.2, -0.24, -0.3) * out
+		_leg(s, hip, ankle, Vector3(side * (0.4 + inner * 0.5), 0.25, -1.0), -0.25 * out)
+
+
+func _bar(right: bool, twist: float) -> Transform3D:
+	var id: int = _id[&"hand_r"]
+	var xf := skin.rest(id)
+	xf = LimbIk.about(BAR, Basis(Vector3(1, -0.1, 0.33).normalized(), twist)) * xf
+	if right:
+		return xf
+	var b := xf.basis
+	return Transform3D(Basis(Vector3(b.x.x, -b.x.y, -b.x.z), Vector3(-b.y.x, b.y.y, b.y.z), Vector3(-b.z.x, b.z.y, b.z.z)), Vector3(-xf.origin.x, xf.origin.y, xf.origin.z))
+
+
+func _arm(s: String, hand: Transform3D, pole: Vector3) -> void:
+	var shoulder := chest * _joint(StringName("arm_" + s))
+	var wrist := LimbIk.reach(shoulder, hand.origin, UPPER, FORE)
+	_place_arm(s, shoulder, LimbIk.middle(shoulder, wrist, UPPER, FORE, chest.basis * pole), wrist, hand.basis)
+
+
+func _place_arm(s: String, shoulder: Vector3, elbow: Vector3, wrist: Vector3, hand: Basis) -> void:
+	var up: int = _id[StringName("arm_" + s)]
+	var bend := LimbIk.bend_of(shoulder, elbow, wrist)
+	var upper := LimbIk.frame(shoulder, elbow, bend)
+	skin.place(up, upper)
+	skin.place(_id[StringName("fore_" + s)], LimbIk.frame(elbow, wrist, bend))
+	skin.place(_id[StringName("hand_" + s)], Transform3D(hand, wrist))
+	# A ombreira acompanha metade do braço: a placa desliza, não gruda.
+	var pad: int = _id[StringName("pauldron_" + s)]
+	var moved := (chest.basis.inverse() * upper.basis * skin.rest(up).basis.inverse()).get_rotation_quaternion()
+	skin.place(pad, Transform3D(chest.basis * Basis(Quaternion.IDENTITY.slerp(moved, 0.45)), shoulder) * Transform3D(skin.rest(pad).basis, Vector3.ZERO))
+
+
+func _leg(s: String, hip: Vector3, ankle: Vector3, pole: Vector3, toe: float) -> void:
+	var foot: int = _id[StringName("foot_" + s)]
+	var to := LimbIk.reach(hip, ankle, THIGH, SHIN)
+	_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, pole), to, Basis(Vector3.RIGHT, toe) * skin.rest(foot).basis)
+
+
+func _place_leg(s: String, hip: Vector3, knee: Vector3, ankle: Vector3, foot: Basis) -> void:
+	var bend := LimbIk.bend_of(hip, knee, ankle)
+	skin.place(_id[StringName("thigh_" + s)], LimbIk.frame(hip, knee, bend))
+	skin.place(_id[StringName("shin_" + s)], LimbIk.frame(knee, ankle, bend))
+	skin.place(_id[StringName("foot_" + s)], Transform3D(foot, ankle))
+
+
+## Golpe: o tronco chicoteia para trás e torce para o lado de onde veio (`side` +1 = direita).
+func hit(amount: float, side: float) -> void:
+	var k := clampf(amount, 0.25, 1.2)
+	_torso.kick(Vector3(13.0 * k, -side * 11.0 * k, -side * 9.0 * k))
+	_shift.kick(Vector3(-side * 0.5 * k, 0.25 * k, 0.7 * k))
+	_gaze.kick(Vector3(-7.0 * k, side * 6.0 * k, 0.0))
+
+
+## Coice da arma na mão.
+func recoil(amount: float) -> void:
+	_torso.kick(Vector3(1.6, -1.2, 0.0) * amount)
+	_gaze.kick(Vector3(-1.0, 0.0, 0.0) * amount)
+
+
+# --- solto no ar e no chão ------------------------------------------------------------------------
+
+func let_go() -> void:
+	loose = true
+	_limbs.clear()
+	for s: String in ["arm_l", "arm_r", "thigh_l", "thigh_r"]:
+		var arm := s.begins_with("arm")
+		var next := StringName(("fore_" if arm else "shin_") + s.right(1))
+		var last := StringName(("hand_" if arm else "foot_") + s.right(1))
+		var side := -1.0 if s.ends_with("l") else 1.0
+		var mid := global_transform * skin.pose(_id[next]).origin
+		var end := global_transform * skin.pose(_id[last]).origin
+		_limbs.append({"root": StringName(s), "arm": arm, "side": s.right(1), "a": UPPER if arm else THIGH, "b": FORE if arm else SHIN,
+				"mid": mid, "end": end, "mid0": mid, "end0": end,
+				"pole": Vector3(side * 0.5, -0.4, 0.8) if arm else Vector3(side * 0.25, 0.3, -1.0)})
+
+
+func _process(delta: float) -> void:
+	if loose and skin != null and delta > 0.0:
+		_rag(minf(delta, 0.04))
+
+
+func _rag(dt: float) -> void:
+	_t += dt
+	var tumble := get_parent().get_parent() as RiderTumble
+	var velocity := tumble.velocity if tumble != null else Vector3.ZERO
+	if tumble != null and tumble.bounces != _bounces:
+		_bounces = tumble.bounces
+		_torso.kick(Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-6, 6)))
+		_gaze.kick(Vector3(randf_range(-8, 8), randf_range(-6, 6), 0))
+	# Solto, o corpo desdobra da posição de pilotar e a cabeça pende.
+	var calm := tumble != null and tumble.grounded
+	var rot := _torso.step(Vector3(0.42 if calm else 0.15, 0.0, 0.0), dt)
+	_gaze.step(Vector3(0.15 if calm else -0.2, 0.25 if calm else 0.0, 0.0), dt)
+	var spine := LimbIk.about(SPINE, Basis.from_euler(rot * 0.45))
+	chest = spine * LimbIk.about(CHEST, Basis.from_euler(rot * 0.55))
+	var nod := Basis.from_euler(_gaze.value)
+	var neck := chest * LimbIk.about(NECK, nod)
+	head = neck * LimbIk.about(HEAD, nod)
+	for pair: Array in [[&"pelvis", Transform3D.IDENTITY], [&"spine", spine], [&"chest", chest], [&"neck", neck], [&"head", head]]:
+		skin.place(_id[pair[0]], (pair[1] as Transform3D) * skin.rest(_id[pair[0]]))
+	var world := global_transform.orthonormalized()
+	var back := world.affine_inverse()
+	var drag := exp(-1.6 * dt)
+	for limb in _limbs:
+		var root := world * ((chest if limb.arm else Transform3D.IDENTITY) * _joint(limb.root))
+		for key: String in ["mid", "end"]:
+			var at: Vector3 = limb[key]
+			var moved: Vector3 = at - (limb[key + "0"] as Vector3)
+			# Arrasto em relação ao corpo: os membros ficam para trás, mas não descolam.
+			moved = velocity * dt + (moved - velocity * dt) * drag
+			limb[key + "0"] = at
+			limb[key] = at + moved.limit_length(1.2) + Vector3.DOWN * RAG_GRAVITY * dt * dt
+		var bend := world.basis * (limb.pole as Vector3).normalized()
+		for _pass in 3:
+			var mid: Vector3 = limb.mid
+			var end: Vector3 = limb.end
+			mid = root + (mid - root).normalized() * float(limb.a)
+			var span := end - root
+			var far := clampf(span.length(), 0.24, float(limb.a) + float(limb.b) - 0.01)
+			end = root + span.normalized() * far
+			mid = mid.lerp(LimbIk.middle(root, end, limb.a, limb.b, bend), 0.35)  # junta não dobra ao contrário
+			end = mid + (end - mid).normalized() * float(limb.b)
+			if tumble != null:
+				mid.y = maxf(mid.y, tumble.ground_height(mid) + 0.07)
+				end.y = maxf(end.y, tumble.ground_height(end) + 0.07)
+			limb.mid = mid
+			limb.end = end
+		if tumble != null and (limb.end as Vector3).y < tumble.ground_height(limb.end) + 0.09:
+			limb.end0 = (limb.end as Vector3) - ((limb.end as Vector3) - (limb.end0 as Vector3)) * 0.6  # arrasta no chão
+		var a := back * root
+		var end_l := LimbIk.reach(a, back * (limb.end as Vector3), limb.a, limb.b)
+		var mid_l := LimbIk.middle(a, end_l, limb.a, limb.b, (back * (limb.mid as Vector3)) - (a + end_l) * 0.5)
+		var along := LimbIk.frame(mid_l, end_l, LimbIk.bend_of(a, mid_l, end_l)).basis
+		if limb.arm:
+			_place_arm(limb.side, a, mid_l, end_l, along)
+		else:
+			_place_leg(limb.side, a, mid_l, end_l, along * Basis(Vector3.RIGHT, 1.1))

@@ -92,6 +92,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [83](ADR-83-visual-ps2-melhorado.md) | Do PS1 para um "PS2 melhorado": 3D na resolução da tela com qualidade que se ajusta, cenário claro e pálido com textura, modelos lisos com brilho, contorno e sombra na cor da equipe | Aceito |
 | [84](ADR-84-direcao-gradual.md) | Direção que entra aos poucos: guidão e cavalo de pau graduais, correção rápida | Aceito |
 | [85](ADR-85-detalhe-de-motos-armas-e-particulas.md) | Motos, armas e partículas com matéria realista e traço de mangá: acabamento único, contorno de nanquim, pinturas de equipe, fumaça e fogo com volume | Aceito |
+| [86](ADR-86-personagens-esculpidos-e-animacao.md) | Personagens esculpidos com esqueleto e animação com peso: corpo em molas, braços e pernas soltos na queda, arma com atraso e coice, troca e recarga com as duas mãos | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -9,3 +9,4 @@ export_credentials.cfg
 Thumbs.db
 .vscode/
 *.tmp
+__pycache__/
