@@ -28,6 +28,7 @@ const MODELS := {
 
 var id: StringName
 var still := false
+var wait := 0  ## quadros até montar: várias na mesma tela entram uma por quadro, sem engasgo
 var _view: SubViewport
 var _pivot: Node3D
 var _t := randf() * TAU
@@ -49,6 +50,11 @@ func _ready() -> void:
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_SCALE
 	_last_usec = Time.get_ticks_usec()
+	if wait <= 0:
+		_open()
+
+
+func _open() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.transparent_bg = true
@@ -148,6 +154,8 @@ func _fit() -> void:
 
 ## Arrasto: a arma acompanha.
 func turn(by: Vector2) -> void:
+	if _pivot == null:
+		return
 	_yaw += by.x * 0.02
 	_pitch = clampf(_pitch + by.y * 0.014, -1.2, 1.2)
 	_idle = 0.0
@@ -158,6 +166,11 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()  # a luta pode ter deixado o tempo devagar
 	var dt := clampf((now - _last_usec) / 1e6, 0.0, 0.1)
 	_last_usec = now
+	if _view == null:
+		wait -= 1
+		if wait <= 0:
+			_open()
+		return
 	if still:
 		return
 	_idle += dt
