@@ -30,6 +30,7 @@ var _wait_note: Label
 var _rounds: Control
 var _copy: Button
 var _start: Button
+var _skill: Button
 var _mode := PvpMatch.DUEL
 var _mode_buttons := {}
 var _mode_text: Label
@@ -131,6 +132,11 @@ func _build() -> void:
 	wait_row.add_child(_start)
 	_copy = _button("COPIAR CONVITE", 130, _copy_link)
 	wait_row.add_child(_copy)
+	_skill = _button("", 150, func() -> void:
+		SkillSelect.open(self, func() -> void:
+			client.send({"m": "skill", "skill": str(SkillCatalog.chosen)})
+			_refresh()))
+	wait_row.add_child(_skill)
 	wait_row.add_child(_button("CANCELAR", 100, func() -> void: client.leave()))
 
 	_status = _label("", 11, RED)
@@ -148,6 +154,8 @@ func _refresh() -> void:
 	_start.visible = false
 	_rounds.visible = false
 	_copy.visible = in_room
+	_skill.visible = in_room
+	_skill.text = "SKILL: %s" % SkillCatalog.DATA[SkillCatalog.chosen].short
 	_copy.text = "COPIAR CONVITE"
 	_wait_note.text = ""
 	_starts = -1.0
@@ -226,7 +234,10 @@ func _ask(wish: Dictionary) -> void:
 	if nick != client.nick and client.state == PvpClient.State.MENU:
 		client.disconnect_now()
 	client.nick = nick
-	client.ask(wish)
+	# A skill da partida (ADR-97): escolhida antes de entrar; na espera ainda dá para trocar.
+	SkillSelect.open(self, func() -> void:
+		wish["skill"] = str(SkillCatalog.chosen)
+		client.ask(wish))
 
 
 func _copy_link() -> void:

@@ -59,18 +59,17 @@ extends Resource
 @export var shield_cooldown: float = 0.6  ## s até poder acender de novo
 @export var slow_motion_lookahead: float = 0.6  ## s: brilho dourado se a ponta vai acertar o capacete
 
-@export_group("Câmera lenta do jogador (ADR-29)")
+@export_group("Parada de tempo e carga da skill (ADR-29, ADR-97)")
 @export var focus_time_scale: float = 0.07  ## velocidade do tempo com a câmera lenta ligada
-@export var focus_drain_per_second: float = 0.3  ## energia gasta por segundo real (cheia ≈ 3,3 s)
-@export var focus_min_to_start: float = 0.08  ## energia mínima para ligar
-@export var focus_passive_gain: float = 0.35  ## energia por segundo, desligada: recarga quase imediata (ADR-35)
+@export var focus_drain_per_second: float = 0.3  ## parte da parada de tempo gasta por segundo real (inteira ≈ 3,3 s)
+@export var skill_charge_scale: float = 1.0  ## recarga passiva da skill × isso (ajuda do celular)
 ## Energia ganha por golpe dado (resultado do atacante) e por defesa (resultado do defensor).
 @export var focus_gain_attack := {
-	EncounterResolver.Outcome.CRIT: 0.45, EncounterResolver.Outcome.CHEST: 0.3, EncounterResolver.Outcome.ARM: 0.12,
-	EncounterResolver.Outcome.BIKE: 0.15, EncounterResolver.Outcome.WHEEL: 0.15, EncounterResolver.Outcome.SHAFT: 0.03,
+	EncounterResolver.Outcome.CRIT: 0.25, EncounterResolver.Outcome.CHEST: 0.18, EncounterResolver.Outcome.ARM: 0.08,
+	EncounterResolver.Outcome.BIKE: 0.1, EncounterResolver.Outcome.WHEEL: 0.1, EncounterResolver.Outcome.SHAFT: 0.02,
 }
 @export var focus_gain_defend := {
-	EncounterResolver.Outcome.PARRIED: 0.2, EncounterResolver.Outcome.PERFECT_PARRY: 0.4,
+	EncounterResolver.Outcome.PARRIED: 0.12, EncounterResolver.Outcome.PERFECT_PARRY: 0.25,
 }
 
 @export_group("Dano")

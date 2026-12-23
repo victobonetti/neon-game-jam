@@ -43,6 +43,12 @@ signal slash_parried(owner: int, target: int, perfect: bool, world_point: Vector
 signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala com a lâmina
 ## Blindado (ADR-68): `a` passou por cima de `b`.
 signal crushed(a: int, b: int, world_point: Vector3)
+## Skills (ADR-97). `until`: s de relógio do árbitro.
+signal skill_used(index: int, id: StringName, until: float)
+signal skill_denied(wait: float)  ## s que faltam, sem acertar ninguém
+signal ghost_changed(index: int, on: bool)
+signal dragged(index: int, rate: float, until: float)
+signal guard_opened(index: int, until: float, mult: float)
 
 const HOMING_TURN := 240.0  ## °/s do foguete teleguiado (ele voa a 140 m/s)
 const MAX_HEALTH := 100.0
@@ -104,6 +110,18 @@ class Fighter:
 	var counter_until := -1.0
 	var adrenaline := false  ## +30% de dano com menos de 30% de vida no piloto
 	var titanium := false  ## metade das quebras de lança não acontece
+	## Skill (ADR-97): a escolhida, quanto custa, quanto demora a encher e quanto um acerto devolve.
+	var skill := SkillCatalog.TEMPO
+	var skill_cost := 1.0
+	var skill_recharge := 1.0
+	var skill_refill := 0.0
+	var ghost_until := -1.0
+	var ghost_touched: Array[int] = []  ## quem já foi atravessado neste uso (ASSOMBRAÇÃO)
+	var pulse_until := -1.0  ## até quando vale o último pulso deste lutador
+	var drag_until := -1.0  ## preso no Fantasma de alguém
+	var drag_rate := 1.0
+	var open_until := -1.0
+	var open_mult := 1.0
 	var boost_until := -1.0  ## s de relógio do árbitro até o fim do boost (ADR-48)
 	## Rastro de fogo (ADR-51): tanque, se está soltando agora e a queimadura.
 	var fire_owned := false
@@ -147,6 +165,17 @@ class Fighter:
 
 	func boosted(clock: float) -> bool:
 		return clock < boost_until
+
+	## Atravessa motos e nada fere (FANTASMA, ADR-97).
+	func ghosted(clock: float) -> bool:
+		return clock < ghost_until
+
+	func immune(clock: float) -> bool:
+		return boosted(clock) or ghosted(clock)
+
+	## Sem guarda e levando mais dano (PULSO, ADR-97).
+	func opened(clock: float) -> bool:
+		return clock < open_until
 
 	func burning(clock: float) -> bool:
 		return clock < burn_until
@@ -195,12 +224,11 @@ var player_spray_hit := false  ## o jato do jogador está pegando alguém agora 
 var player_aim_target: Fighter = null
 var player_aim_point := Vector3.ZERO
 var player_aim_zone: int = HitZones.Zone.NONE
-## Câmera lenta do jogador (ADR-29): energia 0 a 1, ganha acertando, gasta enquanto ativa.
-var energy := 0.5
-var slow_active := false
-## Melhorias de câmera lenta do jogador (ADR-45).
-var focus_drain_scale := 1.0
-var focus_hit_refill := 0.0  ## energia devolvida por golpe dado com a câmera lenta ligada
+## Carga da skill do jogador (ADR-29, ADR-97): 0 a 1, enche com o tempo, acertando e aparando.
+var energy := SkillCatalog.START_CHARGE
+var slow_active := false  ## a parada de tempo está ligada
+var _online := false  ## a carga é da sala (ADR-97)
+var _slow_left := 0.0  ## quanto falta dela (1 = inteira)
 var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
 ## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
@@ -331,19 +359,148 @@ func rack_x(track: RingTrack) -> float:
 	return track.half_width - RACK_X_MARGIN
 
 
-## Liga/desliga a câmera lenta do jogador; só liga com energia mínima.
-func toggle_slow() -> void:
-	if over:
+## O jogador apertou o botão da skill (ADR-97). A parada de tempo desliga antes da hora e guarda o que
+## sobrou da carga; as outras gastam tudo de uma vez.
+func use_skill() -> void:
+	if over or fighters.is_empty() or fighters[0].down:
 		return
+	var me := fighters[0]
 	if slow_active:
 		slow_active = false
-	elif energy >= rules.focus_min_to_start:
+	elif energy < me.skill_cost - 0.001:
+		skill_denied.emit((me.skill_cost - energy) * SkillCatalog.recharge(me.skill, me.skill_recharge) / rules.skill_charge_scale)
+	elif skill_active(0):
+		return
+	elif me.skill == SkillCatalog.TEMPO:
 		slow_active = true
+		_slow_left = 1.0
+		skill_used.emit(0, SkillCatalog.TEMPO, clock)
+	else:
+		energy = maxf(0.0, energy - me.skill_cost)
+		cast(0)
 
 
-## A câmera lenta de agora é de `owner`? Fora do online, só o jogador tem.
-func _slowed_by(_owner: int) -> bool:
-	return slow_active
+## A skill de `index` está valendo agora?
+func skill_active(index: int) -> bool:
+	return _slowed_by(index) or fighters[index].ghosted(clock) or clock < fighters[index].pulse_until
+
+
+## FANTASMA ou PULSO de `index` (ADR-97), já pago. No online quem chama é a sala.
+func cast(index: int) -> void:
+	var me := fighters[index]
+	if me.down or over:
+		return
+	match me.skill:
+		SkillCatalog.FANTASMA:
+			var until := clock + SkillCatalog.ghost_time(me.perks)
+			for i in fighters.size():
+				if not allied(i, index) and not fighters[i].down:
+					_drag(i, SkillCatalog.drag(me.perks, fighters[i].is_boss), until)
+			_start_ghost(index, until)
+		SkillCatalog.PULSO:
+			_pulse(index)
+
+
+func _start_ghost(index: int, until: float) -> void:
+	var f := fighters[index]
+	f.ghost_until = until
+	f.ghost_touched.clear()
+	f.burn_until = -1.0
+	f.node.set("spectral", true)
+	_set_speed(f)
+	skill_used.emit(index, SkillCatalog.FANTASMA, until)
+	ghost_changed.emit(index, true)
+
+
+## Um vagaroso mais forte não perde para um mais fraco.
+func _drag(index: int, rate: float, until: float) -> void:
+	var f := fighters[index]
+	f.drag_rate = minf(rate, f.drag_rate) if clock < f.drag_until else rate
+	f.drag_until = maxf(until, f.drag_until)
+	f.node.set("time_rate", f.drag_rate)
+	dragged.emit(index, f.drag_rate, f.drag_until)
+
+
+func _pulse(index: int) -> void:
+	var me := fighters[index]
+	var until := clock + SkillCatalog.pulse_time(me.perks)
+	me.pulse_until = until
+	skill_used.emit(index, SkillCatalog.PULSO, until)
+	var at := me.sim.world_position()
+	var reach := SkillCatalog.pulse_radius(me.perks)
+	for i in fighters.size():
+		var f := fighters[i]
+		if allied(i, index) or f.down or f.sim.untouchable() or f.immune(clock) or f.sim.world_position().distance_to(at) > reach + f.body_reach:
+			continue
+		_open_guard(i, until, SkillCatalog.pulse_mult(me.perks))
+		f.sim.apply_impact(0.0, 0.35, 0.35, 0.92)
+		if me.has_perk(&"descarga"):
+			_hurt(i, index, SkillCatalog.PULSE_SHOCK, SkillCatalog.PULSE_SHOCK, &"blast")
+
+
+func _open_guard(index: int, until: float, mult: float) -> void:
+	var f := fighters[index]
+	f.open_mult = maxf(mult, f.open_mult) if f.opened(clock) else mult
+	f.open_until = maxf(until, f.open_until)
+	f.lance.drop_guard(f.open_until - clock)
+	guard_opened.emit(index, f.open_until, f.open_mult)
+
+
+## Velocidade de embalo: a do boost ganha da do Fantasma.
+func _set_speed(f: Fighter) -> void:
+	if f.boosted(clock):
+		f.sim.boost_speed = f.sim.stats.max_speed * rules.boost_speed_factor
+		f.sim.boost_accel = rules.boost_accel
+	elif f.ghosted(clock):
+		f.sim.boost_speed = f.sim.stats.max_speed * SkillCatalog.GHOST_SPEED
+		f.sim.boost_accel = SkillCatalog.GHOST_ACCEL
+	else:
+		f.sim.boost_speed = 0.0
+
+
+func _step_skills() -> void:
+	for i in fighters.size():
+		var f := fighters[i]
+		if f.ghost_until > 0.0 and (not f.ghosted(clock) or f.down or over):
+			f.ghost_until = -1.0
+			f.node.set("spectral", false)
+			_set_speed(f)
+			ghost_changed.emit(i, false)
+		if f.drag_until > 0.0 and (clock >= f.drag_until or f.down or over):
+			f.drag_until = -1.0
+			f.drag_rate = 1.0
+			f.node.set("time_rate", 1.0)
+
+
+## ASSOMBRAÇÃO: atravessar um rival fere, uma vez por uso.
+func _haunt(a: int, b: int) -> void:
+	var me := fighters[a]
+	if not me.ghosted(clock) or fighters[b].immune(clock) or not me.has_perk(&"assombracao") or me.ghost_touched.has(b):
+		return
+	me.ghost_touched.append(b)
+	_hurt(b, a, SkillCatalog.GHOST_TOUCH, SkillCatalog.GHOST_TOUCH, &"collision")
+	fighters[b].sim.apply_impact(0.0, 0.4, 0.4, 0.85)
+	perk_fired.emit(&"assombracao", chest_of(b))
+
+
+## Carga ganha por `index` num acerto ou aparada. Aqui só o jogador tem skill.
+func _gain(index: int, amount: float) -> void:
+	if index == 0:
+		energy = clampf(energy + amount, 0.0, 1.0)
+
+
+## Golpe corpo a corpo que pegou, com a skill do atacante valendo.
+func _skill_hit(index: int) -> void:
+	if not skill_active(index):
+		return
+	_gain(index, fighters[index].skill_refill)  # REFLUXO
+	if fighters[index].has_perk(&"tempo_roubado"):
+		fighters[index].heal(8.0, 8.0)
+
+
+## A parada de tempo de agora é de `owner`? Fora do online, só o jogador tem.
+func _slowed_by(owner: int) -> bool:
+	return slow_active and owner == 0
 
 
 func _ready() -> void:
@@ -366,11 +523,12 @@ func step(delta: float) -> void:
 	_dt = delta
 	clock += delta
 	if not over:
-		if not slow_active:
-			energy = minf(1.0, energy + rules.focus_passive_gain * delta / maxf(Engine.time_scale, 0.01))
+		if not slow_active and not _online:
+			var me := fighters[0]
+			_gain(0, rules.skill_charge_scale / SkillCatalog.recharge(me.skill, me.skill_recharge) * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
 			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
-			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.boosted(clock) and not f.has_perk(&"parachoque"):
+			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.immune(clock) and not f.has_perk(&"parachoque"):
 				f.machine -= rules.wall_damage_per_second * delta
 	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
@@ -391,6 +549,7 @@ func step(delta: float) -> void:
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
+	_step_skills()
 	for i in fighters.size():
 		_check_racks(i)
 	_push_health()
@@ -404,8 +563,7 @@ func grant_boost(index: int) -> void:
 		return
 	var was := f.boosted(clock)
 	f.boost_until = clock + rules.boost_time + (2.0 if f.has_perk(&"ima") else 0.0)
-	f.sim.boost_speed = f.sim.stats.max_speed * rules.boost_speed_factor
-	f.sim.boost_accel = rules.boost_accel
+	_set_speed(f)
 	f.node.set("boosting", true)
 	if not was:
 		boost_changed.emit(index, true)
@@ -416,7 +574,7 @@ func _step_boosts() -> void:
 		var f := fighters[i]
 		if f.boost_until > 0.0 and (not f.boosted(clock) or f.down or over):
 			f.boost_until = -1.0
-			f.sim.boost_speed = 0.0
+			_set_speed(f)
 			f.node.set("boosting", false)
 			boost_changed.emit(i, false)
 
@@ -467,8 +625,7 @@ func _apply_volley(v: Dictionary) -> void:
 		def.burn_until = maxf(def.burn_until, clock + 3.0)
 		def.burn_owner = int(v.owner)
 	_apply_effect(e, int(v.target), int(v.owner), &"bullet")
-	if int(v.owner) == 0:
-		energy = minf(1.0, energy + 0.06)
+	_gain(int(v.owner), 0.06)
 	shot_hit.emit(int(v.owner), int(v.target), result, v.point)
 
 
@@ -528,7 +685,7 @@ func _step_bullets(delta: float) -> void:
 			def.sword.charge -= SWALLOW
 			bullet_cut.emit(best_i, point)
 			continue
-		if def.boosted(clock):
+		if def.immune(clock):
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
 		var shield_time := def.shield_now()
@@ -538,8 +695,7 @@ func _step_bullets(delta: float) -> void:
 		var outcome := result.defender.outcome
 		if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 			var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
-			if best_i == 0:
-				energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)) * 0.5)
+			_gain(best_i, float(rules.focus_gain_defend.get(outcome, 0.0)) * 0.5)
 			if perfect:
 				_perfect_parry(best_i)
 			shot_parried.emit(b.owner, best_i, perfect, point)
@@ -571,8 +727,7 @@ func _step_bullets(delta: float) -> void:
 			sum.defender.wobble += result.defender.wobble
 			continue
 		_apply_effect(result.defender, best_i, b.owner, &"bullet")
-		if b.owner == 0:
-			energy = minf(1.0, energy + 0.04)
+		_gain(b.owner, 0.04 * minf(1.0, float(b.get("damage", 1.0))))
 		shot_hit.emit(b.owner, best_i, result, point)
 		if weapon == WeaponCatalog.GUN and atk.has_perk(&"incendiaria"):
 			def.burn_until = maxf(def.burn_until, clock + 3.0)
@@ -615,7 +770,7 @@ func _nearest_rival(owner: int, point: Vector3, reach: float, skip: Array = []) 
 ## GELO NAS VEIAS (ADR-73).
 func _perfect_parry(index: int) -> void:
 	if fighters[index].has_perk(&"gelo"):
-		energy = 1.0
+		_gain(index, 0.5)
 		fighters[index].heal(8.0, 0.0)
 
 
@@ -624,7 +779,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
-	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.boosted(clock) \
+	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.immune(clock) \
 			or atk.sim.untouchable() or def.sim.untouchable():
 		_prev.erase(key)
 		_struck.erase(key)
@@ -742,7 +897,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	var atk := fighters[a]
 	var impact := EncounterResolver.unseat_impact(result.defender.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules)
 	impact *= def.assist_unseat * def.unseat_scale
-	if impact >= rules.unseat_threshold and not def.down and not def.boosted(clock) and not def.crusher:
+	if impact >= rules.unseat_threshold and not def.down and not def.immune(clock) and not def.crusher:
 		def.unseated = true  # o Blindado não tem sela para perder (ADR-68)
 	var blow := atk.sim.forward_vector() * (2.0 + 7.0 * ratio) * maxf(result.defender.knockback, 0.3)
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.6 + blow + Vector3.UP * (2.0 + 2.5 * result.defender.knockback)
@@ -761,13 +916,11 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 		def.counter_until = clock + def.counter_time  # contragolpe
 	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 		_perfect_parry(d)
-	if a == 0 and slow_active and result.defender.rider_damage + result.defender.bike_damage > 0.0:
-		energy = minf(1.0, energy + focus_hit_refill)  # tempo faminto
-	# Energia da câmera lenta: acertar (e aparar) enche (ADR-29).
-	if a == 0:
-		energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
-	elif d == 0:
-		energy = minf(1.0, energy + float(rules.focus_gain_defend.get(result.defender.outcome, 0.0)))
+	if result.defender.rider_damage + result.defender.bike_damage > 0.0:
+		_skill_hit(a)
+	# Carga da skill: acertar (e aparar) enche (ADR-29).
+	_gain(a, float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
+	_gain(d, float(rules.focus_gain_defend.get(result.defender.outcome, 0.0)))
 
 
 func _check_collisions(delta: float) -> void:
@@ -785,6 +938,10 @@ func _check_collisions(delta: float) -> void:
 			var reach := rules.collision_distance * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + fa.body_reach + fb.body_reach
 			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
 			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach:
+				if fa.ghosted(clock) or fb.ghosted(clock):
+					_haunt(a, b)
+					_haunt(b, a)
+					continue
 				_collision_cooldown[key] = COLLISION_COOLDOWN
 				var point := (fa.sim.world_position() + fb.sim.world_position()) * 0.5 + Vector3.UP * 0.8
 				if fa.crusher != fb.crusher:
@@ -820,8 +977,7 @@ func _ram(a: int, b: int, point: Vector3) -> void:
 	var impact := EncounterResolver.unseat_impact(1.0, atk.sim.speed / atk.sim.stats.max_speed, maxf(0.0, def.rider) / def.max_rider, rules) * def.unseat_scale
 	if impact >= rules.unseat_threshold and not def.crusher:
 		def.unseated = true
-	if a == 0:
-		energy = minf(1.0, energy + 0.1)
+	_gain(a, 0.1)
 	collided.emit(a, b, point)
 	rammed.emit(a, b, point)
 	_hit_stop()
@@ -842,7 +998,7 @@ func _crush(a: int, b: int, point: Vector3) -> void:
 	e.stagger = 0.9  # ADR-72: 1,4 → 0,9
 	e.speed_keep = 0.5
 	e.knockback = 1.0
-	if def.boosted(clock):
+	if def.immune(clock):
 		_hurt(b, a, e.rider_damage * 0.5, e.bike_damage * 0.5, &"collision")
 	else:
 		_apply_effect(e, b, a)
@@ -918,7 +1074,7 @@ func _step_fire(delta: float) -> void:
 		var src := trails.touching(body, i, clock)
 		if src >= 0 and allied(src, i):
 			src = -1  # fogo de companheiro não queima
-		var protected := f.boosted(clock) or f.lance.shielding
+		var protected := f.immune(clock) or f.lance.shielding
 		if src >= 0:
 			if protected:
 				if f.burning(clock):
@@ -956,7 +1112,7 @@ func _spray(i: int) -> void:
 			continue
 		if i == 0:
 			player_spray_hit = true
-		if other.boosted(clock) or other.lance.shielding:
+		if other.immune(clock) or other.lance.shielding:
 			continue  # a aura e o boost seguram o fogo
 		if clock >= other.next_touch:
 			other.next_touch = clock + own.fire_spray_cooldown
@@ -987,7 +1143,11 @@ func _extinguish(index: int) -> void:
 ## causar dano. `owner` −1 = ninguém (queda, pouso).
 func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:
 	var me := fighters[index]
+	if me.ghosted(clock):
+		return
 	var mult: float = me.dmg_in * me.assist_in * float(me.in_kind.get(kind, 1.0))
+	if me.opened(clock) and owner >= 0:
+		mult *= me.open_mult
 	var rider_mult := 1.0
 	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
 	if atk != null:
@@ -1020,11 +1180,13 @@ func _perk_mult(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
 		k *= 1.25
 	if atk.has_perk(&"senhor_tempo") and _slowed_by(owner):
 		k *= 1.3
+	if atk.has_perk(&"assombracao") and atk.ghosted(clock):
+		k *= 1.25
 	return k
 
 
 func _thorns(def: int, atk: int) -> void:
-	if fighters[def].thorns > 0.0:
+	if fighters[def].thorns > 0.0 and not fighters[atk].immune(clock):
 		fighters[atk].rider -= fighters[def].thorns
 		fighters[atk].last_hit_by = def
 
@@ -1058,7 +1220,7 @@ func _step_swords() -> void:
 			var zone := SwordState.zone_at(local, ratio, own)
 			var height := 1.55 if zone == HitZones.Zone.HELMET else (1.2 if zone == HitZones.Zone.CHEST else 0.7)
 			var point := def.sim.world_position() + def.sim.surface_up() * height
-			if def.boosted(clock):
+			if def.immune(clock):
 				slash_parried.emit(a, d, false, point)
 				continue
 			var shield_time := def.shield_now()
@@ -1076,15 +1238,13 @@ func _step_swords() -> void:
 					_perfect_parry(d)
 				if perfect and def.counter_time > 0.0:
 					def.counter_until = clock + def.counter_time
-				if d == 0:
-					energy = minf(1.0, energy + float(rules.focus_gain_defend.get(outcome, 0.0)))
+				_gain(d, float(rules.focus_gain_defend.get(outcome, 0.0)))
 				slash_parried.emit(a, d, perfect, point)
 				break  # aparado: o golpe acabou
 			_melee_perks(atk, def, weapon, result.defender, point)
 			_apply_effect(result.defender, d, a)
-			if a == 0:
-				energy = minf(1.0, energy + (focus_hit_refill if slow_active else 0.0))
-				energy = minf(1.0, energy + float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
+			_skill_hit(a)
+			_gain(a, float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
 			slashed.emit(a, d, result, point)
 			_hit_stop()
 
@@ -1134,7 +1294,7 @@ func _step_echoes() -> void:
 	while not _echoes.is_empty() and float(_echoes[0].at) <= clock:
 		var echo: Dictionary = _echoes.pop_front()
 		var def := fighters[int(echo.d)]
-		if def.down or def.sim.untouchable() or def.boosted(clock):
+		if def.down or def.sim.untouchable() or def.immune(clock):
 			continue
 		var result: EncounterResolver.Result = echo.result
 		_apply_effect(result.defender, echo.d, echo.a)
@@ -1145,7 +1305,7 @@ func _step_echoes() -> void:
 func _collapse(owner: int, point: Vector3) -> void:
 	for i in fighters.size():
 		var f := fighters[i]
-		if allied(i, owner) or f.down or f.sim.untouchable() or f.boosted(clock):
+		if allied(i, owner) or f.down or f.sim.untouchable() or f.immune(clock):
 			continue
 		var to := point - (f.sim.world_position() + f.sim.surface_up() * 0.9)
 		if to.length() > COLLAPSE_RADIUS:
@@ -1375,7 +1535,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 	exploded.emit(owner, point)
 	for i in fighters.size():
 		var f := fighters[i]
-		if allied(i, owner) or f.down or f.sim.untouchable() or f.boosted(clock):
+		if allied(i, owner) or f.down or f.sim.untouchable() or f.immune(clock):
 			continue
 		var center := f.sim.world_position() + f.sim.surface_up() * 0.9
 		var d := center.distance_to(point)
@@ -1411,7 +1571,7 @@ func _step_jump_events() -> void:
 		if f.sim.events.is_empty():
 			continue
 		var at := f.sim.world_position() + Vector3.UP * 0.5
-		var safe := f.boosted(clock) or f.down
+		var safe := f.immune(clock) or f.down
 		for ev: StringName in f.sim.events:
 			match ev:
 				&"launch":
@@ -1440,7 +1600,7 @@ func _step_jump_events() -> void:
 func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int, kind: StringName = &"melee") -> void:
 	var me := fighters[me_index]
 	var other := fighters[other_index]
-	if me.boosted(clock):
+	if me.immune(clock):
 		return  # imortal no boost (ADR-48)
 	_hurt(me_index, other_index, e.rider_damage, e.bike_damage,
 			&"collision" if e.outcome == EncounterResolver.Outcome.COLLISION else kind)
@@ -1560,8 +1720,11 @@ func _process(_delta: float) -> void:
 	var real_dt := clampf((now_usec - _last_usec) / 1e6, 0.0, 0.1)
 	_last_usec = now_usec
 	if slow_active:
-		energy = maxf(0.0, energy - rules.focus_drain_per_second * focus_drain_scale * real_dt)
-		if energy <= 0.0:
+		var me := fighters[0]
+		var part := minf(_slow_left, rules.focus_drain_per_second * real_dt / SkillCatalog.slow_stretch(me.perks))
+		_slow_left -= part
+		energy = maxf(0.0, energy - part * me.skill_cost)
+		if _slow_left <= 0.0:
 			slow_active = false
 	var now := Time.get_ticks_msec()
 	if now < _hit_stop_until:

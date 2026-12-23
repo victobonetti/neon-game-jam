@@ -39,7 +39,8 @@ var steer := 0.0
 var aim := 0.0  ## −1 moto, 0 peito, +1 capacete
 var steer_enabled := true  ## desligado quando a direção vem da inclinação
 var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
-var slow_min := 0.15  ## energia mínima para o botão acender
+var slow_min := 1.0  ## carga mínima para o botão acender
+var skill := SkillCatalog.TEMPO  ## desenho e cor do botão (ADR-97)
 var energy := 0.0  ## 0 a 1, só para desenhar
 var slow_active := false
 var weapon_count := 0  ## botões de arma na coluna da direita (a sessão atualiza)
@@ -285,15 +286,14 @@ func _chevron(c: Vector2, r: float, color: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(-r, r * 0.6), c, c + Vector2(r, r * 0.6)]), color, 4.0)
 
 
-## Ampulheta dourada; o anel em volta enche com a energia.
+## Botão da skill, com o desenho dela; o anel em volta enche com a carga.
 func _draw_slow(view: Vector2) -> void:
 	var c := slow_center(view)
 	var ready := energy >= slow_min
-	draw_circle(c, SLOW_RADIUS, Color(GOLD, 0.5) if slow_active else IDLE)
-	draw_arc(c, SLOW_RADIUS + 4.0, -PI / 2.0, -PI / 2.0 + TAU * energy, 32, Color(GOLD, 0.95 if ready else 0.4), 4.0)
-	var icon := Color.WHITE if slow_active else Color(GOLD, 0.95 if ready else 0.4)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -10), c + Vector2(8, -10), c]), icon)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 10), c, c + Vector2(8, 10)]), icon)
+	var tint := SkillCatalog.color_of(skill)
+	draw_circle(c, SLOW_RADIUS, Color(tint, 0.5) if slow_active else IDLE)
+	draw_arc(c, SLOW_RADIUS + 4.0, -PI / 2.0, -PI / 2.0 + TAU * energy, 32, Color(tint, 0.95 if ready else 0.4), 4.0)
+	SkillIcon.paint(self, skill, c, 15.0, Color.WHITE if slow_active else Color(tint, 0.95 if ready else 0.4))
 
 
 func _draw_wheel(view: Vector2) -> void:

@@ -156,6 +156,8 @@ var auto_lance := false  ## celular (ADR-58): a lança baixa sozinha na reta fin
 var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 var lance_time_boost := 1.0
+var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97)
+var spectral := false  ## o Fantasma é seu
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
 var _fov_punch := 0.0  ## graus a mais de FOV logo depois de levar um golpe (ADR-39)
@@ -225,6 +227,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if sim == null or intent_source == null:
 		return
+	delta *= time_rate
 	var intent: BikeIntent = intent_source.call("get_intent")
 	if _fallen:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)

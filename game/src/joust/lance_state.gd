@@ -21,6 +21,7 @@ var shielding := false
 var shield_cooldown := 0.0
 var shield_cooldown_scale := 1.0  ## melhoria "aura ligeira" (ADR-45)
 var shield_bonus := 0.0  ## s a mais de aura acesa (AURA LONGA, ADR-73)
+var guard_lock := 0.0  ## s sem poder acender a aura (PULSO, ADR-97)
 var holstered := false  ## no coldre: a pistola está na mão (ADR-46); não baixa nem golpeia
 var _shield_was_held := false
 ## ADR-43: a aparada é um golpe da lança para cima e para dentro, como quem rebate a lança do
@@ -52,6 +53,7 @@ func clone() -> LanceState:
 	c.shield_cooldown = shield_cooldown
 	c.shield_cooldown_scale = shield_cooldown_scale
 	c.shield_bonus = shield_bonus
+	c.guard_lock = guard_lock
 	c.holstered = holstered
 	c._shield_was_held = _shield_was_held
 	c.parry_anim = parry_anim
@@ -100,12 +102,20 @@ func step(attack: bool, shield_held: bool, dt: float, rules: JoustRules, shield_
 		fatigue = maxf(0.0, fatigue - dt * 6.0)
 
 
+## O PULSO apaga a aura e não deixa acender por `seconds`.
+func drop_guard(seconds: float) -> void:
+	guard_lock = maxf(guard_lock, seconds)
+	shielding = false
+	shield_time = 0.0
+
+
 func _step_shield(held: bool, dt: float, rules: JoustRules) -> void:
+	guard_lock = maxf(0.0, guard_lock - dt)
 	var pressed := held and not _shield_was_held
 	_shield_was_held = held
 	if not shielding:
 		shield_cooldown = maxf(0.0, shield_cooldown - dt)
-		if pressed and shield_cooldown <= 0.0:
+		if pressed and shield_cooldown <= 0.0 and guard_lock <= 0.0:
 			shielding = true
 			shield_time = 0.0
 			parry_anim = 0.0

@@ -101,6 +101,7 @@ func show_cards() -> void:
 	var lines: Array[String] = []
 	for i in range(1, runs.size()):
 		var text := ", ".join(runs[i].weapons.map(func(w: StringName) -> String: return WeaponCatalog.name_of(w)))
+		text += "   •   SKILL %s" % SkillCatalog.DATA[runs[i].skill].short
 		if runs.size() == 2 and not runs[i].taken.is_empty():  # com mais gente não cabe a lista toda
 			text += "   •   " + ", ".join(runs[i].taken.map(func(u: StringName) -> String: return UpgradeCatalog.find(u).name))
 		lines.append("%s TEM: %s" % [_nicks()[i], text])

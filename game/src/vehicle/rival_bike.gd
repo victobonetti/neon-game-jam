@@ -42,6 +42,8 @@ var boosting := false:
 			brain.boosting = value
 		_set_boost_look(value)
 var _boost_aura: Node3D
+var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97)
+var spectral := false  ## o Fantasma é dele: pisca
 ## Espada de neon (ADR-63): só o espadachim tem. `sword_chance`: chance de cortar em cada passada.
 var sword: SwordState = null
 var sword_chance := 0.0
@@ -97,6 +99,7 @@ func stance() -> int:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
+	delta *= time_rate
 	if not eliminated and target_chooser.is_valid():
 		var pick: Array = target_chooser.call()
 		if pick.size() == 2:

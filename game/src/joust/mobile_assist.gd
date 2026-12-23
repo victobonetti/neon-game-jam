@@ -11,8 +11,8 @@ const UNSEAT := 0.6  ## força dos golpes que arrancam o jogador da moto × isso
 const TELEGRAPH := 1.35  ## laser dos rivais antes do tiro × isso (mais tempo para desviar)
 const TRACK_LAG := 1.6  ## atraso da mira dos rivais × isso (desviar de lado funciona mais)
 const AI_LANCE_ASSIST := 0.6  ## correção do braço dos rivais × isso
-const FOCUS_GAIN := 1.5  ## recarga da câmera lenta × isso
-const FOCUS_DRAIN := 0.7  ## gasto da câmera lenta × isso
+const FOCUS_GAIN := 1.25  ## recarga da skill × isso (ADR-97)
+const FOCUS_DRAIN := 0.7  ## gasto da parada de tempo × isso
 ## Acertar (ADR-58).
 const LANCE_REACH := 0.2  ## m que capacete, peito, braços e moto do rival crescem para a sua lança
 const SHOT_REACH := 0.35  ## m que crescem para as suas balas e foguetes
@@ -25,7 +25,7 @@ static func apply(rules: JoustRules, player: Object) -> void:
 	rules.gun_telegraph *= TELEGRAPH
 	rules.gun_track_lag *= TRACK_LAG
 	rules.ai_lance_assist *= AI_LANCE_ASSIST
-	rules.focus_passive_gain *= FOCUS_GAIN
+	rules.skill_charge_scale *= FOCUS_GAIN
 	rules.focus_drain_per_second *= FOCUS_DRAIN
 	rules.lance_assist *= LANCE_ASSIST
 	rules.player_gun_spread *= GUN_SPREAD

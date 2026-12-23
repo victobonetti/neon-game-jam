@@ -103,6 +103,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [94](ADR-94-machado-varrida.md) | Machado do Vazio: varrida de 180° e lâmina de luz | Aceito |
 | [95](ADR-95-terceira-pessoa.md) | Terceira pessoa como opção | Aceito |
 | [96](ADR-96-tela-de-inicio.md) | Tela de início em preto e vermelho, com o piloto em 3D | Aceito |
+| [97](ADR-97-skills.md) | Três skills (parada de tempo, Fantasma e Pulso), uma por partida, mesma recarga no roguelike e no online, com melhorias próprias | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

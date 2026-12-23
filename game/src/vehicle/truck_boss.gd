@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 		gun_aim = 0.0
 		gun_locked = false
 		return
-	_update_turret(delta)
+	_update_turret(delta * time_rate)
 
 
 ## A cada passada sorteia: atropelar (mira o jogador de frente) ou passar de lado metralhando.

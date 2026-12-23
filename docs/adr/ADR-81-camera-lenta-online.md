@@ -5,6 +5,7 @@
 | **Status** | Aceito |
 | **Data** | 2026-12-22 |
 | **Relacionados** | ADR-29 e ADR-35 (câmera lenta), ADR-76 (servidor), ADR-77 (duelo), ADR-78 (arena e caçada) |
+| **Revisto por** | ADR-97 (recarga, escolha entre três skills) |
 
 ## 1. Contexto
 A câmera lenta é uma mecânica fundamental do jogo, mas tinha ficado fora do online porque o relógio é de todos. O responsável pelo projeto pediu que ela exista em todos os modos multiplayer, com recarga maior.

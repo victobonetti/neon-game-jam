@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Campos: id, name, desc, tier e, quando for de uma arma, `weapon` (só aparece com ela no
 ## coldre e só vale enquanto ela estiver lá). O efeito é um ou mais de:
+## `skill`: só para quem escolheu aquela skill (vazio = qualquer uma, ADR-97).
 ## - `mods`: números daquela arma, [[campo de WeaponStats.TABLE, op, valor], …] (ver rules_for);
 ## - `stats`: números do piloto em CampaignRun.stats, mesma forma;
 ## - `bike`: números da moto (BikeStats), mesma forma;
@@ -27,7 +28,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"recarga", "tier": 0, "name": "AURA LIGEIRA", "desc": "A aura de aparar recarrega 40% mais rápido", "stats": [["cooldown_scale", "*", 0.6]]},
 	{"id": &"reflexo", "tier": 0, "name": "REFLEXO", "desc": "Aparada perfeita: janela +0,05 s", "stats": [["parry_bonus", "+", 0.05]]},
 	{"id": &"aura_longa", "tier": 0, "name": "AURA LONGA", "desc": "A aura fica acesa 0,25 s a mais", "stats": [["shield_bonus", "+", 0.25]]},
-	{"id": &"celula", "tier": 0, "name": "CÉLULA EXTRA", "desc": "A câmera lenta gasta 35% menos energia", "stats": [["focus_drain_scale", "*", 0.65]]},
+	{"id": &"celula", "tier": 0, "skill": &"", "name": "CÉLULA EXTRA", "desc": "Sua skill custa 25% menos carga", "stats": [["skill_cost", "*", 0.75]]},
 	{"id": &"motor", "tier": 0, "name": "MOTOR ENVENENADO", "desc": "+8% de velocidade máxima, +20% de aceleração", "bike": [["max_speed", "*", 1.08], ["acceleration", "*", 1.2]]},
 	{"id": &"pneus", "tier": 0, "name": "PNEUS MACIOS", "desc": "Curvas 25% mais fechadas e freio 25% mais forte", "bike": [["turn_rate_slow", "*", 1.25], ["turn_rate_fast", "*", 1.25], ["drift_turn_slow", "*", 1.25], ["drift_turn_fast", "*", 1.25], ["pivot_turn", "*", 1.25], ["brake_deceleration", "*", 1.25]]},
 	{"id": &"parachoque", "tier": 0, "name": "PARA-CHOQUE", "desc": "Choques entre motos doem metade; raspar no muro não dói", "stats": [["in_collision", "*", 0.5]], "perk": true},
@@ -40,10 +41,11 @@ const ALL: Array[Dictionary] = [
 	{"id": &"placas", "tier": 1, "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "stats": [["dmg_in", "*", 0.8]]},
 	{"id": &"espinhos", "tier": 1, "name": "AURA ESPINHOSA", "desc": "Aparar causa 20 de dano em quem bateu", "stats": [["thorns", "+", 20.0]]},
 	{"id": &"contragolpe", "tier": 1, "name": "CONTRAGOLPE", "desc": "Após aparada perfeita: dano dobrado por 3 s", "stats": [["counter_time", "=", 3.0]]},
-	{"id": &"faminto", "tier": 1, "name": "TEMPO FAMINTO", "desc": "Acertar na câmera lenta devolve 25% de energia", "stats": [["focus_hit_refill", "+", 0.25]]},
+	{"id": &"faminto", "tier": 1, "skill": &"", "name": "REFLUXO", "desc": "Cada golpe certeiro com a skill valendo devolve 15% da carga", "stats": [["skill_refill", "+", 0.15]]},
+	{"id": &"bateria", "tier": 1, "skill": &"", "name": "BATERIA CHEIA", "desc": "Começa cada luta com a skill carregada e recarrega 20% mais rápido", "stats": [["skill_recharge", "*", 0.8]], "perk": true},
 	{"id": &"adrenalina", "tier": 1, "name": "ADRENALINA", "desc": "+30% de dano com menos de 30% de vida", "stats": [["adrenaline", "=", true]]},
 	{"id": &"vampiro", "tier": 1, "name": "VAMPIRO DE NEON", "desc": "Cura 10% de todo o dano que você causa", "perk": true},
-	{"id": &"gelo", "tier": 1, "name": "GELO NAS VEIAS", "desc": "Aparada perfeita enche a câmera lenta e cura 8", "perk": true},
+	{"id": &"gelo", "tier": 1, "name": "GELO NAS VEIAS", "desc": "Aparada perfeita enche metade da skill e cura 8 do piloto", "perk": true},
 	{"id": &"largada", "tier": 1, "name": "LARGADA QUEIMADA", "desc": "Começa toda luta com boost: imortal e atropelando", "perk": true},
 	{"id": &"ima", "tier": 1, "name": "ÍMÃ DE ESFERAS", "desc": "Esferas de boost em dobro, alcance maior e +2 s de boost", "perk": true},
 	{"id": &"chifres", "tier": 1, "name": "CHIFRES DE NEON", "desc": "Atropelar no boost causa 80% mais dano", "perk": true},
@@ -60,7 +62,6 @@ const ALL: Array[Dictionary] = [
 	{"id": &"fenix", "tier": 2, "name": "FÊNIX", "desc": "Uma vez por luta: cair de vez vira levantar com 40% de vida, explodindo", "perk": true},
 	{"id": &"canhao", "tier": 2, "name": "CANHÃO DE VIDRO", "desc": "+60% de dano, -30 de vida máxima (piloto e moto)", "stats": [["dmg_out", "*", 1.6], ["max_rider", "+", -30.0], ["max_machine", "+", -30.0]]},
 	{"id": &"fortaleza", "tier": 2, "name": "FORTALEZA", "desc": "+70 de vida máxima (piloto e moto), -6% de velocidade", "stats": [["max_rider", "+", 70.0], ["max_machine", "+", 70.0]], "bike": [["max_speed", "*", 0.94]]},
-	{"id": &"senhor_tempo", "tier": 2, "name": "SENHOR DO TEMPO", "desc": "Câmera lenta gasta 60% menos e dá +30% de dano", "stats": [["focus_drain_scale", "*", 0.4]], "perk": true},
 	{"id": &"reflexo_total", "tier": 2, "name": "REFLEXO TOTAL", "desc": "Toda aparada é perfeita", "perk": true},
 	{"id": &"reacao", "tier": 2, "name": "REAÇÃO EM CADEIA", "desc": "Rival derrubado por você explode e leva os vizinhos", "perk": true},
 	{"id": &"pilhagem", "tier": 2, "name": "PILHAGEM", "desc": "Ganha agora duas melhorias de OURO sorteadas", "instant": true},
@@ -149,6 +150,16 @@ const ALL: Array[Dictionary] = [
 	{"id": &"inverno", "tier": 1, "weapon": &"nuke", "name": "CHÃO RADIOATIVO", "desc": "A cratera fica em chamas depois da explosão", "perk": true},
 	{"id": &"bomba_viva", "tier": 1, "weapon": &"nuke", "name": "BOMBA VIVA", "desc": "Caindo, o círculo persegue o rival mais perto dele", "perk": true},
 	{"id": &"mirv", "tier": 2, "weapon": &"nuke", "name": "OGIVA MÚLTIPLA", "desc": "Depois da grande, mais 5 explosões em volta", "perk": true},
+	# --- Skills (ADR-97): só aparecem para quem escolheu aquela ---
+	{"id": &"ampulheta", "tier": 0, "skill": &"tempo", "name": "AMPULHETA", "desc": "A parada de tempo dura 35% mais", "perk": true},
+	{"id": &"tempo_roubado", "tier": 1, "skill": &"tempo", "name": "TEMPO ROUBADO", "desc": "Cada golpe certeiro com o tempo parado cura 8 do piloto e da moto", "perk": true},
+	{"id": &"senhor_tempo", "tier": 2, "skill": &"tempo", "name": "SENHOR DO TEMPO", "desc": "A parada de tempo custa 40% menos e dá +30% de dano", "stats": [["skill_cost", "*", 0.6]], "perk": true},
+	{"id": &"vulto", "tier": 0, "skill": &"fantasma", "name": "VULTO", "desc": "O Fantasma dura 1 s a mais", "perk": true},
+	{"id": &"mundo_pesado", "tier": 1, "skill": &"fantasma", "name": "MUNDO PESADO", "desc": "Durante o Fantasma os rivais ficam ainda mais lentos", "perk": true},
+	{"id": &"assombracao", "tier": 2, "skill": &"fantasma", "name": "ASSOMBRAÇÃO", "desc": "Atravessar um rival causa 18 no piloto e na moto; de Fantasma, +25% de dano", "perk": true},
+	{"id": &"onda_larga", "tier": 0, "skill": &"pulso", "name": "ONDA LARGA", "desc": "O Pulso alcança 40% mais longe", "perk": true},
+	{"id": &"descarga", "tier": 1, "skill": &"pulso", "name": "DESCARGA", "desc": "O Pulso também causa 15 no piloto e na moto de quem ele pega", "perk": true},
+	{"id": &"ponto_fraco", "tier": 2, "skill": &"pulso", "name": "PONTO FRACO", "desc": "Quem o Pulso pega recebe +80% de dano, por 7 s", "perk": true},
 ]
 
 
@@ -159,8 +170,10 @@ static func find(id: StringName) -> Dictionary:
 	return {}
 
 
-## Categoria da carta: nome da arma, "PESADAS" ou "PILOTO E MOTO".
+## Categoria da carta: nome da arma, "PESADAS", a skill ou "PILOTO E MOTO".
 static func scope_name(u: Dictionary) -> String:
+	if u.has("skill"):
+		return "SKILL" if u.skill == &"" else "SKILL " + str(SkillCatalog.DATA[u.skill].short)
 	if u.has("weapon"):
 		return WeaponCatalog.name_of(u.weapon)
 	if u.has("slot"):
@@ -172,8 +185,10 @@ static func is_for_weapon(u: Dictionary) -> bool:
 	return u.has("weapon") or u.has("slot")
 
 
-## Vale com estas armas nos coldres?
-static func fits(u: Dictionary, weapons: Array) -> bool:
+## Vale com estas armas nos coldres e esta skill?
+static func fits(u: Dictionary, weapons: Array, skill: StringName = SkillCatalog.TEMPO) -> bool:
+	if u.has("skill"):
+		return u.skill == &"" or u.skill == skill
 	if u.has("weapon"):
 		return weapons.has(u.weapon)
 	if u.has("slot"):

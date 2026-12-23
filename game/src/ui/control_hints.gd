@@ -1,7 +1,7 @@
 extends Control
 ## Legenda dos comandos no PC e no gamepad (ADR-32). No celular os botões já estão na tela, então
 ## a legenda some ao primeiro toque. Fica clara no começo da batalha e depois esmaece; a tecla da
-## câmera lenta acende dourada quando dá para usar e pulsa quando o capacete está na mira.
+## skill acende dourada quando dá para usar e pulsa quando o capacete está na mira.
 
 const GOLD := Color(1.0, 0.82, 0.3)
 const INK := Color(0.93, 0.92, 0.88)
@@ -19,7 +19,7 @@ const ROWS := [
 	[[&"steer_left", &"steer_right"], "virar · com o freio: cavalo de pau"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
-	[[&"slow_motion"], "câmera lenta"],
+	[[&"slow_motion"], "skill"],
 	[[&"attack"], "lança (segurar) · estocada (toque)"],
 	[[&"parry"], "aparar (arma de tiro: mirar)"],
 ]
@@ -30,7 +30,7 @@ const MOUSE_ROWS := [
 	[["DIR", &"parry"], "aparar · arma de tiro: mirar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
 	[[&"steer_left", &"steer_right"], "virar · com o freio: cavalo de pau"],
-	[[&"slow_motion"], "câmera lenta"],
+	[[&"slow_motion"], "skill"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const VIEW_ROW := [[&"change_view"], "primeira ou terceira pessoa"]  ## ADR-95
@@ -131,8 +131,9 @@ func _draw() -> void:
 			tint = Color(1.0, 0.45, 0.4)
 			row_alpha = maxf(alpha, 0.7 + 0.3 * sin(_time * 5.0))
 		if row[0][0] is StringName and row[0][0] == &"slow_motion" and referee != null:
-			var ready: bool = float(referee.get("energy")) >= float(referee.get("rules").get("focus_min_to_start"))
-			if ready and not referee.get("slow_active"):
+			var ready: bool = float(referee.get("energy")) >= float(referee.call("player").skill_cost) - 0.001
+			row = [row[0], str(SkillCatalog.name_of(referee.call("player").skill)).to_lower()]
+			if ready and not referee.call("skill_active", 0):
 				tint = GOLD
 				if referee.get("player_helmet_line"):
 					row_alpha = 0.6 + 0.4 * sin(_time * 14.0)

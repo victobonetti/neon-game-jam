@@ -32,6 +32,8 @@ void fragment() {
 }
 """
 
+const BOOST := Color(1.0, 0.68, 0.2)
+
 var referee: Node
 var _mat: ShaderMaterial
 var _strength := 0.0
@@ -54,7 +56,13 @@ func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)
 	_t += real
 	var f: Object = referee.call("player")
-	var on: bool = float(f.get("boost_until")) > float(referee.get("clock")) and not bool(f.get("down"))
+	var clock := float(referee.get("clock"))
+	var ghost: bool = f.call("ghosted", clock)
+	var boost := float(f.get("boost_until")) > clock
+	var on: bool = (boost or ghost) and not bool(f.get("down"))
+	if on:  # no Fantasma (ADR-97) a mesma visão, fria e mais leve
+		_mat.set_shader_parameter("tint", BOOST if boost else SkillCatalog.color_of(SkillCatalog.FANTASMA))
+		_mat.set_shader_parameter("zoom", 0.5 if boost else 0.3)
 	_strength = move_toward(_strength, 1.0 if on else 0.0, real * (5.0 if on else 1.8))
 	visible = _strength > 0.001
 	_mat.set_shader_parameter("strength", _strength)

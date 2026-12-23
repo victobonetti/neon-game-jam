@@ -50,6 +50,7 @@ var run: PvpRun:
 var slow := SlowClock.new()  ## a câmera lenta da luta (ADR-81)
 var slow_free := 0.0  ## s desde o "já!" em que outro uso pode começar
 var focus_cost := 1.0
+var focus_full := 20.0  ## s do zero ao cheio
 var _focus := 0.0
 var _focus_at := 0.0
 var t0 := INF  ## relógio do servidor no "já!"
@@ -219,12 +220,12 @@ func clock() -> float:
 
 
 func focus() -> float:
-	return clampf(_focus + (real() - _focus_at) / PvpRoom.FOCUS_TIME, 0.0, 1.0) if t0 != INF else 0.0
+	return clampf(_focus + (real() - _focus_at) / focus_full, 0.0, 1.0) if t0 != INF else 0.0
 
 
-## Quanto falta para poder ligar a câmera lenta, em s (0 = já dá).
-func slow_wait() -> float:
-	return maxf(0.0, maxf(slow_free - real(), (focus_cost - focus()) * PvpRoom.FOCUS_TIME))
+## Quanto falta para poder usar a skill, em s (0 = já dá).
+func skill_wait() -> float:
+	return maxf(0.0, maxf(slow_free - real() if run.skill == SkillCatalog.TEMPO else 0.0, (focus_cost - focus()) * focus_full))
 
 
 ## Sai da sala ou da partida e volta ao menu do PvP.
@@ -381,13 +382,14 @@ func _handle(msg: Dictionary) -> void:
 			slow_free = 0.0
 			started.emit(t0)
 		"slow":
-			slow.begin(float(msg.at))
+			slow.begin(float(msg.at), float(msg.hold))
 			slow_free = float(msg.free)
 			slowed.emit(int(msg.i))
 		"focus":
 			_focus = float(msg.v)
 			_focus_at = float(msg.at)
 			focus_cost = float(msg.cost)
+			focus_full = maxf(1.0, float(msg.full))
 		"ev":
 			events_received.emit(msg.l)
 		"round_end":

@@ -38,8 +38,12 @@ var _flash_mat: ShaderMaterial
 var _flash_level := 0.0
 var _chevrons: Array[Polygon2D] = []
 var _focus_mat: ShaderMaterial
+var _was_charged := false
+var _ready_pop := 0.0  ## 1 → 0 quando a skill acaba de carregar
 var _end_button: Button
 var _beat := 0.0
+var _wait := 0.0  ## s até a skill carregar, mostrado quando se aperta cedo
+var _wait_until := 0
 var _end_delay := -1.0
 
 
@@ -70,6 +74,15 @@ func _ready() -> void:
 		get_tree().reload_current_scene())
 	add_child(_end_button)
 	referee.connect("struck", _on_struck)
+	referee.connect("skill_denied", func(wait: float) -> void:
+		_wait = wait
+		_wait_until = Time.get_ticks_msec() + 1400)
+	referee.connect("guard_opened", func(index: int, _until: float, _mult: float) -> void:
+		if index == 0:
+			_flash_now(RED, 0.9))
+	referee.connect("skill_used", func(index: int, id: StringName, _until: float) -> void:
+		if index == 0:
+			_flash_now(SkillCatalog.color_of(id), 1.0))
 	if referee.has_signal("slashed"):
 		referee.connect("slashed", _on_struck)  # mesmo clarão do golpe de lança (ADR-63)
 	referee.connect("collided", func(a: int, b: int, _p: Vector3) -> void:
@@ -86,6 +99,12 @@ func _process(delta: float) -> void:
 	_flash_level = maxf(0.0, _flash_level - real_delta * 4.0)
 	_flash_mat.set_shader_parameter("amount", _flash_level)
 	_focus_mat.set_shader_parameter("amount", 0.55 if bool(referee.get("slow_active")) else 0.0)
+	_ready_pop = maxf(0.0, _ready_pop - real_delta * 1.6)
+	var charged := float(referee.get("energy")) >= float(referee.call("player").skill_cost) - 0.001
+	if charged and not _was_charged and is_inside_tree() and not bool(referee.get("over")):
+		_ready_pop = 1.0
+		Sfx.play(self, &"pickup", -12.0, 1.5)
+	_was_charged = charged
 	_update_chevrons()
 	queue_redraw()
 	if _end_delay > 0.0:
@@ -152,6 +171,7 @@ func _draw() -> void:
 	_draw_mg_sight(camera)
 	_draw_shotgun_sight(camera)
 	_draw_boost()
+	_draw_skill()
 	_draw_outside_panel()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
@@ -319,7 +339,7 @@ func _draw_outside_panel() -> void:
 	draw_rect(Rect2(origin - Vector2(38, 5), Vector2(W + 44, 38)), Color(0.02, 0.02, 0.06, 0.55))
 	var rows := [["PILOTO", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
 			["MOTO", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)],
-			["FOCO", float(referee.get("energy")), CYAN]]
+			["SKILL", float(referee.get("energy")), SkillCatalog.color_of(f.get("skill"))]]
 	for i in rows.size():
 		var at := origin + Vector2(0, i * 10.0)
 		var ratio := clampf(rows[i][1], 0.0, 1.0)
@@ -332,6 +352,46 @@ func _draw_outside_panel() -> void:
 			var way := -1.0 if side == 0 else 1.0
 			var c := Vector2(view.x * 0.5 + way * view.x * 0.4, view.y * 0.5)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(way * 9, 0), c + Vector2(-way * 5, -9), c + Vector2(-way * 5, 9)]), Color(leds[2], 0.85))
+
+
+## Skill (ADR-97): o selo com a carga em volta e, no alto, o que está valendo em você.
+func _draw_skill() -> void:
+	var f: Object = referee.call("player")
+	if f.get("down"):
+		return
+	var id: StringName = f.get("skill")
+	var color := SkillCatalog.color_of(id)
+	var view := get_viewport_rect().size
+	var font := ThemeDB.fallback_font
+	var clock: float = referee.get("clock")
+	if not MobileMode.active():  # no toque o botão já mostra
+		var c := Vector2(view.x - 126.0, view.y - 26.0)  # ao lado da coluna de armas
+		var charge := clampf(float(referee.get("energy")) / float(f.get("skill_cost")), 0.0, 1.0)
+		var on := charge >= 1.0 or bool(referee.call("skill_active", 0))
+		var r := 15.0 + 7.0 * _ready_pop
+		draw_circle(c, r + 3.0, Color(0.02, 0.02, 0.06, 0.6))
+		draw_arc(c, r + 1.5, 0.0, TAU, 32, Color(1, 1, 1, 0.12), 2.5)
+		draw_arc(c, r + 1.5, -PI * 0.5, -PI * 0.5 + TAU * charge, 32, Color(color, 1.0 if on else 0.6), 2.5)
+		SkillIcon.paint(self, id, c, r * 0.72, Color(color.lerp(Color.WHITE, _ready_pop), 1.0 if on else 0.35))
+	var bars: Array[Array] = []
+	if f.call("ghosted", clock):
+		bars.append(["FANTASMA", float(f.get("ghost_until")) - clock, SkillCatalog.GHOST_TIME, SkillCatalog.color_of(SkillCatalog.FANTASMA)])
+	if clock < float(f.get("drag_until")):
+		bars.append(["LENTO", float(f.get("drag_until")) - clock, SkillCatalog.GHOST_TIME, RED])
+	if f.call("opened", clock):
+		bars.append(["SEM GUARDA", float(f.get("open_until")) - clock, SkillCatalog.PULSE_TIME, RED])
+	var y := 56.0  # no alto: a mira e as barras dos rivais ficam livres
+	for b in bars:
+		var at := Vector2(view.x * 0.5 - 60.0, y)
+		draw_string_outline(font, at + Vector2(0, -3), b[0], HORIZONTAL_ALIGNMENT_CENTER, 120, 11, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, at + Vector2(0, -3), b[0], HORIZONTAL_ALIGNMENT_CENTER, 120, 11, b[3])
+		draw_rect(Rect2(at, Vector2(120, 4)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(at, Vector2(120.0 * clampf(b[1] / b[2], 0.0, 1.0), 4)), b[3])
+		y += 19.0
+	if Time.get_ticks_msec() < _wait_until:
+		var text := "%s EM %d s" % [SkillCatalog.DATA[id].short, ceili(_wait)]
+		draw_string_outline(font, Vector2(0, view.y * 0.5 + 66.0), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 12, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, Vector2(0, view.y * 0.5 + 66.0), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 12, color)
 
 
 ## Boost (ADR-48): barra dourada que esvazia, embaixo da mira.

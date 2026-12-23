@@ -71,7 +71,7 @@ func receive(p: BikeSample, clock: float) -> void:
 	var left := clampf(clock - p.t, 0.0, MAX_AHEAD)
 	var want := p.intent()
 	while left > 0.001:
-		_probe.step(want, minf(PROBE_DT, left))
+		_probe.step(want, minf(PROBE_DT, left) * time_rate)
 		left -= PROBE_DT
 	_correct()
 
@@ -117,6 +117,7 @@ func _physics_process(delta: float) -> void:
 		sword = null  # o que segue é o tombo dos bots
 		super(delta)
 		return
+	delta *= time_rate
 	if moving and sample != null:
 		sim.respawn = false
 		sim.step(sample.intent(), delta)
@@ -126,7 +127,8 @@ func _physics_process(delta: float) -> void:
 	_apply_transform()
 	_step_arms(delta)
 	(model as Node3D).visible = not (sim.mode == BikeSim.Mode.FALLEN and sim.fall_time > 0.6) \
-			and not (sim.ghost > 0.0 and fmod(sim.ghost, 0.16) < 0.06)
+			and not (sim.ghost > 0.0 and fmod(sim.ghost, 0.16) < 0.06) \
+			and not (spectral and Engine.get_physics_frames() % 6 < 2)
 
 
 func _step_arms(delta: float) -> void:

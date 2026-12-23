@@ -93,6 +93,8 @@ const RIVALS := {
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
 
+const SKILL_CARD_CHANCE := 0.35  ## a carta que não é de arma sair da skill escolhida (ADR-97)
+
 static var current: CampaignRun
 
 
@@ -104,6 +106,7 @@ static func health_scale(index: int) -> float:
 static func map_of(index: int) -> StringName:
 	return MAP_ORDER[clampi(index / PER_MAP, 0, MAP_ORDER.size() - 1)]
 
+var skill := SkillCatalog.TEMPO  ## escolhida antes da partida (ADR-97)
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
 var levels: Array[Dictionary] = []  ## as 12 lutas geradas desta corrida
@@ -121,8 +124,8 @@ var dealt := 0.0  ## dano total causado na corrida
 var stats := {
 	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_in": 1.0,
 	"in_bullet": 1.0, "in_fire": 1.0, "in_blast": 1.0, "in_collision": 1.0, "unseat": 1.0,
-	"parry_bonus": 0.0, "cooldown_scale": 1.0, "shield_bonus": 0.0, "focus_drain_scale": 1.0, "thorns": 0.0,
-	"counter_time": 0.0, "focus_hit_refill": 0.0, "adrenaline": false, "titanium": false, "heal_bonus": 0.0,
+	"parry_bonus": 0.0, "cooldown_scale": 1.0, "shield_bonus": 0.0, "skill_cost": 1.0, "skill_recharge": 1.0, "thorns": 0.0,
+	"counter_time": 0.0, "skill_refill": 0.0, "adrenaline": false, "titanium": false, "heal_bonus": 0.0,
 }
 var rng := RandomNumberGenerator.new()
 var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
@@ -130,6 +133,7 @@ var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
 
 static func start(p_seed: int = -1) -> CampaignRun:
 	current = CampaignRun.new()
+	current.skill = SkillCatalog.chosen
 	current.rng.randomize()
 	current.seed_value = p_seed if p_seed >= 0 else current.rng.randi() % 10000
 	current.levels = generate(current.seed_value)
@@ -361,10 +365,14 @@ func _roll_tier() -> int:
 func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons))
+			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons, skill))
 		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == for_weapon)
 		if not same.is_empty():
 			pool = same
+		if not for_weapon and rng.randf() < SKILL_CARD_CHANCE:
+			var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
+			if not own.is_empty():
+				pool = own
 		if not pool.is_empty():
 			return pool[rng.randi() % pool.size()]
 	return {}
@@ -464,7 +472,7 @@ func active_upgrades() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in taken:
 		var u := UpgradeCatalog.find(id)
-		if UpgradeCatalog.fits(u, weapons):
+		if UpgradeCatalog.fits(u, weapons, skill):
 			out.append(u)
 	return out
 
@@ -508,6 +516,10 @@ func apply_to_fighter(f: Object) -> void:
 	f.set("dmg_in", stats.dmg_in)
 	f.set("in_kind", {&"bullet": stats.in_bullet, &"fire": stats.in_fire, &"blast": stats.in_blast, &"collision": stats.in_collision})
 	f.set("unseat_scale", stats.unseat)
+	f.set("skill", skill)
+	f.set("skill_cost", stats.skill_cost)
+	f.set("skill_recharge", stats.skill_recharge)
+	f.set("skill_refill", stats.skill_refill)
 	f.set("parry_bonus", stats.parry_bonus)
 	f.set("thorns", stats.thorns)
 	f.set("counter_time", stats.counter_time)

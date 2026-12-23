@@ -140,7 +140,7 @@ func test_total_reflex_and_ice() -> void:
 	ref.fire(1, from, ref.chest_of(0) - from)
 	for i in 30:
 		ref._step_bullets(DT)
-	assert_almost_eq(ref.energy, 1.0, 0.001, "gelo: câmera lenta cheia")
+	assert_true(ref.energy >= 0.6 and ref.energy < 1.0, "gelo: mais meia carga (%.2f)" % ref.energy)
 	assert_almost_eq(f[0].rider, 58.0, 0.01)
 	assert_true(f[1].rider < 100.0, "a bala voltou")
 	_done()

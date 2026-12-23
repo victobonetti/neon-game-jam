@@ -3,28 +3,31 @@ extends "res://src/joust/joust_referee.gd"
 ## árvore: a sala chama `step` no relógio da partida. A câmera lenta é da sala (ADR-81). Sem hit-stop, sem previsão
 ## para a HUD. Vale para qualquer número de jogadores e equipes (ADR-78), e conta o dano de cada um.
 
-signal iced(index: int)  ## GELO NAS VEIAS: aparada perfeita
+signal charged(index: int, amount: float)  ## carga de skill ganha num acerto ou aparada (ADR-97)
 
 var slow_by := -1  ## de quem é a câmera lenta de agora
 var dealt := {}  ## lutador → dano que causou em adversários
+
+
+func _init() -> void:
+	_online = true
 
 
 func _predict_player() -> void:
 	pass
 
 
-func toggle_slow() -> void:
+func use_skill() -> void:
 	pass
+
+
+func _gain(index: int, amount: float) -> void:
+	if amount > 0.0:
+		charged.emit(index, amount)
 
 
 func _slowed_by(owner: int) -> bool:
 	return owner == slow_by
-
-
-func _perfect_parry(index: int) -> void:
-	super(index)
-	if fighters[index].has_perk(&"gelo"):
-		iced.emit(index)
 
 
 func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:

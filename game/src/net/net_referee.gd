@@ -9,7 +9,6 @@ extends "res://src/joust/joust_referee.gd"
 signal pickup(event: Array)  ## esfera e caixas de munição
 signal sudden_death
 signal boss_event(event: Array)  ## reforços, segunda fase, guarda aberta, foguete travado
-signal slow_denied(wait: float)  ## ainda não carregou
 signal stepped  ## a moto daqui já andou neste passo
 
 var client: PvpClient
@@ -23,14 +22,15 @@ func _process(_delta: float) -> void:
 	energy = client.focus()
 
 
-## Não desliga antes da hora: o tempo é de todos.
-func toggle_slow() -> void:
-	if not started or over or slow_active or fighters[0].down:
+## Só pede: quem confere a carga e liga é o servidor. A parada de tempo não desliga antes da hora: o
+## tempo é de todos.
+func use_skill() -> void:
+	if not started or over or fighters[0].down or fighters[0].ghosted(clock) or clock < fighters[0].pulse_until:
 		return
-	if client.slow_wait() > 0.0:
-		slow_denied.emit(client.slow_wait())
+	if client.skill_wait() > 0.0:
+		skill_denied.emit(client.skill_wait())
 	else:
-		client.send({"m": "slow"})
+		client.send({"m": "skill"})
 
 
 func _hit_stop() -> void:
@@ -55,6 +55,7 @@ func step(delta: float) -> void:
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
+	_step_skills()
 	_push_health()
 	stepped.emit()
 
@@ -190,6 +191,17 @@ func _apply_event(e: Array) -> void:
 		&"boost":
 			grant_boost(int(e[1]))
 			fighters[int(e[1])].boost_until = clock + float(e[2])
+		&"skill":
+			var who := int(e[1])
+			if StringName(str(e[2])) == SkillCatalog.FANTASMA:
+				_start_ghost(who, float(e[3]))
+			else:
+				fighters[who].pulse_until = float(e[3])
+				skill_used.emit(who, SkillCatalog.PULSO, float(e[3]))
+		&"drag":
+			_drag(int(e[1]), float(e[2]), float(e[3]))
+		&"open":
+			_open_guard(int(e[1]), float(e[2]), float(e[3]))
 		&"shot":
 			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]))
 		&"down":
