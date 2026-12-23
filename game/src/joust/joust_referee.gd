@@ -1076,7 +1076,7 @@ func _step_fire(delta: float) -> void:
 			var pos := f.sim.world_position() - f.sim.forward_vector() * 1.1 + Vector3.UP * 0.05
 			if f.node.has_method("flame_ground"):
 				pos = f.node.call("flame_ground")  # lança-chamas na mão (ADR-54)
-			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK, own)
+			trails.lay(i, pos, f.sim.speed, clock, f.sim.s, f.sim.x, f.sim.mode == BikeSim.Mode.TRACK, own, f.sim.surface_up())
 			if f.has_perk(&"dragao"):
 				f.heal(5.0 * delta, 0.0)
 			if not f.flaming:

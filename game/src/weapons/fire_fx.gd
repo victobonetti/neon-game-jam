@@ -1,20 +1,18 @@
 extends Node3D
-## Visual e som do rastro de fogo (ADR-51): as chamas do chão numa só MultiMesh (dois quads
-## cruzados com o shader de chama), a chama no escape de quem está soltando fogo, o fogo em
+## Visual e som do rastro de fogo (ADR-51): a trilha contínua no chão (`FireWall`, ADR-100), o jato no escape de quem está soltando fogo, o fogo em
 ## cima de quem está queimando e, para o jogador, a borda da tela em brasa e o marcador do tanque.
 
-const FLAME_SHADER := preload("res://src/weapons/flame.gdshader")
-const MAX_FLAMES := 700
+const MAX_BODIES := 16  ## motos em chamas ao mesmo tempo
 const CRACKLE_EVERY := 0.42  ## s entre estalos enquanto solta fogo
 
 var referee: Node  ## joust_referee.gd
 var ui: CanvasLayer
-var _mm: MultiMesh
+var _wall: FireWall
+var _bodies: MultiMesh  ## fogo em cima de quem queima
 var _glow: ColorRect
 var _gauge: Control
 var _crackle := {}
 var _spray: PuffCloud  ## jato para a frente (ADR-60)
-var _spray_smoke: PuffCloud
 var _emit_timer := 0.0
 var _spray_step := 0.0  ## m que o jato anda neste quadro
 const SPRAY_SPEED := 22.0  ## m/s do jato em relação à moto
@@ -23,20 +21,23 @@ const SPRAY_EVERY := 0.008  ## s entre baforadas
 
 
 func _ready() -> void:
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.use_custom_data = true
-	_mm.mesh = _flame_mesh()
-	_mm.instance_count = MAX_FLAMES
-	_mm.visible_instance_count = 0
+	_wall = FireWall.new()
+	add_child(_wall)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.center_offset = Vector3(0, 0.5, 0)
+	_bodies = MultiMesh.new()
+	_bodies.transform_format = MultiMesh.TRANSFORM_3D
+	_bodies.use_custom_data = true
+	_bodies.mesh = quad
+	_bodies.instance_count = MAX_BODIES
+	_bodies.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
-	node.name = "Flames"
-	node.multimesh = _mm
-	var mat := ShaderMaterial.new()
-	mat.shader = FLAME_SHADER
-	node.material_override = mat
+	node.name = "Bodies"
+	node.multimesh = _bodies
+	node.material_override = FireWall.material(false)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.extra_cull_margin = 4000.0  # as instâncias se espalham pela pista toda
+	node.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 	add_child(node)
 	if ui != null:
 		_glow = ColorRect.new()
@@ -54,11 +55,9 @@ func _ready() -> void:
 		ui.add_child(_gauge)
 	_spray = PuffCloud.new()
 	_spray.additive = true
+	_spray.soft = true
 	_spray.max_puffs = 520
 	add_child(_spray)
-	_spray_smoke = PuffCloud.new()
-	_spray_smoke.max_puffs = 200
-	add_child(_spray_smoke)
 	referee.connect("burned", _on_burned)
 	referee.connect("extinguished", _on_extinguished)
 	referee.connect("flame_changed", _on_flame_changed)
@@ -69,18 +68,8 @@ func _process(delta: float) -> void:
 		return
 	var trails: FireTrails = referee.call("fires")
 	var clock: float = referee.get("clock")
+	_wall.update(trails, clock)
 	var n := 0
-	for f: FireTrails.Flame in trails.flames:
-		if n >= MAX_FLAMES:
-			break
-		var power := trails.strength(f, clock)
-		if power <= 0.02:
-			continue
-		var size := 0.7 + 0.5 * power
-		var ang := float(f.owner * 7 + n) * 1.3
-		_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, ang).scaled(Vector3(size, size * 1.25, size)), f.pos))
-		_mm.set_instance_custom_data(n, Color(fposmod(f.pos.x * 0.37 + f.pos.z * 0.11, 1.0), power, 0, 0))
-		n += 1
 	var fighters: Array = referee.get("fighters")
 	# Quantas levas cabem neste quadro: o jato fica contínuo mesmo com poucos quadros por segundo.
 	_emit_timer -= delta
@@ -94,8 +83,10 @@ func _process(delta: float) -> void:
 		var fi: Object = fighters[i]
 		var sim: BikeSim = fi.get("sim")
 		var node: Node3D = fi.get("node")
-		if n >= MAX_FLAMES - 4 or not node.is_inside_tree():
+		if not node.is_inside_tree():
 			continue
+		var last := trails.last_of(i)
+		_wall.connect_to(i, last, (node.call("flame_ground") as Vector3) if node.has_method("flame_ground") else sim.world_position(), last != null and bool(fi.get("flaming")))
 		if fi.get("flaming") and emit:
 			for b in batches:
 				_emit_spray(fi, sim, node)
@@ -104,23 +95,16 @@ func _process(delta: float) -> void:
 			var back := sim.world_position() - sim.forward_vector() * 1.0 + Vector3.UP * 0.55
 			if node.has_method("flame_ground"):
 				back = (node.call("flame_ground") as Vector3) + Vector3.UP * 0.25
-			# Labareda deitada saindo do escapamento para trás (ADR-72), em todos, você também.
-			var exhaust := sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.5
-			var basis := Basis.looking_at(-sim.forward_vector(), Vector3.UP) * Basis(Vector3.RIGHT, -1.35)
-			_mm.set_instance_transform(n, Transform3D(basis.scaled(Vector3(0.55, 1.7, 0.55)), exhaust))
-			_mm.set_instance_custom_data(n, Color(0.3 + i * 0.1, 1.0, 0, 0))
-			n += 1
 			_crackle[i] = float(_crackle.get(i, 0.0)) - delta
 			if float(_crackle[i]) <= 0.0:
 				_crackle[i] = CRACKLE_EVERY
 				Sfx.play_at(get_parent(), &"flame", back, -10.0 if i == 0 else -6.0, randf_range(0.9, 1.1))
-		if fi.call("burning", clock) and i != 0:
-			# Rival pegando fogo: chama sobre o corpo.
-			var body := sim.world_position() + Vector3.UP * 0.9
-			_mm.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3(0.9, 1.3, 0.9)), body))
-			_mm.set_instance_custom_data(n, Color(0.7 + i * 0.13, 1.0, 0, 0))
+		if fi.call("burning", clock) and i != 0 and n < MAX_BODIES:
+			# Rival pegando fogo: labareda sobre o corpo, sempre acesa.
+			_bodies.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(2.0, 2.3, 2.0)), sim.world_position() + sim.surface_up() * 0.35))
+			_bodies.set_instance_custom_data(n, Color(fposmod(clock - 1.0, FireWall.WRAP), 8.0, fposmod(i * 0.37, 1.0), 0.0))
 			n += 1
-	_mm.visible_instance_count = n
+	_bodies.visible_instance_count = n
 	if _glow != null and fighters.size() > 0:
 		var me: Object = fighters[0]
 		var burning: bool = me.call("burning", clock) and not me.get("down")
@@ -130,7 +114,7 @@ func _process(delta: float) -> void:
 
 
 ## Jato do pós-combustor (ADR-60, para trás no ADR-72): baforadas que saem do escapamento
-## PARA TRÁS da moto e vão do branco-amarelo ao laranja e ao vermelho; fumaça escura no fim.
+## PARA TRÁS da moto e vão do amarelo ao laranja e ao vermelho.
 func _emit_spray(fi: Object, sim: BikeSim, node: Node3D) -> void:
 	var origin := sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
 	var forward := -sim.forward_vector()  # "frente" do jato: para trás da moto
@@ -141,10 +125,6 @@ func _emit_spray(fi: Object, sim: BikeSim, node: Node3D) -> void:
 		# Nasce ao longo do primeiro metro e meio: o jato sai do bico como um fluxo, sem buraco.
 		_spray.emit(origin + dir * randf_range(0.05, 0.6 + _spray_step), carry + dir * SPRAY_SPEED * randf_range(0.85, 1.1),
 				SPRAY_LIFE * randf_range(0.85, 1.15), 0.3, randf_range(2.6, 3.8), hot, Color(0.85, 0.1, 0.05, 0.0), 0.0, 2.0)
-	if randf() < 0.5:
-		var dir := (forward + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 0.12).normalized()
-		_spray_smoke.emit(origin + forward * 3.0, carry + dir * SPRAY_SPEED * 0.7, 0.9, 0.6, 2.6,
-				Color(0.25, 0.18, 0.16, 0.0), Color(0.15, 0.13, 0.15, 0.45), 0.0, 2.0)
 
 
 func _on_burned(_owner: int, target: int, point: Vector3) -> void:
@@ -162,21 +142,6 @@ func _on_flame_changed(index: int, on: bool) -> void:
 		var node: Node3D = referee.get("fighters")[index].get("node")
 		if node.is_inside_tree():
 			Sfx.play_at(get_parent(), &"flame", node.global_position + Vector3.UP * 0.6, -4.0, 0.8)
-
-
-static func _flame_mesh() -> ArrayMesh:
-	# Dois quads cruzados de 1 × 1,6 m com a base no chão.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 2:
-		var a := PI * 0.5 * k
-		var side := Vector3(cos(a), 0.0, sin(a)) * 0.5
-		var h := Vector3.UP * 1.6
-		var quad := [[-side, Vector2(0, 1)], [side, Vector2(1, 1)], [side + h, Vector2(1, 0)], [-side + h, Vector2(0, 0)]]
-		for idx: int in [0, 1, 2, 0, 2, 3]:
-			st.set_uv(quad[idx][1])
-			st.add_vertex(quad[idx][0])
-	return st.commit()
 
 
 static func _glow_shader() -> Shader:
