@@ -26,7 +26,7 @@ Chromium com placa de vídeo simulada pelo processador, do clique na skill até 
 
 | | Antes | Agora |
 |---|---|---|
-| Maiores paradas | 7,3 s, 4,9 s e 4,0 s | 1,7 s, 1,4 s e 1,0 s |
+| Maiores paradas | 7,3 s, 4,9 s e 4,0 s | 1,7 a 1,9 s, 1,4 s e 1,0 a 1,2 s |
 | Quadro médio na luta | 248 ms | 185 ms |
 
 Sem vídeo, só a lógica: a maior parada caiu de 1.568 para 158 ms, e a próxima luta no mesmo mapa monta em 0,2 s.
