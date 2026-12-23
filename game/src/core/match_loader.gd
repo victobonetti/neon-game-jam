@@ -84,18 +84,28 @@ static func take_arena(map: StringName) -> Node3D:
 	return arena
 
 
-## Guarda o cenário da luta que está saindo.
+## Guarda o cenário da luta que está saindo. O mapa vem do próprio cenário: a esta altura a sessão já
+## responde pelo mapa da próxima luta.
 static func keep_arena(scene: Node) -> void:
-	if scene == null or not "arena" in scene or not scene.has_method("map_id") or scene.get("arena") == null:
+	if scene == null or not "arena" in scene or scene.get("arena") == null:
 		return
 	var arena: Node3D = scene.get("arena")
+	var map: Variant = map_of(arena)
+	if map == null:
+		return
 	_drop_arena()
 	if "follow" in arena:
 		arena.set("follow", null)
 	scene.set("arena", null)
 	scene.remove_child(arena)
 	_arena = arena
-	_arena_map = scene.call("map_id")
+	_arena_map = map
+
+
+## De que mapa é este cenário; null se não é de nenhum.
+static func map_of(arena: Node3D) -> Variant:
+	var script: Script = arena.get_script()
+	return ARENAS.find_key(script.resource_path) if script != null else null
 
 
 static func _drop_arena() -> void:
