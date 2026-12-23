@@ -172,36 +172,41 @@ func recoil(amount: float) -> void:
 	_gaze.kick(Vector3(-1.0, 0.0, 0.0) * amount)
 
 
-## Em pé ao lado da moto (tela de início, ADR-96). `t`: relógio da respiração. `left` e `right`: punhos;
-## sem eles, o braço cai ao lado do corpo. Espaço do corpo: os pés no chão, virado para −Z.
-func stand(t: float, turn: float, left: Variant = null, right: Variant = null) -> void:
+## Em pé, a pé (tela de início, ADR-96). Espaço do corpo: os pés no chão, virado para −Z. `p`:
+## t (relógio da respiração), hips, spine, chest (Vector3: giros), shift (Vector3: bacia), look (Vector2:
+## giro e inclinação da cabeça), left e right (Transform3D: punhos; sem eles, o braço cai solto),
+## feet ([esquerdo, direito]: Vector3 no chão).
+func stand(p: Dictionary) -> void:
+	var t: float = p.get("t", 0.0)
 	var breath := sin(t * 1.6) * 0.012
-	var hips := LimbIk.about(PELVIS, Basis.from_euler(Vector3(0.12, 0.0, 0.05)))
-	hips.origin += Vector3(0.03 + 0.006 * sin(t * 0.7), 0.0, 0.0)
+	var hips := LimbIk.about(PELVIS, Basis.from_euler(p.get("hips", Vector3(0.12, 0.0, 0.05))))
+	hips.origin += (p.get("shift", Vector3.ZERO) as Vector3) + Vector3(0.006 * sin(t * 0.7), 0.0, 0.0)
 	# A escultura nasce curvada sobre o tanque: a coluna desdobra até ficar ereta.
-	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.2, 0.0, -0.05)))
-	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(0.24 + breath, turn * 0.15, -0.03)))
-	var face := Basis.from_euler(Vector3(-0.06 + breath * 0.5, turn, 0.0))
+	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.2, 0.0, 0.0) + (p.get("spine", Vector3.ZERO) as Vector3)))
+	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(0.24 + breath, 0.0, 0.0) + (p.get("chest", Vector3.ZERO) as Vector3)))
+	var look: Vector2 = p.get("look", Vector2.ZERO)
+	var face := Basis.from_euler(Vector3(look.y + breath * 0.5, look.x, 0.0))
 	var bend := (chest.basis.inverse() * face).get_rotation_quaternion()
 	var neck := chest * LimbIk.about(NECK, Basis(Quaternion.IDENTITY.slerp(bend, 0.4)))
 	head = neck * LimbIk.about(HEAD, Basis(Quaternion.IDENTITY.slerp(bend, 0.6)))
 	for pair: Array in [[&"pelvis", hips], [&"spine", spine], [&"chest", chest], [&"neck", neck], [&"head", head]]:
 		skin.place(_id[pair[0]], (pair[1] as Transform3D) * skin.rest(_id[pair[0]]))
+	var feet: Array = p.get("feet", [Vector3(-0.2, 0.0, 0.36), Vector3(0.2, 0.0, 0.2)])
 	for i in 2:
 		var s := "l" if i == 0 else "r"
 		var side := -1.0 if i == 0 else 1.0
-		var hand: Variant = left if i == 0 else right
+		var hand: Variant = p.get("left" if i == 0 else "right")
 		var shoulder := chest * _joint(StringName("arm_" + s))
 		if hand is Transform3D:
 			_arm(s, hand, Vector3(side * 0.8, -0.3, 0.5))
 		else:
-			var wrist := LimbIk.reach(shoulder, shoulder + Vector3(side * 0.13, -0.56, -0.02), UPPER, FORE)
-			var elbow := LimbIk.middle(shoulder, wrist, UPPER, FORE, Vector3(side * 0.6, 0.0, 0.8))
+			var wrist := LimbIk.reach(shoulder, shoulder + chest.basis * Vector3(side * 0.12, -0.55, -0.06), UPPER, FORE)
+			var elbow := LimbIk.middle(shoulder, wrist, UPPER, FORE, chest.basis * Vector3(side * 0.6, 0.0, 0.8))
 			_place_arm(s, shoulder, elbow, wrist, LimbIk.frame(elbow, wrist, LimbIk.bend_of(shoulder, elbow, wrist)).basis)
 		var hip := hips * _joint(StringName("thigh_" + s))
-		var ankle := Vector3(hip.x + side * 0.1, 0.095, PELVIS.z + (0.06 if i == 0 else -0.1))
-		var to := LimbIk.reach(hip, ankle, THIGH, SHIN)
-		_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, Vector3(side * 0.35, 0.0, -1.0)), to, Basis(Vector3.UP, -side * 0.35))
+		var foot: Vector3 = feet[i]
+		var to := LimbIk.reach(hip, foot + Vector3.UP * 0.095, THIGH, SHIN)
+		_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, Vector3(side * 0.45, 0.0, -1.0)), to, Basis(Vector3.UP, -side * 0.45))
 
 
 # --- solto no ar e no chão ------------------------------------------------------------------------

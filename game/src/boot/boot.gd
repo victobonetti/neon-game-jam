@@ -66,7 +66,7 @@ func _dress(b: Button) -> void:
 
 ## O par fica no meio do que o painel deixa à mostra.
 func _fit() -> void:
-	_stage.view_x = clampf((_frame.cut(size.y * 0.6) / maxf(1.0, size.x) + 1.0) * 0.5 - 0.015, 0.5, 0.9)
+	_stage.view_x = clampf((_frame.cut(size.y * 0.6) / maxf(1.0, size.x) + 1.0) * 0.5 - 0.04, 0.5, 0.9)
 
 
 func _open_pvp() -> void:

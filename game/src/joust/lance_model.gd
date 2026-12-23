@@ -9,6 +9,7 @@ const BREAK_AT := 1.2  ## m: onde a lança parte (LanceState.BROKEN_LENGTH)
 ## Cores da equipe: faixas da haste e vamplate (padrão: Ren).
 var primary := Color(0.6, 0.1, 0.12)
 var secondary := Color(0.9, 0.85, 0.75)
+var shaft_end := 4.15  ## m: onde a haste acaba e começa a ponta; menor só na tela de início (ADR-96)
 ## Brilho ao longo da haste (ADR-27): vermelho baixando, dourado com o capacete na mira.
 var _attack_glow: MeshInstance3D
 var _glow_mat: StandardMaterial3D
@@ -55,9 +56,9 @@ func _ready() -> void:
 	add_child(_far)
 	# Haste afunilada em faixas alternadas (lembram a espiral das lanças de torneio), com caneluras e
 	# um filete dourado em cada emenda.
-	var bands := 10
 	var start := 0.38
-	var end := 4.15
+	var end := shaft_end
+	var bands := clampi(roundi((end - start) * 2.65), 4, 10)
 	for i in bands:
 		var z0 := -lerpf(start, end, float(i) / bands)
 		var z1 := -lerpf(start, end, float(i + 1) / bands)
@@ -68,7 +69,7 @@ func _ready() -> void:
 		LowPoly.part(holder, _ring(z0, r0 + 0.002, 0.01), gold)
 	# Colar e ponta de aço: soquete parafusado e a coroa de três garras das lanças de torneio.
 	LowPoly.part(_far, LowPoly.lathe(Vector3(0, 0, -end + 0.03), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.024), Vector2(0.003, 0.03), Vector2(0.03, 0.03), Vector2(0.034, 0.026), Vector2(0.06, 0.026), Vector2(0.064, 0.032), Vector2(0.08, 0.032), Vector2(0.084, 0.022)]), 16), gold)
-	LowPoly.part(_far, LowPoly.lathe(Vector3(0, 0, -end - 0.05), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.028), Vector2(0.03, 0.03), Vector2(0.06, 0.022), Vector2(0.2, 0.013), Vector2(LENGTH - end - 0.05, 0.0)]), 12), steel, "Tip")
+	LowPoly.part(_far, LowPoly.lathe(Vector3(0, 0, -end - 0.05), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.028), Vector2(0.03, 0.03), Vector2(0.06, 0.022), Vector2(0.2, 0.013), Vector2(0.35, 0.0)]), 12), steel, "Tip")
 	for k in 3:
 		var b := Basis(Vector3.FORWARD, TAU * k / 3.0)
 		LowPoly.part(_far, LowPoly.plate(PackedVector2Array([Vector2(-end - 0.05, 0.02), Vector2(-end - 0.06, 0.044), Vector2(-end - 0.11, 0.05), Vector2(-end - 0.19, 0.03), Vector2(-end - 0.12, 0.034), Vector2(-end - 0.09, 0.02)]), 0.012, 0.003,
