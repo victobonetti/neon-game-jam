@@ -104,6 +104,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [95](ADR-95-terceira-pessoa.md) | Terceira pessoa como opção | Aceito |
 | [96](ADR-96-tela-de-inicio.md) | Tela de início em preto e vermelho, com o piloto em 3D | Aceito |
 | [97](ADR-97-skills.md) | Três skills (parada de tempo, Fantasma e Pulso), uma por partida, mesma recarga no roguelike e no online, com melhorias próprias | Aceito |
+| [98](ADR-98-ajuda-de-acerto-armas-e-ritmo.md) | Ajuda de acerto, armas mais fortes e partidas mais curtas | Aceito |
+| [99](ADR-99-carga-em-etapas-e-custo-por-quadro.md) | Carga em etapas e menos custo por quadro | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

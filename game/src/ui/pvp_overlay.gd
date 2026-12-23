@@ -307,6 +307,7 @@ func show_cards_again() -> void:
 func _leave() -> void:
 	client.call("leave")
 	get_tree().paused = false
+	MatchLoader.cancel()
 	get_tree().change_scene_to_file("res://src/ui/pvp_lobby.tscn")
 
 

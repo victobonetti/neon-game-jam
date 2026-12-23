@@ -18,6 +18,11 @@ static var _cache := {}
 static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
 
 
+## Quantos sons ainda faltam gerar.
+static func missing() -> int:
+	return NAMES.filter(func(n: StringName) -> bool: return not _cache.has(n)).size()
+
+
 ## Gera o próximo som que ainda não existe e já o entrega ao navegador (ADR-75). Falso quando
 ## não falta nenhum. Um por quadro no menu: gerar na hora do golpe travava a tela.
 static func warm_next() -> bool:

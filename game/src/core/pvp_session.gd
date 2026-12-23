@@ -63,6 +63,7 @@ func _ready() -> void:
 	for i in client.runs.size():
 		var f: Object = referee.get("fighters")[i]
 		client.runs[i].apply_to_fighter(f)
+		AimHelp.apply(f, true)  # o servidor decide; aqui é para o risco da bala sair igual
 		f.set("rider", client.runs[i].stats.max_rider)
 		f.set("machine", client.runs[i].stats.max_machine)
 		f.set("fire_owned", client.runs[i].weapons.has(WeaponCatalog.FIRE))

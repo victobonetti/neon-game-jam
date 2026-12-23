@@ -57,6 +57,8 @@ const HIT_STOP_MS := 60
 const END_SLOW_MS := 1600
 const PREDICT_STEP := 0.05  ## s entre amostras da previsão do golpe
 const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
+const CHASE_GAP := 1.4  ## s entre duas espetadas em quem vai no mesmo sentido
+const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
 const COLLISION_COOLDOWN := 1.0  ## s entre dois choques do mesmo par
 
 
@@ -103,6 +105,7 @@ class Fighter:
 	var assist_out := 1.0
 	var assist_parry := 0.0
 	var assist_unseat := 1.0
+	var aim_help := false  ## gente jogando: ímã da bala e lança que pega quem vai no mesmo sentido (ADR-98)
 	var assist_reach := 0.0  ## m que as zonas do adversário crescem para a lança deste lutador (ADR-58)
 	var assist_shot_reach := 0.0  ## m que crescem para as balas e foguetes dele
 	var thorns := 0.0  ## dano no piloto de quem bate na aura deste lutador
@@ -247,6 +250,7 @@ var _fire_trails: FireTrails  ## chamas no chão (ADR-51); criado no primeiro us
 
 var _prev := {}  ## "a>d" → PackedVector3Array: lança de a no espaço de d no tick anterior
 var _struck := {}  ## "a>d" → já golpeou neste encontro
+var _chase_at := {}  ## "a>d" → quando foi a última espetada no mesmo sentido
 var _collision_cooldown := {}  ## "a<b" → s
 var _hit_stop_until := 0
 var _end_slow_until := 0
@@ -585,9 +589,31 @@ func _step_boosts() -> void:
 func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0, weapon: StringName = WeaponCatalog.GUN, wave: bool = false) -> void:
 	if over or fighters[owner].down:
 		return
+	direction = magnet(owner, origin, direction.normalized(), weapon) if not wave else direction
 	bullets.append({"pos": origin, "vel": direction.normalized() * rules.bullet_speed, "owner": owner,
 			"traveled": 0.0, "reflected": false, "damage": damage, "weapon": weapon, "wave": wave, "skip": []})
 	shot_fired.emit(owner, origin, direction.normalized())
+
+
+## O tiro de quem joga procura o peito de quem está quase na mira (ADR-98).
+func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName) -> Vector3:
+	if not fighters[owner].aim_help or not AimHelp.MAGNET.has(weapon):
+		return direction
+	var speed := rules.bullet_speed if weapon != WeaponCatalog.BAZOOKA else fighters[owner].rules_for(weapon, rules).rocket_speed
+	var targets := []
+	for i in fighters.size():
+		var f := fighters[i]
+		if allied(i, owner) or f.down or f.sim.untouchable() or f.ghosted(clock):
+			continue
+		var chest := chest_of(i)
+		var lead := (f.sim.air_vel if f.sim.mode == BikeSim.Mode.AIR else f.sim.forward_vector() * f.sim.speed) * (origin.distance_to(chest) / speed)
+		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
+			continue
+		var inv := f.sim.pose().affine_inverse()
+		var from := origin - lead
+		var straight := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * (from + direction * (chest.distance_to(origin) + 4.0))))
+		targets.append([chest + lead, straight[0] != HitZones.Zone.NONE])
+	return AimHelp.bend(origin, direction, weapon, targets)
 
 
 ## Um cartucho da escopeta (ADR-91): vários chumbos num cone, contados como um golpe só.
@@ -595,6 +621,7 @@ func fire_volley(owner: int, origin: Vector3, direction: Vector3, damage: float 
 	if over or fighters[owner].down:
 		return
 	var own := fighters[owner].rules_for(WeaponCatalog.SHOTGUN, rules)
+	direction = magnet(owner, origin, direction.normalized(), WeaponCatalog.SHOTGUN)
 	_volley_id += 1
 	for d in ShotgunState.pellets(direction, own.sg_pellets, own.sg_spread):
 		bullets.append({"pos": origin, "vel": d * rules.bullet_speed, "owner": owner, "traveled": 0.0, "reflected": false,
@@ -654,7 +681,7 @@ func _step_bullets(delta: float) -> void:
 			if allied(i, b.owner) or f.down or (b.get("skip", []) as Array).has(i):
 				continue
 			var inv := f.sim.pose().affine_inverse()
-			var hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
+			var hit := AimHelp.hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
 				best_i = i
@@ -779,7 +806,9 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var atk := fighters[a]
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
-	if atk.down or def.down or atk.sim.direction == def.sim.direction or atk.lance.holstered or def.immune(clock) \
+	# Indo no mesmo sentido (ADR-98): quem joga também espeta quem alcança, uma vez a cada CHASE_GAP s.
+	var chase := atk.sim.direction == def.sim.direction
+	if atk.down or def.down or (chase and not atk.aim_help) or atk.lance.holstered or def.immune(clock) \
 			or atk.sim.untouchable() or def.sim.untouchable():
 		_prev.erase(key)
 		_struck.erase(key)
@@ -798,12 +827,17 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 			local[i] = def.zone_space(local[i])
 	var prev: PackedVector3Array = _prev.get(key, PackedVector3Array())
 	_prev[key] = local
+	if chase and _struck.get(key, false) and clock - float(_chase_at.get(key, -INF)) > CHASE_GAP:
+		_struck.erase(key)
 	if over or _struck.get(key, false):
 		return
 	if prev.size() == local.size():
 		var hit := sweep(prev, local, atk.assist_reach + (0.2 if atk.has_perk(&"ponta_ima") else 0.0))
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
+			if chase:
+				_chase_at[key] = clock
+				ratio *= CHASE_POWER
 			var index: int = hit[1]
 			# Reflexo (ADR-45): a janela perfeita fica maior para quem tem `parry_bonus`.
 			var shield_time := def.shield_now()
@@ -829,7 +863,7 @@ static func to_defender_space(points: PackedVector3Array, atk_pose: Transform3D,
 static func sweep(prev: PackedVector3Array, now: PackedVector3Array, grow: float = 0.0) -> Array:
 	var best := [HitZones.Zone.NONE, -1, INF]
 	for i in mini(prev.size(), now.size()):
-		var hit := HitZones.first_hit(prev[i], now[i], grow)
+		var hit := AimHelp.hit(prev[i], now[i], grow)
 		if hit[0] != HitZones.Zone.NONE and float(hit[1]) < float(best[2]) - 0.0001:
 			best = [hit[0], i, hit[1]]
 	return best
@@ -850,7 +884,7 @@ func predict_hit(lance: LanceState, ratio: float, atk: BikeSim, def: BikeSim, ho
 		t += PREDICT_STEP
 		ghost.step(ghost.attack_held, ghost.shielding, PREDICT_STEP, rules)
 		var tip := def.pose_ahead(t).affine_inverse() * atk.pose_ahead(t) * ghost.sample_points(rules, ratio)[0]
-		var hit := HitZones.first_hit(last, tip, grow)
+		var hit := AimHelp.hit(last, tip, grow)
 		if hit[0] != HitZones.Zone.NONE:
 			return [hit[0], last.lerp(tip, float(hit[1])), t]
 		last = tip
@@ -1360,6 +1394,7 @@ static func slash_result(zone: int, shield_time: float, mult: float, rules: Jous
 func fire_rocket(owner: int, origin: Vector3, direction: Vector3) -> void:
 	if over or fighters[owner].down:
 		return
+	direction = magnet(owner, origin, direction.normalized(), WeaponCatalog.BAZOOKA)
 	rockets.append({"pos": origin, "vel": direction.normalized() * fighters[owner].rules_for(WeaponCatalog.BAZOOKA, rules).rocket_speed, "owner": owner, "traveled": 0.0})
 	rocket_fired.emit(owner, origin, direction.normalized())
 

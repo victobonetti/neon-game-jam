@@ -15,11 +15,29 @@ var _rest: Array[Transform3D] = []
 var _pose: Array[Transform3D] = []  ## onde cada osso está; perguntar ao esqueleto recalcularia tudo
 
 
+## Arquivos já lidos (ADR-99): sem alguém os segurando, cada luta lia e descomprimia tudo de novo.
+static var _files := {}
+
+
+static func fetch(path: String) -> Resource:
+	if not _files.has(path):
+		_files[path] = load(path) if ResourceLoader.exists(path) else null
+	return _files[path]
+
+
+## O que `make` vai pedir para este piloto.
+static func files_of(model: StringName) -> PackedStringArray:
+	var out := PackedStringArray([DIR + model + ".glb"])
+	for key: String in ["n", "m", "s", "e"]:
+		out.append("%s%s_%s.png" % [DIR, model, key])
+	return out
+
+
 ## `colors`: white, blue, navy, gold (as paletas das equipes).
 static func make(model: StringName, colors: Dictionary, far_ink: Color = Color(0.02, 0.015, 0.03)) -> CharacterSkin:
 	var skin := CharacterSkin.new()
 	skin.name = "Skin"
-	var scene: Node3D = (load(DIR + model + ".glb") as PackedScene).instantiate()
+	var scene: Node3D = (fetch(DIR + model + ".glb") as PackedScene).instantiate()
 	skin.add_child(scene)
 	skin.skeleton = scene.find_children("*", "Skeleton3D", true, false)[0]
 	skin.mesh = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -30,8 +48,8 @@ static func make(model: StringName, colors: Dictionary, far_ink: Color = Color(0
 	m.shader = SHADER
 	for key: String in ["n", "m", "s", "e"]:
 		var path := "%s%s_%s.png" % [DIR, model, key]
-		if ResourceLoader.exists(path):
-			m.set_shader_parameter("map_" + key, load(path))
+		if fetch(path) != null:
+			m.set_shader_parameter("map_" + key, fetch(path))
 	m.set_shader_parameter("detail_tex", SceneLook.detail())
 	m.set_shader_parameter("pale", colors.white)
 	m.set_shader_parameter("team", colors.blue)

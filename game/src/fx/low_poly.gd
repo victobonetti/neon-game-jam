@@ -5,12 +5,25 @@ extends RefCounted
 ## Tudo em coordenadas locais do nó que recebe a malha.
 
 
+## Peças e malhas juntadas já feitas (ADR-99): montar uma moto custava dezenas de ms todas as vezes. São
+## compartilhadas: quem precisar mudar uma malha faz a sua.
+static var _made := {}
+static var _baked := {}
+
+
 ## Tubo que passa pelos pontos, com seção elíptica arredondada em cada ponto.
 ## `radii[i]` = (meia-largura, meia-altura) no ponto i. `roundness` 2 = elipse, maior = mais quadrado.
 ## `up_hint` orienta a "altura" das seções. Até 4 lados a peça é reta de propósito (frisos, pontas);
 ## daí para cima ela é lisa (ADR-83): mais lados, curva suave entre os pontos e normais contínuas.
 static func tube(points: PackedVector3Array, radii: PackedVector2Array, sides: int = 6,
 		roundness: float = 2.0, up_hint: Vector3 = Vector3.UP, caps: bool = true) -> ArrayMesh:
+	var key := [&"tube", points, radii, sides, roundness, up_hint, caps]
+	if not _made.has(key):
+		_made[key] = _tube(points, radii, sides, roundness, up_hint, caps)
+	return _made[key]
+
+
+static func _tube(points: PackedVector3Array, radii: PackedVector2Array, sides: int, roundness: float, up_hint: Vector3, caps: bool) -> ArrayMesh:
 	var smooth := sides > 4
 	var n := sides
 	if smooth:
@@ -118,6 +131,13 @@ static func frustum(a: Vector3, b: Vector3, radius_a: float, radius_b: float, si
 
 ## Caixa com centro, tamanho e orientação, com as quinas chanfradas: elas pegam a luz.
 static func box(center: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> ArrayMesh:
+	var key := [&"box", center, size, basis]
+	if not _made.has(key):
+		_made[key] = _box(center, size, basis)
+	return _made[key]
+
+
+static func _box(center: Vector3, size: Vector3, basis: Basis) -> ArrayMesh:
 	if _box_index.is_empty():
 		_make_box_index()
 	var h := size * 0.5
@@ -191,6 +211,13 @@ static func curved_panel(bottom_center: Vector3, top_center: Vector3, half_width
 ## Peça torneada: gira o perfil em volta de `axis`. `profile[i]` = (distância ao longo do eixo, raio).
 ## Quinas do perfil com mais de ~40° ficam marcadas; o resto é liso.
 static func lathe(center: Vector3, axis: Vector3, profile: PackedVector2Array, sides: int = 20) -> ArrayMesh:
+	var key := [&"lathe", center, axis, profile, sides]
+	if not _made.has(key):
+		_made[key] = _lathe(center, axis, profile, sides)
+	return _made[key]
+
+
+static func _lathe(center: Vector3, axis: Vector3, profile: PackedVector2Array, sides: int) -> ArrayMesh:
 	var z := axis.normalized()
 	var x := (Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT).cross(z).normalized()
 	var y := z.cross(x)
@@ -225,6 +252,13 @@ static func lathe(center: Vector3, axis: Vector3, profile: PackedVector2Array, s
 ## Chapa recortada: o contorno (anti-horário ou não) no plano XY de `xf`, com a espessura em Z e as
 ## quinas chanfradas.
 static func plate(outline: PackedVector2Array, thick: float, bevel: float = 0.006, xf: Transform3D = Transform3D.IDENTITY) -> ArrayMesh:
+	var key := [&"plate", outline, thick, bevel, xf]
+	if not _made.has(key):
+		_made[key] = _plate(outline, thick, bevel, xf)
+	return _made[key]
+
+
+static func _plate(outline: PackedVector2Array, thick: float, bevel: float, xf: Transform3D) -> ArrayMesh:
 	var pts := outline.duplicate()
 	if Geometry2D.is_polygon_clockwise(pts):
 		pts.reverse()
@@ -455,7 +489,19 @@ static func ink_material(far: Color) -> ShaderMaterial:
 	return _inks[far]
 
 
+## A mesma moto, lança ou arma montada de novo usa a malha que já existe.
 static func _bake(nodes: Array[MeshInstance3D]) -> ArrayMesh:
+	var key := []
+	for node in nodes:
+		var mat := node.material_override as ShaderMaterial
+		key.append_array([node.mesh.get_instance_id(), node.transform, mat.get_shader_parameter("albedo"), mat.get_shader_parameter("kind"),
+				mat.get_shader_parameter("metal"), mat.get_shader_parameter("rough"), node.has_meta(&"livery")])
+	if not _baked.has(key):
+		_baked[key] = _join(nodes)
+	return _baked[key]
+
+
+static func _join(nodes: Array[MeshInstance3D]) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()

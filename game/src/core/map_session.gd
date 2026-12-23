@@ -15,10 +15,6 @@ var weather: SerraWeather  ## vento e gelo da Serra (ADR-50); null no anel
 var _was_warning := false
 
 
-func map_id() -> StringName:
-	return &"anel"
-
-
 func is_serra() -> bool:
 	return map_id() == &"serra"
 

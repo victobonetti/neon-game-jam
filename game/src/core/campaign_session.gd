@@ -225,4 +225,7 @@ func _to_menu() -> void:
 
 func _change(path: String) -> void:
 	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(path)
+	if path == SCENE:
+		MatchLoader.go(get_tree(), path, CampaignRun.map_of(CampaignRun.current.level))
+	else:
+		get_tree().change_scene_to_file(path)

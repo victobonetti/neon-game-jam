@@ -12,9 +12,15 @@ const STEPS: Array[Array] = [
 const MAX_HEIGHT := 1080.0  ## linhas de 3D, no máximo
 const MAX_HEIGHT_MOBILE := 720.0
 const SLOW := 1.0 / 48.0  ## s por quadro: acima disto, desce
-const WINDOW := 1.5  ## s medidos por decisão
+const WINDOW := 1.0  ## s medidos por decisão
 const HIDDEN := 1.0  ## s: um quadro mais longo que isso é aba escondida ou carga, não lentidão
-const SETTLE := 2.0  ## s sem medir depois de trocar de degrau ou de cena
+const SETTLE := 1.2  ## s sem medir depois de trocar de degrau ou de cena
+
+## Passos de física por segundo (ADR-99). A lógica custa várias vezes mais no navegador, e a 120 ela
+## sozinha atrasava os quadros. Os acertos são varridos entre dois passos, então 60 não perde golpe.
+const TICKS := 120
+const TICKS_LIGHT := 60
+const PREF := "user://qualidade.cfg"
 
 static var step := -1  ## fica entre as lutas: não reaprende a cada uma
 static var locked := false  ## parada no degrau atual (fotos e testes)
@@ -30,7 +36,9 @@ var _gave_up := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if step < 0:
-		step = 1 if MobileMode.active() else 0
+		step = first_step(_saved(), MobileMode.active(), OS.has_feature("web"))
+	Engine.physics_ticks_per_second = ticks_for(OS.has_feature("web"), MobileMode.active(), step)
+	Engine.max_physics_steps_per_frame = 5  # atrasou: perde tempo de jogo, não quadros em cascata
 	get_viewport().size_changed.connect(_apply)
 	_apply()
 	_last = Time.get_ticks_usec()
@@ -63,9 +71,32 @@ func _process(_delta: float) -> void:
 			step = 2
 			_gave_up = true
 		_wait = SETTLE
+		Engine.physics_ticks_per_second = ticks_for(OS.has_feature("web"), MobileMode.active(), step)
+		_save()
 		_apply()
 	_time = 0.0
 	_frames = 0
+
+
+static func ticks_for(web: bool, mobile: bool, at_step: int) -> int:
+	return TICKS_LIGHT if web or mobile or at_step >= 2 else TICKS
+
+
+## Onde começar: no degrau em que este aparelho parou da última vez, menos um para tentar de novo.
+static func first_step(saved: int, mobile: bool, web: bool) -> int:
+	var least := 1 if mobile or web else 0
+	return clampi(maxi(saved - 1, least), 0, STEPS.size() - 1)
+
+
+static func _saved() -> int:
+	var file := ConfigFile.new()
+	return int(file.get_value("video", "degrau", -1)) if file.load(PREF) == OK else -1
+
+
+static func _save() -> void:
+	var file := ConfigFile.new()
+	file.set_value("video", "degrau", step)
+	file.save(PREF)
 
 
 ## Muito lento desce dois degraus de uma vez.

@@ -16,7 +16,7 @@ enum Turret { COOL, AIM, FIRE }
 var hit_scale := Vector3(3.6, 1.4, 2.7)
 var body_reach := 0.9
 var crusher := true
-var bullet_damage := 0.16  ## ADR-72: 0,25 → 0,16
+var bullet_damage := 0.1  ## ADR-72: 0,25 → 0,16; ADR-98: 0,1, porque a bala da pistola subiu
 var ram_chance := 0.55  ## ADR-72: 0,7 → 0,55
 var turret_state := Turret.COOL
 var _turret_t := 4.0

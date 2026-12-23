@@ -56,6 +56,8 @@ var device := Device.KEYBOARD
 var _time := 0.0
 var _touched := false
 
+var _until_draw := 0.0
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -77,7 +79,9 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_time += delta / maxf(Engine.time_scale, 0.01)
 	visible = not _touched
-	if visible:
+	_until_draw -= delta / maxf(Engine.time_scale, 0.01)
+	if visible and _until_draw <= 0.0:
+		_until_draw = 0.1  # é texto: dez vezes por segundo bastam (ADR-99)
 		queue_redraw()
 
 
