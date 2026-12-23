@@ -55,6 +55,8 @@ func _give(heavy: Array[StringName]) -> bool:
 		took = (bike.get("bazooka") as BazookaState).add_rocket(bike.call("rules_of", WeaponCatalog.BAZOOKA)) or took
 	if heavy.has(WeaponCatalog.MACHINE_GUN):
 		took = (bike.get("machine_gun") as MachineGunState).add_mags(bike.call("rules_of", WeaponCatalog.MACHINE_GUN)) or took
+	if heavy.has(WeaponCatalog.NUKE):
+		took = (bike.get("nuke") as NukeState).add_bomb(bike.call("rules_of", WeaponCatalog.NUKE)) or took
 	if took and referee != null and referee.get("fighters")[0].has_perk(&"intendente"):
 		referee.get("fighters")[0].heal(0.0, 10.0)
 	return took
@@ -66,7 +68,7 @@ func _spawn(heavy: Array[StringName]) -> void:
 	var ahead := _rng.randf_range(60.0, 200.0) * float(sim.direction)
 	var s_at := track.wrap_s(sim.s + ahead)
 	var x_at := _rng.randf_range(-track.half_width * 0.6, track.half_width * 0.5)
-	var crate := _make_crate(not heavy.has(WeaponCatalog.BAZOOKA))
+	var crate := _make_crate(heavy.has(WeaponCatalog.MACHINE_GUN) and not heavy.has(WeaponCatalog.BAZOOKA))
 	add_child(crate)
 	crate.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.0
 	crates.append(crate)

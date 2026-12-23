@@ -88,8 +88,9 @@ static func slow_center(view: Vector2) -> Vector2:
 static func weapon_rect(i: int, count: int, view: Vector2) -> Rect2:
 	var bottom := slow_center(view).y - SLOW_RADIUS - 12.0
 	# Com 5 armas (ADR-63) os botões encolhem para não subir no terço de cima.
-	var h := WEAPON_H if count <= 4 else 20.0
+	# Na arena livre, com o arsenal inteiro (10, ADR-92), encolhem mais: MENU fica em cima.
 	var gap := WEAPON_GAP if count <= 4 else 3.0
+	var h := WEAPON_H if count <= 4 else minf(20.0, (bottom - 30.0) / count - gap)
 	var y := bottom - (count - i) * (h + gap) + gap
 	return Rect2(view.x - EDGE - WEAPON_W, y, WEAPON_W, h)
 

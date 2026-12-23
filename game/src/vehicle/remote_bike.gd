@@ -22,6 +22,8 @@ var _events: Array[StringName] = []
 var _rules := {}
 var _swords := {}  ## arma → modelo
 var _heavies := {}
+var _shotgun := ShotgunState.new()  ## só para o malabarismo da recarga aparecer (ADR-91)
+var _cloth := Color(0.12, 0.3, 0.85)
 
 
 func setup_remote(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, p_run: PvpRun, spawn: Array, palette: Dictionary) -> void:
@@ -31,6 +33,7 @@ func setup_remote(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: 
 	for id in run.weapons:
 		_rules[id] = WeaponStats.rules_for(rules, id, run.weapon_mods(id))
 	weapon = run.weapons[0]
+	_cloth = palette.get("blue", _cloth)
 	sword = SwordState.new()
 	lance_state.shield_cooldown_scale = run.stats.cooldown_scale
 	lance_state.shield_bonus = run.stats.shield_bonus
@@ -58,11 +61,22 @@ func _build_arms() -> void:
 		add_child(blade)
 		_swords[id] = blade
 	var body: Node3D = model.get("_rider_body")
-	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]:
+	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.SHOTGUN, WeaponCatalog.NUKE]:
 		if not run.weapons.has(id):
 			continue
-		var gun: Node3D = MachineGunModel.new() if id == WeaponCatalog.MACHINE_GUN else BazookaModel.new()
-		gun.scale = Vector3.ONE * (1.25 if id == WeaponCatalog.MACHINE_GUN else 1.0)
+		var gun: Node3D
+		match id:
+			WeaponCatalog.MACHINE_GUN:
+				gun = MachineGunModel.new()
+			WeaponCatalog.BAZOOKA:
+				gun = BazookaModel.new()
+			WeaponCatalog.SHOTGUN:
+				gun = ShotgunModel.new()
+				gun.set("cloth", _cloth)
+				_shotgun.refill(rules_of(id))
+			_:
+				gun = NukeBoxModel.new()
+		gun.scale = Vector3.ONE * (1.0 if id == WeaponCatalog.BAZOOKA else 1.25)
 		gun.position = LanceState.HAND + (Vector3(0.05, 0.25, 0.0) if id == WeaponCatalog.BAZOOKA else Vector3.ZERO)
 		gun.visible = false
 		body.add_child(gun)
@@ -184,6 +198,8 @@ func _step_arms(delta: float) -> void:
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
 		blade.set("scraping", sword.scraping)
+	if run.weapons.has(WeaponCatalog.SHOTGUN):
+		_shotgun.step(delta, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN)
 	for id: StringName in _heavies:
 		if not is_instance_valid(_heavies[id]):
 			continue
@@ -191,7 +207,20 @@ func _step_arms(delta: float) -> void:
 		gun.visible = weapon == id and not boosting
 		if gun.visible and local_aim.length() > 0.1:
 			gun.basis = Basis.looking_at(local_aim, Vector3.UP).scaled(gun.scale)
+			if id == WeaponCatalog.SHOTGUN:
+				gun.position = LanceState.HAND
 			model.call("hold", gun.transform, gun.scale.x)
+			if id == WeaponCatalog.SHOTGUN and _shotgun.reload_left > 0.0:
+				_juggle(gun, _shotgun.reload_progress(rules_of(id)))
+
+
+## O malabarismo visto de fora: a escopeta voa por cima da cabeça dele, girando.
+func _juggle(gun: Node3D, p: float) -> void:
+	var u := clampf((p - ShotgunAnim.TOSS) / (ShotgunAnim.BACK - ShotgunAnim.TOSS), 0.0, 1.0)
+	var turn := Basis(Vector3.RIGHT, TAU * 3.0 * u)
+	var center := gun.transform * ShotgunAnim.MASS + Vector3.UP * 4.0 * 1.1 * u * (1.0 - u)
+	gun.basis = turn * gun.basis
+	gun.position = center - gun.basis * ShotgunAnim.MASS
 
 
 ## O rival atirou: coice, clarão e som.
@@ -209,6 +238,19 @@ func show_shot(kind: int, _dir: Vector3) -> void:
 			Sfx.play_at(get_parent(), &"rocket", at, 0.0)
 			ImpactFx.light_flash(get_parent(), at, Color(1.0, 0.75, 0.35), 5.0, 8.0, 0.1)
 			_kick(WeaponCatalog.BAZOOKA)
+		BikeSample.Shot.SHOTGUN, BikeSample.Shot.SHOTGUN_AIR:
+			if kind == BikeSample.Shot.SHOTGUN:
+				_shotgun.reload_left = 0.0
+				_shotgun.cooldown = 0.0
+				if _shotgun.ammo <= 0:
+					_shotgun.ammo = rules_of(WeaponCatalog.SHOTGUN).sg_ammo
+				_shotgun.fire(rules_of(WeaponCatalog.SHOTGUN))
+			Sfx.play_at(get_parent(), &"shotgun", at, 0.0, _rng.randf_range(0.92, 1.05))
+			ImpactFx.light_flash(get_parent(), at, Color(1.0, 0.75, 0.35), 6.0, 10.0, 0.08)
+			_kick(WeaponCatalog.SHOTGUN)
+		BikeSample.Shot.NUKE:
+			Sfx.play_at(get_parent(), &"button", at, 0.0)
+			_kick(WeaponCatalog.NUKE)
 		BikeSample.Shot.WAVE:
 			Sfx.play_at(get_parent(), &"zap", at, -4.0, 0.7)
 		BikeSample.Shot.GUN:

@@ -259,7 +259,8 @@ func animate(dt: float, p: Dictionary) -> void:
 		Mode.LANCE:
 			left_target = (p.get("lance", lance_xf) as Transform3D) * lance_hand_frame()
 		Mode.GUN:
-			left_target = (p.get("gun", gun_xf) as Transform3D) * gun_hand_frame()
+			# `left`: a mão largou a arma (malabarismo da escopeta, ADR-91).
+			left_target = p.left if p.has("left") else (p.get("gun", gun_xf) as Transform3D) * gun_hand_frame()
 		_:
 			left_target = bar_frame(false)
 	# Alcance: se a mão vai longe demais, o tronco se joga atrás dela.
@@ -285,9 +286,14 @@ func animate(dt: float, p: Dictionary) -> void:
 			lance_xf = hand_l * lance_hand_frame().affine_inverse()
 			_hand_l.targets = [0.95, 0.95, 0.95, 0.95, 0.9]
 		Mode.GUN:
-			gun_xf = hand_l * gun_hand_frame().affine_inverse()
 			var trig: float = p.get("trigger", 0.0)
-			_hand_l.targets = [0.38 + 0.3 * trig, 0.92, 0.92, 0.9, 0.75]
+			if p.has("left"):
+				gun_xf = p.gun
+				for k in 5:
+					_hand_l.targets[k] = lerpf(0.12, 0.9, float(p.get("left_grip", 1.0)))
+			else:
+				gun_xf = hand_l * gun_hand_frame().affine_inverse()
+				_hand_l.targets = [0.38 + 0.3 * trig, 0.92, 0.92, 0.9, 0.75]
 		_:
 			_hand_l.targets = [0.88, 0.9, 0.9, 0.9, 0.85]
 	# Mão direita: gira o acelerador; no freio, indicador e médio vão à alavanca.

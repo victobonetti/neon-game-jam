@@ -123,6 +123,21 @@ extends Resource
 @export var ads_spread_scale: float = 0.25  ## mirando (botão de aparar com a pistola, ADR-48): erro × isso
 @export var ads_fov: float = 42.0  ## graus de campo de visão mirando
 
+@export_group("Escopeta (ADR-91) e nuke (ADR-92)")
+@export var sg_ammo: int = WeaponStats.TABLE.escopeta.sg_ammo
+@export var sg_cooldown: float = WeaponStats.TABLE.escopeta.sg_cooldown
+@export var sg_reload: float = WeaponStats.TABLE.escopeta.sg_reload
+@export var sg_pellets: int = WeaponStats.TABLE.escopeta.sg_pellets
+@export var sg_spread: float = WeaponStats.TABLE.escopeta.sg_spread
+@export var sg_damage: float = WeaponStats.TABLE.escopeta.sg_damage
+@export var sg_near: float = WeaponStats.TABLE.escopeta.sg_near
+@export var sg_range: float = WeaponStats.TABLE.escopeta.sg_range
+@export var sg_far_keep: float = WeaponStats.TABLE.escopeta.sg_far_keep
+@export var nuke_delay: float = WeaponStats.TABLE.nuke.nuke_delay
+@export var nuke_cooldown: float = WeaponStats.TABLE.nuke.nuke_cooldown
+@export var nuke_start: int = WeaponStats.TABLE.nuke.nuke_start
+@export var nuke_max: int = WeaponStats.TABLE.nuke.nuke_max
+@export var nuke_crate: int = WeaponStats.TABLE.nuke.nuke_crate
 @export_group("Metralhadora (ADR-72)")
 @export var mg_ammo: int = WeaponStats.TABLE.metralhadora.mg_ammo
 @export var mg_rate: float = WeaponStats.TABLE.metralhadora.mg_rate

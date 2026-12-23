@@ -26,7 +26,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres. Arena livre: todas.
-var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo (ADR-61, ADR-72)
+var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]  ## arena: arsenal completo (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -96,6 +96,16 @@ func _ready() -> void:
 	bike.connect("fired", func(origin: Vector3, dir: Vector3, damage: float) -> void: referee.call("fire", 0, origin, dir, damage))
 	bike.connect("mg_fired", func(origin: Vector3, dir: Vector3, damage: float) -> void: referee.call("fire", 0, origin, dir, damage, WeaponCatalog.MACHINE_GUN))
 	bike.connect("wave_fired", _on_wave_fired)
+	bike.connect("volley_fired", func(origin: Vector3, dir: Vector3, air: bool) -> void:
+		if air:
+			dir = air_shot_direction(origin)
+		if dir != Vector3.ZERO:
+			referee.call("fire_volley", 0, origin, dir))
+	bike.connect("nuke_pressed", func(point: Vector3) -> void: referee.call("call_nuke", 0, point))
+	var nuke_fx := NukeFx.new()
+	nuke_fx.referee = referee
+	nuke_fx.bike = bike
+	add_child(nuke_fx)
 	bike.connect("swapped", func() -> void: referee.call("weapon_swapped"))
 	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
 	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
@@ -151,7 +161,7 @@ func _ready() -> void:
 	hints.referee = referee
 	hints.gun_available = player_weapons.size() > 1
 	hints.fire_available = player_weapons.has(WeaponCatalog.FIRE)
-	hints.bazooka_available = player_weapons.has(WeaponCatalog.BAZOOKA) or player_weapons.has(WeaponCatalog.MACHINE_GUN)
+	hints.bazooka_available = player_weapons.any(func(w: StringName) -> bool: return WeaponCatalog.slot_of(w) == WeaponCatalog.HEAVY)
 	hints.sword_available = player_weapons.has(WeaponCatalog.SWORD)
 	ui.add_child(hints)
 	# Arsenal na tela: lança e coldres, a arma na mão acesa (ADR-54).
@@ -297,6 +307,12 @@ func _physics_process(_delta: float) -> void:
 	bike.set("look_hint", referee.call("chest_of", fighters_index_of(next)) if aim != null and MobileMode.active() else null)
 	# Mira automática da pistola sem o mouse preso: peito do rival de frente (ADR-46).
 	bike.set("gun_target", referee.call("chest_of", fighters_index_of(next)) if next != null else null)
+	# Sem o mouse, o círculo da NUKE (ADR-92) vai para onde o rival estará quando a bomba chegar.
+	var drop: Variant = null
+	if next != null and (bike.get("loadout") as Loadout).holding(WeaponCatalog.NUKE):
+		var ahead: BikeSim = next.get("sim")
+		drop = ahead.world_position() + ahead.forward_vector() * ahead.speed * (bike.call("rules_of", WeaponCatalog.NUKE) as JoustRules).nuke_delay
+	bike.set("nuke_target", drop)
 	bike.set("aim_lateral", aim)
 	bike.set("auto_lance", auto_lance)
 	bike.set("aim_strength", strength)
@@ -401,6 +417,13 @@ func _update_rival_fire() -> void:
 ## Salto da fenda (ADR-52, ADR-62): som e efeito; no jogador, tranco na câmera.
 func _on_launched(_index: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"whoosh", point, -4.0, 0.7)
+
+
+## DISPARO NO AR (ADR-91): para o peito do rival mais perto; ZERO se não há ninguém no alcance.
+func air_shot_direction(from: Vector3) -> Vector3:
+	var own: JoustRules = bike.call("rules_of", WeaponCatalog.SHOTGUN)
+	var i: int = referee.call("_nearest_rival", 0, from, own.sg_range)
+	return ((referee.call("chest_of", i) as Vector3) - from).normalized() if i >= 0 else Vector3.ZERO
 
 
 func _on_landed(index: int, kind: StringName, point: Vector3) -> void:

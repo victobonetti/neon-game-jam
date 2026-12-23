@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid", &"shotgun", &"siren", &"bomb_fall", &"nuke", &"button"]
 
 static var _cache := {}
 static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
@@ -104,6 +104,16 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_crush(_sweep(60.0, 420.0, 0.34, 4.0, true), 4), _delay(_mix([_thump(52.0, 0.35, 9.0, 0.9), _crackle(rng, 0.3)]), 0.2), _lowpass(_noise(rng, 0.35, 0.0, 0.5, true), 0.2)])
 		&"hum":  # lâmina carregada raspando: zumbido grave com chiado de faísca
 			return _mix([_crush(_sweep(95.0, 120.0, 0.6, 2.0, true), 4), _scrape(rng, 0.6)])
+		&"shotgun":  # escopeta (ADR-91): estouro largo, soco grave e o rabo que rola
+			return _crush(_mix([_noise(rng, 0.09, 30.0, 1.0), _thump(62.0, 0.45, 8.0, 1.0), _lowpass(_noise(rng, 0.7, 6.0, 0.9), 0.2)]), 5)
+		&"siren":  # alguém apertou o botão (ADR-92): sirene de ataque aéreo subindo
+			return _mix([_lowpass(_sweep(260.0, 620.0, 1.5, 0.5, true), 0.3), _lowpass(_sweep(268.0, 640.0, 1.5, 0.5, true), 0.3)])
+		&"bomb_fall":  # assobio da bomba: o tom despenca
+			return _mix([_sweep(1900.0, 420.0, 1.6, 0.25, false), _lowpass(_noise(rng, 1.6, 0.0, 0.35, true), 0.15)])
+		&"nuke":  # o clarão, o soco e o trovão que não acaba
+			return _crush(_mix([_noise(rng, 0.2, 14.0, 1.0), _thump(30.0, 1.9, 1.8, 1.0), _thump(47.0, 1.2, 3.5, 0.7), _lowpass(_noise(rng, 1.95, 1.5, 1.0), 0.09)]), 6)
+		&"button":  # um cliquinho de plástico, inocente
+			return _mix([_bell([1200.0, 1900.0], 0.08, 45.0), _noise(rng, 0.02, 120.0, 0.5), _delay(_bell([900.0], 0.06, 60.0), 0.07)])
 		&"skid":  # pneu cantando na derrapada (ADR-74): guincho trêmulo com chiado
 			return _mix([_crush(_sweep(980.0, 840.0, 0.4, 3.0, false), 4), _scrape(rng, 0.4)])
 		&"sever":  # a espada acertou: chiado de plasma, metal e baque

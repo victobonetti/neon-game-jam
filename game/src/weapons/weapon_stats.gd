@@ -87,6 +87,18 @@ const TABLE := {
 		"player_gun_spread": 0.6,  ## graus de erro do jogador
 		"bullet_range": 200.0,  ## m até sumir
 	},
+	## ESCOPETA REMENDADA (ADR-91): o dano por chumbo é sg_damage × gun_damage_*
+	&"escopeta": {
+		"sg_ammo": 2,  ## cartuchos
+		"sg_cooldown": 0.12,  ## s entre os dois tiros: quase nada
+		"sg_reload": 1.7,  ## s do malabarismo
+		"sg_pellets": 9,  ## chumbos por tiro
+		"sg_spread": 4.0,  ## graus: meia abertura do cone
+		"sg_damage": 0.5,  ## × o da pistola (8 no peito → 4 por chumbo, 36 o tiro)
+		"sg_near": 14.0,  ## m com o dano cheio
+		"sg_range": 48.0,  ## m até o chumbo sumir
+		"sg_far_keep": 0.3,  ## fração do dano no fim do alcance
+	},
 	## CHAMAS do escapamento
 	&"rastro": {
 		"fire_fuel_time": 8.0,  ## s de fogo com o tanque cheio (ADR-60: 3,5 → 8)
@@ -135,13 +147,31 @@ const TABLE := {
 		"blast_push": 16.0,  ## m/s para longe da explosão
 		"blast_lift": 11.0,  ## m/s para cima
 	},
+	## NUKE (ADR-92): a mesma explosão da bazuca, com números próprios, que cai do céu.
+	&"nuke": {
+		"nuke_delay": 1.7,  ## s do botão até o chão
+		"nuke_cooldown": 1.0,
+		"nuke_start": 1,  ## bombas no começo da luta
+		"nuke_max": 2,
+		"nuke_crate": 1,  ## bombas por caixa
+		"crate_every": 20.0,  ## s entre caixas: bomba é rara
+		"blast_radius": 18.0,
+		"blast_rider": 95.0,
+		"blast_machine": 110.0,
+		"blast_push": 24.0,
+		"blast_lift": 16.0,
+	},
 }
 
 
-## Regras da arma `id` com as próprias diferenças (bastão, machado) e os `mods` [[campo, op, valor], …].
+## Armas que trocam números de outra pelos seus.
+const VARIANTS: Array[StringName] = [&"bastao", &"machado", &"nuke"]
+
+
+## Regras da arma `id` com as próprias diferenças (`VARIANTS`) e os `mods` [[campo, op, valor], …].
 ## Sem nada a mudar, devolve a própria `base` (sem cópia).
 static func rules_for(base: Resource, id: StringName, mods: Array = []) -> Resource:
-	var own: Dictionary = TABLE[id] if id == &"bastao" or id == &"machado" else {}
+	var own: Dictionary = TABLE[id] if VARIANTS.has(id) else {}
 	if own.is_empty() and mods.is_empty():
 		return base
 	var r := base.duplicate()
@@ -194,6 +224,15 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("PENTE", "%d balas" % r.gun_ammo, r.gun_ammo))
 			out.append(_line("RECARGA", "%s s" % num(r.gun_reload), r.gun_reload, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
+		&"escopeta":
+			var pellet: float = r.gun_damage_rider * r.sg_damage
+			out.append(_line("DANO POR TIRO", "%s (%d chumbos)" % [num(pellet * r.sg_pellets), r.sg_pellets], pellet * r.sg_pellets))
+			out.append(_line("NA MOTO", num(r.gun_damage_bike * r.sg_damage * r.sg_pellets), r.gun_damage_bike * r.sg_damage * r.sg_pellets))
+			out.append(_line("CARTUCHOS", "%d" % r.sg_ammo, r.sg_ammo))
+			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.sg_cooldown), r.sg_cooldown, -1))
+			out.append(_line("RECARGA", "%s s" % num(r.sg_reload), r.sg_reload, -1))
+			out.append(_line("ALCANCE", "%s m (cheio até %s m)" % [num(r.sg_range), num(r.sg_near)], r.sg_range))
+			out.append(_line("ABERTURA", "%s°" % num(r.sg_spread), r.sg_spread, -1))
 		&"rastro":
 			var per_second: float = r.fire_spray_rider / r.fire_spray_cooldown
 			out.append(_line("DANO DO JATO", "%s/s" % num(per_second), per_second))
@@ -220,6 +259,13 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.bazooka_reload), r.bazooka_reload, -1))
 			out.append(_line("RESERVA", "%d de %d foguetes" % [r.bazooka_reserve_start, r.bazooka_reserve_max], r.bazooka_reserve_start * 10 + r.bazooka_reserve_max))
 			out.append(_line("VELOCIDADE", "%s m/s" % num(r.rocket_speed), r.rocket_speed))
+		&"nuke":
+			out.append(_line("DANO NO CENTRO", num(r.blast_rider), r.blast_rider))
+			out.append(_line("NA MOTO", num(r.blast_machine), r.blast_machine))
+			out.append(_line("RAIO", "%s m" % num(r.blast_radius), r.blast_radius))
+			out.append(_line("QUEDA", "%s s" % num(r.nuke_delay), r.nuke_delay, -1))
+			out.append(_line("BOMBAS", "%d de %d" % [r.nuke_start, r.nuke_max], r.nuke_start * 10 + r.nuke_max))
+			out.append(_line("CAIXAS", "1 a cada %s s" % num(r.crate_every), r.crate_every, -1))
 	return out
 
 

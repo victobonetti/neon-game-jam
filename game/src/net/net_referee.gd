@@ -51,6 +51,7 @@ func step(delta: float) -> void:
 	_predict_player()
 	_step_bullets(delta)
 	_step_rockets(delta)
+	_step_nukes(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -65,7 +66,7 @@ func _step_bullets(delta: float) -> void:
 		var to: Vector3 = from + (b.vel as Vector3) * delta
 		b.pos = to
 		b.traveled += (to - from).length()
-		if b.traveled < rules.bullet_range and not _touches(from, to, int(b.owner)):
+		if b.traveled < float(b.get("reach", rules.bullet_range)) and not _touches(from, to, int(b.owner)):
 			alive.append(b)
 	bullets = alive
 
@@ -106,6 +107,12 @@ func _step_rockets(delta: float) -> void:
 		if float(r.traveled) < rules.rocket_range and _rocket_hit(from, to, int(r.owner)).is_empty():
 			alive.append(r)
 	rockets = alive
+
+
+## A bomba cai aqui só na tela; quem explode é o servidor. Passou da hora e nada veio: some.
+func _step_nukes(delta: float) -> void:
+	_drop_nukes(delta)
+	nukes = nukes.filter(func(n: Dictionary) -> bool: return float(n.left) > -1.0)
 
 
 func apply_snapshot(snap: Dictionary) -> void:
@@ -203,6 +210,10 @@ func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float
 			fire_rocket(owner, origin, dir)
 			if not rockets.is_empty():
 				rockets.back().pos = origin + (rockets.back().vel as Vector3) * age
+		BikeSample.Shot.SHOTGUN, BikeSample.Shot.SHOTGUN_AIR:
+			fire_volley(owner, origin, dir)
+		BikeSample.Shot.NUKE:
+			call_nuke(owner, origin, clampf(clock - at, 0.0, 0.5))
 		BikeSample.Shot.WAVE:
 			for d in PvpRoom.wave_fan(dir, fighters[owner].sim.surface_up()):
 				fire(owner, origin, d, 1.0, WeaponCatalog.SWORD, true)
@@ -223,6 +234,14 @@ func _on_blast(owner: int, point: Vector3, radius: float) -> void:
 	if atk.has_perk(&"terra_arrasada") and radius >= atk.rules_for(WeaponCatalog.BAZOOKA, rules).blast_radius - 0.2:
 		fires().scatter(owner, point, radius, clock, atk.sim.track, atk.rules_for(WeaponCatalog.FIRE, rules))
 	exploded.emit(owner, point)
+	var big := atk.rules_for(WeaponCatalog.NUKE, rules).blast_radius
+	for n in nukes:
+		if int(n.owner) == owner and radius >= big - 0.2 and (n.point as Vector3).distance_to(point) < 45.0:
+			nukes.erase(n)
+			nuked.emit(owner, point)
+			if atk.has_perk(&"inverno"):
+				fires().scatter(owner, point, radius, clock, atk.sim.track, atk.rules_for(WeaponCatalog.FIRE, rules))
+			break
 
 
 func _on_down(i: int, push: Vector3) -> void:

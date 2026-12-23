@@ -2,7 +2,7 @@ class_name WeaponCatalog
 extends RefCounted
 ## Catálogo das armas (ADR-54; categorias no ADR-72, revistas no ADR-73). Cada arma tem uma
 ## CATEGORIA, e cada categoria é um coldre (`Loadout`): PRIMÁRIA (bastonete medieval, bastão
-## tung tung, espada de luz, machado do vazio), SECUNDÁRIA (pistola, chamas) e PESADA (metralhadora, bazuca).
+## tung tung, espada de luz, machado do vazio), SECUNDÁRIA (pistola, escopeta, chamas) e PESADA (metralhadora, bazuca, nuke).
 ## O bastonete é a primária padrão: outra primária entra no lugar dele. Os números das armas
 ## ficam em `WeaponStats`. Arma nova = uma entrada aqui, outra lá + o que ela faz em `bike.gd`.
 
@@ -14,6 +14,8 @@ const SWORD := &"espada"
 const BAT := &"bastao"
 const AXE := &"machado"  ## Machado do Vazio (ADR-89)
 const MACHINE_GUN := &"metralhadora"
+const SHOTGUN := &"escopeta"  ## ADR-91
+const NUKE := &"nuke"  ## ADR-92
 
 const PHYSICAL := &"fisica"
 const LIGHT := &"leve"
@@ -33,12 +35,16 @@ const DATA := {
 		"desc": "Na mão, a lâmina acende e treme. Carrega sozinho. Aparado, parte do dano atravessa a aura."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. F: mirar. Recarrega sozinha, munição sem fim."},
+	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "color": Color(0.95, 0.5, 0.35),
+		"desc": "Dois tiros colados, arrasadores de perto. F: mirar. Recarrega com um malabarismo."},
 	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
 		"desc": "Segure o clique: o escapamento cospe fogo para trás e deixa um rastro na pista."},
 	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "color": Color(0.95, 0.85, 0.55),
 		"desc": "Segure o clique: rajada contínua. F: mirar. Pentes só nas caixas da pista."},
 	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "color": Color(0.75, 0.85, 0.3),
 		"desc": "Dano absurdo em área e todo mundo voa. F: mirar. Foguetes só nas caixas da pista."},
+	&"nuke": {"name": "NUKE", "short": "NUKE", "slot": &"pesada", "color": Color(1.0, 0.9, 0.2),
+		"desc": "Só um botão. O círculo mostra onde: aperte, e uma bomba enorme cai do céu. Mais bombas nas caixas."},
 }
 
 

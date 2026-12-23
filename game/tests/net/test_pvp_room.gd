@@ -150,6 +150,43 @@ func test_cheats_are_ignored() -> void:
 	_end()
 
 
+## Escopeta (ADR-91): dois tiros valem, o terceiro não; e os chumbos ferem no servidor.
+func test_shotgun_fires_twice_then_reloads() -> void:
+	_start(WeaponCatalog.SHOTGUN)
+	send_b = func(p: BikeSample) -> void:
+		p.s = 8.0
+		p.x = -3.0
+	room.bikes[1].sim.s = 8.0
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.SHOTGUN
+		var from := room.bikes[0].sim.world_position() + Vector3.UP * 1.2
+		var to := room.bikes[0].sim.track.to_world(8.0, -3.0) + Vector3.UP * 1.2
+		if p.t > 0.5:
+			p.shots = [{"kind": BikeSample.Shot.SHOTGUN, "t": p.t, "origin": from, "dir": (to - from).normalized()}]
+	_run(PvpRoom.COUNTDOWN + 1.5)
+	assert_eq(b.events("shot").size(), 2, "dois cartuchos")
+	var foe: Object = room.referee.get("fighters")[1]
+	assert_true(foe.rider + foe.machine < foe.max_rider + foe.max_machine)
+	_end()
+
+
+## NUKE (ADR-92): uma bomba, o alvo no máximo até onde a mira vai, e todos sabem da explosão.
+func test_nuke_is_called_once_and_never_too_far() -> void:
+	_start(WeaponCatalog.NUKE)
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.NUKE
+		if p.t > 0.3:
+			p.shots = [{"kind": BikeSample.Shot.NUKE, "t": p.t, "origin": Vector3(900.0, 0.0, 900.0), "dir": Vector3.DOWN}]
+	var called: Array[Vector3] = []
+	room.referee.connect("nuke_called", func(_o: int, at: Vector3) -> void: called.append(at))
+	_run(PvpRoom.COUNTDOWN + 3.0)
+	assert_eq(called.size(), 1, "uma bomba só")
+	assert_true(called[0].distance_to(room.bikes[0].sim.world_position()) < NukeState.REACH_MAX + 15.0)
+	assert_eq(b.events("shot").size(), 1)
+	assert_eq(a.events("exploded").size(), 1)
+	_end()
+
+
 ## Segurar o gatilho mais rápido que a arma atira não gasta nem acerta a mais.
 func test_fire_rate_is_enforced() -> void:
 	_start(WeaponCatalog.GUN)

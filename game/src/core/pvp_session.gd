@@ -85,6 +85,12 @@ func _ready() -> void:
 		_shoot(BikeSample.Shot.GUN_TWIN if twin else BikeSample.Shot.GUN, o, d))
 	bike.connect("mg_fired", func(o: Vector3, d: Vector3, _k: float) -> void: _shoot(BikeSample.Shot.MACHINE_GUN, o, d))
 	bike.connect("rocket_fired", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.ROCKET, o, d))
+	bike.connect("volley_fired", func(o: Vector3, d: Vector3, air: bool) -> void:
+		if air:
+			d = air_shot_direction(o)
+		if d != Vector3.ZERO:
+			_shoot(BikeSample.Shot.SHOTGUN_AIR if air else BikeSample.Shot.SHOTGUN, o, d))
+	bike.connect("nuke_pressed", func(p: Vector3) -> void: _shoot(BikeSample.Shot.NUKE, p, Vector3.DOWN))
 	bike.connect("wave_fired", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.WAVE, o, d))
 	bike.set_physics_process(false)
 	referee.connect("perk_fired", _on_perk_fired)
@@ -373,7 +379,7 @@ func _on_pickup(e: Array) -> void:
 			if _crate_maker == null:
 				_crate_maker = AmmoCrates.new()
 				add_child(_crate_maker)
-			var crate: Node3D = _crate_maker.call("_make_crate", not run.weapons.has(WeaponCatalog.BAZOOKA))
+			var crate: Node3D = _crate_maker.call("_make_crate", run.weapons.has(WeaponCatalog.MACHINE_GUN))
 			_crate_maker.add_child(crate)
 			crate.global_position = PvpWire.vector(e[2])
 			_crate_maker.get("crates").append(crate)
@@ -392,3 +398,5 @@ func _on_pickup(e: Array) -> void:
 					(bike.get("bazooka") as BazookaState).add_rocket(bike.call("rules_of", WeaponCatalog.BAZOOKA))
 				if run.weapons.has(WeaponCatalog.MACHINE_GUN):
 					(bike.get("machine_gun") as MachineGunState).add_mags(bike.call("rules_of", WeaponCatalog.MACHINE_GUN))
+				if run.weapons.has(WeaponCatalog.NUKE):
+					(bike.get("nuke") as NukeState).add_bomb(bike.call("rules_of", WeaponCatalog.NUKE))
