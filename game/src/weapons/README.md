@@ -9,7 +9,8 @@ Armas além da lança (ADR-46).
 
 A lógica (munição, balas, dano) fica em `src/joust/` (`gun_state.gd`, `joust_referee.gd`).
 - `falling_part.gd`: peça solta que cai e some (pente vazio da recarga, ADR-48).
-- `fire_fx.gd` + `flame.gdshader`: chamas do rastro de fogo num único MultiMesh, fogo no escapamento e em quem queima, moldura laranja, barra FOGO e sons (ADR-51); jato para a frente e mira de colchetes do lança-chamas (ADR-60).
+- `fire_wall.gd` + `flame.gdshader` + `fire_bed.gdshader`: a trilha de fogo contínua, piso em brasa e labaredas (ADR-100).
+- `fire_fx.gd`: usa a trilha; fogo no escapamento e em quem queima, moldura laranja, barra FOGO e sons (ADR-51); jato para a frente e mira de colchetes do lança-chamas (ADR-60).
 - `weapon_catalog.gd`, `loadout.gd`: catálogo das armas e o arsenal do piloto: um coldre por categoria (primária, secundária, pesada), arma na mão e troca (ADR-54, ADR-73).
 - `torch_model.gd`: lança-chamas de mão do rastro de fogo, com chama-piloto, bico em brasa e faixa de combustível no tanque (ADR-54, ADR-60).
 - `bazooka_state.gd`, `bazooka_model.gd`, `rocket_fx.gd`: bazuca, com munição e recarga, modelo detalhado com luz de estado e o foguete entrando na recarga, foguetes com rastro e explosões em camadas com onda de choque e tremor (ADR-55, ADR-59).

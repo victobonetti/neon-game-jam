@@ -14,6 +14,9 @@ class Flame:
 	var s: float
 	var x: float
 	var on_track: bool
+	var up := Vector3.UP  ## normal do piso, para a faixa em brasa
+	var linked := false  ## continua o rastro da anterior, que ficou em `from` (visual, ADR-100)
+	var from: Vector3
 	var rules: JoustRules  ## do dono (melhorias mudam duração e raio, ADR-73)
 
 	func _init(p_pos: Vector3, p_born: float, p_owner: int, p_s: float, p_x: float, p_on_track: bool, p_rules: JoustRules) -> void:
@@ -29,6 +32,7 @@ class Flame:
 var rules: JoustRules
 var flames: Array[Flame] = []
 var _last_pos := {}  ## dono → onde pôs a última chama
+var _last := {}  ## dono → a última chama do rastro que ele está fazendo
 var _grid := {}
 var _dirty := true
 
@@ -39,12 +43,18 @@ func _init(p_rules: JoustRules) -> void:
 
 ## O dono está soltando fogo em `pos`: põe uma chama se andou o espaçamento desde a última.
 ## Devolve true se pôs. `own`: regras do dono (melhorias); sem elas, as da luta.
-func lay(owner: int, pos: Vector3, speed: float, clock: float, s: float, x: float, on_track: bool, own: JoustRules = null) -> bool:
+func lay(owner: int, pos: Vector3, speed: float, clock: float, s: float, x: float, on_track: bool, own: JoustRules = null, up: Vector3 = Vector3.UP) -> bool:
 	var spacing := maxf(rules.fire_spacing, speed * rules.fire_spacing_time)
 	if _last_pos.has(owner) and (_last_pos[owner] as Vector3).distance_to(pos) < spacing:
 		return false
 	_last_pos[owner] = pos
-	flames.append(Flame.new(pos, clock, owner, s, x, on_track, own if own != null else rules))
+	var f := Flame.new(pos, clock, owner, s, x, on_track, own if own != null else rules)
+	f.up = up
+	var before := last_of(owner)
+	f.linked = before != null
+	f.from = before.pos if before != null else pos
+	_last[owner] = f
+	flames.append(f)
 	_dirty = true
 	return true
 
@@ -64,6 +74,12 @@ func scatter(owner: int, center: Vector3, radius: float, clock: float, track: Ri
 ## Parou de soltar: a próxima chama começa um rastro novo (sem ligar com o antigo).
 func release(owner: int) -> void:
 	_last_pos.erase(owner)
+	_last.erase(owner)
+
+
+## A última chama do rastro que `owner` está fazendo, ou null.
+func last_of(owner: int) -> Flame:
+	return _last.get(owner)
 
 
 ## Tira as chamas apagadas.
@@ -77,6 +93,7 @@ func step(clock: float) -> void:
 func clear() -> void:
 	flames.clear()
 	_last_pos.clear()
+	_last.clear()
 	_dirty = true
 
 

@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
 uniform bool fire = false;
+uniform bool soft = false;  // fogo sem degraus de cor (jato do rastro, ADR-100)
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 
 varying float v_age;
@@ -43,8 +44,14 @@ void fragment() {
 		col = mix(col, mix(COLOR.rgb, vec3(1.0, 0.9, 0.5), 0.7), smoothstep(0.45, 0.62, heat));
 		col = mix(col, vec3(1.0, 0.98, 0.88), smoothstep(0.78, 0.95, heat));
 		float a = cover * COLOR.a;
+		float solid = mix(0.55, 0.92, smoothstep(0.1, 0.5, heat));
+		if (soft) {
+			col = vec3(1.3, 0.2, 0.02) * smoothstep(0.0, 0.5, heat) + vec3(0.7, 0.5, 0.06) * smoothstep(0.3, 1.0, heat) + vec3(0.1, 0.3, 0.3) * smoothstep(0.8, 1.35, heat);
+			a = smoothstep(0.0, 0.8, body) * COLOR.a;
+			solid = 0.45;
+		}
 		ALBEDO = col * a * 1.12;
-		ALPHA = a * mix(0.55, 0.92, smoothstep(0.1, 0.5, heat));
+		ALPHA = a * solid;
 	} else {
 		vec3 nrm = normalize(vec3(p.x + (n1 - 0.5) * 1.6, -p.y + (n2 - 0.5) * 1.6, sqrt(max(0.0, 1.0 - r * r)) + 0.25));
 		float l = dot(nrm, normalize(vec3(0.35, 0.8, 0.45)));

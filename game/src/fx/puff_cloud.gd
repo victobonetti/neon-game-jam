@@ -7,6 +7,7 @@ extends Node3D
 
 var max_puffs := 400
 var additive := false
+var soft := false  ## fogo sem degraus de cor (ADR-100)
 var real_time := false  ## anda no relógio real (não desacelera na câmera lenta)
 var _mm: MultiMesh
 ## Cada baforada: [pos, vel, age, life, size0, size1, c0, c1, drag, rise, sorteio]
@@ -16,6 +17,7 @@ var _puffs: Array = []
 const PUFF := preload("res://src/fx/puff.gdshader")
 static var _smoke_mat: ShaderMaterial
 static var _fire_mat: ShaderMaterial
+static var _soft_mat: ShaderMaterial
 
 
 ## O material das baforadas (ADR-85), um para fumaça e um para fogo.
@@ -34,11 +36,18 @@ static func material(is_fire: bool) -> ShaderMaterial:
 	return m
 
 
+static func soft_material() -> ShaderMaterial:
+	if _soft_mat == null:
+		_soft_mat = material(true).duplicate()
+		_soft_mat.set_shader_parameter("soft", true)
+	return _soft_mat
+
+
 func _ready() -> void:
 	top_level = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	quad.material = material(additive)
+	quad.material = soft_material() if soft else material(additive)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
