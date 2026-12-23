@@ -41,7 +41,7 @@ func test_project_inverts_to_world() -> void:
 func test_sections() -> void:
 	var track := SerraTrack.new()
 	assert_true(track.on_dam(10.0), "começa na barragem")
-	assert_true(track.in_tunnel(track.straight + 20.0), "grampo norte é o túnel")
+	assert_eq(track.section_at(track.straight + 20.0), 1, "grampo norte")
 	assert_eq(track.section_at(track.straight + track.arc_length() + 5.0), 2, "depois vem a encosta")
 	assert_eq(track.section_at(track.length() - 1.0), 3, "termina no grampo sul")
 

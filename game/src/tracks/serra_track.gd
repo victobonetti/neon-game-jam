@@ -6,7 +6,7 @@ extends RingTrack
 ##
 ## Trechos, com `direction = +1`:
 ## - [0, straight): RETA DA BARRAGEM, em x = +radius, andando para −z (vento lateral).
-## - grampo NORTE (centro em z = −straight/2), dentro do túnel de pedra e da galeria vermelha.
+## - grampo NORTE (centro em z = −straight/2), aberto dos dois lados, com a vila na encosta (o túnel saiu no ADR-90).
 ## - RETA DA ENCOSTA, em x = −radius, andando para +z (placas de gelo).
 ## - grampo SUL (centro em z = +straight/2), aberto, com a vista do mar de nuvens.
 
@@ -33,7 +33,7 @@ func section_starts() -> PackedFloat32Array:
 	return PackedFloat32Array([0.0, straight, straight + arc_length(), 2.0 * straight + arc_length()])
 
 
-## 0 = barragem, 1 = grampo norte (túnel), 2 = encosta, 3 = grampo sul.
+## 0 = barragem, 1 = grampo norte, 2 = encosta, 3 = grampo sul.
 func section_at(s: float) -> int:
 	var u := wrap_s(s)
 	var starts := section_starts()
@@ -45,10 +45,6 @@ func section_at(s: float) -> int:
 
 func on_dam(s: float) -> bool:
 	return section_at(s) == 0
-
-
-func in_tunnel(s: float) -> bool:
-	return section_at(s) == 1
 
 
 ## Ponto da linha central (y = 0) e direção de s crescente.

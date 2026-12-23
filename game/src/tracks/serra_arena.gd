@@ -3,7 +3,7 @@ extends Node3D
 ## de `arena.webp` só na galeria). Estrada de barragem no alto da montanha, ao pôr do sol:
 ## - reta da BARRAGEM: parapeito de concreto, contrafortes descendo para o mar de nuvens,
 ##   postes de luz e a represa congelada do lado de dentro;
-## - grampo NORTE: entra na montanha — galeria de aço vermelho, túnel de pedra em arco, lâmpadas;
+## - grampo NORTE: curva aberta no pé do morro, com a vila, arquibancadas e telão (ADR-90);
 ## - reta da ENCOSTA: pinheiros nevados subindo o morro e as placas de gelo no asfalto;
 ## - grampo SUL: promontório aberto com a casa de controle, a biruta e os estandartes.
 ## Ao fundo: picos nevados furando o mar de nuvens, o sol enorme e a cidade: torres acesas que
@@ -14,9 +14,6 @@ extends Node3D
 ## tom pastel (ADR-35). Coordenadas da pista: `s` ao longo, `x` lateral (+ = fora), `y` altura.
 
 const STEP := 4.0  ## m entre fatias das faixas que acompanham a pista
-const ROOF_Y := 7.5
-const LAMP_SPACING := 9.0
-const GALLERY := 0.22  ## fração do grampo norte coberta pela galeria em cada ponta
 const CLOUD_Y := -48.0
 
 const SUN_DIR := Vector3(0.78, 0.3, -0.55)  ## de onde vem a luz do sol (normalizado no uso)
@@ -24,14 +21,11 @@ const SUN_DISC := Vector3(0.52, 0.25, -0.82)  ## onde ele aparece no céu: no fi
 const SUN := Color(1.0, 0.5, 0.3)
 const SKY := Color(0.3, 0.3, 0.56)
 const AMBIENT := Color(0.5, 0.45, 0.58)
-const TUNNEL_AMBIENT := Color(0.24, 0.21, 0.3)
-const LAMP := Color(1.0, 0.62, 0.3)
 
 const ASPHALT := Color(0.42, 0.4, 0.44)
 const CONCRETE := Color(0.7, 0.68, 0.66)
 const CONCRETE_DARK := Color(0.5, 0.48, 0.5)
 const STEEL_RED := Color(0.86, 0.2, 0.14)
-const STONE := Color(0.5, 0.46, 0.44)
 const ROCK := Color(0.42, 0.38, 0.4)
 const SNOW := Color(0.95, 0.94, 0.98)
 const PINE := Color(0.16, 0.3, 0.26)
@@ -70,15 +64,13 @@ func build(p_track: RingTrack) -> void:
 	_build_stands()
 	_build_village()
 	_build_overlook()
-	_build_neon_tunnel()
+	_build_north()
 	_build_city()
 	_build_edges()
 	_build_dam()
 	_build_field()
 	_build_mountain()
-	_build_tunnel()
 	_build_promontory()
-	_build_lamps()
 	_build_far()
 	_build_gorge()
 	_build_floor()
@@ -161,29 +153,9 @@ func _north_range() -> Vector2:
 	return Vector2(st[1], st[2])
 
 
-## Coberto pelo túnel ou pela galeria do grampo norte.
-func _covered(p: Vector3) -> bool:
-	if p.y > ROOF_Y + 0.1 or p.z > -track.straight * 0.5:
-		return false
-	var r := Vector2(p.x, p.z + track.straight * 0.5).length()
-	return r > track.radius - track.half_width - 1.5 and r < track.radius + track.half_width + 1.5
-
-
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
-	var l: Color
-	if _covered(p):
-		l = TUNNEL_AMBIENT
-		var s := track.project(p).x - _north_range().x
-		var gap := absf(fposmod(s, LAMP_SPACING) - LAMP_SPACING * 0.5)
-		var near := clampf(1.0 - gap / 4.5, 0.0, 1.0)
-		l += LAMP * (near * near * 0.9 + 0.15)
-		# Galeria: lado aberto deixa entrar o fim de tarde.
-		var u := s / track.arc_length()
-		if u < GALLERY or u > 1.0 - GALLERY:
-			l += AMBIENT * 0.6
-	else:
-		var sun := maxf(0.0, n.dot(SUN_DIR.normalized()))
-		l = AMBIENT + SUN * (sun * 1.0) + SKY * (maxf(0.0, n.y) * 0.45)
+	var sun := maxf(0.0, n.dot(SUN_DIR.normalized()))
+	var l := AMBIENT + SUN * (sun * 1.0) + SKY * (maxf(0.0, n.y) * 0.45)
 	if _kit != null:
 		l += _kit.light_at(p, n) * 0.8
 	return Color(minf(base.r * l.r, 1.0), minf(base.g * l.g, 1.0), minf(base.b * l.b, 1.0), base.a)
@@ -311,44 +283,41 @@ func _build_overlook() -> void:
 		_kit.banner_tower(s0 + arc * f, hw + 3.4, y - 0.4, 12.0, 1.0, f < 0.5)
 
 
-## Grampo norte: linhas de neon acompanhando a curva, canos no teto e letreiros nas paredes e na boca.
-func _build_neon_tunnel() -> void:
+## Grampo norte (ADR-90, no lugar do túnel): curva aberta no pé do morro, com a vila em volta: calçadão com
+## público, duas arquibancadas, lojas, telões virados para quem chega das retas e neon na aba do parapeito.
+func _build_north() -> void:
 	var nr := _north_range()
 	var hw := track.half_width
 	var arc := track.arc_length()
-	var step := 3.0
-	var s := nr.x
+	var y := track.bank_height + 1.1
+	_kit.ribbon(nr.x + 1.0, nr.y - 1.0, Vector2(hw + 0.6, y), Vector2(hw + 6.4, y + 0.02), CONCRETE_DARK)
+	_kit.fence(nr.x + 1.0, nr.y - 1.0, hw + 0.7, y, 1.0, 1.2)
+	_kit.crowd_row(nr.x + 1.0, nr.y - 1.0, hw + 1.5, y, 1.0, 0.8, 0.7)
+	for span: Vector2 in [Vector2(0.12, 0.29), Vector2(0.71, 0.88)]:
+		_kit.stand(nr.x + arc * span.x, nr.x + arc * span.y, hw + 2.4, y + 0.6, 1.0, 5, 0 if span.x < 0.5 else 1, y - 1.0)
+		for d: float in [span.x + 0.03, span.x + 0.085, span.x + 0.14]:
+			_houses.append(Vector2(nr.x + arc * d, 6.0))
+	for f: float in [0.04, 0.34, 0.41, 0.59, 0.66, 0.96]:
+		_kit.shop_block(nr.x + arc * f, hw + 6.2, y, 1.0, 7.0, 2 + int(f * 100.0) % 3, y - 1.0)
+		_houses.append(Vector2(nr.x + arc * f, 9.0))
+	for f: float in [0.09, 0.31, 0.5, 0.69, 0.91]:
+		_kit.lamp(nr.x + arc * f, hw + 0.9, y, 7.0)
+	for f: float in [0.31, 0.69]:
+		_kit.banner_tower(nr.x + arc * f, hw + 3.4, y - 0.4, 12.5, 1.0, f < 0.5)
+	# No fundo da curva, o telão grande e o letreiro que se veem do platô inteiro.
+	var mid := nr.x + arc * 0.5
+	var n := -track.outward(mid)
+	for x: float in [-3.6, 3.6]:
+		_kit.solid(mid).pipe(_p(mid + x, hw + 8.0, y - 1.0), _p(mid + x, hw + 8.0, y + 12.5), 0.18, StreetKit.IRON_DARK, true, 6)
+	_kit.screen(_p(mid, hw + 7.7, y + 9.6), n, 10.0, 5.4, StreetKit.NEON[2])
+	_kit.sign_board(_p(mid, hw + 7.6, y + 5.4), n, 9, 1.6)
+	_houses.append(Vector2(mid, 8.0))
 	var k := 0
-	while s < nr.y - step:
-		_kit.neon_line(_p(s + 0.15, hw + 0.45, 4.7), _p(s + step - 0.15, hw + 0.45, 4.7), StreetKit.NEON[1], 0.55 if k % 2 else 0.0)
-		_kit.neon_line(_p(s + 0.15, hw + 0.3, 5.4), _p(s + step - 0.15, hw + 0.3, 5.4), StreetKit.NEON[0], 0.0 if k % 2 else 0.55)
+	var s := nr.x
+	while s < nr.y - 3.0:
+		_kit.neon_line(_p(s + 0.2, hw - 0.06, y - 0.25), _p(s + 2.8, hw - 0.06, y - 0.25), StreetKit.NEON[1] if k % 8 < 4 else StreetKit.NEON[0], 0.0 if k % 2 else 0.4)
+		s += 3.0
 		k += 1
-		s += step
-	# Costelas de aço na parede e quadros de força com luz.
-	s = nr.x + 4.5
-	k = 0
-	while s < nr.y - 2.0:
-		var b := _kit.solid(s)
-		b.beam(_p(s, hw + 0.35, 3.6), _p(s, hw + 0.35, ROOF_Y), 0.4, 0.4, track.tangent(s), STEEL_RED.darkened(0.1))
-		b.beam(_p(s, hw + 0.3, ROOF_Y - 1.4), _p(s, hw - 2.2, ROOF_Y - 0.1), 0.25, 0.25, track.tangent(s), STEEL_RED.darkened(0.2))
-		_kit.box(s + 2.2, hw + 0.45, 4.2, Vector3(0.4, 1.0, 0.8), StreetKit.WALLS[k % 5])
-		_kit.box(s + 2.2, hw + 0.22, 4.4, Vector3(0.06, 0.18, 0.4), StreetKit.NEON[k % 4], false)
-		s += LAMP_SPACING
-		k += 1
-	_kit.pipeline(nr.x + 1.0, nr.y - 1.0, hw - 2.8, ROOF_Y - 0.75, 0.4, ROOF_Y)
-	_kit.pipeline(nr.x + 1.0, nr.y - 1.0, hw - 3.9, ROOF_Y - 0.55, 0.22, ROOF_Y)
-	for f in 9:
-		var at := nr.x + arc * (f + 0.7) / 9.6
-		var i := _kit.pick_sign(false)
-		_kit.sign_board(_p(at, hw + 0.2, 6.2), -track.outward(at), i, 0.8)
-		if f % 2 == 0:  # pendurado do teto, de frente para quem vem dos dois lados
-			_kit.sign_board(_p(at + 4.0, -4.5 + f, ROOF_Y - 1.0), track.tangent(at + 4.0), _kit.pick_sign(false), 0.75, true)
-	for e: Array in [[nr.x, -1.0], [nr.y, 1.0]]:
-		var n := track.tangent(e[0]) * float(e[1])
-		_kit.sign_board(_p(e[0], 0.0, ROOF_Y + 2.6) + n * 1.2, n, 9 if e[1] < 0.0 else 13, 2.2)
-		_kit.screen(_p(e[0], hw - 3.0, ROOF_Y + 3.2) + n * 1.2, n, 6.5, 3.6, StreetKit.NEON[2])
-		_kit.screen(_p(e[0], -hw + 3.0, ROOF_Y + 3.2) + n * 1.2, n, 6.5, 3.6, StreetKit.NEON[3])
-		_kit.box(e[0], 0.0, ROOF_Y + 0.9, Vector3(hw * 2.0 + 2.0, 0.6, 1.6), STEEL_RED)
 
 
 ## A cidade no vale: torres que furam as nuvens dos dois lados do sol, luzes de rua e trânsito no ar.
@@ -704,66 +673,6 @@ func _pyramid(batch: SceneryBatch, c: Vector3, r: float, h: float, ang: float, c
 		batch.quad(p1, p0, apex, apex, color if k % 2 == 0 else color.darkened(0.12))
 
 
-# --- Grampo norte: galeria vermelha e túnel de pedra -------------------------------------------
-
-func _build_tunnel() -> void:
-	var nr := _north_range()
-	var arc := track.arc_length()
-	var hw := track.half_width
-	var top := track.bank_height
-	var g0 := nr.x + arc * GALLERY
-	var g1 := nr.y - arc * GALLERY
-	# Teto inteiro (laje) e a massa da montanha por cima.
-	_ribbon(nr.x, nr.y, Vector2(hw + 0.6, ROOF_Y), Vector2(-hw - 1.0, ROOF_Y), CONCRETE_DARK)
-	_ribbon(nr.x, nr.y, Vector2(-hw - 1.0, ROOF_Y + 0.6), Vector2(hw + 0.6, ROOF_Y + 0.6), SNOW.darkened(0.1))
-	_ribbon(nr.x, nr.y, Vector2(-hw - 1.0, ROOF_Y), Vector2(-hw - 1.0, ROOF_Y + 0.6), CONCRETE_DARK)
-	# Parede de fora (rocha) até o teto.
-	_ribbon(nr.x, nr.y, Vector2(hw + 0.6, top + 1.1), Vector2(hw + 0.6, ROOF_Y), STONE, null, 0.1)
-	# Túnel de pedra: parede de dentro fechada e abóbada.
-	_ribbon(g0, g1, Vector2(-hw - 0.5, 0.8), Vector2(-hw - 0.5, ROOF_Y - 1.6), STONE, null, 0.1)
-	_ribbon(g0, g1, Vector2(-hw - 0.5, ROOF_Y - 1.6), Vector2(-hw + 2.5, ROOF_Y - 0.05), STONE.darkened(0.1))
-	_ribbon(g0, g1, Vector2(hw + 0.6, ROOF_Y - 1.6), Vector2(hw - 2.4, ROOF_Y - 0.05), STONE.darkened(0.1))
-	# Rocha do lado de dentro, descendo do túnel até a neve do platô (ADR-62).
-	_ribbon(g0, g1, Vector2(-hw - 0.5, ROOF_Y + 0.6), Vector2(-hw - 1.1, 2.6), ROCK, null, 0.12)
-	_ribbon(g0, g1, Vector2(-hw - 1.1, 2.6), Vector2(-hw - SerraField.WALL_REACH, 0.0), ROCK.darkened(0.1), null, 0.12)
-	# Pórticos de pedra em arco nas bocas do túnel.
-	for s in [g0, g1]:
-		_portal(s)
-	# Galeria: colunas e vigas de aço vermelho, abertas para a represa.
-	for range_s: Vector2 in [Vector2(nr.x, g0), Vector2(g1, nr.y)]:
-		var s: float = range_s.x + 1.5
-		while s < range_s.y - 1.0:
-			var out := track.outward(s)
-			_scenery.beam(_p(s, -hw - 0.7, 0.0), _p(s, -hw - 0.7, ROOF_Y), 0.45, 0.45, out, STEEL_RED)
-			_scenery.beam(_p(s, -hw - 0.7, ROOF_Y - 0.3), _p(s, hw + 0.5, ROOF_Y - 0.3), 0.35, 0.5, Vector3.UP, STEEL_RED.darkened(0.15))
-			_scenery.beam(_p(s, -hw - 0.7, ROOF_Y - 2.0), _p(s + 3.0, -hw - 0.7, ROOF_Y - 0.4), 0.2, 0.2, out, STEEL_RED.darkened(0.25))
-			s += 6.0
-		_ribbon(range_s.x, range_s.y, Vector2(-hw - 0.7, ROOF_Y - 0.9), Vector2(-hw - 0.7, ROOF_Y), STEEL_RED)
-
-
-func _portal(s: float) -> void:
-	# Fachada de pedra com a boca em arco (concept art): a parede vai do arco até acima do teto,
-	# com pilares nas laterais e uma cornija.
-	var hw := track.half_width
-	var top_y := ROOF_Y + 3.0
-	var n := 10
-	for k in n:
-		var a0 := PI * k / n
-		var a1 := PI * (k + 1) / n
-		var x0 := -cos(a0) * (hw + 0.6)
-		var x1 := -cos(a1) * (hw + 0.6)
-		var y0 := 0.8 + sin(a0) * (ROOF_Y - 1.0)
-		var y1 := 0.8 + sin(a1) * (ROOF_Y - 1.0)
-		var c := STONE.lightened(0.06 * (k % 2))
-		_scenery.quad(_p(s, x0, y0), _p(s, x1, y1), _p(s, x1, top_y), _p(s, x0, top_y), c)
-		# Aduelas: blocos salientes marcando o arco.
-		var mid := _p(s, (x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.35)
-		_scenery.box(mid, Basis(track.outward(s) * 0.7, Vector3.UP * 0.45, track.tangent(s) * 0.5), STONE.lightened(0.15))
-	for x in [-hw - 2.0, hw + 1.8]:
-		_box(s, x, top_y * 0.5, Vector3(2.4, top_y, 1.4), STONE.darkened(0.08))
-	_box(s, 0.0, top_y + 0.4, Vector3(hw * 2.0 + 6.0, 0.8, 1.8), STONE.lightened(0.1))
-
-
 # --- Grampo sul: promontório com biruta e estandartes ------------------------------------------
 
 func _build_promontory() -> void:
@@ -797,16 +706,6 @@ func _banner(s: float, x: float, top_y: float, width: float, lion: bool) -> void
 	_banners.quad(o - right * width * 0.5 - Vector3.UP * h, o + right * width * 0.5 - Vector3.UP * h,
 			o + right * width * 0.5, o - right * width * 0.5, Color(1.5, 1.5, 1.5), true, uv, -out)
 	_scenery.beam(c - right * width * 0.62, c + right * width * 0.62, 0.1, 0.1, Vector3.UP, Color(0.85, 0.62, 0.2))
-
-
-# --- Iluminação: postes na barragem e lâmpadas no túnel ----------------------------------------
-
-func _build_lamps() -> void:
-	var nr := _north_range()
-	var s := nr.x + LAMP_SPACING * 0.5
-	while s < nr.y:
-		_box(s, 0.0, ROOF_Y - 0.12, Vector3(3.0, 0.16, 0.7), Color(1.0, 0.7, 0.38), _glow, false)
-		s += LAMP_SPACING
 
 
 # --- Fundo: mar de nuvens e picos nevados ------------------------------------------------------
@@ -847,7 +746,7 @@ func _build_far() -> void:
 		var h := rng.randf_range(90.0, 160.0) + behind * 160.0
 		var r := h * rng.randf_range(0.7, 1.0)
 		_peak(Vector3(dir.x * dist, CLOUD_Y - 10.0, dir.y * dist), r, h)
-	# Morro atrás do túnel: o grampo norte some dentro dele.
+	# Morros atrás do grampo norte e da encosta.
 	_peak(Vector3(-90.0, -20.0, -track.straight * 0.5 - 260.0), 150.0, 170.0)
 	_peak(Vector3(-300.0, -20.0, 20.0), 150.0, 200.0)
 
