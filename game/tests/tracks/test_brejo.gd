@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 ## ADR-67: o Brejo, mapa do 3º ato. Estádio contínuo, poças que seguram e escorregam, cenário
-## que monta com aurora, vaga-lumes e asfalto iluminado de verdade (para os faróis).
+## que monta com estrelas, vaga-lumes e asfalto iluminado de verdade (para os faróis).
 
 const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
@@ -38,11 +38,11 @@ func test_puddles_slow_and_slip() -> void:
 	assert_eq(sim.grip, 1.0)
 
 
-func test_arena_builds_dark_with_aurora_and_lit_floor() -> void:
+func test_arena_builds_dark_with_stars_and_lit_floor() -> void:
 	var track := BrejoTrack.new()
 	var arena: Node3D = BrejoArena.new()
 	arena.call("build", track)
-	assert_true(arena.get_node_or_null(^"Aurora0") != null, "aurora no céu")
+	assert_eq(arena.get_node_or_null(^"Aurora0") != null, bool(BrejoArena.SHOW_AURORA), "aurora só com a chave ligada")
 	assert_true(arena.get_node_or_null(^"Stars") != null, "estrelas")
 	assert_true(arena.get_node_or_null(^"Fireflies") != null, "vaga-lumes")
 	var floor_node := arena.get_node_or_null(^"Floor") as MeshInstance3D
@@ -55,7 +55,7 @@ func test_arena_builds_dark_with_aurora_and_lit_floor() -> void:
 			meshes += 1
 	# ADR-87: 16 são os 8 pedaços do bairro e do público, para a câmera descartar os que não vê.
 	assert_true(meshes <= 34, "poucas malhas: %d" % meshes)
-	for node_name: String in ["Junk", "LedScreens", "Neon", "Reflections"]:
+	for node_name: String in ["Junk", "LedScreens", "Neon", "Reflections", "LightCones"]:
 		assert_true(arena.get_node_or_null(NodePath(node_name)) != null, "sucata cyberpunk: %s" % node_name)
 	# Ao lado de um poste a luz pintada é bem mais forte que no meio do escuro.
 	var lamp_s: float = arena.get("_lamp_s")[0]

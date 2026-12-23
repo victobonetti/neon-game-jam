@@ -6,7 +6,7 @@ extends Node3D
 ## - pórtico de aço vermelho atravessando a reta de largada, com os pendões do leão e do sol;
 ## - palafitas de torcida com janelas acesas;
 ## - ciprestes com raízes de escora e barba-de-velho pendurada, vaga-lumes;
-## - AURORA BOREAL verde e violeta ondulando no céu estrelado.
+## - céu estrelado com lua; a AURORA BOREAL está desligada por enquanto (`SHOW_AURORA`).
 ## ADR-87: NOITE FECHADA com lanternas. Um bairro flutuante de sobrados e passarelas com as peças do
 ## Coliseu (`StreetKit`): arcos de ferro com cordões de lanternas de papel sobre a pista, público de
 ## lanterna na mão, sampanas e lanternas boiando, lanternas subindo no céu e a cidade acesa em volta.
@@ -19,7 +19,8 @@ const LAMP_EVERY := 42.0
 const LAMP_REACH := 15.0
 
 const AMBIENT := Color(0.2, 0.23, 0.36)  ## ADR-87: noite, mas dá para ler as formas
-const AURORA := Color(0.05, 0.17, 0.15)  ## luz verde de cima
+const SHOW_AURORA := false  ## desligada por ora, a pedido do responsável pelo projeto (ADR-87 §2.4)
+const MOONLIGHT := Color(0.07, 0.1, 0.17)  ## luz fria de cima
 const LAMP := Color(1.0, 0.55, 0.2)
 const ASPHALT := Color(0.3, 0.3, 0.34)
 const MUD := Color(0.36, 0.33, 0.3)
@@ -85,7 +86,7 @@ func build(p_track: RingTrack) -> void:
 
 ## Noite (ADR-87): céu azul-tinta com o clarão da cidade no horizonte e a lua. A luz fria e baixa deixa
 ## as lanternas mandarem na cor; o ambiente das motos fica mais alto que o do cenário, para os
-## pilotos saltarem do escuro. A aurora e as estrelas não pegam névoa (shader próprio).
+## pilotos saltarem do escuro. As estrelas não pegam névoa (shader próprio).
 static func make_environment(parent: Node) -> void:
 	var sky := Sky.new()
 	sky.sky_material = SceneLook.sky({"top": Color(0.015, 0.025, 0.075), "middle": Color(0.04, 0.07, 0.16), "horizon": Color(0.12, 0.17, 0.27),
@@ -107,7 +108,7 @@ static func make_environment(parent: Node) -> void:
 	world.environment = env
 	parent.add_child(world)
 	var moon := DirectionalLight3D.new()
-	moon.name = "Aurora"
+	moon.name = "Moon"
 	moon.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
 	moon.light_color = Color(0.72, 0.82, 1.0)
 	moon.light_energy = 0.55
@@ -125,9 +126,9 @@ func _p(s: float, x: float, y: float) -> Vector3:
 	return Vector3(w.x, y, w.z)
 
 
-## Luz pintada: quase nada de ambiente, a aurora de cima e as poças laranja dos postes.
+## Luz pintada: quase nada de ambiente, o luar de cima e as poças laranja dos postes.
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
-	var l := AMBIENT + AURORA * (maxf(0.0, n.y) * 0.55)
+	var l := AMBIENT + MOONLIGHT * (maxf(0.0, n.y) * 0.55)
 	l += _kit.light_at(p, n)  # postes, lanternas, telões e neon
 	return Color(minf(base.r * l.r * 1.25, 1.0), minf(base.g * l.g * 1.25, 1.0), minf(base.b * l.b * 1.25, 1.0), base.a)
 
@@ -1063,7 +1064,24 @@ func _build_sky() -> void:
 			stars.set_color(col)
 			stars.add_vertex(v)
 	_add_shader_mesh(stars.commit(), STAR_SHADER, "Stars")
-	# Aurora: cortinas em arco, altas e longe, que ondulam (shader).
+	if SHOW_AURORA:
+		_build_aurora()
+	# Cones de luz dos postes na névoa.
+	var cones := SurfaceTool.new()
+	cones.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Array in _light_cones:
+		var top: Vector3 = c[0]
+		var ground: Vector3 = c[1]
+		for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+			var w := axis * 3.2
+			for pair: Array in [[top, Vector2(0.5, 0)], [ground - w, Vector2(0, 1)], [ground + w, Vector2(1, 1)]]:
+				cones.set_uv(pair[1])
+				cones.add_vertex(pair[0])
+	_add_shader_mesh(cones.commit(), CONE_SHADER, "LightCones")
+
+
+## Cortinas em arco, altas e longe, que ondulam (shader).
+func _build_aurora() -> void:
 	var shader := ShaderCache.from_code(AURORA_SHADER)
 	for k in 4:
 		var st := SurfaceTool.new()
@@ -1098,18 +1116,6 @@ func _build_sky() -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.extra_cull_margin = 400.0
 		add_child(node)
-	# Cones de luz dos postes na névoa.
-	var cones := SurfaceTool.new()
-	cones.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for c: Array in _light_cones:
-		var top: Vector3 = c[0]
-		var ground: Vector3 = c[1]
-		for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
-			var w := axis * 3.2
-			for pair: Array in [[top, Vector2(0.5, 0)], [ground - w, Vector2(0, 1)], [ground + w, Vector2(1, 1)]]:
-				cones.set_uv(pair[1])
-				cones.add_vertex(pair[0])
-	_add_shader_mesh(cones.commit(), CONE_SHADER, "LightCones")
 
 
 func _add_shader_mesh(mesh: ArrayMesh, code: String, node_name: String) -> void:
