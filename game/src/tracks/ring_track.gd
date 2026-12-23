@@ -14,6 +14,9 @@ var bank_start: float
 var bank_height: float
 ## Miolo livre com a fenda e as cristas de salto (ADR-62): só a Serra tem; null no anel.
 var field: SerraField = null
+## A fita do Universo Torcido (ADR-103): o "para cima" muda ao longo da pista. Falso nas outras, onde
+## tudo continua medido no plano do mundo.
+var twisted := false
 
 
 func _init(p_radius: float = 90.0, p_half_width: float = 14.0, p_bank_start: float = 4.0, p_bank_height: float = 4.0) -> void:
@@ -70,10 +73,26 @@ func outward(s: float) -> Vector3:
 
 
 ## Posição do mundo → (s, x) da pista: o inverso de `to_world` no plano (usado pelo piloto caído).
-func project(p: Vector3) -> Vector2:
+## `near`: o `s` de onde se vinha, para a pista que passa por cima dela mesma (ADR-103); as outras o ignoram.
+func project(p: Vector3, _near: float = -1.0) -> Vector2:
 	return Vector2(wrap_s(-atan2(p.z, p.x) * radius), Vector2(p.x, p.z).length() - radius)
 
 
 ## Normal da superfície: vertical no plano, inclinada para o centro na parede.
 func surface_normal(s: float, x: float) -> Vector3:
 	return (Vector3.UP - outward(s) * slope(x)).normalized()
+
+
+## "Para cima" da gravidade em `s`: o do mundo, menos na fita torcida (ADR-103).
+func up_at(_s: float) -> Vector3:
+	return Vector3.UP
+
+
+## Puxão da gravidade do mundo ao longo da rua, (+s, +x) em m/s²: só na fita torcida.
+func pull_at(_s: float) -> Vector2:
+	return Vector2.ZERO
+
+
+## Um piso no caminho de `from` a `to`: só na fita torcida, que tem andares.
+func blocks(_from: Vector3, _to: Vector3) -> bool:
+	return false

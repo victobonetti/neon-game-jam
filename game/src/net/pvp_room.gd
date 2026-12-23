@@ -443,6 +443,8 @@ func _open_round() -> void:
 			track = SerraTrack.new()
 		&"brejo":
 			track = BrejoTrack.new()
+		&"torcido":
+			track = TorcidoTrack.new()
 		_:
 			track = RingTrack.new()
 	rules = PvpRun.base_rules()
@@ -774,7 +776,7 @@ func _step_pickups() -> void:
 		_push(["crate", _crate_id, PvpWire.pack(_crates[_crate_id])], 0)
 	for id: int in _crates.keys():
 		for i in heavy:
-			if (bikes[i].sim.world_position() + Vector3.UP * 0.9).distance_to(_crates[id]) < rules.crate_radius and bikes[i].take_crate():
+			if (bikes[i].sim.world_position() + bikes[i].sim.world_up() * 0.9).distance_to(_crates[id]) < rules.crate_radius and bikes[i].take_crate():
 				if fighters[i].has_perk(&"intendente"):
 					fighters[i].heal(0.0, 10.0)
 				_push(["crate_taken", i, id], 1)

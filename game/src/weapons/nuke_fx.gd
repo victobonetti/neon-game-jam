@@ -81,11 +81,12 @@ func _ring_node() -> MeshInstance3D:
 func _draw_ring(node: MeshInstance3D, track: RingTrack, center: Vector3, radius: float, color: Color, spin: float, fill: float = -1.0) -> void:
 	var mesh := node.mesh as ImmediateMesh
 	mesh.clear_surfaces()
+	var sky := NukeState.up(track, center)
 	var ground := PackedVector3Array()
 	for k in SEGMENTS + 1:
 		var a := TAU * k / SEGMENTS
-		ground.append(NukeState.ground(track, center + Vector3(cos(a), 0.0, sin(a)) * radius) + Vector3.UP * 0.12)
-	var middle := center + Vector3.UP * 0.12
+		ground.append(NukeState.around(track, center, a, radius) + sky * 0.12)
+	var middle := center + sky * 0.12
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var clear := Color(color, 0.0)
 	for k in SEGMENTS:
@@ -93,7 +94,7 @@ func _draw_ring(node: MeshInstance3D, track: RingTrack, center: Vector3, radius:
 		var b := ground[k + 1]
 		var lit := 0.55 + 0.45 * sin((TAU * k / SEGMENTS) * 8.0 + spin)
 		var edge := Color(color, 0.95)
-		var up := Vector3.UP * CURTAIN
+		var up := sky * CURTAIN
 		_quad(mesh, a, b, b + up, a + up, Color(color, 0.3 + 0.35 * lit), clear)  # cortina
 		_quad(mesh, a, b, b.lerp(middle, 0.045), a.lerp(middle, 0.045), edge, edge)  # faixa
 		_quad(mesh, a.lerp(middle, 0.045), b.lerp(middle, 0.045), b.lerp(middle, 0.4), a.lerp(middle, 0.4), Color(color, 0.3), Color(color, 0.08))
@@ -103,6 +104,10 @@ func _draw_ring(node: MeshInstance3D, track: RingTrack, center: Vector3, radius:
 	for k in 4:  # cruz no centro
 		var d := Vector3(cos(PI * 0.5 * k), 0, sin(PI * 0.5 * k))
 		var side := Vector3(-d.z, 0, d.x) * 0.18
+		if track.twisted:
+			var turn := turn_to(sky)
+			d = turn * d
+			side = turn * side
 		_quad(mesh, middle + d * 0.6 - side, middle + d * 0.6 + side, middle + d * radius * 0.2 + side, middle + d * radius * 0.2 - side, Color(color, 0.9), Color(color, 0.5))
 	mesh.surface_end()
 
@@ -164,11 +169,25 @@ func _step_calls(delta: float, fighters: Array, track: RingTrack) -> void:
 			continue
 		# A ponta para baixo, girando devagar. Queda quase constante: acelerando, ela só apareceria no último instante.
 		var high := FALL_HEIGHT * (1.0 - k) * (1.0 + 0.3 * k)
-		bomb.global_position = (n.point as Vector3) + Vector3.UP * (high + 3.6)
-		bomb.rotation = Vector3(0.0, _t * 1.4, 0.08 * sin(_t * 6.0))
+		var turn := turn_to(NukeState.up(track, n.point))
+		bomb.global_position = (n.point as Vector3) + turn.y * (high + 3.6)
+		bomb.basis = (turn * Basis.from_euler(Vector3(0.0, _t * 1.4, 0.08 * sin(_t * 6.0)))).scaled_local(bomb.scale)
 		if puff:
-			_smoke.emit(bomb.global_position + Vector3.UP * 4.0, Vector3(randf_range(-1, 1), 4.0, randf_range(-1, 1)), 1.1, 1.0, 3.2, Color(0.9, 0.85, 0.8, 0.5), Color(0.6, 0.55, 0.6, 0.0), 1.0)
+			_smoke.emit(bomb.global_position + turn.y * 4.0, turn * Vector3(randf_range(-1, 1), 4.0, randf_range(-1, 1)), 1.1, 1.0, 3.2, Color(0.9, 0.85, 0.8, 0.5), Color(0.6, 0.55, 0.6, 0.0), 1.0)
 	_warning.visible = danger and fmod(_t, 0.3) < 0.2
+
+
+## Deixa uma caixa ou esfera em pé no asfalto da fita torcida (o facho dela aponta para longe do piso).
+static func stand(node: Node3D, track: RingTrack, s: float) -> void:
+	if track.twisted:
+		node.basis = turn_to(track.up_at(s)).scaled_local(node.scale)
+
+
+## Gira o que foi desenhado em pé para o "para cima" do asfalto (ADR-103).
+static func turn_to(up: Vector3) -> Basis:
+	if up.y > 0.9999:
+		return Basis.IDENTITY
+	return Basis(Quaternion(Vector3.UP, up)) if up.y > -0.999 else Basis(Vector3.RIGHT, PI)
 
 
 ## A bomba gorda de desenho animado: 5 m, nariz para baixo, aletas quadradas.
@@ -207,11 +226,12 @@ func _on_nuked(_owner: int, point: Vector3) -> void:
 	ImpactFx.ring(parent, point + Vector3.UP * 0.6, Vector3.UP, Color(1.0, 0.95, 0.8), 70.0, 1.1)
 	ImpactFx.ring(parent, point + Vector3.UP * 13.0, Vector3.UP, Color(1.0, 0.7, 0.4), 24.0, 1.3)
 	ImpactFx.stain(parent, point + Vector3.DOWN * 0.3, Color(0.03, 0.02, 0.03, 0.85), 9.0, 14.0)
-	_columns.append({"at": point, "t": 0.0, "next": 0.0})
+	var turn := turn_to(NukeState.up(referee.get("fighters")[0].sim.track, point)) if referee != null and not (referee.get("fighters") as Array).is_empty() else Basis.IDENTITY
+	_columns.append({"at": point, "turn": turn, "t": 0.0, "next": 0.0})
 	# A saia de poeira, rente ao chão.
 	for k in 22:
-		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * (k + randf() * 0.6) / 22.0)
-		_smoke.emit(point + out * 4.0 + Vector3.UP, out * randf_range(22.0, 30.0) + Vector3.UP, randf_range(2.6, 3.6), 3.0, randf_range(9.0, 12.0),
+		var out := turn * Vector3.FORWARD.rotated(Vector3.UP, TAU * (k + randf() * 0.6) / 22.0)
+		_smoke.emit(point + out * 4.0 + turn.y, out * randf_range(22.0, 30.0) + turn.y, randf_range(2.6, 3.6), 3.0, randf_range(9.0, 12.0),
 				Color(0.85, 0.68, 0.52, 0.8), Color(0.4, 0.36, 0.4, 0.0), 1.5, 0.5)
 	if bike != null and bike.is_inside_tree() and bike.has_method("quake"):
 		bike.call("quake", clampf(1.3 - bike.global_position.distance_to(point) / 160.0, 0.35, 1.2))
@@ -244,16 +264,17 @@ func _step_columns(delta: float) -> void:
 		var k := clampf(float(c.t) / 1.4, 0.0, 1.0)
 		var top := 3.0 + 13.5 * (1.0 - pow(1.0 - k, 2.0))
 		var at: Vector3 = c.at
+		var turn: Basis = c.turn
 		var hot := Color(1.0, 0.55, 0.2, 0.95).lerp(Color(0.62, 0.36, 0.28, 0.95), k)
 		var stem := Vector3(randf_range(-1.0, 1.0), randf_range(0.1, 0.8) * top, randf_range(-1.0, 1.0))
-		_smoke.emit(at + stem, Vector3(0, 2.0, 0), randf_range(2.2, 3.0), 2.2, 3.2, hot, Color(0.3, 0.26, 0.3, 0.0), 0.8, 1.0)
+		_smoke.emit(at + turn * stem, turn.y * 2.0, randf_range(2.2, 3.0), 2.2, 3.2, hot, Color(0.3, 0.26, 0.3, 0.0), 0.8, 1.0)
 		for j in 3:
-			var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
-			_smoke.emit(at + Vector3.UP * top + out * lerpf(1.0, 8.0, k) * randf_range(0.15, 1.0), out * lerpf(4.0, 7.0, k) + Vector3.UP * randf_range(0.0, 1.5), randf_range(2.8, 4.2), 3.5, randf_range(6.0, 8.0),
+			var out := turn * Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			_smoke.emit(at + turn.y * top + out * lerpf(1.0, 8.0, k) * randf_range(0.15, 1.0), out * lerpf(4.0, 7.0, k) + turn.y * randf_range(0.0, 1.5), randf_range(2.8, 4.2), 3.5, randf_range(6.0, 8.0),
 					hot.lerp(Color(0.95, 0.8, 0.6, 0.95), 0.3 * randf()), Color(0.32, 0.26, 0.32, 0.0), 1.2, 0.6)
 		if k < 0.75:
-			var out := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 3.0
-			_fire.emit(at + Vector3.UP * top + out, out * 1.6 + Vector3.UP * 5.0, 0.9, 4.0, 8.0, Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.1, 0.0), 1.0, 1.0)
+			var out := turn * Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 3.0
+			_fire.emit(at + turn.y * top + out, out * 1.6 + turn.y * 5.0, 0.9, 4.0, 8.0, Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.1, 0.0), 1.0, 1.0)
 	_columns = alive
 
 

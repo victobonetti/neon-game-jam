@@ -366,6 +366,7 @@ func _on_pickup(e: Array) -> void:
 			orb = BoostOrb.new()
 			add_child(orb)
 			orb.global_position = track.to_world(float(e[1]), float(e[2])) + track.surface_normal(float(e[1]), float(e[2])) * ORB_UP
+			NukeFx.stand(orb, track, float(e[1]))
 		"orb_taken":
 			if orb != null:
 				Sfx.play_at(self, &"pickup", orb.global_position, -4.0)
@@ -379,6 +380,7 @@ func _on_pickup(e: Array) -> void:
 			var crate: Node3D = _crate_maker.call("_make_crate", run.weapons.has(WeaponCatalog.MACHINE_GUN))
 			_crate_maker.add_child(crate)
 			crate.global_position = PvpWire.vector(e[2])
+			NukeFx.stand(crate, track, track.project(crate.global_position).x)
 			_crate_maker.get("crates").append(crate)
 			_crate_nodes[int(e[1])] = crate
 		"crate_taken":

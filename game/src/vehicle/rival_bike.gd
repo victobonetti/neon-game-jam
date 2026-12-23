@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	if (boosting or sword != null) and is_instance_valid(lance_pivot):
 		(lance_pivot as Node3D).visible = false
 	if brain.target != null and model.has_method("look_toward"):
-		model.call("look_toward", brain.target.world_position() + Vector3.UP * 1.3)
+		model.call("look_toward", brain.target.world_position() + brain.target.world_up() * 1.3)
 	if _sword != null:
 		_sword.visible = not eliminated and not boosting
 		var b := sword.blade(rules)
@@ -279,7 +279,7 @@ func throw_rider(push: Vector3) -> void:
 		return
 	var right := global_transform.basis.x
 	var backflip := right * (4.0 + 3.0 * clampf(push.length() / 15.0, 0.0, 1.0)) + Vector3.UP * side * 1.5
-	RiderTumble.throw(body, get_parent(), null if sim.is_off_track() else sim.track, push, backflip)
+	RiderTumble.throw(body, get_parent(), sim.tumble_track(), push, backflip)
 
 
 func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -> void:
@@ -300,7 +300,7 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	model.call("set_damage", 1.0 - rider_ratio, 1.0 - bike_ratio)
 	if eliminated and not _rider_thrown:
-		throw_rider(sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0)
+		throw_rider(sim.forward_vector() * sim.speed * 0.6 + sim.world_up() * 2.0)
 
 
 ## Pós-combustor (ADR-72): o fogo fica na pista atrás da roda de trás.

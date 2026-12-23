@@ -273,11 +273,11 @@ func _rag(dt: float) -> void:
 			mid = mid.lerp(LimbIk.middle(root, end, limb.a, limb.b, bend), 0.35)  # junta não dobra ao contrário
 			end = mid + (end - mid).normalized() * float(limb.b)
 			if tumble != null:
-				mid.y = maxf(mid.y, tumble.ground_height(mid) + 0.07)
-				end.y = maxf(end.y, tumble.ground_height(end) + 0.07)
+				mid = tumble.lifted(mid, 0.07)
+				end = tumble.lifted(end, 0.07)
 			limb.mid = mid
 			limb.end = end
-		if tumble != null and (limb.end as Vector3).y < tumble.ground_height(limb.end) + 0.09:
+		if tumble != null and tumble.above(limb.end) < 0.09:
 			limb.end0 = (limb.end as Vector3) - ((limb.end as Vector3) - (limb.end0 as Vector3)) * 0.6  # arrasta no chão
 		var a := back * root
 		var end_l := LimbIk.reach(a, back * (limb.end as Vector3), limb.a, limb.b)

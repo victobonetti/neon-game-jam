@@ -38,7 +38,7 @@ func _physics_process(delta: float) -> void:
 		_timer = own.crate_every
 		_spawn(heavy)
 	var sim: BikeSim = bike.get("sim")
-	var me := sim.world_position() + Vector3.UP * 0.9
+	var me := sim.world_position() + sim.world_up() * 0.9
 	for c in crates.duplicate():
 		if c.global_position.distance_to(me) < rules.crate_radius and _give(heavy):
 			Sfx.play_at(get_parent(), &"crate", c.global_position, -2.0)
@@ -71,6 +71,7 @@ func _spawn(heavy: Array[StringName]) -> void:
 	var crate := _make_crate(heavy.has(WeaponCatalog.MACHINE_GUN) and not heavy.has(WeaponCatalog.BAZOOKA))
 	add_child(crate)
 	crate.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.0
+	NukeFx.stand(crate, track, s_at)
 	crates.append(crate)
 
 

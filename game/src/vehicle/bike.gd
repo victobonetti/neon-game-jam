@@ -684,6 +684,14 @@ func _step_nuke(dt: float) -> void:
 func nuke_point() -> Vector3:
 	var here := sim.world_position()
 	var ahead := sim.forward_vector() * NukeState.REACH
+	if sim.track.twisted:
+		# Na fita torcida (ADR-103) a distância corre ao longo da rua: em linha reta cairia fora dela.
+		if nuke_target is Vector3 and not free_aim:
+			return NukeState.ground(sim.track, nuke_target)
+		var reach := NukeState.reach_for(look.y) if free_aim else NukeState.REACH
+		var turned := sim.heading - look.x if free_aim else sim.heading
+		return NukeState.ground(sim.track, sim.track.to_world(sim.s + sim.direction * reach * cos(turned),
+				clampf(sim.x + sim.direction * reach * sin(turned), -sim.track.half_width, sim.track.half_width)))
 	if free_aim:
 		var flat := global_transform.basis * (Basis(Vector3.UP, look.x) * Vector3.FORWARD)
 		flat.y = 0.0
@@ -958,7 +966,8 @@ func _apply_transform() -> void:
 		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
 	if camera != null and _head == null and _watch == null:
 		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
-		var bank_roll := Vector3.UP.signed_angle_to(up, forward)
+		# Na fita torcida (ADR-103) a câmera vai inteira com o asfalto: ele é o chão.
+		var bank_roll := sim.world_up().signed_angle_to(up, forward)
 		var roll := lean * (1.0 - lerpf(CAMERA_LEAN_FOLLOW, CHASE_LEAN_FOLLOW, _chase)) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
@@ -1177,10 +1186,10 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 	if camera == null or get_parent() == null:
 		return
 	if push == Vector3.ZERO:
-		push = sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0
+		push = sim.forward_vector() * sim.speed * 0.6 + sim.world_up() * 2.0
 	if _outside != null and seen_from_outside():
 		# De fora, quem voa é o corpo; a câmera fica e acompanha (ADR-95).
-		_watch = _outside.throw_rider(push, null if sim.is_off_track() else sim.track)
+		_watch = _outside.throw_rider(push, sim.tumble_track())
 		if _watch != null:
 			var at := camera.global_transform
 			camera.top_level = true
@@ -1191,7 +1200,7 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 		_outside.model.call("detach_rider").queue_free()
 		_outside.thrown = true
 	var flip := global_transform.basis.x * 2.2
-	_head = RiderTumble.throw(camera, get_parent(), null if sim.is_off_track() else sim.track, push, flip)
+	_head = RiderTumble.throw(camera, get_parent(), sim.tumble_track(), push, flip)
 	_head.lifetime = 0.0
 
 
@@ -1231,13 +1240,14 @@ func _update_camera_fx(dt: float) -> void:
 
 ## A câmera de fora depois da queda: segue o corpo de longe, sem girar com a moto.
 func _watch_fall(jitter: Vector3) -> void:
-	var body := _watch.global_position + Vector3.UP * 0.4
+	var up: Vector3 = _watch.call("ground_up") if _watch.has_method("ground_up") else Vector3.UP
+	var body := _watch.global_position + up * 0.4
 	var away := camera.global_position - body
-	away.y = 0.0
-	away = (away.normalized() if away.length() > 0.1 else Vector3.BACK) * 4.5 + Vector3.UP * 1.9
+	away -= up * away.dot(up)
+	away = (away.normalized() if away.length() > 0.1 else sim.forward_vector() * -1.0) * 4.5 + up * 1.9
 	var k := 1.0 - exp(-get_physics_process_delta_time() * 3.0)
 	camera.global_position = camera.global_position.lerp(body + away, k) + jitter
-	camera.look_at(body, Vector3.UP)
+	camera.look_at(body, up)
 
 
 ## Arma → nó que a leva.
