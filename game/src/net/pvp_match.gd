@@ -10,12 +10,12 @@ const DUEL := &"duelo"
 const ARENA := &"arena"
 const HUNT := &"cacada"
 const MODES := {
-	DUEL: {"name": "DUELO", "min": 2, "max": 2, "desc": "1 contra 1. Melhor de 3, 5 ou 7 rounds."},
-	ARENA: {"name": "ARENA", "min": 2, "max": 4, "desc": "De 2 a 4, cada um por si. Pontos por sobreviver e por derrubar."},
+	DUEL: {"name": "DUELO", "min": 2, "max": 2, "desc": "1 contra 1. Na sala com amigos, vocês escolhem mapas e regras."},
+	ARENA: {"name": "ARENA", "min": 2, "max": 4, "desc": "De 2 a 4, cada um por si. Na sala com amigos, mapas e regras à escolha."},
 	HUNT: {"name": "CAÇADA", "min": 1, "max": 4, "desc": "De 1 a 4 juntos contra chefes reforçados."},
 }
-const BEST_OF: Array[int] = [3, 5, 7]
-const OPENING_PICKS := 2  ## antes do 1º round cada um escolhe duas vezes
+const BEST_OF: Array[int] = [1, 3, 5, 7]
+const OPENING_PICKS := 2  ## antes do 1º round cada um escolhe duas vezes (com a regra CARTAS, ADR-104, × 0, 1 ou 2)
 ## Raridade das cartas por round (a mesma para todos): [PRATA, OURO, PRISMÁTICA].
 const TIERS := [[70.0, 27.0, 3.0], [55.0, 38.0, 7.0], [35.0, 48.0, 17.0], [15.0, 55.0, 30.0]]
 const MATCH_POINT_TIERS := [0.0, 65.0, 35.0]  ## o próximo round pode decidir
@@ -46,6 +46,7 @@ var picks_left: Array[int] = []
 var bonus: Array[int] = []  ## trocas a mais por carta nesta rodada
 var last_gain: Array[int] = []
 var maps: Array[StringName] = []
+var rules := {}  ## escolhas do dono da sala (PvpRules, ADR-104)
 var rng := RandomNumberGenerator.new()
 var stage := 0
 var lives := LIVES
@@ -53,7 +54,8 @@ var stages: Array[Array] = []  ## chefes de cada etapa
 var _won_stage := false
 
 
-func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_players: int = 2) -> void:
+func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_players: int = 2, p_rules: Dictionary = {}) -> void:
+	rules = PvpRules.clean(p_rules)
 	mode = p_mode if MODES.has(p_mode) else DUEL
 	players = clampi(p_players, 1, 4)
 	best_of = p_best_of if BEST_OF.has(p_best_of) else 5
@@ -63,7 +65,7 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 		rng.randomize()
 	for i in players:
 		var run := PvpRun.new()
-		run.banned = PvpRun.banned_in(mode, players)
+		run.use_rules(rules if mode != HUNT else PvpRules.defaults(), mode, players)
 		run.rng.seed = rng.randi()
 		runs.append(run)
 		firsts.append(0)
@@ -71,7 +73,8 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 	for list: Array[int] in [scores, kills, picks_left, bonus, last_gain]:
 		list.resize(players)
 		list.fill(0)
-	maps = CampaignRun.MAP_ORDER.duplicate()
+	for m: String in rules.maps:
+		maps.append(StringName(m))
 	_shuffle(maps)
 	var bosses := MINI_BOSSES.duplicate()
 	_shuffle(bosses)
@@ -127,7 +130,8 @@ func is_match_point() -> bool:
 
 ## Quantas escolhas a próxima fase dá: duas no arsenal inicial e depois de cada chefe vencido.
 func picks_after_open() -> int:
-	return OPENING_PICKS if round_index == 0 or (mode == HUNT and _won_stage) else 1
+	var each := int(PvpRules.value(rules, &"cards")) if mode != HUNT else 1
+	return each * (OPENING_PICKS if round_index == 0 or (mode == HUNT and _won_stage) else 1)
 
 
 ## Começa a fase de cartas do round atual.

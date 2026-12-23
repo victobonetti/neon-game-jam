@@ -11,7 +11,7 @@ const MAX_CLIENTS := 200
 const HELLO_TIME := 10.0  ## s para se apresentar
 const IDLE_TIME := 45.0  ## s sem dizer nada
 const STALE_TIME := 3.5  ## s sem notícia: a conexão antiga conta como caída (o cliente fala a cada 2 s)
-const MAX_TEXT := 1024
+const MAX_TEXT := 2048
 const MAX_BINARY := 1024
 const MAX_PER_SECOND := 260
 const MAX_BAD := 240  ## fotos recusadas até ser desligado
@@ -170,8 +170,10 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 				_quick(c, _mode(msg), at)
 		"create":
 			if c.room == null:
-				var best := PvpRoom._int(msg.get("best_of"))
-				_enter(c, _new_room(_mode(msg), best if PvpMatch.BEST_OF.has(best) else 5, at), at)
+				var fresh := _new_room(_mode(msg), at)
+				fresh.configure(msg)
+				fresh.by_hand = msg.has("rules")
+				_enter(c, fresh, at)
 		"join":
 			if c.room == null:
 				_join(c, PvpWire.clean_code(str(msg.get("code", "")).left(20)), at)
@@ -196,10 +198,9 @@ static func _mode(msg: Dictionary) -> StringName:
 	return mode if PvpMatch.MODES.has(mode) else PvpMatch.DUEL
 
 
-func _new_room(mode: StringName, best_of: int, at: float) -> PvpRoom:
+func _new_room(mode: StringName, at: float) -> PvpRoom:
 	var room := PvpRoom.new()
 	room.mode = mode
-	room.best_of = best_of
 	room.deadline = at + PvpRoom.WAIT_TIME
 	while room.code == "" or rooms.any(func(r: PvpRoom) -> bool: return r.code == room.code):
 		room.code = ""
@@ -222,7 +223,7 @@ func _quick(c: Client, mode: StringName, at: float) -> void:
 		if room.public and room.mode == mode and room.has_place():
 			_enter(c, room, at)
 			return
-	var fresh := _new_room(mode, 5, at)
+	var fresh := _new_room(mode, at)
 	fresh.public = true
 	_enter(c, fresh, at)
 

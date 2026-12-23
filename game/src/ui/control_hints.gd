@@ -126,6 +126,8 @@ func _draw() -> void:
 		if sword_available:
 			rows = rows + [SWORD_ROW]
 		rows = rows + [VIEW_ROW]
+	if referee != null and not bool(referee.get("skills_allowed")):
+		rows = rows.filter(func(r: Array) -> bool: return not (r[0][0] is StringName and r[0][0] == &"slow_motion"))
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0

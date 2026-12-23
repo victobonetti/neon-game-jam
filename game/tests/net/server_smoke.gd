@@ -13,6 +13,7 @@ class Bot:
 	var room := {}  ## compartilhado na sala: {code}
 	var mode := "duelo"
 	var players := 2
+	var rules := {"maps": ["torcido"], "rounds": 1, "life": 2, "cards": 2}  ## o servidor antigo ignora (ADR-104)
 	var began := false
 	var said_hello := false
 	var joined := false
@@ -36,7 +37,7 @@ class Bot:
 			said_hello = true
 			say({"m": "hello", "v": PvpWire.VERSION, "nick": "FUMAÇA"})
 			if host:
-				say({"m": "create", "mode": mode, "best_of": 3})
+				say({"m": "create", "mode": mode, "best_of": 3, "rules": rules})
 		if not host and not joined and room.has("code"):
 			joined = true
 			say({"m": "join", "code": room.code})
@@ -70,7 +71,7 @@ class Bot:
 					offset = float(msg.s) - (float(msg.c) + at) * 0.5
 			"room":
 				room["code"] = str(msg.code)
-				if host and not began and msg.players.size() == players and mode != "duelo":
+				if host and not began and msg.players.size() == players:
 					began = true
 					say({"m": "start"})
 			"cards":
