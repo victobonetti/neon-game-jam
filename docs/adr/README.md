@@ -102,6 +102,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [93](ADR-93-mao-humana.md) | Mão direita humana: luva sem pontas, pele, polegar de três juntas e punho com limite | Aceito |
 | [94](ADR-94-machado-varrida.md) | Machado do Vazio: varrida de 180° e lâmina de luz | Aceito |
 | [95](ADR-95-terceira-pessoa.md) | Terceira pessoa como opção | Aceito |
+| [96](ADR-96-tela-de-inicio.md) | Tela de início em preto e vermelho, com o piloto em 3D | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

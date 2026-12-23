@@ -1,7 +1,6 @@
 extends Control
-## Cena de entrada provisória (ADR-09; resolução 640×360 pelo ADR-15).
-## Existe apenas para o build web publicado mostrar que o pipeline funciona.
-## Será substituída pelo fluxo real de menus quando o núcleo do jogo existir.
+## Tela de início (ADR-96): painel preto com o menu à esquerda e, à direita, o piloto e a moto em 3D, em
+## duas tintas. Setas, controle, mouse ou toque.
 ## Só a arena com vários rivais fica no menu (ADR-38); pilotagem livre e teste de inclinação saíram.
 ## Modos: a arena com 3 rivais, o roguelike (ADR-64) o duelo online (ADR-77) e o sandbox de
 ## armas (ADR-66).
@@ -16,6 +15,9 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 @onready var _code_edit: LineEdit = %CodeEdit
 @onready var _code_button: Button = %CodeButton
 @onready var _code_status: Label = %CodeStatus
+@onready var _frame: TitleFrame = %Frame
+@onready var _stage: TitleStage = %Stage
+@onready var _mono: ColorRect = %Mono
 
 
 func _ready() -> void:
@@ -32,6 +34,39 @@ func _ready() -> void:
 	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
 	_code_edit.text_submitted.connect(_try_code)
 	TouchTextField.attach(_code_edit)  # no celular (ADR-88)
+	(%KeyHint as Label).visible = not MobileMode.active()
+	for b: Button in [_campaign_button, _pvp_button, _joust_button, _sandbox_button]:
+		_dress(b)
+	_campaign_button.grab_focus()
+	resized.connect(_fit)
+	_fit()
+	_stage.ready_to_show.connect(func() -> void:
+		var mono: ShaderMaterial = _mono.material
+		create_tween().tween_method(func(v: float) -> void: mono.set_shader_parameter("reveal", v), 0.0, 1.0, 0.7))
+
+
+## Item do menu: só o texto; a barra vermelha da moldura marca o apontado.
+func _dress(b: Button) -> void:
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus", &"hover_pressed"]:
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_top = 2.0
+		empty.content_margin_bottom = 2.0
+		b.add_theme_stylebox_override(state, empty)
+	b.add_theme_color_override(&"font_color", TitleLogo.CREAM)
+	b.add_theme_color_override(&"font_hover_color", TitleLogo.CREAM)
+	b.add_theme_color_override(&"font_focus_color", TitleFrame.PANEL)
+	b.add_theme_color_override(&"font_pressed_color", TitleFrame.PANEL)
+	b.add_theme_color_override(&"font_hover_pressed_color", TitleFrame.PANEL)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func() -> void:
+		b.add_theme_color_override(&"font_hover_color", TitleFrame.PANEL)
+		_frame.target = b)
+	b.focus_exited.connect(func() -> void: b.add_theme_color_override(&"font_hover_color", TitleLogo.CREAM))
+
+
+## O par fica no meio do que o painel deixa à mostra.
+func _fit() -> void:
+	_stage.view_x = clampf((_frame.cut(size.y * 0.6) / maxf(1.0, size.x) + 1.0) * 0.5 - 0.015, 0.5, 0.9)
 
 
 func _open_pvp() -> void:
