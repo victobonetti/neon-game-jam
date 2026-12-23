@@ -18,18 +18,31 @@ func test_arenas_build_in_many_parts() -> void:
 		arena.free()
 
 
-## O cenário da luta que sai serve para a próxima no mesmo mapa, e só para ela.
-func test_arena_is_reused_on_the_same_map() -> void:
-	var scene := preload("res://src/core/ride_session.gd").new()
-	var arena := Node3D.new()
-	scene.add_child(arena)
-	scene.arena = arena
-	MatchLoader.keep_arena(scene)
-	assert_true(MatchLoader.take_arena(&"serra") == null, "outro mapa monta o dele")
-	assert_true(MatchLoader.take_arena(&"anel") == arena)
-	assert_true(MatchLoader.take_arena(&"anel") == null, "uma vez só")
-	arena.free()
-	scene.free()
+## Cena que já responde pelo mapa da próxima luta, como a sessão depois de a corrida avançar.
+class LeavingScene:
+	extends Node3D
+	var arena: Node3D
+
+	func map_id() -> StringName:
+		return &"serra"
+
+
+## O cenário da luta que sai serve para a próxima no mesmo mapa, e só para ela. O anel já entrou na
+## Serra porque o nome vinha da sessão, que muda de mapa antes de sair.
+func test_arena_is_reused_only_on_its_own_map() -> void:
+	for map: StringName in MatchLoader.ARENAS:
+		var scene := LeavingScene.new()
+		scene.arena = (load(MatchLoader.ARENAS[map]) as GDScript).new()
+		var arena := scene.arena
+		scene.add_child(arena)
+		MatchLoader.keep_arena(scene)
+		for other: StringName in MatchLoader.ARENAS:
+			if other != map:
+				assert_true(MatchLoader.take_arena(other) == null, "%s não serve em %s" % [map, other])
+		assert_true(MatchLoader.take_arena(map) == arena, map)
+		assert_true(MatchLoader.take_arena(map) == null, "uma vez só")
+		arena.free()
+		scene.free()
 
 
 func test_weak_machines_start_lighter() -> void:

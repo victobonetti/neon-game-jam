@@ -35,3 +35,6 @@ Sem vídeo, só a lógica: a maior parada caiu de 1.568 para 158 ms, e a próxim
 - O tempo total de carga da primeira luta é parecido com o de antes. O que muda é não congelar. As seguintes são bem mais rápidas.
 - Alguns shaders sozinhos ainda custam uma parada curta onde compilar é lento: não dá para dividir um shader.
 - Script ou modelo novo da luta deve entrar nas listas de `MatchLoader`; um teste confere que os caminhos existem.
+
+## 5. Correção (2026-12-23)
+O cenário guardado recebia o nome do mapa dado pela sessão, que já respondia pela próxima luta: o anel entrava na Serra e no Brejo, com a colisão do mapa novo. Agora o nome vem do próprio cenário (`MatchLoader.map_of`), e um teste cobre a troca entre os três mapas.
