@@ -1,6 +1,6 @@
 class_name TitleStage
 extends Node3D
-## O 3D da tela de início (ADR-96): o piloto em pé ao lado da moto, no Brejo, contra a lua cheia. O mapa
+## O 3D da tela de início (ADR-96): o piloto em pé, de lança na mão, à frente da moto, no Brejo, contra a lua cheia. O mapa
 ## é o da corrida, montado uma parte por quadro para o menu responder desde o começo.
 
 signal ready_to_show
@@ -10,12 +10,20 @@ const RivalModel := preload("res://src/characters/rival_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const RiderArms := preload("res://src/characters/rider_arms_model.gd")
 
-const SPOT := 14.0 / 24.0  ## fração da volta: lanternas, sobrados com placas e a cidade contra a lua
+const SPOT := 15.0 / 24.0  ## fração da volta: a lua inteira, a torre e os cordões de lanternas atrás do piloto
 const SPOT_X := 2.0
-const RIDER_AT := Transform3D(Basis(Vector3(0, 1, 0), 0.5), Vector3(-0.8, 0.0, 0.02))
-var camera_at := Vector3(-2.2, 0.35, -4.6)  ## no espaço da moto: baixa, pela frente
+const CAMERA_AT := Vector3(-2.45, 0.3, -5.15)  ## no espaço da moto: baixa, pela frente
 const AIM_AT := Vector3(-0.3, 1.32, 0.0)
 const FOV := 40.0
+
+## A pose, à moda de espadachim cansado: pernas abertas, peso numa só, tronco torcido, cabeça baixa de
+## lado, e a lança solta atrás do quadril, a 45° para o chão.
+const POSE := {"hips": Vector3(0.05, 0.25, 0.07), "spine": Vector3(-0.05, -0.15, -0.06), "chest": Vector3(-0.1, -0.2, -0.08),
+		"shift": Vector3(0.06, -0.03, 0.0), "look": Vector2(-0.5, -0.3), "feet": [Vector3(-0.36, 0.0, 0.45), Vector3(0.24, 0.0, 0.1)]}
+const RIDER_TURN := 0.4
+const RIDER_AT := Vector3(-0.7, 0.0, -0.95)  ## à frente da moto, no espaço dela
+const LANCE_END := 1.02  ## m: a de corrida tem 4,5 e a 45° entraria no asfalto
+const HAND := Vector3(-0.34, 1.02, 0.285)  ## punho da lança, no espaço do piloto
 
 var view_x := 0.73  ## onde o par fica na largura da tela (o painel cobre a esquerda)
 var shown := false
@@ -23,6 +31,7 @@ var _steps: Array[Callable] = []
 var _arena: Node3D
 var _bike: Node3D
 var _body: RiderBody
+var _lance: Node3D
 var _camera: Camera3D
 var _sky: ShaderMaterial
 var _t := 0.0
@@ -57,32 +66,32 @@ func _place_pair(track: BrejoTrack) -> void:
 	_bike.set("palette", RiderOutside.PALETTE)
 	add_child(_bike)
 	_bike.global_transform = sim.pose()
+	_bike.rotate_y(PI)  # de costas para a corrida: é deste lado que o céu abre
 	(_bike.get("rider_pivot") as Node3D).visible = false
 	(_bike.get("aura") as Node3D).visible = false
 	_body = RiderBody.new()
 	_bike.add_child(_body)
-	_body.transform = RIDER_AT
+	_body.transform = Transform3D(Basis(Vector3.UP, RIDER_TURN), RIDER_AT)
 	_body.setup(&"rider", RiderOutside.PALETTE, Color(0.02, 0.015, 0.03))
-	var lance: Node3D = LanceModel.new()
-	lance.name = "Lance"
-	_body.add_child(lance)
-	lance.transform = _lance_pose()
+	_lance = LanceModel.new()
+	_lance.set("shaft_end", LANCE_END)
+	_body.add_child(_lance)
 	_pose()
 
 
-## A lança em pé, com o contrapeso no chão.
-static func _lance_pose() -> Transform3D:
-	var up := Vector3(-0.1, 1.0, 0.03).normalized()
-	var side := Vector3(0.75, 0.0, -0.65)
-	side = (side - up * side.dot(up)).normalized()
-	return Transform3D(Basis(side, (-up).cross(side), -up), Vector3(-0.42, 0.0, -0.06) + up * 0.82)
+## De lado para a câmera, um pouco na direção dela: os 45° se leem na tela.
+func _lance_pose() -> Transform3D:
+	var side := Vector3(-0.97, 0.0, 0.25).rotated(Vector3.UP, -RIDER_TURN)
+	var toward := (side + Vector3.DOWN).normalized()
+	return Transform3D(Basis.looking_at(toward, Vector3.UP).rotated(toward, -PI * 0.5), HAND)
 
 
 func _pose() -> void:
-	# A direita descansa no tanque; a esquerda segura a lança.
-	var rest := _body.transform.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(-0.17, 1.02, -0.1))
-	rest.basis = _body.skin.rest(_body.skin.skeleton.find_bone("hand_r")).basis
-	_body.stand(_t, 0.35 + 0.1 * sin(_t * 0.35), _lance_pose() * RiderArms.lance_hand_frame(), rest)
+	var p := POSE.duplicate()
+	p.t = _t
+	p.left = _lance_pose() * RiderArms.lance_hand_frame()
+	_lance.transform = _lance_pose()
+	_body.stand(p)
 
 
 func _finish() -> void:
@@ -133,7 +142,7 @@ func _finish() -> void:
 
 ## A lua fica atrás do par, um pouco acima.
 func _moon_dir() -> Vector3:
-	var at := _bike.global_transform * Vector3(0.45, 2.35, 0.0)
+	var at := _bike.global_transform * Vector3(-0.35, 1.95, 0.0)
 	return (at - _camera.global_position).normalized()
 
 
@@ -144,7 +153,7 @@ func _frame(delta: float) -> void:
 	if MobileMode.active():
 		mouse = Vector2.ZERO
 	_sway = _sway.lerp(mouse, 1.0 - exp(-3.0 * delta))
-	var from := camera_at + Vector3(-_sway.x * 0.5 + 0.12 * sin(_t * 0.22), -_sway.y * 0.2 + 0.03 * sin(_t * 0.31), 0.0)
+	var from := CAMERA_AT + Vector3(-_sway.x * 0.5 + 0.12 * sin(_t * 0.22), -_sway.y * 0.2 + 0.03 * sin(_t * 0.31), 0.0)
 	var base := _bike.global_transform
 	var at := base * from
 	var aim := base * AIM_AT
