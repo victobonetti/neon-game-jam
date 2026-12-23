@@ -27,7 +27,7 @@ Coliseu nublado de tarde, Serra ao pôr do sol, Brejo à noite.
 Arquibancadas na barragem, vila de sobrados na encosta, mirante, túnel com neon e costelas de aço, casa de controle vermelha da arte original, teleférico, chalés acesos entre os pinheiros e a cidade no horizonte. As placas de gelo têm rachaduras e reflexo, com a beira branca para continuarem legíveis.
 
 ### 2.4 Brejo
-Um bairro flutuante: passarelas e sobrados sobre estacas, arcos de ferro com cordões de lanternas sobre a pista, público de lanterna na mão, sampanas, lanternas boiando e subindo ao céu, a cidade acesa em volta. Aurora, sucata, faróis e vaga-lumes ficam. As poças viraram espelho das lanternas, com a beira clara.
+Um bairro flutuante: passarelas e sobrados sobre estacas, arcos de ferro com cordões de lanternas sobre a pista, público de lanterna na mão, sampanas, lanternas boiando e subindo ao céu, a cidade acesa em volta. Sucata, faróis e vaga-lumes ficam. A aurora boreal foi desligada por enquanto, a pedido do responsável pelo projeto; volta com `SHOW_AURORA` em `brejo_arena.gd`. As poças viraram espelho das lanternas, com a beira clara.
 
 ### 2.5 O que não muda
 Traçado, poças, gelo, vento e demais regras são os mesmos. O servidor não monta cenário.
