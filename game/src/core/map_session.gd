@@ -76,6 +76,10 @@ func setup_map() -> void:
 	elif is_serra():
 		weather = SerraWeather.new(track as SerraTrack)
 		arena.set("follow", bike)
+	if is_torcido():
+		var gauge := GravityGauge.new()
+		gauge.sim = bike.get("sim")
+		ui.add_child(gauge)
 	if MAP_NOTES.has(map_id()):
 		var note: Array = MAP_NOTES[map_id()]
 		get_tree().create_timer(4.2, false).timeout.connect(func() -> void: overlay.call("banner", note[0], note[1]))

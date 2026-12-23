@@ -30,7 +30,7 @@ var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
-const SIDE_PULL := 0.4  ## s: m/s de deriva por m/s² de puxão lateral na fita torcida (ADR-103)
+const SIDE_PULL := 0.18  ## s: m/s de deriva por m/s² de puxão lateral na fita torcida (ADR-103)
 const DROP := 7.0  ## m abaixo da fita: caiu dela
 
 ## Fora da pista (ADR-52, revisado pelo ADR-62): solta no platô da Serra, no ar ou caída do mapa.
@@ -568,8 +568,14 @@ func _step_air_twisted(dt: float) -> void:
 	lean = lerpf(lean, 0.0, 1.0 - exp(-3.0 * dt))
 	_wobble_time += dt
 	wobble *= exp(-2.5 * dt)
+	# A gravidade da fita leva o voo junto: quem é jogado para o alto numa curva acompanha a curva, em
+	# vez de sair reto por cima da mureta. Só um empurrão de lado tira da pista.
+	var before := Basis(track.outward(s), up, -track.tangent(s))
 	_sync_track_coords(air_pos)
 	up = world_up()
+	var carry := Basis(track.outward(s), up, -track.tangent(s)) * before.inverse()
+	air_vel = carry * air_vel
+	_last_forward = carry * _last_forward
 	var flat := _flat(air_vel, up)
 	speed = flat.length()
 	_last_forward = _flat(_last_forward, up).normalized()

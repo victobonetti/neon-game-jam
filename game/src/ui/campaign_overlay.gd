@@ -231,7 +231,7 @@ func show_defeat() -> void:
 
 
 func show_victory() -> void:
-	var box := _open_panel("CAMPEÃO DO BREJO", "As %d lutas vencidas" % CampaignRun.LEVEL_COUNT, GOLD)
+	var box := _open_panel("CAMPEÃO DO UNIVERSO TORCIDO", "As %d lutas vencidas" % CampaignRun.LEVEL_COUNT, GOLD)
 	box.add_child(_label("Dano causado na corrida: %d" % roundi(run.dealt), 12, INK))
 	_end_buttons(box)
 

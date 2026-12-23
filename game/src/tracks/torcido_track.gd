@@ -21,7 +21,7 @@ const MIRROR := 15.0  ## m entre o chão e o teto no espelho
 const TURN := 42.0  ## m de raio das curvas
 const DIVE := 27.0  ## m de raio do mergulho
 const REACH := 55.0  ## m das retas para cada lado do meio
-const PULL := 4.5  ## m/s²: o que sobra da gravidade de verdade ao longo da rua
+const PULL := 10.0  ## m/s²: o que sobra da gravidade de verdade ao longo da rua
 const ZONES := {&"normal": "NORMAL", &"parede": "PAREDE", &"teto": "TETO", &"mergulho": "MERGULHO", &"subida": "SUBIDA"}
 
 var points := PackedVector3Array()  ## linha central

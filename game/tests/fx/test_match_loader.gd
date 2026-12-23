@@ -12,7 +12,7 @@ func test_every_listed_script_exists() -> void:
 func test_arenas_build_in_many_parts() -> void:
 	for map: StringName in MatchLoader.ARENAS:
 		var arena: Node3D = (load(MatchLoader.ARENAS[map]) as GDScript).new()
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack}.get(map, RingTrack).new()
+		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack}.get(map, RingTrack).new()
 		var steps: Array[Callable] = arena.call("build_steps", track)
 		assert_true(steps.size() >= 20 and steps.size() <= MatchLoader.PARTS, "%s: %d partes" % [map, steps.size()])
 		arena.free()
