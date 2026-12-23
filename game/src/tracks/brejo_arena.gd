@@ -51,35 +51,20 @@ var _sky_lanterns: CPUParticles3D
 
 
 func build(p_track: RingTrack) -> void:
+	for step in build_steps(p_track):
+		step.call()
+
+
+## A montagem em partes, na ordem: a tela de início faz uma por quadro, sem travar o menu (ADR-96).
+func build_steps(p_track: RingTrack) -> Array[Callable]:
 	track = p_track as BrejoTrack
 	rng.seed = 3301
 	_kit = StreetKit.new(track, 3302)
 	_kit.lantern_people = 0.14
-	_place_lamps()
-	_build_shanty()
-	_build_arches()
-	_build_floating_market()
-	_build_city()
-	_build_water()
-	_build_banks()
-	_build_rail()
-	_build_lamps()
-	_build_gantry()
-	_build_huts()
-	_build_junk()
-	_build_screens()
-	_build_track_panels()
-	_build_hut_neon()
-	_build_trees()
-	_build_markings()
-	_build_floor()
-	_build_puddles()
-	_commit()
-	_commit_cyber()
-	_build_pools()
-	_build_sky()
-	_build_fireflies()
-	_build_sky_lanterns()
+	return [_place_lamps, _build_shanty, _build_arches, _build_floating_market, _build_city, _build_water, _build_banks,
+			_build_rail, _build_lamps, _build_gantry, _build_huts, _build_junk, _build_screens, _build_track_panels,
+			_build_hut_neon, _build_trees, _build_markings, _build_floor, _build_puddles, _commit, _commit_cyber,
+			_build_pools, _build_sky, _build_fireflies, _build_sky_lanterns]
 
 
 # --- Ambiente ----------------------------------------------------------------------------------

@@ -13,3 +13,4 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `incoming_fire.gd`: aviso de tiro chegando: mira grande que se fecha sobre você, trava, borda vermelha, losango no atirador e seta na borda quando ele está fora da tela (ADR-53).
 - `weapon_bar.gd`: barra de armas no canto de baixo à direita: lança e coldres, arma na mão acesa, munição e tanque (ADR-54).
 - `fall_warning.gd`: aviso de queda do mapa ("QUEDA!", dano na moto, barra até a volta, estática e clarão de volta) e o alerta "FENDA!" antes de cair devagar (ADR-62).
+- `title_stage.gd`, `title_frame.gd`, `title_logo.gd`, `title_mono.gdshader`: tela de início (ADR-96): o piloto e a moto em 3D, a moldura com a barra do menu, o nome do jogo e as duas tintas.

@@ -1,0 +1,46 @@
+@tool
+class_name TitleLogo
+extends Control
+## O nome do jogo em letras cortadas e inclinadas (ADR-96), desenhadas em polígonos: nítidas em
+## qualquer tela e sem carregar fonte. Cada letra é uma lista de traços numa grade de 4 × 6.
+
+const LETTERS := {
+	"J": [[2.6, 0, 4, 0, 4, 5, 3, 6, 0.6, 6, 0, 5.3, 0, 3.8, 1.4, 3.8, 1.4, 4.7, 2.6, 4.7]],
+	"U": [[0, 0, 1.4, 0, 1.4, 4.7, 2.6, 4.7, 2.6, 0, 4, 0, 4, 5, 3, 6, 0.6, 6, 0, 5.3]],
+	"S": [[0.9, 0, 4, 0, 3.6, 1.3, 1.4, 1.3, 1.4, 2.3, 3.4, 2.3, 4, 3, 4, 5.1, 3.1, 6, 0, 6, 0.4, 4.7, 2.6, 4.7, 2.6, 3.6, 0.6, 3.6, 0, 2.9, 0, 0.9]],
+	"T": [[0, 0, 4.2, 0, 3.8, 1.3, 2.75, 1.3, 2.75, 6, 1.35, 6, 1.35, 1.3, 0, 1.3]],
+	"A": [[1, 0, 3.2, 0, 4, 0.9, 4, 6, 2.6, 6, 2.6, 4.4, 1.4, 4.4, 1.4, 6, 0, 6, 0, 1, 1.4, 1.3, 1.4, 3.1, 2.6, 3.1, 2.6, 1.3, 1.4, 1.3, 0, 1]],
+	"D": [[0, 0, 3, 0, 4, 1, 4, 5, 3, 6, 0, 6, 0, 1.3, 1.4, 1.3, 1.4, 4.7, 2.6, 4.7, 2.6, 1.3, 0, 1.3]],
+	"E": [[0, 0, 4, 0, 3.6, 1.3, 1.4, 1.3, 1.4, 2.35, 3.4, 2.35, 3.05, 3.6, 1.4, 3.6, 1.4, 4.7, 3.9, 4.7, 3.5, 6, 0, 6]],
+	"N": [[0, 0, 1.5, 0, 2.7, 3, 2.7, 0, 4.1, 0, 4.1, 6, 2.7, 6, 1.4, 2.9, 1.4, 6, 0, 6]],
+	"O": [[1, 0, 3.1, 0, 4, 0.9, 4, 5, 3, 6, 0.9, 6, 0, 5.1, 0, 1, 1.4, 1.3, 1.4, 4.7, 2.6, 4.7, 2.6, 1.3, 1.4, 1.3, 0, 1]],
+}
+const CREAM := Color(0.93, 0.87, 0.8)
+const RED := Color(0.92, 0.1, 0.15)
+const LEAN := -0.3  ## quanto a letra deita
+const RISE := -0.075  ## a linha sobe para a direita
+
+
+func _draw() -> void:
+	_word("JUSTA DE", Vector2(20, 26), 6.0, CREAM, -1, -1)
+	_word("NEON", Vector2(58, 68), 8.6, RED, 0, 3)
+
+
+## `tail_first` e `tail_last`: a letra cuja perna desce em ponta, como um corte.
+func _word(text: String, at: Vector2, size_px: float, color: Color, tail_first: int, tail_last: int) -> void:
+	var x := 0.0
+	for i in text.length():
+		if text[i] == " ":
+			x += 2.0
+			continue
+		for stroke: Array in LETTERS[text[i]]:
+			var points := PackedVector2Array()
+			for k in range(0, stroke.size(), 2):
+				var g := Vector2(x + float(stroke[k]), float(stroke[k + 1]))
+				if i == tail_first and g == Vector2(x, 6):
+					g += Vector2(-1.1, 1.7)
+				elif i == tail_last and g == Vector2(x + 4.1, 0):
+					g += Vector2(1.2, -1.4)
+				points.append(at + Vector2(g.x + g.y * LEAN, g.y + g.x * RISE) * size_px)
+			draw_colored_polygon(points, color)
+		x += 4.75
