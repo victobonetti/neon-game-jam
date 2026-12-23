@@ -214,6 +214,7 @@ func test_slow_motion_is_shared() -> void:
 			run.stats.skill_refill = 0.0
 			run.stats.skill_recharge = 1.0
 			run.taken.clear()
+		room.focus.fill(0.5)  # a carta também pode começar com mais carga
 		room.handle(0, {"m": "skill"}, now)
 		assert_true(peers[1].last("slow").is_empty(), "carga pela metade: ainda não")
 		room.focus.fill(1.0)
