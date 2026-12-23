@@ -99,6 +99,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [90](ADR-90-serra-sem-tunel-e-chao-continuo.md) | Serra: chão contínuo no platô, fenda mais fácil de saltar e grampo norte sem túnel | Aceito |
 | [91](ADR-91-escopeta-remendada.md) | Escopeta remendada: dois tiros colados e recarga de malabarista | Aceito |
 | [92](ADR-92-nuke.md) | NUKE: um botão, um círculo no chão e uma bomba que cai do céu | Aceito |
+| [93](ADR-93-mao-humana.md) | Mão direita humana: luva sem pontas, pele, polegar de três juntas e punho com limite | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

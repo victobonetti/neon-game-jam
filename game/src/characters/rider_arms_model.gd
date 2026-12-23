@@ -1,7 +1,7 @@
 extends Node3D
 ## Corpo do protagonista em primeira pessoa (ADR-49), na paleta da Ren (Legado/ren.webp):
 ## casaco vermelho de faixas brancas, camisa preta sob placas de aço sobrepostas, ombreira
-## vermelha com leão dourado, braço esquerdo de armadura com manopla, luva preta na direita,
+## vermelha com leão dourado, braço esquerdo de armadura com manopla, luva preta sem pontas na direita,
 ## calça escura larga e botas pretas. Desde a ADR-86 é uma escultura só, com esqueleto
 ## (models/ren.glb, feita em tools/personagens): aqui só se movem os ossos.
 ##
@@ -38,6 +38,9 @@ const GUN_HAND := Vector3(-0.15, 1.18, -0.5)
 
 const PALM_HALF := 0.0125  ## meia espessura da palma
 const PALM_REACH := 0.058  ## m do punho até o cabo, ao longo da mão
+const GRIP_POINT := Vector3(0.0, -0.034, -PALM_REACH)  ## o que a mão segura, visto do punho
+const WRIST_BEND := 0.75  ## rad que um punho dobra para a palma ou para o dorso (ADR-93)
+const WRIST_SIDE := 0.42  ## rad para os lados
 const PELVIS := Vector3(0.0, 0.86, 0.3)
 const SHOULDER_L := Vector3(-0.21, 1.2, 0.05)
 const SHOULDER_R := Vector3(0.21, 1.19, 0.05)
@@ -108,6 +111,10 @@ class Rig:
 		_rest_upper = LimbIk.frame(s0, e0, bend).affine_inverse()
 		_rest_fore = LimbIk.frame(e0, w0, bend).affine_inverse()
 
+	## Para onde o antebraço (ou a canela) aponta.
+	func aim() -> Vector3:
+		return (fore.basis * (w0 - e0)).normalized()
+
 	## Leva o punho até `wrist` (ou o mais perto que o braço alcança); devolve onde chegou.
 	func solve(shoulder: Vector3, wrist: Vector3, pole: Vector3) -> Vector3:
 		var reach := LimbIk.reach(shoulder, wrist, a_len, b_len)
@@ -118,28 +125,38 @@ class Rig:
 		return reach
 
 
-## Mão articulada. Origem no punho; −Z para os dedos; +Y dorso. Quatro dedos de três juntas e o
-## polegar de duas. Cada dedo tem a própria pressa: eles não fecham todos no mesmo instante.
+## Mão articulada. Origem no punho; −Z para os dedos; +Y dorso. Quatro dedos de três juntas; o
+## polegar tem duas na manopla e três na mão de verdade (a direita, ADR-93), que gira ao fechar. Cada dedo tem a própria pressa: eles não fecham todos no mesmo instante.
 class Hand:
 	const MAX_CURL := [85.0, 100.0, 72.0]  ## graus por junta com a mão toda fechada
 	const SCULPT_CURL := 0.5  ## fechamento em que a mão foi esculpida
 	const SCULPT_THUMB := 0.45
+	## Polegar da mão direita, junta a junta: aberto e fechado. Saem de tools/personagens/mao.py.
+	const THUMB := [
+		[Quaternion(-0.03950, 0.42478, 0.24340, 0.87107), Quaternion(0.01484, 0.53221, 0.63776, 0.55659)],
+		[Quaternion(-0.15950, -0.13855, 0.44340, 0.87107), Quaternion(-0.26782, 0.21011, 0.29048, 0.89429)],
+		[Quaternion(-0.14369, -0.03576, 0.01557, 0.98885), Quaternion(-0.39883, -0.00350, 0.01699, 0.91686)],
+	]
 	const RATE := [24.0, 21.0, 18.0, 16.0, 20.0]  ## 1/s, do indicador ao mindinho, e o polegar
 	var transform := Transform3D.IDENTITY
 	var targets := [0.9, 0.9, 0.9, 0.9, 0.8]  ## fechamento pedido: 4 dedos e polegar (0 a 1)
 	var _cur := [0.9, 0.9, 0.9, 0.9, 0.8]
 	var _bone := -1
+	var _human := false
 	var _joints: Array[PackedInt32Array] = []
 	var _rest: Array[Array] = []  ## por dedo, a rotação de cada junta com o dedo esticado
 
 	func _init(skeleton: Skeleton3D, side: String) -> void:
 		_bone = skeleton.find_bone("hand_" + side)
+		_human = side == "r"
 		for i in 5:
 			var ids := PackedInt32Array()
 			var rests := []
-			for j in 3 if i < 4 else 2:
+			for j in 3 if i < 4 or _human else 2:
 				var id := skeleton.find_bone("f_%s_%d_%d" % [side, i, j])
 				ids.append(id)
+				if i == 4 and _human:
+					continue
 				var sculpted := _bend(i, j, SCULPT_CURL if i < 4 else SCULPT_THUMB)
 				rests.append(skeleton.get_bone_rest(id).basis.get_rotation_quaternion() * sculpted.inverse())
 			_joints.append(ids)
@@ -157,7 +174,11 @@ class Hand:
 		for i in 5:
 			_cur[i] = lerpf(float(_cur[i]), float(targets[i]), 1.0 if dt <= 0.0 else 1.0 - exp(-float(RATE[i]) * dt))
 			for j in _joints[i].size():
-				skin.skeleton.set_bone_pose_rotation(_joints[i][j], (_rest[i][j] as Quaternion) * _bend(i, j, _cur[i]))
+				if i == 4 and _human:
+					var span: Array = THUMB[j]
+					skin.skeleton.set_bone_pose_rotation(_joints[i][j], (span[0] as Quaternion).slerp(span[1], clampf(_cur[i], 0.0, 1.0)))
+				else:
+					skin.skeleton.set_bone_pose_rotation(_joints[i][j], (_rest[i][j] as Quaternion) * _bend(i, j, _cur[i]))
 
 
 ## Para onde vai a mão esquerda.
@@ -204,6 +225,19 @@ func _ready() -> void:
 
 func _move(bone: StringName, delta: Transform3D) -> void:
 	skin.place(_bone[bone], delta * skin.rest(_bone[bone]))
+
+
+## `hand` com o punho dentro do que um braço apontado para `fore` alcança, sem largar o objeto.
+static func _ease_wrist(hand: Transform3D, fore: Vector3, amount: float) -> Transform3D:
+	var held := hand * GRIP_POINT
+	var b := hand.basis
+	var f := b.inverse() * fore
+	var bend := atan2(f.y, -f.z)
+	b = b * Basis(Vector3.RIGHT, (bend - WRIST_BEND * tanh(bend / WRIST_BEND)) * amount)
+	f = b.inverse() * fore
+	var side := atan2(f.x, Vector2(f.y, f.z).length())
+	b = b * Basis(Vector3.UP, -(side - WRIST_SIDE * tanh(side / WRIST_SIDE)) * amount)
+	return Transform3D(b, held - b * GRIP_POINT)
 
 
 ## Mantido para o código antigo: pistola na mão = modo pistola.
@@ -307,11 +341,21 @@ func animate(dt: float, p: Dictionary) -> void:
 	if right_blend > 0.0:
 		right_target = right_target.interpolate_with(p.get("right", right_target) as Transform3D, right_blend)
 	var shoulder_r := chest * SHOULDER_R
-	var wrist_r := _arm_r.solve(shoulder_r, right_target.origin, chest_basis * Vector3(0.7, -0.6, 0.3 - 0.5 * right_blend).normalized())
+	var pole_r := (chest_basis * Vector3(0.7, -0.6, 0.3 - 0.5 * right_blend)).normalized()
+	var wrist_r := _arm_r.solve(shoulder_r, right_target.origin, pole_r)
+	if right_blend > 0.0:
+		# O punho tem limite: o que passa dele vira giro da mão em volta do que ela segura, e o braço
+		# se ajeita. Duas passadas bastam.
+		for k in 2:
+			right_target = _ease_wrist(right_target, _arm_r.aim(), right_blend)
+			wrist_r = _arm_r.solve(shoulder_r, right_target.origin, pole_r)
 	_hand_r.transform = Transform3D(right_target.basis, wrist_r)
 	right_xf = _hand_r.transform
 	_move(&"arm_r", _arm_r.upper)
 	_move(&"fore_r", _arm_r.fore)
+	# A pele do punho segue o antebraço sem torcer em relação à mão: entra sempre reta na manga.
+	var swing := Quaternion(-_hand_r.transform.basis.z.normalized(), _arm_r.aim())
+	skin.place(_bone[&"wrist_r"], Transform3D(Basis(swing) * _hand_r.transform.basis, wrist_r))
 	var lever := clampf(brake * 1.4, 0.0, 1.0) * (1.0 - right_blend)
 	var loose := 0.12 * (1.0 - throttle) * (1.0 - lever)
 	_hand_r.targets = [lerpf(0.9 - loose, 0.2, lever), lerpf(0.9 - loose, 0.25, lever), 0.9 - loose, 0.88 - loose, 0.8]

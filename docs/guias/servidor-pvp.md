@@ -47,3 +47,7 @@ Com `--mode=arena --players=4` ou `--mode=cacada --players=3`, testa os outros m
 
 O servidor e a página saem do mesmo commit da `main`. Se as versões divergirem por um instante
 durante uma publicação, o lobby pede para recarregar.
+
+Se o aviso continuar minutos depois de recarregar, foi o servidor que ficou para trás: no painel do
+Render, abra o serviço, veja em **Events** por que a última publicação não saiu e use
+**Manual Deploy → Deploy latest commit**.
