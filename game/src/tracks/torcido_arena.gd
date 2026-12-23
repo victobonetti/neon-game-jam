@@ -70,8 +70,8 @@ static func make_environment(parent: Node) -> void:
 	env.ambient_light_color = Color(0.62, 0.45, 0.78)
 	env.ambient_light_energy = 0.6
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.23, 0.045, 0.17)
-	env.fog_density = 0.0036
+	env.fog_light_color = Color(0.17, 0.035, 0.16)
+	env.fog_density = 0.0032
 	env.fog_sky_affect = 0.0
 	env.fog_height = -5.0
 	env.fog_height_density = 0.022
@@ -126,6 +126,14 @@ func _clear(p: Vector3, s: float = -1.0, skip: float = 0.0) -> float:
 			continue
 		best = minf(best, track.points[i].distance_squared_to(p))
 	return sqrt(best)
+
+
+## Cabe um prédio de raio `radius` da rua até `top`? Nenhum andar da fita pode passar por dentro dele.
+func _column_free(at: Vector3, top: float, radius: float) -> bool:
+	for p in track.points:
+		if p.y < top + 13.0 and Vector2(p.x - at.x, p.z - at.z).length() < radius + track.half_width + 2.0:
+			return false
+	return true
 
 
 ## Quanto a gravidade está mudando em `s` (0 a 1): acende as setas do asfalto.
@@ -238,7 +246,10 @@ func _build_frames() -> void:
 		var hot := _twist(s) > 0.3
 		var top := 9.0
 		var wide := track.half_width + 2.4
-		if _clear(_p(s, 0.0, top), s, 45.0) > 15.0 and _clear(_p(s, 0.0, 0.0), s, 45.0) > 13.0:
+		var ok := _clear(_p(s, 0.0, top), s, 45.0) > 15.0 and _clear(_p(s, 0.0, 0.0), s, 45.0) > 13.0
+		for side: float in [-1.0, 1.0]:
+			ok = ok and _clear(_p(s, side * wide, top - 2.0), s, 45.0) > 12.5 and _clear(_p(s, side * wide, -2.4), s, 45.0) > 12.5
+		if ok:
 			var b := _piece(s)
 			var f := _frame(s)
 			var color := RED if hot else ([VIOLET, PINK, VIOLET, CYAN][int(s / 36.0) % 4] as Color)
@@ -276,7 +287,7 @@ func _build_pillars() -> void:
 				var foot := Vector3(o.x, STREET, o.z)
 				b.beam(o - up * THICK, foot, 3.4, 2.2, side, STEEL * 0.75)
 				for e: float in [-1.0, 1.0]:
-					b.beam(o + side * 7.0 * e - up * (THICK + 0.4), o - Vector3.UP * 9.0 + side * 1.2 * e, 1.3, 1.2, side, STEEL * 0.75)
+					b.beam(o + track.outward(s) * 7.0 * e - up * (THICK + 1.2), o - Vector3.UP * 9.0 + side * 1.2 * e, 1.3, 1.2, side, STEEL * 0.75)
 					b.beam(o + side * 1.75 * e - Vector3.UP * 11.0, o + side * 1.75 * e - Vector3.UP * 34.0, 0.12, 0.5, side, RED, false)
 				_kit.halo(o - Vector3.UP * 22.0, 10.0, RED * 0.2, 26.0)
 		s += 34.0
@@ -325,8 +336,14 @@ func _build_posters() -> void:
 		var flat := track.tangent(s) * (1.0 if i % 4 < 2 else -1.0)
 		flat.y = 0.0
 		var n := (-out + (-flat.normalized() if flat.length() > 0.3 else Vector3.ZERO) * 0.9).normalized()
-		_poster(c, n, w, h, pick % 4)
-		pick += 1
+		var face := Vector3.UP.cross(n).normalized()
+		var fits := true
+		for a: float in [-0.5, 0.0, 0.5]:
+			for e: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				fits = fits and _clear(c + face * w * a + Vector3.UP * h * e) > 12.5
+		if fits:
+			_poster(c, n, w, h, pick % 4)
+			pick += 1
 
 
 func _poster(c: Vector3, n: Vector3, w: float, h: float, which: int) -> void:
@@ -335,7 +352,12 @@ func _poster(c: Vector3, n: Vector3, w: float, h: float, which: int) -> void:
 	var b := _kit.solid(track.project(c).x)
 	b.box(c - n * 0.7, Basis(right * (w * 0.5 + 0.7), up * (h * 0.5 + 0.7), n * 0.6), Color(0.16, 0.13, 0.2), true, false)
 	var back := c - n * 4.5
-	b.box(Vector3(back.x, (c.y + h * 0.5 + STREET) * 0.5, back.z), Basis(right * w * 0.42, up * (c.y + h * 0.5 - STREET) * 0.5, n * 3.4), Color(0.22, 0.17, 0.28))
+	if _column_free(back, c.y + h * 0.5, w * 0.45):
+		b.box(Vector3(back.x, (c.y + h * 0.5 + STREET) * 0.5, back.z), Basis(right * w * 0.42, up * (c.y + h * 0.5 - STREET) * 0.5, n * 3.4), Color(0.22, 0.17, 0.28))
+	else:  # há pista embaixo: o painel flutua, em dois propulsores
+		for e: float in [-1.0, 1.0]:
+			b.box(c + right * w * 0.36 * e - up * (h * 0.5 + 1.6) - n * 0.7, Basis(right * 1.6, up * 0.8, n * 1.2), STEEL)
+			b.box(c + right * w * 0.36 * e - up * (h * 0.5 + 2.5) - n * 0.7, Basis(right * 1.2, up * 0.12, n * 0.9), CYAN, false, false)
 	var color: Color = [VIOLET * 0.9 + PINK * 0.3, RED, RED * 0.8, CYAN * 0.8][which]
 	for e: float in [-1.0, 1.0]:
 		b.beam(c + right * (w * 0.5 + 0.45) * e - up * h * 0.5 + n * 0.1, c + right * (w * 0.5 + 0.45) * e + up * h * 0.5 + n * 0.1, 0.22, 0.22, right, color, false)
@@ -366,12 +388,19 @@ func _build_signs() -> void:
 			out = out.normalized()
 			var c := track.to_world(s, 0.0) + out * d + Vector3.UP * rng.randf_range(-7.0, 9.0)
 			var along := out.cross(Vector3.UP)
+			if _clear(c - Vector3.UP * 5.0) < 14.5 or _clear(c + Vector3.UP * 5.0) < 14.5 or _clear(c + along * 9.0) < 14.5 or _clear(c - along * 9.0) < 14.5:
+				continue
 			var b := _kit.solid(s)
 			if rng.randf() < 0.24:
 				var w := rng.randf_range(8.0, 12.0)
 				_kit.screen(c, -out, w, w * 0.6, [RED, PINK, VIOLET, CYAN][rng.randi() % 4])
 			else:
-				_kit.sign_board(c, along * (1.0 if rng.randf() < 0.5 else -1.0), _kit.pick_sign(rng.randf() < 0.75), rng.randf_range(1.6, 2.6), true)
+				var index := _kit.pick_sign(rng.randf() < 0.75)
+				var scale := rng.randf_range(1.6, 2.6)
+				var half := _kit.sign_size(index, scale) * 0.5
+				if _clear(c + out * half.x) < half.y + 11.5 or _clear(c - out * half.x) < half.y + 11.5:
+					continue
+				_kit.sign_board(c, along * (1.0 if rng.randf() < 0.5 else -1.0), index, scale, true)
 			var mast := c + out * rng.randf_range(4.0, 6.0)
 			var size := rng.randf_range(6.0, 11.0)
 			_block(mast + out * size * 0.5, along, size, rng.randf_range(5.0, 22.0))
@@ -382,7 +411,7 @@ func _build_signs() -> void:
 ## Prédio estreito atrás de um letreiro: janelas nos quatro lados e o telhado com tralha.
 func _block(at: Vector3, along: Vector3, size: float, over: float) -> void:
 	var top := at.y + over
-	if _clear(Vector3(at.x, at.y, at.z)) < size * 0.72 + 11.5 or _clear(Vector3(at.x, top, at.z)) < size * 0.72 + 11.5:
+	if not _column_free(at, top, size * 0.82):
 		return
 	_kit.tower_box(Vector3(at.x, STREET, at.z), along, Vector2(size, size * 1.3), top - STREET, _tint(), 0.4)
 
@@ -482,7 +511,13 @@ func _build_mast() -> void:
 		for goal: Array in [[-70.0 - k * 9.0, 1.0], [30.0 + k * 9.0, -1.0]]:
 			var s := track.wrap_s(goal[0])
 			var end := _p(s, float(goal[1]) * (track.half_width + 0.6), 0.6)
-			b.beam(top, end, 0.11, 0.11, Vector3.UP, Color(0.8, 0.16, 0.24), false)
+			var free := true
+			for q in range(1, 40):  # o cabo não corta a pista (nem outro andar) no caminho
+				var at := end.lerp(top, q / 40.0)
+				var near := track.project(at, s)
+				free = free and _clear(at, s, 30.0) > 11.5 and (absf(near.y) > track.half_width or absf(track.over(at, near.x)) > 9.0)
+			if free:
+				b.beam(top, end, 0.11, 0.11, Vector3.UP, Color(0.8, 0.16, 0.24), false)
 
 
 ## Faixas de carros voadores: retas entre as torres, longe da fita.

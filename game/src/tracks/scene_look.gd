@@ -1,6 +1,6 @@
 class_name SceneLook
 extends RefCounted
-## O acabamento comum dos três mapas (ADR-83): textura de desgaste, materiais do cenário e o céu que
+## O acabamento comum dos mapas (ADR-83): textura de desgaste, materiais do cenário e o céu que
 ## as motos refletem. Cada mapa dá os seus números em `look` (parâmetros de `scenery.gdshader`).
 
 const SCENERY := preload("res://src/tracks/scenery.gdshader")

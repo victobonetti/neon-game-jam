@@ -41,18 +41,18 @@ void fragment() {
 	float wet = smoothstep(0.35, 0.65, wide.b * 0.6 + wide.g * 0.5);
 	float ang = atan(r.z, r.x);
 	float far = clamp(length(world_pos - CAMERA_POSITION_WORLD) / 90.0, 0.0, 1.0);
-	vec3 sky = mix(dark * 1.4, moon * 0.32, exp(-abs(r.y) * 3.0));
+	vec3 sky = mix(dark * 1.4, moon * 0.17 + dark * 0.5, exp(-abs(r.y) * 3.0));
 	vec4 lamps = texture(detail_tex, vec2(ang * 1.3, r.y * 0.35 + UV.x * 0.004));
 	float streak = smoothstep(0.56, 0.75, lamps.g) * (0.35 + lamps.r);
 	vec3 neon = mix(vec3(1.0, 0.18, 0.36), vec3(0.45, 0.3, 1.0), smoothstep(0.4, 0.6, texture(detail_tex, vec2(ang * 0.7, 0.3)).g));
-	sky += neon * streak * 0.7;
+	sky += neon * streak * 0.6;
 	sky += moon * pow(max(dot(r, normalize(moon_dir)), 0.0), 40.0) * 1.6;
 	col = mix(col, sky, clamp(graze * (0.35 + 0.6 * wet), 0.0, 0.85));
 
 	// Beira acesa: a linha, o clarão que ela joga no asfalto e as setas onde a gravidade vira.
 	float edge = half_width - ax;
 	vec3 red = vec3(1.0, 0.1, 0.17);
-	col += red * exp(-edge * 0.75) * 0.55 * (0.7 + 0.6 * wet);
+	col += red * exp(-edge * 1.0) * 0.42 * (0.7 + 0.6 * wet);
 	col = mix(col, red * 1.35, line(edge - 0.55, 0.11));
 	float dash = step(fract(UV.x / 12.0), 0.4);
 	col = mix(col, vec3(0.75, 0.55, 0.62), line(ax, 0.09) * dash * 0.6);
