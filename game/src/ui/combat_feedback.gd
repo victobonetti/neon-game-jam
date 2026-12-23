@@ -381,7 +381,7 @@ func _draw_bars(camera: Camera3D) -> void:
 		var node: Node3D = f.get("node")
 		if not node.is_inside_tree():
 			continue
-		var head := node.global_position + Vector3.UP * 2.05
+		var head := node.global_position + (f.get("sim") as BikeSim).world_up() * 2.05
 		var distance := camera.global_position.distance_to(head)
 		if distance > bar_range or camera.is_position_behind(head):
 			continue

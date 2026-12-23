@@ -33,7 +33,7 @@ func _draw() -> void:
 		var f: Object = fighters[i]
 		if f.get("down") or i == watching:
 			continue
-		var head := (f.get("node") as Node3D).global_position + Vector3.UP * HEAD
+		var head := (f.get("node") as Node3D).global_position + (f.get("sim") as BikeSim).world_up() * HEAD
 		var far := camera.global_position.distance_to(head)
 		if far > (ALLY_RANGE if ally else RANGE) or camera.is_position_behind(head):
 			continue

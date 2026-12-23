@@ -109,6 +109,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [100](ADR-100-trilha-de-fogo-continua.md) | Trilha de fogo contínua, sem traço de desenho | Aceito |
 | [101](ADR-101-tela-de-cartas-com-arma-em-3d.md) | Tela de cartas com a arma em 3D, símbolos e barras | Aceito |
 | [102](ADR-102-bastonete-se-refaz.md) | O bastonete quebrado se refaz em 10 s, com barra | Aceito |
+| [103](ADR-103-universo-torcido.md) | Universo Torcido: pista que se sobrepõe e vira a gravidade, 4º ato | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

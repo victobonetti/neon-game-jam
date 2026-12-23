@@ -145,7 +145,7 @@ func _update_chevron(chevron: Polygon2D, fighter: Object, camera: Camera3D) -> v
 	if camera == null or bool(referee.get("over")) or bool(fighter.get("down")):
 		chevron.visible = false
 		return
-	var target := rival.global_position + Vector3.UP * 2.3
+	var target := rival.global_position + (fighter.get("sim") as BikeSim).world_up() * 2.3
 	var distance := camera.global_position.distance_to(rival.global_position)
 	var screen := camera.unproject_position(target)
 	var on_screen := not camera.is_position_behind(target) and Rect2(Vector2.ZERO, get_viewport_rect().size).grow(-8.0).has_point(screen)

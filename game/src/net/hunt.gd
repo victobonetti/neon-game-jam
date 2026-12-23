@@ -174,7 +174,7 @@ func _tricks(b: Bot) -> void:
 
 ## Avisa quem está na mira e, 0,9 s depois, atira.
 func _rocket(b: Bot) -> void:
-	var from: Vector3 = b.node.get("model").call("muzzle_world") + Vector3.UP * 0.3
+	var from: Vector3 = b.node.get("model").call("muzzle_world") + (b.node.get("sim") as BikeSim).world_up() * 0.3
 	var to: Vector3 = room.referee.call("chest_of", b.target)
 	var far := from.distance_to(to)
 	if far < 25.0 or far > 130.0:

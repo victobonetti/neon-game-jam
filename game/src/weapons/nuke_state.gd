@@ -49,3 +49,16 @@ static func ground(track: RingTrack, p: Vector3) -> Vector3:
 	if track.field != null and t.y < -track.half_width:
 		return Vector3(p.x, track.field.height(p.x, p.z), p.z)
 	return track.to_world(t.x, clampf(t.y, -track.half_width, track.half_width))
+
+
+## Ponto do chão a `r` m de `center`, no rumo `a` (rad). Na fita torcida (ADR-103) o círculo se deita no asfalto.
+static func around(track: RingTrack, center: Vector3, a: float, r: float) -> Vector3:
+	if track.twisted:
+		var t := track.project(center)
+		return track.to_world(t.x + cos(a) * r, clampf(t.y + sin(a) * r, -track.half_width, track.half_width))
+	return ground(track, center + Vector3(cos(a), 0.0, sin(a)) * r)
+
+
+## "Para cima" do chão em `p`.
+static func up(track: RingTrack, p: Vector3) -> Vector3:
+	return track.up_at(track.project(p).x) if track.twisted else Vector3.UP

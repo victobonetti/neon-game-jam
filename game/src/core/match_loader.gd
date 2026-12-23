@@ -9,6 +9,7 @@ const ARENAS := {
 	&"anel": "res://src/tracks/ring_arena.gd",
 	&"serra": "res://src/tracks/serra_arena.gd",
 	&"brejo": "res://src/tracks/brejo_arena.gd",
+	&"torcido": "res://src/tracks/torcido_arena.gd",
 }
 ## Das folhas para o tronco: cada um já encontra carregado aquilo de que depende.
 const SCRIPTS: Array[String] = [
@@ -27,7 +28,7 @@ const MODELS: Array[String] = [
 	"weapons/nuke_box_model", "weapons/torch_model", "tracks/lance_rack",
 ]
 const SLICE := 10000  ## µs de trabalho por quadro antes de devolver a tela
-const PARTS := 36  ## partes em que o cenário se divide, para a barra (as que passarem disso vão juntas)
+const PARTS := 48  ## partes em que o cenário se divide, para a barra (as que passarem disso vão juntas)
 const SHARE := 0.75  ## parte da barra que é daqui; o resto é do aquecimento
 
 static var _arena: Node3D  ## cenário pronto, fora da árvore
@@ -176,7 +177,7 @@ func _steps() -> Array[Callable]:
 			_arena.visible = false
 			add_child(_arena))
 		# Cada parte do cenário só existe depois do passo acima: por isso o passo pede a próxima da lista.
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack}.get(_map, RingTrack).new()
+		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack}.get(_map, RingTrack).new()
 		var parts: Array[Callable] = []
 		steps.append(func() -> void: parts.append_array(_arena.call("build_steps", track)))
 		for i in PARTS:

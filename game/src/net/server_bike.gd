@@ -105,7 +105,7 @@ func receive(p: BikeSample, now: float) -> bool:
 	elif p.mode == BikeSim.Mode.FIELD and track.field == null:
 		return false
 	else:
-		var q := track.project(p.pos)
+		var q := track.project(p.pos, _near())
 		p.s = q.x
 		p.x = q.y
 	var before: BikeSample = _queue.back() if not _queue.is_empty() else sample
@@ -117,6 +117,11 @@ func receive(p: BikeSample, now: float) -> bool:
 	last_t = p.t
 	_queue.append(p)
 	return true
+
+
+## Onde a moto estava na última foto: na fita torcida (ADR-103) diz de que andar ela voou.
+func _near() -> float:
+	return (_queue.back() as BikeSample).s if not _queue.is_empty() else (sample.s if sample != null else sim.s)
 
 
 ## Leva a moto até o instante `t` do relógio do árbitro.
@@ -166,7 +171,7 @@ func _blend(next: BikeSample, k: float) -> void:
 			sim.air_pos = sample.pos.lerp(next.pos, k)
 			sim.air_vel = sample.vel.lerp(next.vel, k)
 	if sample.mode != BikeSim.Mode.TRACK:
-		var q := sim.track.project(sim.world_position())
+		var q := sim.track.project(sim.world_position(), sample.s)
 		sim.s = q.x
 		sim.x = q.y
 	sim.speed = lerpf(sample.speed, next.speed, k)

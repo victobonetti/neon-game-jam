@@ -34,8 +34,8 @@ func _process(delta: float) -> void:
 		var back := -sim.forward_vector()
 		var wheel := sim.world_position() + back * REAR + sim.surface_up() * 0.15
 		if puff:
-			var side := back.cross(Vector3.UP) * signf(sim.steering)
-			_smoke.emit(wheel, back * 1.5 + side * 2.5 + Vector3.UP * 0.6, randf_range(0.6, 1.0), 0.35, randf_range(1.5, 2.4),
+			var side := back.cross(sim.world_up()) * signf(sim.steering)
+			_smoke.emit(wheel, back * 1.5 + side * 2.5 + sim.world_up() * 0.6, randf_range(0.6, 1.0), 0.35, randf_range(1.5, 2.4),
 					Color(0.78, 0.74, 0.8, 0.5 * sim.slide), Color(0.5, 0.48, 0.56, 0.0), 2.0, 0.6)
 		if i == 0 and _squeal <= 0.0:
 			_squeal = SQUEAL_EVERY

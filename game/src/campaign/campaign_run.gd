@@ -1,7 +1,7 @@
 class_name CampaignRun
 extends RefCounted
 ## Uma corrida do modo ROGUELIKE (ADR-64; substitui as 8 lutas fixas da campanha do ADR-45):
-## 12 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra e 4 no Brejo (ADR-67). A 4ª luta de
+## 16 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra, 4 no Brejo (ADR-67) e 4 no Universo Torcido (ADR-103). A 4ª luta de
 ## cada mapa é sempre um chefe, sorteado entre os liberados para aquele ato (o Blindado só no 3º). Entre as lutas o
 ## jogador escolhe 1 de 3 cartas (duas melhorias e uma arma, ADR-73) e recupera parte da vida.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
@@ -11,28 +11,28 @@ const HEAL_RIDER := 30.0  ## cura entre lutas (como no legado)
 const HEAL_MACHINE := 25.0
 const BOSS_HEAL := 50.0  ## depois de um chefe
 
-const LEVEL_COUNT := 12
+const LEVEL_COUNT := 16
 const PER_MAP := 4  ## lutas por mapa; a última de cada mapa é o chefe
 const MAX_RIVALS := 3
 ## Vida dos rivais por luta (ADR-65): sobe ao longo da corrida. O primeiro chefe vem enfraquecido
 ## (×0,75) e o segundo reforçado (×1,3), seja ele a Rainha ou o Aríete.
-const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0]
+const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0, 1.4, 1.5, 1.6, 1.6]
 ## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
-const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0}
+const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.25}
 
-## Mapas (ADR-50, ADR-67): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo.
-const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO"}
-const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo"]
+## Mapas (ADR-50, ADR-67, ADR-103): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo, 13–16 no Universo Torcido.
+const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO", &"torcido": "UNIVERSO TORCIDO"}
+const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo", &"torcido"]
 
 ## Códigos de luta (ADR-47, revisado pelo ADR-64): a palavra diz a luta; o número, a semente
 ## da corrida (o mesmo código gera as mesmas lutas). "CHIFRE-1234" = luta 4 da corrida 1234.
-const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA", "BREJO", "AURORA", "FAROL", "SUCATA"]
+const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA", "BREJO", "AURORA", "FAROL", "SUCATA", "VERTIGEM", "ABISMO", "ECLIPSE", "ZENITE"]
 
 ## Chefes: nome, dica e a fala da segunda fase ficam aqui; o que eles fazem, em campaign_session.
 const BOSSES := {
 	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "from_act": 0},
 	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
-	## Chefe final (ADR-68): só a partir do 3º ato.
+	## Chefe do 3º ato (ADR-68).
 	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
 	## Chefe raro (ADR-71): nunca é sorteado como os outros; em SAHUR_CHANCE das corridas toma o
 	## lugar do chefe do 1º ou do 2º ato. Luta igual a um lacaio, com o bastão.
@@ -44,22 +44,22 @@ const SAHUR_CHANCE := 0.08
 ## dica que ele dá na abertura (a do rival mais caro da luta).
 const POOL := {
 	&"novato": {"cost": 1, "from": 0, "until": 2, "hint": "Baixe a lança no clique e acerte o rival."},
-	&"lacaio": {"cost": 1, "from": 0, "until": 11, "hint": "Fracos, mas em bando. Apare com F ou clique direito."},
-	&"comum": {"cost": 2, "from": 1, "until": 11, "hint": "Eles atacam de volta: F ou clique direito apara."},
-	&"muralha": {"cost": 3, "from": 2, "until": 11, "hint": "A Muralha apara bem: finte e mude a altura."},
-	&"pistoleiro": {"cost": 3, "from": 2, "until": 11, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
-	&"veterano": {"cost": 3, "from": 4, "until": 11, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
-	&"incendiario": {"cost": 4, "from": 4, "until": 11, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
-	&"espadachim": {"cost": 4, "from": 4, "until": 11, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
-	&"elite": {"cost": 5, "from": 5, "until": 11, "hint": "Campeão: lê suas aparadas. Varie a altura."},
-	&"elite_atirador": {"cost": 6, "from": 6, "until": 11, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
+	&"lacaio": {"cost": 1, "from": 0, "until": 15, "hint": "Fracos, mas em bando. Apare com F ou clique direito."},
+	&"comum": {"cost": 2, "from": 1, "until": 15, "hint": "Eles atacam de volta: F ou clique direito apara."},
+	&"muralha": {"cost": 3, "from": 2, "until": 15, "hint": "A Muralha apara bem: finte e mude a altura."},
+	&"pistoleiro": {"cost": 3, "from": 2, "until": 15, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
+	&"veterano": {"cost": 3, "from": 4, "until": 15, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
+	&"incendiario": {"cost": 4, "from": 4, "until": 15, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
+	&"espadachim": {"cost": 4, "from": 4, "until": 15, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
+	&"elite": {"cost": 5, "from": 5, "until": 15, "hint": "Campeão: lê suas aparadas. Varie a altura."},
+	&"elite_atirador": {"cost": 6, "from": 6, "until": 15, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
 }
-## Orçamento de cada luta comum (índice da luta). As lutas 4 e 8 são chefes.
-const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0]
+## Orçamento de cada luta comum (índice da luta). As lutas 4, 8, 12 e 16 são chefes.
+const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0, 15, 17, 18, 0]
 ## Cartas de cada rodada (ADR-73): 2 melhorias + 1 arma. A raridade é a mesma nas duas
 ## melhorias e sai destes pesos [PRATA, OURO, PRISMÁTICA], por ato; depois de chefe, a última linha.
 const CARDS := 3
-const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [42.0, 45.0, 13.0], [22.0, 50.0, 28.0]]
+const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [42.0, 45.0, 13.0], [22.0, 50.0, 28.0], [12.0, 48.0, 40.0]]
 const BOSS_TIER_WEIGHTS := [0.0, 60.0, 40.0]
 ## Nomes das lutas comuns, sorteados sem repetir.
 const NAMES := ["AQUECIMENTO", "DUPLA", "ESCUDEIROS", "PÓLVORA", "VETERANOS", "ELITE", "BECO SEM SAÍDA", "FAÍSCAS",
@@ -109,7 +109,7 @@ static func map_of(index: int) -> StringName:
 var skill := SkillCatalog.TEMPO  ## escolhida antes da partida (ADR-97)
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
-var levels: Array[Dictionary] = []  ## as 12 lutas geradas desta corrida
+var levels: Array[Dictionary] = []  ## as 16 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
@@ -140,7 +140,7 @@ static func start(p_seed: int = -1) -> CampaignRun:
 	return current
 
 
-## As 12 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
+## As 16 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
 static func generate(p_seed: int) -> Array[Dictionary]:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(p_seed)
@@ -180,7 +180,8 @@ static func pick_bosses(r: RandomNumberGenerator) -> Array[StringName]:
 		for id: StringName in BOSSES:
 			if int(BOSSES[id].from_act) <= act and not out.has(id):
 				options.append(id)
-		out.append(options[r.randi() % options.size()])
+		# PROVISÓRIO (ADR-103): o chefe do 4º ato ainda vai ser escolhido; até lá volta o do 1º, reforçado.
+		out.append(options[r.randi() % options.size()] if not options.is_empty() else out[0])
 	return out
 
 

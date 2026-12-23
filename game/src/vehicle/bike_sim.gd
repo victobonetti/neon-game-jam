@@ -30,6 +30,9 @@ var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
 var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
+const SIDE_PULL := 0.18  ## s: m/s de deriva por m/s² de puxão lateral na fita torcida (ADR-103)
+const DROP := 7.0  ## m abaixo da fita: caiu dela
+
 ## Fora da pista (ADR-52, revisado pelo ADR-62): solta no platô da Serra, no ar ou caída do mapa.
 enum Mode { TRACK, FIELD, AIR, FALLEN }
 const FALL_TIME := 1.3  ## s caindo no abismo antes de voltar para a pista
@@ -82,8 +85,20 @@ func apply_impact(push_x: float, wobble_amount: float, stagger_time: float, spee
 	speed *= speed_keep
 
 
+## "Para cima" da gravidade onde a moto está: o do mundo, menos na fita torcida (ADR-103).
+func world_up() -> Vector3:
+	return track.up_at(s) if track.twisted else Vector3.UP
+
+
 func is_off_track() -> bool:
 	return mode != Mode.TRACK
+
+
+## A pista onde o corpo de quem cai agora vai rolar; null = não há piso embaixo.
+func tumble_track() -> RingTrack:
+	if track.twisted:
+		return track if mode != Mode.FALLEN else null
+	return null if is_off_track() else track
 
 
 func step(intent: BikeIntent, dt: float) -> void:
@@ -131,6 +146,12 @@ func forward_vector() -> Vector3:
 func visual_forward() -> Vector3:
 	if mode == Mode.AIR and air_vel.length() > 1.0:
 		var flat := forward_vector()
+		if track.twisted:
+			var up := world_up()
+			var rise := air_vel.dot(up)
+			var tilt := clampf(atan2(rise, (air_vel - up * rise).length()) * 0.8, -0.6, 0.5)
+			flat = _flat(flat, up).normalized()
+			return (flat * cos(tilt) + up * sin(tilt)).normalized()
 		var pitch := clampf(atan2(air_vel.y, Vector2(air_vel.x, air_vel.z).length()) * 0.8, -0.6, 0.5)
 		return (flat * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
 	return forward_vector()
@@ -152,7 +173,7 @@ func surface_up() -> Vector3:
 		Mode.FIELD:
 			return track.field.normal(field_pos.x, field_pos.z)
 		Mode.AIR, Mode.FALLEN:
-			return Vector3.UP
+			return world_up()
 	return track.surface_normal(s, x)
 
 
@@ -306,6 +327,12 @@ func _move(dt: float) -> void:
 	lateral_velocity *= exp(-3.0 * dt)
 	_wobble_time += dt
 	wobble *= exp(-2.5 * dt)
+	if track.twisted:
+		# O que sobra da gravidade do mundo (ADR-103): segura na subida, empurra na descida e, na
+		# parede, leva devagar para o lado de baixo.
+		var pull := track.pull_at(s)
+		speed = maxf(0.0, speed + pull.x * direction * cos(heading) * smoothstep(0.0, 6.0, speed) * dt)
+		new_x += pull.y * SIDE_PULL * smoothstep(0.0, 6.0, speed) * dt
 	var limit := track.half_width - stats.wall_margin
 	var inner_open := track.field != null and not track.field.guarded(s)
 	if inner_open and new_x < -track.half_width:
@@ -503,13 +530,16 @@ func blast(push: Vector3) -> void:
 		air_time = 0.0
 		_smashed = false
 	air_vel += push
-	air_pos.y += 0.05
+	air_pos += world_up() * 0.05
 	if not events.has(&"blast"):
 		events.append(&"blast")
 
 
 func _step_air(dt: float) -> void:
 	air_time += dt
+	if track.twisted:
+		_step_air_twisted(dt)
+		return
 	air_vel.y -= stats.gravity * dt
 	air_pos += air_vel * dt
 	_air_guard(dt)
@@ -524,6 +554,42 @@ func _step_air(dt: float) -> void:
 	_check_landing()
 
 
+static func _flat(v: Vector3, up: Vector3) -> Vector3:
+	return v - up * v.dot(up)
+
+
+## O voo na fita torcida (ADR-103): a gravidade é a do asfalto de onde a moto saiu e gira com ele, então
+## quem é jogado para o alto no teto volta para o teto. Passou da borda, cai na cidade.
+func _step_air_twisted(dt: float) -> void:
+	var up := world_up()
+	air_vel -= up * stats.gravity * dt
+	air_pos += air_vel * dt
+	steering = move_toward(steering, 0.0, 4.0 * dt)
+	lean = lerpf(lean, 0.0, 1.0 - exp(-3.0 * dt))
+	_wobble_time += dt
+	wobble *= exp(-2.5 * dt)
+	# A gravidade da fita leva o voo junto: quem é jogado para o alto numa curva acompanha a curva, em
+	# vez de sair reto por cima da mureta. Só um empurrão de lado tira da pista.
+	var before := Basis(track.outward(s), up, -track.tangent(s))
+	_sync_track_coords(air_pos)
+	up = world_up()
+	var carry := Basis(track.outward(s), up, -track.tangent(s)) * before.inverse()
+	air_vel = carry * air_vel
+	_last_forward = carry * _last_forward
+	var flat := _flat(air_vel, up)
+	speed = flat.length()
+	_last_forward = _flat(_last_forward, up).normalized()
+	if speed > 0.5 and flat.normalized().dot(_last_forward) > 0.1:
+		_last_forward = _last_forward.lerp(flat.normalized(), 1.0 - exp(-4.0 * dt)).normalized()
+	var high := (air_pos - track.to_world(s, x)).dot(up)
+	if high > 0.0:
+		return
+	if air_vel.dot(up) <= 0.0 and absf(x) <= track.half_width + 1.5:
+		_land_on_track(s, x, absf(x) > track.half_width)
+	elif high < -DROP:
+		_fall()
+
+
 ## O nariz gira para onde a moto voa, sem dar meia-volta quando ela quica numa parede.
 func _turn_nose(dt: float) -> void:
 	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
@@ -534,7 +600,7 @@ func _turn_nose(dt: float) -> void:
 
 ## Velocidade no ar vira velocidade para a frente (mais a deriva em `side`) no pouso.
 func _land_speed(side: Vector3) -> void:
-	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
+	var flat := _flat(air_vel, world_up())
 	speed = maxf(0.0, flat.dot(_last_forward))
 	lateral_velocity = clampf((flat - _last_forward * speed).dot(side), -12.0, 12.0)
 
@@ -595,8 +661,8 @@ func _land_on_field(edge: bool) -> void:
 
 
 func _land_on_track(at_s: float, at_x: float, wall: bool) -> void:
-	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
 	s = track.wrap_s(at_s)
+	var flat := _flat(air_vel, world_up())
 	x = clampf(at_x, -track.half_width + stats.wall_margin, track.half_width - stats.wall_margin)
 	direction = 1 if _last_forward.dot(track.tangent(s)) >= 0.0 else -1
 	_land_speed(track.outward(s))
@@ -609,7 +675,7 @@ func _land_on_track(at_s: float, at_x: float, wall: bool) -> void:
 ## `raw_heading`: o quanto o voo ia atravessado à pista (rad).
 ## Pouso: reto e leve segue; torto, duro ou contra o muro desequilibra e custa embalo.
 func _land_impact(raw_heading: float, wall: bool, edge: bool = false, impact: float = NAN) -> void:
-	landing_impact = maxf(0.0, -air_vel.y) if is_nan(impact) else impact
+	landing_impact = maxf(0.0, -air_vel.dot(world_up())) if is_nan(impact) else impact
 	if wall:
 		hit_wall = true
 		heading = 0.0
@@ -633,7 +699,11 @@ func _fall() -> void:
 	mode = Mode.FALLEN
 	fall_time = 0.0
 	fall_point = air_pos
-	if track.field != null:
+	if track.twisted:
+		safe_s = s
+		safe_x = 0.0
+		safe_dir = 1 if _last_forward.dot(track.tangent(s)) >= 0.0 else -1
+	elif track.field != null:
 		# Volta no trecho de pista mais perto da queda, para o lado em que ia (ADR-90).
 		safe_s = track.project(air_pos).x
 		safe_x = 0.0
@@ -654,7 +724,7 @@ func _step_fallen(dt: float) -> void:
 		return
 	mode = Mode.TRACK
 	s = track.wrap_s(safe_s)
-	x = clampf(safe_x, -track.half_width + 2.5, track.bank_start - 0.5)
+	x = clampf(safe_x, -track.half_width + 2.5, minf(track.bank_start - 0.5, track.half_width - 2.5))
 	direction = safe_dir
 	heading = 0.0
 	speed = 8.0
@@ -670,6 +740,6 @@ func _step_fallen(dt: float) -> void:
 ## Fora da pista, `s` e `x` seguem a projeção do ponto no mundo (o resto do jogo mede distâncias
 ## por eles); `x` passa da borda, e ninguém na pista fica "ao lado" de quem está no platô.
 func _sync_track_coords(p: Vector3) -> void:
-	var q := track.project(p)
+	var q := track.project(p, s)
 	s = q.x
 	x = q.y

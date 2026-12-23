@@ -64,10 +64,15 @@ func scatter(owner: int, center: Vector3, radius: float, clock: float, track: Ri
 	for ring: Array in [[0.0, 1], [0.45, 6], [0.9, 11]]:
 		for k: int in ring[1]:
 			var a := TAU * k / float(ring[1])
-			var t := track.project(center + Vector3(cos(a), 0.0, sin(a)) * radius * float(ring[0]))
+			var at := center + Vector3(cos(a), 0.0, sin(a)) * radius * float(ring[0])
+			if track.twisted:
+				at = NukeState.around(track, center, a, radius * float(ring[0]))
+			var t := track.project(at)
 			if absf(t.y) > track.half_width:
 				continue
-			flames.append(Flame.new(track.to_world(t.x, t.y) + Vector3.UP * 0.05, clock, owner, t.x, t.y, true, own))
+			var up := track.up_at(t.x)
+			flames.append(Flame.new(track.to_world(t.x, t.y) + up * 0.05, clock, owner, t.x, t.y, true, own))
+			flames[-1].up = up
 	_dirty = true
 
 

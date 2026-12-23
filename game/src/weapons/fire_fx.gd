@@ -92,9 +92,9 @@ func _process(delta: float) -> void:
 				_emit_spray(fi, sim, node)
 		if fi.get("flaming"):
 			# Labareda do bico do lança-chamas até o chão (ADR-54); sem lança-chamas, do escape.
-			var back := sim.world_position() - sim.forward_vector() * 1.0 + Vector3.UP * 0.55
+			var back := sim.world_position() - sim.forward_vector() * 1.0 + sim.world_up() * 0.55
 			if node.has_method("flame_ground"):
-				back = (node.call("flame_ground") as Vector3) + Vector3.UP * 0.25
+				back = (node.call("flame_ground") as Vector3) + sim.world_up() * 0.25
 			_crackle[i] = float(_crackle.get(i, 0.0)) - delta
 			if float(_crackle[i]) <= 0.0:
 				_crackle[i] = CRACKLE_EVERY

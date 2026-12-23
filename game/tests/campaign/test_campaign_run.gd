@@ -1,15 +1,15 @@
 extends "res://tests/test_case.gd"
-## ADR-45, ADR-64 e ADR-67: corrida do roguelike: 12 lutas geradas em 3 atos (Anel, Serra,
-## Brejo), chefe na 4ª luta de cada ato, melhorias e cura entre lutas.
+## ADR-45, ADR-64, ADR-67 e ADR-103: corrida do roguelike: 16 lutas geradas em 4 atos (Anel, Serra,
+## Brejo, Universo Torcido), chefe na 4ª luta de cada ato, melhorias e cura entre lutas.
 
 
-func test_twelve_generated_fights_bosses_fourth_on_each_map() -> void:
-	var maps: Array[StringName] = [&"anel", &"serra", &"brejo"]
+func test_sixteen_generated_fights_bosses_fourth_on_each_map() -> void:
+	var maps: Array[StringName] = [&"anel", &"serra", &"brejo", &"torcido"]
 	for seed_value in [0, 7, 1234, 9999]:
 		var levels := CampaignRun.generate(seed_value)
-		assert_eq(levels.size(), 12, "12 lutas")
+		assert_eq(levels.size(), 16, "16 lutas")
 		var bosses: Array[StringName] = []
-		for i in 12:
+		for i in 16:
 			var l: Dictionary = levels[i]
 			assert_eq(l.map, maps[i / 4], "4 lutas por mapa (%d)" % (i + 1))
 			assert_eq(l.has("boss"), i % 4 == 3, "chefe só na 4ª luta de cada mapa (%d)" % (i + 1))
@@ -20,12 +20,13 @@ func test_twelve_generated_fights_bosses_fourth_on_each_map() -> void:
 				for r: StringName in l.rivals:
 					assert_true(CampaignRun.RIVALS.has(r), "perfil %s existe" % r)
 			assert_true(l.name != "" and l.hint != "", "nome e dica")
-		assert_eq(bosses.size(), 3, "um chefe por ato")
+		assert_eq(bosses.size(), 4, "um chefe por ato")
 		var first_two := [bosses[0], bosses[1]]
 		assert_true(bosses[0] != bosses[1], "sem repetir")
 		for b: StringName in first_two:
 			assert_true(b in [&"ariete", &"rainha", &"sahur"], "atos 1 e 2: Aríete, Rainha ou o raro Sahur")
 		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-68)")
+		assert_true(levels[15].dmg_scale > levels[3].dmg_scale, "o último chefe bate mais que o primeiro")
 
 
 ## ADR-68: um chefe só sai a partir do ato dele; os outros sorteiam a ordem.

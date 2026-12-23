@@ -318,7 +318,9 @@ func detach_rider() -> Node3D:
 		if lance_pivot.visible and get_parent() != null and get_parent().get_parent() != null:
 			# A lança escapa da mão e voa para o lado.
 			var push := global_transform.basis * Vector3(-2.5, 4.5, -_speed * 0.7)
-			WeaponDrop.let_go(lance_pivot, get_parent().get_parent(), push, global_transform.basis * Vector3(3.0, 5.0, 1.0), global_position.y + 0.1)
+			var sim: Variant = get_parent().get("sim")
+			var up: Vector3 = (sim as BikeSim).world_up() if sim is BikeSim else Vector3.UP
+			WeaponDrop.let_go(lance_pivot, get_parent().get_parent(), push, global_transform.basis * Vector3(3.0, 5.0, 1.0), global_position.dot(up) + 0.1, up)
 	if aura != null:
 		aura.call("set_active", false)
 	return body

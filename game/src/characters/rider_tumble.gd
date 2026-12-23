@@ -20,6 +20,7 @@ var lifetime := LIFETIME
 var grounded := false
 var bounces := 0
 var _time := 0.0
+var _s := -1.0  ## onde o corpo está na fita torcida; −1 = ainda não se sabe
 
 
 ## Leva `body` (mantendo a pose no mundo) para um novo RiderTumble filho de `world`.
@@ -48,6 +49,9 @@ func _physics_process(dt: float) -> void:
 
 ## Um passo de física (separado para os testes).
 func step(dt: float) -> void:
+	if track != null and track.twisted:
+		_step_twisted(dt)
+		return
 	velocity.y -= GRAVITY * dt
 	var p := position + velocity * dt
 	var ground := ground_height(p)
@@ -75,6 +79,71 @@ func step(dt: float) -> void:
 	if grounded and Vector2(velocity.x, velocity.z).length() < 4.0:
 		_settle(dt)
 	basis = basis.orthonormalized()
+
+
+## O tombo na fita torcida (ADR-103): cai para o asfalto, esteja ele na parede ou no teto.
+func _step_twisted(dt: float) -> void:
+	if _s < 0.0:
+		_s = track.project(position).x
+	var up := track.up_at(_s)
+	velocity -= up * GRAVITY * dt
+	var p := position + velocity * dt
+	var at := track.project(p, _s)
+	_s = at.x
+	up = track.up_at(_s)
+	var side := track.outward(_s)
+	var limit := track.half_width - 0.3
+	if absf(at.y) > limit:
+		var lateral := velocity.dot(side)
+		if lateral * at.y > 0.0:
+			velocity -= side * lateral * 1.4
+		p += side * (clampf(at.y, -limit, limit) - at.y)
+	var high := (p - track.to_world(_s, 0.0)).dot(up)
+	var fall := velocity.dot(up)
+	grounded = false
+	if high <= BODY_RADIUS:
+		p += up * (BODY_RADIUS - high)
+		if fall < -2.5:
+			velocity -= up * fall * (1.0 + BOUNCE)
+			spin *= 0.6
+			bounces += 1
+			if is_inside_tree():
+				Sfx.play_at(get_parent(), &"thud", global_position, clampf(-fall * BOUNCE * 1.2 - 10.0, -14.0, 0.0))
+		else:
+			velocity -= up * minf(fall, 0.0)
+			grounded = true
+	if grounded:
+		velocity *= exp(-GROUND_FRICTION * dt)
+		spin *= exp(-SPIN_DAMPING * dt)
+	position = p
+	if spin.length() > 0.0001:
+		basis = Basis(spin.normalized(), spin.length() * dt) * basis
+	if grounded and velocity.length() < 4.0:
+		var head := basis.y - up * basis.y.dot(up)
+		if head.length() < 0.1:
+			head = -basis.z + up * basis.z.dot(up)
+		head = head.normalized() if head.length() > 0.01 else track.tangent(_s)
+		var lying := Basis(-head.cross(up).normalized(), head, -up)
+		basis = Basis(basis.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), 1.0 - exp(-SETTLE_RATE * dt)))
+	basis = basis.orthonormalized()
+
+
+## "Para cima" do chão onde o corpo está.
+func ground_up() -> Vector3:
+	return track.up_at(maxf(_s, 0.0)) if track != null and track.twisted else Vector3.UP
+
+
+## Altura de um ponto do mundo sobre o chão da pista.
+func above(p: Vector3) -> float:
+	if track != null and track.twisted:
+		var s := track.project(p, _s).x if _s >= 0.0 else track.project(p).x
+		return (p - track.to_world(s, 0.0)).dot(track.up_at(s))
+	return p.y - ground_height(p)
+
+
+## O ponto, erguido até `margin` m do chão se estiver abaixo disso.
+func lifted(p: Vector3, margin: float) -> Vector3:
+	return p + ground_up() * maxf(0.0, margin - above(p))
 
 
 ## Altura do chão da pista sob um ponto do mundo.

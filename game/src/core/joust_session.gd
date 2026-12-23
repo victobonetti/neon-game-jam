@@ -427,6 +427,7 @@ func _update_orb(delta: float) -> void:
 		_orb_s = s_at
 		_orb_x = x_at
 		orb.global_position = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at) * 1.3
+		NukeFx.stand(orb, track, s_at)
 		return
 	# Qualquer um pega (ADR-49): o jogador e os rivais.
 	var fighters: Array = referee.get("fighters")
@@ -566,7 +567,7 @@ func _update_leds() -> void:
 	if nearest == null:
 		bike.call("set_rival_leds", false, false, Color.RED)
 		return
-	var target := nearest.global_position + Vector3.UP
+	var target := nearest.global_position + (nearest.get("sim") as BikeSim).world_up()
 	var visible := camera.is_position_in_frustum(target)
 	var side := (camera.global_transform.affine_inverse() * target).x
 	var color := Color(1.0, 0.2, 0.15)

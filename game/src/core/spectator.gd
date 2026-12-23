@@ -3,7 +3,7 @@ extends Node
 ## Clique, toque ou espaço troca de piloto.
 
 ## Só fazem sentido para quem está pilotando.
-const PILOT_ONLY: Array[String] = ["boost_overlay", "joust_hud", "combat_feedback", "fall_warning", "incoming_fire", "control_hints", "weapon_bar"]
+const PILOT_ONLY: Array[String] = ["boost_overlay", "joust_hud", "combat_feedback", "fall_warning", "gravity_gauge", "incoming_fire", "control_hints", "weapon_bar"]
 const WAIT := 2.6  ## s vendo o próprio tombo antes
 const EYES := Vector3(0.0, 1.78, -0.75)
 

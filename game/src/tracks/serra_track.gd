@@ -85,7 +85,7 @@ func outward(s: float) -> Vector3:
 	return Vector3(-t.z, 0.0, t.x)
 
 
-func project(p: Vector3) -> Vector2:
+func project(p: Vector3, _near: float = -1.0) -> Vector2:
 	var half := straight * 0.5
 	var starts := section_starts()
 	if absf(p.z) <= half:

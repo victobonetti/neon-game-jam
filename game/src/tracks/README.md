@@ -19,6 +19,8 @@ Legado equivalente: `pista.gd` (Represa), `vespera.gd` (Véspera).
 - `serra_track.gd`: circuito em estádio da Serra, com duas retas e dois grampos, na mesma interface do anel (ADR-50).
 - `serra_arena.gd`: cenário de `serra.webp` (barragem, platô de neve com a fenda, grampo norte com a vila, encosta com pinheiros, promontório, mar de nuvens, picos, birutas e neve), com vila, arquibancadas, túnel de neon e teleférico (ADR-87).
 - `brejo_arena.gd`: o Brejo à noite, um bairro flutuante de sobrados, arcos e lanternas sobre a água (ADR-67, ADR-87).
+- `torcido_track.gd`: a fita do Universo Torcido, que passa por cima dela mesma e vira a gravidade (ADR-103).
+- `torcido_arena.gd`, `torcido_road.gdshader`: a cidade em volta dela e o asfalto molhado.
 - `serra_weather.gd`: vento na barragem (aviso e depois rajada) e placas de gelo na encosta, em lógica pura.
 - `serra_field.gd`: miolo livre da Serra, um platô de neve com relevo, a fenda de través e as cristas de salto das duas margens. Faz alturas, normais, chão firme e as muretas da borda de dentro (ADR-62). O `RingTrack.field` é `null` no anel.
 - `lance_rack.gd`: escudeiro com lanças novas junto ao muro externo (ADR-27).
