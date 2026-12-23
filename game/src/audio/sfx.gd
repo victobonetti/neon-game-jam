@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"tung", &"mg", &"skid"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid"]
 
 static var _cache := {}
 static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
@@ -100,6 +100,8 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_bell([900.0, 1500.0], 0.2, 18.0), _thump(130.0, 0.12, 25.0, 0.6), _sweep(700.0, 1400.0, 0.2, 10.0, true)])
 		&"slash":  # espada de neon (ADR-63): zumbido elétrico que sobe e corta o ar
 			return _mix([_crush(_sweep(160.0, 900.0, 0.32, 6.0, true), 5), _lowpass(_noise(rng, 0.3, 0.0, 0.8, true), 0.35)])
+		&"void_on":  # machado do vazio acendendo (ADR-89): sucção que sobe, baque oco e estalos de energia
+			return _mix([_crush(_sweep(60.0, 420.0, 0.34, 4.0, true), 4), _delay(_mix([_thump(52.0, 0.35, 9.0, 0.9), _crackle(rng, 0.3)]), 0.2), _lowpass(_noise(rng, 0.35, 0.0, 0.5, true), 0.2)])
 		&"hum":  # lâmina carregada raspando: zumbido grave com chiado de faísca
 			return _mix([_crush(_sweep(95.0, 120.0, 0.6, 2.0, true), 4), _scrape(rng, 0.6)])
 		&"skid":  # pneu cantando na derrapada (ADR-74): guincho trêmulo com chiado

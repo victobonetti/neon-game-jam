@@ -28,6 +28,10 @@ signal fell(index: int, world_point: Vector3)  ## caiu do mapa (ADR-62)
 signal respawned(index: int, world_point: Vector3)  ## voltou à pista depois da queda
 ## Bazuca (ADR-55): foguete disparado, explosão e cada um que ela pegou.
 signal rocket_fired(owner: int, origin: Vector3, direction: Vector3)
+const SWALLOW := 0.2  ## carga que o HORIZONTE DE EVENTOS gasta por bala (ADR-89)
+const ECHO_DELAY := 0.6  ## s até o ECO DO VAZIO repetir o golpe
+const COLLAPSE_RADIUS := 9.0  ## m do COLAPSO (ADR-89)
+
 signal perk_fired(id: StringName, point: Vector3)  ## uma melhoria agiu: aviso na tela (ADR-73)
 signal exploded(owner: int, world_point: Vector3)
 signal blasted(owner: int, target: int, strength: float, world_point: Vector3)
@@ -118,6 +122,10 @@ class Fighter:
 	func melee_id() -> StringName:
 		return node.call("melee_id") if node != null and node.has_method("melee_id") else WeaponCatalog.SWORD
 
+	## O machado na mão engole a bala que chega, se tem carga para isso.
+	func swallows() -> bool:
+		return has_perk(&"horizonte") and sword != null and sword.charge >= SWALLOW and melee_id() == WeaponCatalog.AXE
+
 	func heal(r: float, m: float) -> void:
 		if not down:
 			rider = minf(max_rider, rider + r)
@@ -191,6 +199,7 @@ var focus_hit_refill := 0.0  ## energia devolvida por golpe dado com a câmera l
 var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
 ## Balas em voo: {pos, vel, owner, traveled, reflected}. Mundo, m e m/s.
+var _echoes: Array[Dictionary] = []  ## golpes do ECO DO VAZIO a caminho
 var bullets: Array[Dictionary] = []
 ## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
 var rockets: Array[Dictionary] = []
@@ -457,6 +466,10 @@ func _step_bullets(delta: float) -> void:
 				bullet_cut.emit(best_i, point)
 				alive.append(_send_back(b, best_i, point))  # HOME RUN: o bastão devolve
 				continue
+		if def.swallows():  # HORIZONTE DE EVENTOS (ADR-89)
+			def.sword.charge -= SWALLOW
+			bullet_cut.emit(best_i, point)
+			continue
 		if def.boosted(clock):
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
@@ -944,6 +957,7 @@ func _thorns(def: int, atk: int) -> void:
 func _step_swords() -> void:
 	if over:
 		return
+	_step_echoes()
 	for a in fighters.size():
 		var atk := fighters[a]
 		if atk.sword == null or not atk.sword.is_active() or atk.down or atk.sim.untouchable():
@@ -973,6 +987,9 @@ func _step_swords() -> void:
 				var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
 				atk.sword.parry(own)
 				_apply_effect(result.attacker, a, d)
+				if own.sword_pierce > 0.0 and not perfect:  # o vazio atravessa a aura (ADR-89)
+					var bite := slash_result(zone, 0.0, atk.sword.damage_mult(own) * own.sword_pierce, own).defender
+					_hurt(d, a, bite.rider_damage, bite.bike_damage, &"melee")
 				_thorns(d, a)
 				if perfect:
 					_perfect_parry(d)
@@ -1009,12 +1026,54 @@ func _melee_perks(atk: Fighter, def: Fighter, weapon: StringName, e: EncounterRe
 			def.last_hit_by = fighters.find(atk)
 			def.fall_push = atk.sim.forward_vector() * 9.0 + Vector3.UP * 6.0
 			perk_fired.emit(&"nocaute", point)
+	elif weapon == WeaponCatalog.AXE:
+		if atk.has_perk(&"fome"):
+			e.rider_damage += maxf(0.0, def.rider) * 0.12
+		if atk.has_perk(&"eco"):
+			var again := EncounterResolver.Result.new()
+			again.attacker.outcome = e.outcome
+			again.defender.outcome = e.outcome
+			again.defender.rider_damage = e.rider_damage * 0.6
+			again.defender.bike_damage = e.bike_damage * 0.6
+			again.defender.wobble = 0.12
+			again.defender.knockback = 0.4
+			_echoes.append({"at": clock + ECHO_DELAY, "a": fighters.find(atk), "d": fighters.find(def), "result": again})
+		if atk.has_perk(&"colapso") and atk.sword.swing_charge >= 0.99:
+			_collapse(fighters.find(atk), point)
 	else:
 		if atk.has_perk(&"ladrao_luz"):
 			atk.heal(7.0, 0.0)
 		if atk.has_perk(&"eletrica"):
 			e.stagger = maxf(e.stagger, 1.0)
 			e.speed_keep = minf(e.speed_keep, 0.6)
+
+
+## ECO DO VAZIO: o golpe volta sozinho, onde o rival estiver.
+func _step_echoes() -> void:
+	while not _echoes.is_empty() and float(_echoes[0].at) <= clock:
+		var echo: Dictionary = _echoes.pop_front()
+		var def := fighters[int(echo.d)]
+		if def.down or def.sim.untouchable() or def.boosted(clock):
+			continue
+		var result: EncounterResolver.Result = echo.result
+		_apply_effect(result.defender, echo.d, echo.a)
+		slashed.emit(echo.a, echo.d, result, chest_of(echo.d))
+
+
+## COLAPSO (ADR-89): o golpe cheio implode, fere quem está perto e puxa para o ponto.
+func _collapse(owner: int, point: Vector3) -> void:
+	for i in fighters.size():
+		var f := fighters[i]
+		if allied(i, owner) or f.down or f.sim.untouchable() or f.boosted(clock):
+			continue
+		var to := point - (f.sim.world_position() + f.sim.surface_up() * 0.9)
+		if to.length() > COLLAPSE_RADIUS:
+			continue
+		_hurt(i, owner, 18.0, 18.0, &"blast")
+		to.y = 0.0
+		if to.length() > 1.5 and not f.crusher:
+			f.sim.blast(to.normalized() * 9.0 + Vector3.UP * 3.0)
+	perk_fired.emit(&"colapso", point)
 
 
 ## Resultado de um corte de espada na `zone`, com a aura do defensor e o multiplicador da carga.

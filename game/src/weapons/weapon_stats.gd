@@ -41,6 +41,8 @@ const TABLE := {
 		"sword_charge_min_mult": 0.7,  ## dano sem carga
 		"sword_charge_max_mult": 1.3,  ## dano com a lâmina cheia
 		"sword_push": 5.0,  ## m/s: o golpe empurra a moto para fora
+		"sword_pierce": 0.0,  ## fração do dano que passa pela aura (a aparada perfeita segura tudo)
+		"sword_rest_angle": 288.0,  ## graus da arma em repouso (`SwordState.ANGLE_REST`)
 	},
 	## BASTÃO TUNG TUNG: mesma mecânica da espada; só o que muda. Mais lento, bate mais forte e
 	## joga longe; não corta balas; carrega sozinho.
@@ -55,6 +57,23 @@ const TABLE := {
 		"sword_chest_machine": 8.0,
 		"sword_bike_machine": 32.0,
 		"sword_push": 9.0,
+	},
+	## MACHADO DO VAZIO (ADR-89): a mesma mecânica. Preparo longo e volta lenta, forte no alto; o vazio
+	## atravessa a aura. Corta balas como a espada e carrega sozinho. Fica erguido, não raspa.
+	&"machado": {
+		"sword_length": 2.5,
+		"sword_charge_time": 2.6,
+		"sword_windup": 0.25,
+		"sword_recover": 0.6,
+		"sword_cooldown": 0.4,
+		"sword_parried_recover": 1.1,
+		"sword_helmet_rider": 46.0,
+		"sword_chest_rider": 30.0,
+		"sword_chest_machine": 8.0,
+		"sword_bike_machine": 26.0,
+		"sword_push": 3.0,
+		"sword_pierce": 0.35,
+		"sword_rest_angle": 231.0,
 	},
 	## PISTOLA
 	&"pistola": {
@@ -119,10 +138,10 @@ const TABLE := {
 }
 
 
-## Regras da arma `id` com as próprias diferenças (bastão) e os `mods` [[campo, op, valor], …].
+## Regras da arma `id` com as próprias diferenças (bastão, machado) e os `mods` [[campo, op, valor], …].
 ## Sem nada a mudar, devolve a própria `base` (sem cópia).
 static func rules_for(base: Resource, id: StringName, mods: Array = []) -> Resource:
-	var own: Dictionary = TABLE[id] if id == &"bastao" else {}
+	var own: Dictionary = TABLE[id] if id == &"bastao" or id == &"machado" else {}
 	if own.is_empty() and mods.is_empty():
 		return base
 	var r := base.duplicate()
@@ -155,7 +174,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("CADÊNCIA", "1 por encontro", 1.0))
 			out.append(_line("ALCANCE", "%s m" % num(r.lance_length + r.thrust_reach), r.lance_length + r.thrust_reach))
 			out.append(_line("FÔLEGO", "%s s" % num(r.lance_fatigue_start), r.lance_fatigue_start))
-		&"espada", &"bastao":
+		&"espada", &"bastao", &"machado":
 			var cycle: float = r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown
 			var k: float = r.sword_charge_max_mult
 			out.append(_line("DANO", "%s a %s" % [num(r.sword_chest_rider * r.sword_charge_min_mult), num(r.sword_chest_rider * k)], r.sword_chest_rider * k))
@@ -165,6 +184,8 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
 			out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
+			if r.sword_pierce > 0.0:
+				out.append(_line("ATRAVESSA AURA", "%d%%" % roundi(r.sword_pierce * 100.0), r.sword_pierce))
 		&"pistola":
 			out.append(_line("DANO", num(r.gun_damage_rider), r.gun_damage_rider))
 			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))

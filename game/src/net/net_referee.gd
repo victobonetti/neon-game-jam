@@ -154,6 +154,8 @@ func _apply_event(e: Array) -> void:
 				var by := _shooter_near(PvpWire.vector(e[2]), int(e[1]))
 				if by >= 0:
 					bullets.append(_send_back({"owner": by}, int(e[1]), PvpWire.vector(e[2])))
+			elif cutter.swallows() and not cutter.sword.is_active():
+				cutter.sword.charge -= SWALLOW
 			bullet_cut.emit(int(e[1]), PvpWire.vector(e[2]))
 		&"collided":
 			collided.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))

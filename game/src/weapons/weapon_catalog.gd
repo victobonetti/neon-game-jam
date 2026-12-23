@@ -2,7 +2,7 @@ class_name WeaponCatalog
 extends RefCounted
 ## Catálogo das armas (ADR-54; categorias no ADR-72, revistas no ADR-73). Cada arma tem uma
 ## CATEGORIA, e cada categoria é um coldre (`Loadout`): PRIMÁRIA (bastonete medieval, bastão
-## tung tung, espada de luz), SECUNDÁRIA (pistola, chamas) e PESADA (metralhadora, bazuca).
+## tung tung, espada de luz, machado do vazio), SECUNDÁRIA (pistola, chamas) e PESADA (metralhadora, bazuca).
 ## O bastonete é a primária padrão: outra primária entra no lugar dele. Os números das armas
 ## ficam em `WeaponStats`. Arma nova = uma entrada aqui, outra lá + o que ela faz em `bike.gd`.
 
@@ -12,6 +12,7 @@ const FIRE := &"rastro"  ## pós-combustor (ADR-72; antes, lança-chamas na mão
 const BAZOOKA := &"bazuca"
 const SWORD := &"espada"
 const BAT := &"bastao"
+const AXE := &"machado"  ## Machado do Vazio (ADR-89)
 const MACHINE_GUN := &"metralhadora"
 
 const PHYSICAL := &"fisica"
@@ -28,6 +29,8 @@ const DATA := {
 		"desc": "Taco lento e pesado, carrega sozinho. Clique: bastonada que joga longe."},
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
 		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Corta balas."},
+	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
+		"desc": "Na mão, a lâmina acende e treme. Carrega sozinho. Aparado, parte do dano atravessa a aura."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. F: mirar. Recarrega sozinha, munição sem fim."},
 	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
@@ -37,6 +40,16 @@ const DATA := {
 	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "color": Color(0.75, 0.85, 0.3),
 		"desc": "Dano absurdo em área e todo mundo voa. F: mirar. Foguetes só nas caixas da pista."},
 }
+
+
+## Primária de golpe (`SwordState`): bastão, espada e machado. O bastonete é estocada.
+static func is_swung(id: StringName) -> bool:
+	return slot_of(id) == PHYSICAL and id != LANCE
+
+
+## Carrega sozinha na mão, sem raspar no chão (ADR-72, ADR-89).
+static func self_charging(id: StringName) -> bool:
+	return id == BAT or id == AXE
 
 
 static func name_of(id: StringName) -> String:

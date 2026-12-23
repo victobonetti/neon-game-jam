@@ -222,6 +222,8 @@ extends Resource
 @export var sword_charge_min_mult: float = WeaponStats.TABLE.espada.sword_charge_min_mult
 @export var sword_charge_max_mult: float = WeaponStats.TABLE.espada.sword_charge_max_mult
 @export var sword_push: float = WeaponStats.TABLE.espada.sword_push
+@export var sword_pierce: float = WeaponStats.TABLE.espada.sword_pierce
+@export var sword_rest_angle: float = WeaponStats.TABLE.espada.sword_rest_angle
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

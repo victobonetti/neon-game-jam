@@ -170,7 +170,7 @@ func test_weapon_stats_are_the_single_source() -> void:
 		assert_true(WeaponCatalog.DATA.has(id))
 		for field: String in WeaponStats.TABLE[id]:
 			assert_true(field in rules, "%s existe nas regras" % field)
-			if id != WeaponCatalog.BAT:
+			if not id in [WeaponCatalog.BAT, WeaponCatalog.AXE]:
 				assert_almost_eq(float(rules.get(field)), float(WeaponStats.TABLE[id][field]), 0.0001, field)
 	for id: StringName in WeaponCatalog.DATA:
 		var labels := WeaponStats.lines(id, WeaponStats.rules_for(rules, id)).map(func(l: Dictionary) -> String: return l.label)

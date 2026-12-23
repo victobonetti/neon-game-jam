@@ -116,6 +116,8 @@ func _on_perk_fired(id: StringName, point: Vector3) -> void:
 	match id:
 		&"tungtung":
 			Sfx.play_at(self, &"tung", point, 0.0, 1.1)
+		&"colapso":
+			_collapse_fx(point)
 		&"fenix":
 			Sfx.play(self, &"boost", 0.0)
 		_:

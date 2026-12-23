@@ -128,13 +128,14 @@ static func in_reach(local: Vector3, rules: JoustRules, grow: float = 0.0) -> bo
 
 ## Pose da lâmina para o desenho: [mão, direção da lâmina] no espaço da moto.
 func blade(rules: JoustRules) -> Array:
-	var a := ANGLE_REST
+	var rest: float = rules.sword_rest_angle
+	var a := rest
 	var lean := LEAN_REST
 	var hand := HAND_REST
 	match phase:
 		Phase.WINDUP:
 			var k := _ease(time / maxf(rules.sword_windup, 0.001))
-			a = lerpf(ANGLE_REST, ANGLE_TOP, k)
+			a = lerpf(rest, ANGLE_TOP, k)
 			lean = lerpf(LEAN_REST, LEAN_SWING, k)
 			hand = HAND_REST.lerp(HAND_SWING, k)
 		Phase.ACTIVE:
@@ -144,7 +145,7 @@ func blade(rules: JoustRules) -> Array:
 			hand = HAND_SWING
 		Phase.RECOVER:
 			var k := _ease(time / maxf(rules.sword_recover + _extra_recover, 0.001))
-			a = lerpf(ANGLE_END, ANGLE_REST, k)
+			a = lerpf(ANGLE_END, rest, k)
 			lean = lerpf(LEAN_SWING, LEAN_REST, k)
 			hand = HAND_SWING.lerp(HAND_REST, k)
 	return [hand, _above_ground(hand, dir_at(a, lean), rules.sword_length)]
