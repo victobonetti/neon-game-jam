@@ -1,13 +1,15 @@
 extends "res://src/core/joust_session.gd"
-## Justa num dos três mapas (ADR-50, ADR-67): pista, cenário, luz e clima de cada um. O roguelike
+## Justa num dos quatro mapas (ADR-50, ADR-67, ADR-103): pista, cenário, luz e clima de cada um. O roguelike
 ## e o PvP partem daqui; quem herda diz o mapa (`map_id`) e tem um `overlay` com `banner`.
 
 const SerraArena := preload("res://src/tracks/serra_arena.gd")
 const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
+const TorcidoArena := preload("res://src/tracks/torcido_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
 const MAP_NOTES := {
 	&"serra": ["A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."],
 	&"brejo": ["O BREJO", "Noite de lanternas. Poças no asfalto seguram e escorregam."],
+	&"torcido": ["UNIVERSO TORCIDO", "O chão vira parede, a parede vira teto. Descida embala, subida segura."],
 }
 
 var overlay: Control
@@ -23,12 +25,18 @@ func is_brejo() -> bool:
 	return map_id() == &"brejo"
 
 
+func is_torcido() -> bool:
+	return map_id() == &"torcido"
+
+
 func _make_track() -> RingTrack:
 	match map_id():
 		&"serra":
 			return SerraTrack.new()
 		&"brejo":
 			return BrejoTrack.new()
+		&"torcido":
+			return TorcidoTrack.new()
 	return super()
 
 
@@ -38,6 +46,8 @@ func _make_arena() -> Node3D:
 			return SerraArena.new()
 		&"brejo":
 			return BrejoArena.new()
+		&"torcido":
+			return TorcidoArena.new()
 	return super()
 
 
@@ -47,6 +57,8 @@ func _build_environment() -> void:
 			SerraArena.make_environment(self)
 		&"brejo":
 			BrejoArena.make_environment(self)
+		&"torcido":
+			TorcidoArena.make_environment(self)
 		_:
 			super()
 			return
@@ -55,7 +67,7 @@ func _build_environment() -> void:
 
 ## Clima e faróis; chamar com a luta já montada.
 func setup_map() -> void:
-	if is_brejo():
+	if is_brejo() or is_torcido():
 		# Noite: faróis em todas as motos (e no caminhão), vaga-lumes atrás de você.
 		arena.set("follow", bike)
 		Headlights.attach(bike, true)
@@ -72,7 +84,7 @@ func setup_map() -> void:
 func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
 		style: StringName = &"") -> int:
 	var index := super(start_s, start_x, direction, palette, seed_value, slot, style)
-	if is_brejo() and is_inside_tree() and bike != null and arena != null:
+	if (is_brejo() or is_torcido()) and is_inside_tree() and bike != null and arena != null:
 		Headlights.attach(referee.get("fighters")[index].get("node"), false)  # lacaios que chegam no meio da luta
 	return index
 

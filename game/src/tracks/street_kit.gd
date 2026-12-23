@@ -803,6 +803,26 @@ func tower(base: Vector3, size: Vector2, h: float, tint: Color) -> void:
 		halo(e + Vector3.UP * (y0 + y1) * 0.5, 12.0, col * 0.35, (y1 - y0) + 14.0)
 
 
+## Um corpo de prédio só: quatro fachadas de janelas e o telhado. `along`: rumo da largura; `clean`: 0 a 1,
+## quanto o telhado fica limpo.
+func tower_box(base: Vector3, along: Vector3, size: Vector2, h: float, tint: Color, clean: float = 1.0) -> void:
+	var bx := Vector3(along.x, 0, along.z).normalized()
+	var bz := Vector3(-bx.z, 0, bx.x)
+	var hx := bx * size.x * 0.5
+	var hz := bz * size.y * 0.5
+	var up := Vector3.UP * h
+	var corners: Array[Vector3] = [base - hx - hz, base + hx - hz, base + hx + hz, base - hx + hz]
+	for k in 4:
+		var c0 := corners[k]
+		var c1 := corners[(k + 1) % 4]
+		_windows.quad(c0, c1, c1 + up, c0 + up, tint.darkened(0.12 * (k % 2)), false, Rect2(rng.randi() % 16 / 16.0, rng.randi() % 16 / 16.0, roundf(c0.distance_to(c1) / 3.0) / 16.0, roundf(h / 3.6) / 16.0))
+	var b := _solid[chunk_at(base + up)]
+	b.quad(corners[0] + up, corners[1] + up, corners[2] + up, corners[3] + up, CONCRETE * 0.4)
+	if rng.randf() > clean:
+		b.box(base + up + hx * 0.4 + Vector3.UP * 1.4, Basis(bx * 1.6, Vector3.UP * 1.4, bz * 1.6), CONCRETE * 0.6)
+		b.beam(base + up - hx * 0.5, base + up - hx * 0.5 + Vector3.UP * 6.0, 0.18, 0.18, bx, IRON)
+
+
 ## Fila de carros voadores de `a` a `b`: lanternas vermelhas num sentido, faróis no outro.
 func sky_lane(a: Vector3, b: Vector3, cars: int, speed: float) -> void:
 	for k in cars:
