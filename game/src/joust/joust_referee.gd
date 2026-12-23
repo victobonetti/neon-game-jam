@@ -1051,9 +1051,11 @@ func _step_swords() -> void:
 			var local := inv * def.sim.world_position()
 			if not SwordState.in_reach(local, own, atk.assist_reach + def.body_reach):
 				continue
-			atk.sword.struck.append(d)
 			var ratio := atk.sword.active_ratio(own)
-			var zone := SwordState.zone_for(ratio)
+			if not SwordState.swept(local, ratio, own):
+				continue
+			atk.sword.struck.append(d)
+			var zone := SwordState.zone_at(local, ratio, own)
 			var height := 1.55 if zone == HitZones.Zone.HELMET else (1.2 if zone == HitZones.Zone.CHEST else 0.7)
 			var point := def.sim.world_position() + def.sim.surface_up() * height
 			if def.boosted(clock):

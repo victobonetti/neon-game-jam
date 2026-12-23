@@ -50,6 +50,12 @@ var _lance: Node3D
 var _aura: Node3D
 var _boost_aura: Node3D
 var _cockpit: Node3D
+var _inside: Node3D  ## tudo que só a primeira pessoa mostra: painel, braços e armas
+## Terceira pessoa (ADR-95): a mesma câmera recua para trás da moto e o piloto aparece inteiro.
+var outside_palette := RiderOutside.PALETTE  ## cores da moto vista de fora (no PvP, as do lugar na sala)
+var _outside: RiderOutside
+var _chase := 0.0  ## 0 = no olho, 1 = atrás da moto
+var _watch: Node3D  ## o corpo voando, para onde a câmera olha depois da queda
 var rules := JoustRules.new()
 ## Regras de cada arma com as diferenças e melhorias dela (ADR-73); sem entrada, valem `rules`.
 var weapon_rules := {}
@@ -163,6 +169,8 @@ var _tube_kick := 0.0  ## coice da bazuca: 1 no disparo, volta devagar (ADR-59)
 var _quake := 0.0  ## tremor grave e longo das explosões (ADR-59), 0 a ~1,2
 var _knock := 0.0
 var _fall := 0.0
+var rival_leds := [false, false, Color.RED]  ## [esquerda, direita, cor]: a HUD mostra na terceira pessoa
+var _health := 1.0  ## vida do piloto, 0 a 1
 var _fallen := false
 var _smoke: CPUParticles3D
 var _sparks: CPUParticles3D
@@ -184,6 +192,10 @@ const MOBILE_FAR := 420.0  ## m de alcance da câmera no celular (a névoa escon
 const HINT_YAW_SHARE := 0.6  ## fração do ângulo até o rival que a câmera gira sozinha
 const HINT_YAW_LIMIT := deg_to_rad(22.0)
 const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
+const CHASE_PIVOT := Vector3(0.0, 1.35, 0.0)  ## a câmera de fora gira em volta daqui
+const CHASE_OFFSET := Vector3(0.0, 1.2, 3.3)  ## acima da cabeça: a mira fica livre
+const CHASE_LEAN_FOLLOW := 0.25  ## de fora a moto é que inclina, não a tela
+const CHASE_RATE := 5.0  ## 1/s da troca de visão
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
 
@@ -207,6 +219,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_build_view_model()
+	_chase = 1.0 if ViewMode.third else 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -326,7 +339,11 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		if attack and not _trigger_was and not _fallen and not boosting and sword.swing() and is_inside_tree():
 			Sfx.play_at(self, &"slash", global_position + Vector3(-1.0, 1.4, -0.5), -6.0 + 4.0 * sword.swing_charge,
 					(0.75 if loadout.holding(WeaponCatalog.AXE) else 1.1) - 0.2 * sword.swing_charge)
-			_arms.call("impulse", Vector3(-1.5, 2.0, 0.0))
+			if melee_rules().sword_sweep:  # torce o corpo para trás, tomando impulso
+				_arms.call("impulse", Vector3(1.5, 5.5, -3.0))
+				motion.view_kick(Vector3(0.3, 0.9, 0.8))
+			else:
+				_arms.call("impulse", Vector3(-1.5, 2.0, 0.0))
 			if perks.has(&"onda") and loadout.holding(WeaponCatalog.SWORD) and sword.swing_charge >= 0.99:
 				var origin := sim.world_position() + sim.surface_up() * 1.1 + sim.forward_vector() * 1.5
 				wave_fired.emit(origin, (_aim_point(origin) - origin).normalized())
@@ -387,7 +404,7 @@ func build_weapon_rules(mods_of: Callable = Callable()) -> void:
 		if own != rules:
 			weapon_rules[id] = own
 	if _axe != null:  # ABISMO FUNDO: a energia do tamanho do alcance
-		_axe.set("grow", rules_of(WeaponCatalog.AXE).sword_reach_out / rules.sword_reach_out)
+		_axe.set("grow", rules_of(WeaponCatalog.AXE).sword_reach_out / float(WeaponStats.TABLE[WeaponCatalog.AXE].sword_reach_out))
 	if _sword != null:
 		_sword.scale = Vector3.ONE * (rules_of(WeaponCatalog.SWORD).sword_length / rules.sword_length)
 
@@ -448,10 +465,18 @@ func flame_direction() -> Vector3:
 ## Mira da arma na mão: o olhar (mouse preso), o rival à frente ou reto.
 func _aim_point(muzzle: Vector3) -> Vector3:
 	if free_aim and camera != null:
-		return camera.global_position - camera.global_transform.basis.z * 60.0
+		return camera.global_position - camera.global_transform.basis.z * _aim_range()
 	if gun_target is Vector3:
 		return gun_target
 	return muzzle - global_transform.basis.z * 40.0
+
+
+## A que distância o tiro cruza o centro da tela. No olho, longe; de fora a arma está abaixo da câmera, então
+## o ponto é a distância do rival à frente (sem ninguém, longe também).
+func _aim_range() -> float:
+	if _chase <= 0.0 or not (gun_target is Vector3):
+		return 60.0
+	return clampf(camera.global_position.distance_to(gun_target), 10.0, 60.0)
 
 
 ## Mira da bazuca (ADR-59). Com o mouse, o centro da tela fica no chão a uns 14 m (a câmera é
@@ -475,12 +500,13 @@ func _rocket_aim(muzzle: Vector3) -> Vector3:
 
 ## Disparo da bazuca (ADR-55): tranco forte no braço e na câmera, clarão, fumaça atrás.
 func _fire_bazooka() -> void:
-	var muzzle: Vector3 = _bazooka.to_global(BazookaModel.MUZZLE) if _bazooka != null and _bazooka.is_inside_tree() else global_transform * (BAZOOKA_HAND + Vector3(0, 0.1, -0.74))
+	var muzzle: Vector3 = _muzzle_of(WeaponCatalog.BAZOOKA, _bazooka.to_global(BazookaModel.MUZZLE) if _bazooka != null and _bazooka.is_inside_tree() else global_transform * (BAZOOKA_HAND + Vector3(0, 0.1, -0.74)))
 	var dir := (_rocket_aim(muzzle) - muzzle).normalized()
 	var spread := deg_to_rad(rules_of(WeaponCatalog.BAZOOKA).rocket_spread) * (rules.ads_spread_scale if aiming else 1.0)
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).normalized()
 	if _bazooka != null:
 		_bazooka.call("kick")
+	_kick_outside(WeaponCatalog.BAZOOKA)
 	if is_inside_tree():
 		_recoil = 1.0
 		if _arms != null:
@@ -532,13 +558,14 @@ func mg_aim_point() -> Vector3:
 
 func _fire_mg() -> void:
 	var own := rules_of(WeaponCatalog.MACHINE_GUN)
-	var muzzle: Vector3 = _mg.to_global(MachineGunModel.MUZZLE) if _mg != null and _mg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.8))
+	var muzzle: Vector3 = _muzzle_of(WeaponCatalog.MACHINE_GUN, _mg.to_global(MachineGunModel.MUZZLE) if _mg != null and _mg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.8)))
 	var dir := (_aim_point(muzzle) - muzzle).normalized()
 	var spread := mg_spread_now()
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
 	if is_inside_tree():
 		if _mg != null:
 			_mg.call("kick")
+		_kick_outside(WeaponCatalog.MACHINE_GUN)
 		_recoil = minf(1.0, _recoil + 0.45)
 		_arms.call("impulse", Vector3(0.5, _rng.randf_range(-0.3, 0.3), 0.0))
 		motion.recoil(Vector3(_rng.randf_range(1.4, 2.4), _rng.randf_range(-1.3, 1.3), _rng.randf_range(-1.0, 1.0)), _rng.randf_range(1.2, 1.8),
@@ -605,10 +632,11 @@ func _step_shotgun(dt: float) -> void:
 
 
 func _fire_shotgun(air: bool = false) -> void:
-	var muzzle: Vector3 = _sg.to_global(ShotgunModel.MUZZLE) if _sg != null and _sg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.5))
+	var muzzle: Vector3 = _muzzle_of(WeaponCatalog.SHOTGUN, _sg.to_global(ShotgunModel.MUZZLE) if _sg != null and _sg.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.5)))
 	var dir := (_aim_point(muzzle) - muzzle).normalized()
 	if is_inside_tree():
 		_sg.kick()
+		_kick_outside(WeaponCatalog.SHOTGUN)
 		Sfx.play_at(self, &"shotgun", muzzle, -1.0, _rng.randf_range(0.94, 1.06))
 		ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.75, 0.35), 6.0, 10.0, 0.08)
 		ImpactFx.streaks(get_parent(), muzzle, Color(1.0, 0.7, 0.3), 12, 14.0, 0.18)
@@ -635,6 +663,7 @@ func _step_nuke(dt: float) -> void:
 			_press = -1.0
 			return
 		_nuke_box.press()
+		_kick_outside(WeaponCatalog.NUKE)
 		if is_inside_tree():
 			Sfx.play_at(self, &"button", global_position + Vector3.UP * 1.2, -4.0)
 			motion.view_kick(Vector3(-0.08, 0.0, 0.0))
@@ -665,12 +694,13 @@ func _fire_gun() -> void:
 		if gun.ammo <= 0:
 			Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 2.0)  # clique em seco
 		return
-	var muzzle: Vector3 = _gun.to_global(GunModel.MUZZLE) if _gun != null and _gun.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.3))
+	var muzzle: Vector3 = _muzzle_of(WeaponCatalog.GUN, _gun.to_global(GunModel.MUZZLE) if _gun != null and _gun.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.3)))
 	var dir := (_aim_point(muzzle) - muzzle).normalized()
 	var spread := deg_to_rad(own.player_gun_spread) * (rules.ads_spread_scale if aiming else 1.0)
 	dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(global_transform.basis.x, _rng.randf_range(-spread, spread)).normalized()
 	if _gun != null:
 		_gun.call("kick")
+	_kick_outside(WeaponCatalog.GUN)
 	_recoil = 1.0
 	_arms.call("impulse", Vector3(1.2, 0.4, 0.0))
 	motion.recoil(Vector3(_rng.randf_range(13.0, 16.0), _rng.randf_range(-2.4, 1.2), _rng.randf_range(-3.0, 0.8)), 2.6,
@@ -687,7 +717,7 @@ func _fire_gun() -> void:
 ## Ponto (espaço da moto) para onde a arma na mão aponta: o olhar, o rival à frente ou reto.
 func _aim_target_local(hand: Vector3) -> Vector3:
 	if free_aim and camera != null:
-		return camera.position + look_direction() * 60.0
+		return camera.position + look_direction() * _aim_range()
 	if gun_target is Vector3 and is_inside_tree():
 		return to_local(gun_target)
 	return hand + Vector3(0, 0, -60.0)
@@ -830,7 +860,51 @@ func look_basis() -> Basis:
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
 func sync_visuals(dt: float) -> void:
 	_visual_lean = sim.lean if dt <= 0.0 else lerpf(_visual_lean, sim.lean, 1.0 - exp(-VISUAL_LEAN_RATE * dt))
+	_update_view(dt)
 	_apply_transform()
+	if _outside != null and _outside.visible:
+		_outside.follow(_aim_point(global_transform * LanceState.HAND))
+
+
+## Anda entre as duas visões. Mirando (F) a câmera volta ao olho: a mira de cada arma é feita para ele.
+func _update_view(dt: float) -> void:
+	if camera == null or _head != null or _watch != null:
+		return
+	var want := 1.0 if ViewMode.third and not aiming else 0.0
+	_chase = want if dt <= 0.0 else move_toward(_chase, want, CHASE_RATE * dt / maxf(Engine.time_scale, 0.05))
+	if _chase > 0.0 and _outside == null and is_inside_tree():
+		_outside = RiderOutside.new()
+		add_child(_outside)
+		_outside.setup(self, outside_palette)
+		_outside.model.call("set_damage", 1.0 - _health, 0.0)
+	_inside.visible = _chase < 0.5
+	if _outside != null:
+		_outside.visible = _chase > 0.25
+
+
+## A câmera está fora da moto?
+func seen_from_outside() -> bool:
+	return _chase >= 0.5
+
+
+## Onde fica a câmera (espaço da moto), dado onde está o olho do piloto.
+func _eye(at: Vector3) -> Vector3:
+	if _chase <= 0.0:
+		return at
+	var back := CHASE_PIVOT + Basis.from_euler(Vector3(look.y * 0.55, look.x, 0.0)) * CHASE_OFFSET
+	back.y = maxf(back.y, 0.6)
+	return at.lerp(Basis(Vector3.BACK, _camera_roll) * back, smoothstep(0.0, 1.0, _chase))
+
+
+## Boca da arma `id`: a da mão que está à vista.
+func _muzzle_of(id: StringName, inside: Vector3) -> Vector3:
+	var at: Variant = _outside.arms.muzzle(id) if _outside != null and seen_from_outside() else null
+	return at if at is Vector3 else inside
+
+
+func _kick_outside(id: StringName) -> void:
+	if _outside != null and _outside.visible and not _outside.thrown:
+		_outside.arms.kick(id)
 
 
 func _apply_transform() -> void:
@@ -843,12 +917,13 @@ func _apply_transform() -> void:
 	global_transform = Transform3D(look.rotated(forward, lean), sim.world_position())
 	if _fallen:
 		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
-	if camera != null and _head == null:
+	if camera != null and _head == null and _watch == null:
 		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
 		var bank_roll := Vector3.UP.signed_angle_to(up, forward)
-		var roll := lean * (1.0 - CAMERA_LEAN_FOLLOW) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
+		var roll := lean * (1.0 - lerpf(CAMERA_LEAN_FOLLOW, CHASE_LEAN_FOLLOW, _chase)) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
+		camera.position = _eye(Vector3(0.0, EYE_HEIGHT, EYE_FORWARD))
 		var fov := lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2)) + _fov_punch + _boost_fx * 14.0
 		camera.fov = lerpf(fov, rules.ads_fov if rules != null else fov, _ads)
 
@@ -856,17 +931,20 @@ func _apply_transform() -> void:
 ## View model (ADR-24, ADR-20): frente da moto, braços e lança presos à moto, não à câmera,
 ## para inclinarem com ela. A lança fica num pivô na mão esquerda e balança com inércia.
 func _build_view_model() -> void:
+	_inside = Node3D.new()
+	_inside.name = "Inside"
+	add_child(_inside)
 	_cockpit = CockpitModel.new()
-	add_child(_cockpit)
+	_inside.add_child(_cockpit)
 	var arms: Node3D = RiderArmsModel.new()
-	add_child(arms)
+	_inside.add_child(arms)
 	_arms = arms
 	_lance_pivot = Node3D.new()
 	_lance_pivot.name = "LancePivot"
 	_lance_pivot.position = RiderArmsModel.LANCE_GRIP
 	_lance_rest = lance_state.basis(rules, 0.0)
 	_lance_pivot.basis = _lance_rest
-	add_child(_lance_pivot)
+	_inside.add_child(_lance_pivot)
 	_lance = LanceModel.new()
 	_lance_pivot.add_child(_lance)
 	# Pistola na mesma mão (ADR-46): aparece no lugar da lança e aponta para onde se mira.
@@ -874,7 +952,7 @@ func _build_view_model() -> void:
 	_gun_pivot.name = "GunPivot"
 	_gun_pivot.position = RiderArmsModel.GUN_HAND
 	_gun_pivot.visible = false
-	add_child(_gun_pivot)
+	_inside.add_child(_gun_pivot)
 	_gun = GunModel.new()
 	_gun.set("accent", Color(1.0, 0.45, 0.35))
 	_gun_pivot.add_child(_gun)
@@ -883,7 +961,7 @@ func _build_view_model() -> void:
 	_torch_pivot.name = "TorchPivot"
 	_torch_pivot.position = RiderArmsModel.GUN_HAND
 	_torch_pivot.visible = false
-	add_child(_torch_pivot)
+	_inside.add_child(_torch_pivot)
 	_torch = TorchModel.new()
 	_torch.scale = Vector3.ONE * 1.25  # um pouco maior: deitado na direção do olhar ele encurta
 	_torch_pivot.add_child(_torch)
@@ -892,7 +970,7 @@ func _build_view_model() -> void:
 	_bazooka_pivot.name = "BazookaPivot"
 	_bazooka_pivot.position = BAZOOKA_HAND
 	_bazooka_pivot.visible = false
-	add_child(_bazooka_pivot)
+	_inside.add_child(_bazooka_pivot)
 	_bazooka = BazookaModel.new()
 	_bazooka.scale = Vector3.ONE * BAZOOKA_SCALE  # menor que no mundo: colada no olho ela tomaria meia tela
 	_bazooka.set("hand_loading", true)  # o foguete da recarga vem na mão direita (ADR-72)
@@ -903,7 +981,7 @@ func _build_view_model() -> void:
 	_mg_pivot.name = "MachineGunPivot"
 	_mg_pivot.position = RiderArmsModel.GUN_HAND
 	_mg_pivot.visible = false
-	add_child(_mg_pivot)
+	_inside.add_child(_mg_pivot)
 	_mg = MachineGunModel.new()
 	_mg_pivot.add_child(_mg)
 	# Escopeta (ADR-91) e o botão da NUKE (ADR-92): mesma mão.
@@ -911,28 +989,28 @@ func _build_view_model() -> void:
 	_sg_pivot.name = "ShotgunPivot"
 	_sg_pivot.position = RiderArmsModel.GUN_HAND
 	_sg_pivot.visible = false
-	add_child(_sg_pivot)
+	_inside.add_child(_sg_pivot)
 	_sg = ShotgunModel.new()
 	_sg.cloth = (RiderArmsModel.COLORS.blue as Color).lightened(0.12)
 	_sg_pivot.add_child(_sg)
 	_sg_shells = ShotgunModel.pair()
 	_sg_shells.visible = false
-	add_child(_sg_shells)
+	_inside.add_child(_sg_shells)
 	_nuke_pivot = Node3D.new()
 	_nuke_pivot.name = "NukePivot"
 	_nuke_pivot.position = NUKE_HAND
 	_nuke_pivot.visible = false
-	add_child(_nuke_pivot)
+	_inside.add_child(_nuke_pivot)
 	_nuke_box = NukeBoxModel.new()
 	_nuke_pivot.add_child(_nuke_box)
 	# Foguete solto da recarga, na mão direita, e o suporte com a reserva no tanque (ADR-72).
 	_loose_rocket = Node3D.new()
 	_loose_rocket.visible = false
-	add_child(_loose_rocket)
+	_inside.add_child(_loose_rocket)
 	BazookaModel.build_rocket(_loose_rocket, BAZOOKA_SCALE)
 	_rocket_rack = Node3D.new()
 	_rocket_rack.visible = false
-	add_child(_rocket_rack)
+	_inside.add_child(_rocket_rack)
 	_build_rocket_rack()
 	# Clarão do pós-combustor atrás da moto: acende o asfalto e o piloto de laranja.
 	_burner_light = OmniLight3D.new()
@@ -946,7 +1024,7 @@ func _build_view_model() -> void:
 	_sword_pivot = Node3D.new()
 	_sword_pivot.name = "SwordPivot"
 	_sword_pivot.visible = false
-	add_child(_sword_pivot)
+	_inside.add_child(_sword_pivot)
 	_sword = SwordModel.new()
 	_sword.set("length", rules.sword_length)
 	_sword.set("trail_scale", 0.8)
@@ -964,12 +1042,12 @@ func _build_view_model() -> void:
 	_axe.visible = false
 	_sword_pivot.add_child(_axe)
 	_aura = ShieldAura.new()
-	add_child(_aura)
+	_inside.add_child(_aura)
 	_boost_aura = ShieldAura.new()
 	_boost_aura.set("tint", Color(1.0, 0.7, 0.2))
 	_boost_aura.set("shell_alpha", 0.0)
 	_boost_aura.scale = Vector3(1.15, 1.1, 1.25)
-	add_child(_boost_aura)
+	_inside.add_child(_boost_aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.95, -1.0))
 	_sparks = ImpactFx.sparks(self, Vector3(0.2, 0.7, -0.9))
 
@@ -995,6 +1073,9 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 		var hurt := clampf(0.4 + effect.knockback * 1.5 + (effect.rider_damage + effect.bike_damage) * 0.03, 0.4, 2.2)
 		motion.view_kick(Vector3(0.9, side * 0.8, side * 0.9) * hurt)
 		motion.recoil(Vector3(2.5, -side * 2.0, side * 2.5) * hurt, 0.5 * hurt, Vector3.ZERO)
+	if _outside != null and _outside.visible and not _outside.thrown and effect.rider_damage + effect.bike_damage > 0.0:
+		_outside.model.call("knock", maxf(effect.knockback, 0.2), signf((global_transform.affine_inverse() * from).x) if from != Vector3.ZERO else 0.0)
+		_outside.model.call("flash", Color(1.0, 0.15, 0.1) if effect.rider_damage > 0.0 else Color(1.0, 0.95, 0.85), 0.9)
 	var ms := int(40 + (effect.rider_damage + effect.bike_damage) * 3.0)
 	Input.vibrate_handheld(clampi(ms, 30, 220))
 
@@ -1019,6 +1100,9 @@ func feel_strike(amount: float) -> void:
 func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	if _cockpit != null:
 		_cockpit.call("set_meters", rider_ratio, bike_ratio)
+	_health = rider_ratio
+	if _outside != null and not _outside.thrown:
+		_outside.model.call("set_damage", 1.0 - rider_ratio, 0.0)
 	_smoke.emitting = bike_ratio < 0.7
 	_sparks.emitting = bike_ratio < 0.4
 
@@ -1031,6 +1115,7 @@ func set_energy(ratio: float) -> void:
 
 ## LEDs do painel: rival fora da visão à esquerda/direita.
 func set_rival_leds(left: bool, right: bool, color: Color) -> void:
+	rival_leds = [left, right, color]
 	if _cockpit != null:
 		_cockpit.call("set_leds", left, right, color)
 
@@ -1054,6 +1139,18 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 		return
 	if push == Vector3.ZERO:
 		push = sim.forward_vector() * sim.speed * 0.6 + Vector3.UP * 2.0
+	if _outside != null and seen_from_outside():
+		# De fora, quem voa é o corpo; a câmera fica e acompanha (ADR-95).
+		_watch = _outside.throw_rider(push, null if sim.is_off_track() else sim.track)
+		if _watch != null:
+			var at := camera.global_transform
+			camera.top_level = true
+			camera.global_transform = at
+			return
+	if _outside != null:
+		_outside.visible = true
+		_outside.model.call("detach_rider").queue_free()
+		_outside.thrown = true
 	var flip := global_transform.basis.x * 2.2
 	_head = RiderTumble.throw(camera, get_parent(), null if sim.is_off_track() else sim.track, push, flip)
 	_head.lifetime = 0.0
@@ -1083,9 +1180,25 @@ func _update_camera_fx(dt: float) -> void:
 		jitter += Vector3(sin(t * 23.0) + 0.5 * sin(t * 51.0), sin(t * 19.0 + 1.3) + 0.5 * sin(t * 47.0), 0.0) * q * 0.09
 		jitter += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * q * 0.03
 	var head: Vector3 = _arms.get("head_offset") if _arms != null else Vector3.ZERO
-	camera.position = Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + jitter + head
+	if _watch != null:
+		if camera.top_level and is_instance_valid(_watch):  # assistindo a outro jogador, a câmera já não é daqui
+			_watch_fall(jitter)
+		return
+	var eye := Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + head
+	camera.position = _eye(eye) + jitter * (1.0 + _chase)
 	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)
-	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick * Basis.from_euler(motion.view_rotation())
+	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick * Basis.from_euler(motion.view_rotation() * (1.0 - 0.6 * _chase))
+
+
+## A câmera de fora depois da queda: segue o corpo de longe, sem girar com a moto.
+func _watch_fall(jitter: Vector3) -> void:
+	var body := _watch.global_position + Vector3.UP * 0.4
+	var away := camera.global_position - body
+	away.y = 0.0
+	away = (away.normalized() if away.length() > 0.1 else Vector3.BACK) * 4.5 + Vector3.UP * 1.9
+	var k := 1.0 - exp(-get_physics_process_delta_time() * 3.0)
+	camera.global_position = camera.global_position.lerp(body + away, k) + jitter
+	camera.look_at(body, Vector3.UP)
 
 
 ## Arma → nó que a leva.
@@ -1133,7 +1246,7 @@ func _update_lance_sway(dt: float) -> void:
 		var eye := camera.position
 		var target_local: Vector3
 		if free_aim:
-			target_local = eye + look_direction() * 60.0
+			target_local = eye + look_direction() * _aim_range()
 		elif gun_target is Vector3:
 			target_local = to_local(gun_target)
 		else:
@@ -1234,7 +1347,7 @@ func _update_lance_sway(dt: float) -> void:
 		var guard := lance_state.parry_swing()
 		var hand: Vector3 = (b[0] as Vector3).lerp(GUARD_HAND, guard)
 		var dir: Vector3 = (b[1] as Vector3).slerp(GUARD_DIR.normalized(), guard)
-		gun_want = Transform3D(SwordModel.basis_for(dir), hand)
+		gun_want = Transform3D(_axe.call("grip_basis", dir) if loadout.holding(WeaponCatalog.AXE) else SwordModel.basis_for(dir), hand)
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting or torch:
 		mode = RiderArmsModel.Mode.BARS
@@ -1299,7 +1412,7 @@ func _update_lance_sway(dt: float) -> void:
 	_update_rocket_props(_bazooka_pivot.visible, right_hand)
 	if _spare_mag == null:
 		_spare_mag = _gun.call("spare_mag")
-		add_child(_spare_mag)
+		_inside.add_child(_spare_mag)
 	_spare_mag.visible = spare and _gun_pivot.visible
 	if _spare_mag.visible:
 		_spare_mag.transform = right_hand.mag
@@ -1315,8 +1428,16 @@ func _update_lance_sway(dt: float) -> void:
 	# O golpe leva o corpo e a cabeça junto (ADR-86).
 	var swinging := swung and sword.phase == SwordState.Phase.ACTIVE
 	if swinging and not _was_swinging:
-		_arms.call("impulse", Vector3(-3.0, -3.5, -1.5))
-		motion.view_kick(Vector3(-0.45, 0.3, 0.55))
+		if melee_rules().sword_sweep:
+			# A varrida arrasta o tronco inteiro da esquerda para a direita (ADR-94).
+			_arms.call("impulse", Vector3(-4.0, -9.0, 5.0))
+			motion.view_kick(Vector3(-0.5, -1.9, -1.5) * (0.8 + 0.4 * sword.swing_charge))
+			_fov_punch = maxf(_fov_punch, 5.0 + 5.0 * sword.swing_charge)
+			if is_inside_tree():
+				Sfx.play_at(self, &"whoosh", global_position + Vector3(0, 1.3, -1.0), -1.0, 0.6)
+		else:
+			_arms.call("impulse", Vector3(-3.0, -3.5, -1.5))
+			motion.view_kick(Vector3(-0.45, 0.3, 0.55))
 	_was_swinging = swinging
 	held.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
 	held.set("swinging", swung and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])

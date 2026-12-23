@@ -239,6 +239,7 @@ extends Resource
 @export var sword_push: float = WeaponStats.TABLE.espada.sword_push
 @export var sword_pierce: float = WeaponStats.TABLE.espada.sword_pierce
 @export var sword_rest_angle: float = WeaponStats.TABLE.espada.sword_rest_angle
+@export var sword_sweep: bool = WeaponStats.TABLE.espada.sword_sweep
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

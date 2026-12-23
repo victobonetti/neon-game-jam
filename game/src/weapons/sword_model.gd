@@ -158,7 +158,12 @@ static func _additive(c: Color, alpha: float) -> StandardMaterial3D:
 ## Põe a mão em `hand` com a lâmina apontando para `dir` (espaço do pai). O gume (+X do
 ## modelo) fica virado para a frente do corte.
 func pose(hand: Vector3, dir: Vector3) -> void:
-	transform = Transform3D(basis_for(dir), hand)
+	transform = Transform3D(grip_basis(dir), hand)
+
+
+## Como esta arma fica virada quando aponta para `dir`.
+func grip_basis(dir: Vector3) -> Basis:
+	return basis_for(dir)
 
 
 ## Base com −Z na direção da lâmina e a largura no plano vertical do corte.

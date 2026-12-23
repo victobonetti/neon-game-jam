@@ -11,6 +11,7 @@ var _speed_label: Label
 var _info_label: Label
 var _steer_button: Button
 var _calibrate_button: Button
+var _view_button: Button  ## primeira ou terceira pessoa (ADR-95)
 var _invert_button: Button
 
 
@@ -29,11 +30,13 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.anchor_left = 1.0
 	buttons.anchor_right = 1.0
-	buttons.offset_left = -360.0
+	buttons.offset_left = -460.0
 	buttons.offset_right = -6.0
 	buttons.offset_top = 6.0
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	add_child(buttons)
+	_view_button = _button("", ViewMode.toggle)
+	buttons.add_child(_view_button)
 	_steer_button = _button("", func() -> void: tilt_reader.call("toggle_enabled"))
 	buttons.add_child(_steer_button)
 	_calibrate_button = _button("CALIBRAR", func() -> void: tilt_reader.call("calibrate"))
@@ -51,6 +54,7 @@ func _process(_delta: float) -> void:
 	# Direção: na tela (padrão, ADR-28) ou pela inclinação; calibrar/inverter só valem na segunda.
 	var tilt_on := tilt_reader != null and bool(tilt_reader.get("enabled"))
 	_steer_button.text = "DIREÇÃO: INCLINAR" if tilt_on else "DIREÇÃO: TOQUE"
+	_view_button.text = ViewMode.label()
 	_calibrate_button.visible = tilt_on
 	_invert_button.visible = tilt_on
 	if bike == null:

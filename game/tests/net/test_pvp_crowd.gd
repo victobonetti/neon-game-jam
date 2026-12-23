@@ -240,8 +240,9 @@ func test_slow_motion_is_shared() -> void:
 func test_slow_motion_cards() -> void:
 	_fight(PvpMatch.ARENA, 2)
 	_run(PvpRoom.COUNTDOWN + 1.0)
-	room.game.runs[0].stats.focus_drain_scale = 1.0  # a carta sorteada no começo pode ser uma destas
-	room.game.runs[0].taken.clear()
+	for r in room.game.runs:  # a carta sorteada no começo pode ser uma destas
+		r.stats.focus_drain_scale = 1.0
+		r.taken.clear()
 	room.game.runs[0].apply(&"senhor_tempo")
 	room.game.runs[0].apply(&"faminto")
 	room.focus.fill(0.5)

@@ -82,6 +82,8 @@ func _attack_tap() -> bool:
 
 
 func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed(&"change_view"):
+		ViewMode.toggle()  # primeira ou terceira pessoa (ADR-95)
 	if Input.is_action_just_pressed(&"attack"):
 		_attack_since = Time.get_ticks_msec() / 1000.0
 

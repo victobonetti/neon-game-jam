@@ -1,21 +1,25 @@
 extends "res://src/weapons/sword_model.gd"
 ## Machado do Vazio (ADR-89): bastão preto com um gancho curto na ponta. Guardado, é só isso. Na mão ele
-## acende: do gancho jorra uma meia-lua de plasma roxo que nunca para quieta. Ela é só energia: a forma sai
-## do shader (`void_energy.gdshader`), não de uma malha. Carregado, fica maior e mais instável.
+## acende: do gancho sai uma lâmina de luz em meia-lua, como a da espada (ADR-94): miolo quase branco e
+## uma casca roxa rente a ele. O contorno ferve sem parar (`void_core`, `void_energy`); carregado, ferve mais.
 ## Mesma interface do SwordModel (pose, charge, swinging).
-## A lâmina fica em +X: de lado em repouso, para quem pilota vê-la inteira, e para a frente no golpe.
+## A lâmina fica em +X, que vai na frente do golpe.
 
 const VIOLET := Color(0.62, 0.16, 1.0)
-const ENERGY := preload("res://src/weapons/void_energy.gdshader")
+const CORE := preload("res://src/weapons/void_core.gdshader")
+const SHELL := preload("res://src/weapons/void_energy.gdshader")
 const IGNITE := 0.35  ## s para acender
-const ROLL_REST := 1.25  ## rad: quanto a lâmina gira para o lado em repouso
-const ROLL_SWING := 0.5  ## no golpe: para a frente, ainda um pouco aberta para quem pilota
-const SHEETS := [-0.3, -0.1, 0.1, 0.3]  ## rad: folhas de energia em leque em volta da haste
+const ROLL_REST := 0.5  ## rad: quanto a lâmina deita em repouso
+const ROLL_SWING := -0.7  ## no golpe: o gume na frente, aberto o bastante para quem pilota ver a lâmina
+const RADIUS := 0.78  ## m da haste ao gume
+const SPREAD := 1.36  ## rad para cada lado: quase meia-volta de gume
 
 var lit := 0.0
 var grow := 1.0  ## tamanho da energia (ABISMO FUNDO)
 var _body: Node3D
-var _energy_mat: ShaderMaterial
+var _edge: Node3D  ## só a energia
+var _shell_mat: ShaderMaterial
+var _heart_mat: ShaderMaterial
 var _veins: StandardMaterial3D
 var _motes: CPUParticles3D
 
@@ -24,13 +28,13 @@ func _ready() -> void:
 	glow_color = VIOLET
 	_body = Node3D.new()
 	add_child(_body)
-	var full := length / 1.12 + 0.45  # bastão inteiro: a mão fica a ~0,45 m do pé
+	var full := length / 1.12 + 0.45  # bastão inteiro: a mão fica a ~0,3 m do pé: o que sobra atrás não tapa a vista
 	var head := -(full - 0.45)
 	var black := LowPoly.material(Color(0.035, 0.032, 0.045), 0.75)
 	var steel := LowPoly.material(Color(0.13, 0.12, 0.16), 0.9)
 	var wrap := LowPoly.material(Color(0.09, 0.07, 0.11), 0.0, 0.0, LowPoly.Finish.CLOTH)
 	# Haste facetada, um pouco mais grossa na cabeça, com pé em ponta.
-	LowPoly.part(_body, LowPoly.lathe(Vector3.ZERO, Vector3.FORWARD, PackedVector2Array([Vector2(-0.52, 0.0), Vector2(-0.45, 0.016), Vector2(-0.42, 0.0272), Vector2(-0.36, 0.0272), Vector2(-0.35, 0.02),
+	LowPoly.part(_body, LowPoly.lathe(Vector3.ZERO, Vector3.FORWARD, PackedVector2Array([Vector2(-0.34, 0.0), Vector2(-0.29, 0.016), Vector2(-0.27, 0.0272), Vector2(-0.22, 0.0272), Vector2(-0.21, 0.02),
 			Vector2(-0.16, 0.02), Vector2(0.2, 0.02), Vector2(-head * 0.6, 0.0232), Vector2(-head - 0.1, 0.0272), Vector2(-head, 0.024), Vector2(-head + 0.012, 0.0)]), 8), black)
 	var grip := PackedVector2Array([Vector2(-0.17, 0.0208)])
 	for i in 11:  # fita enrolada onde a mão segura
@@ -53,71 +57,81 @@ func _ready() -> void:
 		var out := Vector3(cos(TAU * k / 4.0 + 0.39), sin(TAU * k / 4.0 + 0.39), 0.0)
 		LowPoly.part(_body, LowPoly.box(out * 0.0225 + Vector3(0, 0, head * 0.56), Vector3(0.006, 0.006, -head * 0.24), Basis(Vector3.BACK, TAU * k / 4.0 + 0.39)), _veins)
 	LowPoly.part(_body, LowPoly.box(Vector3(0.168, 0.0, head + 0.03), Vector3(0.012, 0.034, 0.05)), _veins)
-	_energy_mat = ShaderMaterial.new()
-	_energy_mat.shader = ENERGY
-	_energy_mat.set_shader_parameter("noise_tex", _noise())
-	LowPoly.part(_body, _sheets(Vector3(0.0, 0.0, head + 0.03), 0.12), _energy_mat)
-	# Fagulhas que escapam e ficam para trás na pista.
+	# A lâmina (ADR-94): miolo quase branco e, em volta, uma casca de luz rente a ele.
+	_edge = Node3D.new()
+	_edge.position = Vector3(0, 0, head + 0.03)
+	_body.add_child(_edge)
+	_heart_mat = _light(CORE)
+	_shell_mat = _light(SHELL)
+	LowPoly.part(_edge, _crescent(0.0, 0.02), _heart_mat)
+	LowPoly.part(_edge, _crescent(0.075, 0.06), _shell_mat)
+	# Poucas fagulhas, saindo do gume.
 	_motes = CPUParticles3D.new()
-	_motes.amount = 26
-	_motes.lifetime = 0.45
+	_motes.amount = 12
+	_motes.lifetime = 0.35
 	_motes.local_coords = false
-	_motes.position = Vector3(0.5, 0, head)
-	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_motes.emission_sphere_radius = 0.55
-	_motes.gravity = Vector3(0, 1.5, 0)
+	_motes.position = Vector3(RADIUS, 0, 0)
+	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_motes.emission_box_extents = Vector3(0.04, 0.02, 0.5)
+	_motes.gravity = Vector3(0, 1.0, 0)
 	_motes.spread = 180.0
-	_motes.initial_velocity_min = 0.5
-	_motes.initial_velocity_max = 2.5
+	_motes.initial_velocity_min = 0.3
+	_motes.initial_velocity_max = 1.6
 	_motes.scale_amount_min = 0.4
-	_motes.mesh = ImpactFx.spark_mesh(0.014, 0.08, Color(0.8, 0.4, 1.0))
+	_motes.mesh = ImpactFx.spark_mesh(0.01, 0.08, Color(0.85, 0.5, 1.0))
 	_motes.particle_flag_align_y = true
 	_motes.emitting = false
-	_body.add_child(_motes)
+	_edge.add_child(_motes)
 	_swing_trail = _Trail.new()
-	_swing_trail.life = 0.28
+	_swing_trail.life = 0.2
 	_swing_trail.color = VIOLET
 	add_child(_swing_trail)
 	_body.rotation.z = ROLL_REST
 	_apply_energy()
 
 
-## Folhas planas em leque em volta do eixo da haste, todas saindo do gancho. UV em metros (ver o shader).
-static func _sheets(at: Vector3, start: float) -> ArrayMesh:
+## Meia-lua de machado, grossa no meio e afiada no gume, no plano X (para fora) e Z (−Z = ponta).
+## `out`: quanto passa do gume; `thick`: meia espessura. UV.x = lado (−1 a 1), UV.y = 0 na raiz, 1 no gume;
+## UV2 = direção para fora, para o shader empurrar o contorno.
+static func _crescent(out: float, thick: float) -> ArrayMesh:
+	const STEPS := 44
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in SHEETS.size():
-		var out := Vector3(cos(SHEETS[k]), sin(SHEETS[k]), 0.0)
-		for c: Vector2 in [Vector2(-0.35, -1.4), Vector2(1.45, -1.4), Vector2(1.45, 1.4), Vector2(-0.35, -1.4), Vector2(1.45, 1.4), Vector2(-0.35, 1.4)]:
-			st.set_uv(c)
-			st.set_uv2(Vector2(k * 1.7, 0.0))
-			st.add_vertex(at + Vector3(start, 0, 0) + out * c.x + Vector3.FORWARD * c.y)
+	for i in STEPS + 1:
+		var side := i / float(STEPS) * 2.0 - 1.0
+		var a := side * SPREAD
+		var away := Vector2(cos(a), sin(a))
+		var end := absf(side)
+		var rim := RADIUS * (1.0 + 0.1 * end * end)  # os chifres abrem um pouco
+		var root := lerpf(0.1, rim, pow(end, 1.7))  # e a raiz fecha até eles
+		var fat := thick * (1.0 - 0.85 * end * end)
+		var over := out * (1.0 - 0.6 * end)
+		for p: Array in [[root - over * 0.5, 0.0, 0.0], [lerpf(root, rim, 0.45), fat, 0.45], [rim + over, 0.0, 1.0], [lerpf(root, rim, 0.45), -fat, 0.45]]:
+			st.set_uv(Vector2(side, p[2]))
+			st.set_uv2(away)
+			st.add_vertex(Vector3(away.x * float(p[0]), p[1], -away.y * float(p[0])))
+	for i in STEPS:
+		for k in 4:
+			var a := i * 4 + k
+			var b := i * 4 + (k + 1) % 4
+			for v: int in [a, b, b + 4, a, b + 4, a + 4]:
+				st.add_index(v)
 	return st.commit()
 
 
-static var _noise_tex: ImageTexture
+static func _light(shader: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	return m
 
 
-## Três ruídos suaves e independentes (r, g, b) que se repetem sem emenda, com contraste cheio.
-static func _noise() -> ImageTexture:
-	if _noise_tex != null:
-		return _noise_tex
-	const SIZE := 128
-	var layers: Array[Image] = []
-	for k in 3:
-		var n := FastNoiseLite.new()
-		n.seed = 89 + k
-		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		n.frequency = 0.028
-		n.fractal_octaves = 2
-		layers.append(n.get_seamless_image(SIZE, SIZE))
-	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
-	for y in SIZE:
-		for x in SIZE:
-			img.set_pixel(x, y, Color(layers[0].get_pixel(x, y).r, layers[1].get_pixel(x, y).r, layers[2].get_pixel(x, y).r))
-	img.generate_mipmaps()
-	_noise_tex = ImageTexture.create_from_image(img)
-	return _noise_tex
+## O gume (+X) sempre vai na frente da varrida; em repouso, fica de lado para quem pilota.
+func grip_basis(dir: Vector3) -> Basis:
+	var z := -dir.normalized()
+	var x := dir.cross(Vector3.UP)
+	x = Vector3.RIGHT if x.length() < 0.05 else x.normalized()
+	return Basis(x, z.cross(x).normalized(), z)
 
 
 func _process(delta: float) -> void:
@@ -132,7 +146,7 @@ func _process(delta: float) -> void:
 	_body.rotation.z = lerpf(_body.rotation.z, ROLL_SWING if swinging else ROLL_REST, 1.0 - exp(-real * (30.0 if swinging else 9.0)))
 	_apply_energy()
 	_swing_trail.width_mult = trail_scale
-	_swing_trail.sample(to_global(Vector3(0, 0, -length * 0.6)), to_global(Vector3(0, 0, -length * 1.25)), swinging and out, real)
+	_swing_trail.sample(_edge.to_global(Vector3(0.1, 0, RADIUS * 0.6)), _edge.to_global(Vector3(RADIUS * 0.4, 0, -RADIUS)), swinging and out, real)
 
 
 ## Na mão, acende aos poucos; guardada, apaga na hora.
@@ -141,8 +155,11 @@ func burn(in_hand: bool, dt: float) -> void:
 
 
 func _apply_energy() -> void:
-	_energy_mat.set_shader_parameter("lit", lit)
-	_energy_mat.set_shader_parameter("grow", grow)
-	_energy_mat.set_shader_parameter("unstable", clampf(charge + (0.35 if swinging else 0.0), 0.0, 1.0))
+	var unstable := clampf(charge + (0.35 if swinging else 0.0), 0.0, 1.0)
+	for m: ShaderMaterial in [_heart_mat, _shell_mat]:
+		m.set_shader_parameter("unstable", unstable)
+	_edge.visible = lit > 0.0
+	# Estoura para fora ao acender e assenta; carregada, cresce um pouco.
+	_edge.scale = Vector3.ONE * maxf(0.01, grow * (1.0 + 0.12 * charge) * (lit + 0.9 * lit * (1.0 - lit)))
 	_veins.emission_energy_multiplier = lit * (1.2 + 2.0 * charge)
 	_veins.albedo_color = Color(0.05, 0.03, 0.07).lerp(VIOLET, lit)
