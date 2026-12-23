@@ -14,7 +14,9 @@ const INK := Color(0.95, 0.93, 0.88)
 const INTRO_TIME := 3.2
 const BANNER_TIME := 2.2
 const REROLL_KEYS := [KEY_Q, KEY_W, KEY_E]
-const CARD_SIZE := Vector2(192, 188)
+const CREAM := TitleLogo.CREAM
+const CARD_GAP := 8.0
+const NAMED_CHIPS := 8  ## até aqui as melhorias da fileira levam o nome
 
 var run: CampaignRun
 var _intro_t := -1.0
@@ -22,6 +24,9 @@ var _banner_t := -1.0
 var _banner := ["", ""]
 var _panel: Control
 var _choosing := false  ## as cartas estão na mesa
+var _on_table: Array = []  ## o que está na mesa, para só a carta nova entrar deslizando
+var _strip: LoadoutStrip
+var _covered := false  ## a tela das cartas é cheia: o 3D da pista descansa
 var _last_usec := 0
 
 
@@ -53,10 +58,27 @@ func _process(_delta: float) -> void:
 		_banner_t += dt
 		if _banner_t > BANNER_TIME:
 			_banner_t = -1.0
+	_cover(_choosing and _panel != null)
 	queue_redraw()
 
 
+func _exit_tree() -> void:
+	_cover(false)
+
+
+func _cover(on: bool) -> void:
+	if _covered != on:
+		_covered = on
+		get_viewport().disable_3d = on
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _choosing and _panel != null and get_viewport().gui_get_focus_owner() == null:
+		for way: StringName in [&"ui_left", &"ui_right", &"ui_down", &"ui_up"]:
+			if event.is_action_pressed(way):  # setas ou controle: a primeira aponta uma carta
+				get_viewport().set_input_as_handled()
+				_strip.get_parent().get_child(_strip.get_index() - 1).find_next_valid_focus().grab_focus()
+				return
 	if _panel == null or not (event is InputEventKey) or not (event as InputEventKey).pressed:
 		return
 	var key := (event as InputEventKey).physical_keycode
@@ -101,37 +123,63 @@ func _center(font: Font, text: String, y: float, size: int, color: Color) -> voi
 
 # --- Telas de fim de luta -----------------------------------------------------------------------
 
-## Três cartas: duas melhorias e uma arma, com os números de `WeaponStats` (ADR-73).
+## Três cartas: duas melhorias e uma arma, com os números de `WeaponStats` (ADR-73, ADR-101).
 func show_cards() -> void:
+	var before := _on_table if _choosing else []
 	_choosing = true
-	var box := _open_panel(_cards_title(), _cards_help(), GOLD, 20)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
+	_on_table = run.cards.map(func(c: Dictionary) -> StringName: return c.get("weapon_id", c.get("id", &"")))
+	var box := _open_panel(_cards_title(), _cards_note(), CREAM, 20)
+	(_panel as ColorRect).color = TitleFrame.PANEL
+	box.add_theme_constant_override("separation", 4)
+	(box.get_child(1) as Label).add_theme_font_size_override("font_size", 9)
+	var table := Control.new()
+	var wide := ChoiceCard.SIZE.x * run.cards.size() + CARD_GAP * (run.cards.size() - 1)
+	table.custom_minimum_size = Vector2(maxf(wide, ChoiceCard.SIZE.x * 3.0 + CARD_GAP * 2.0), ChoiceCard.SIZE.y + 21.0)
+	box.add_child(table)
+	_strip = LoadoutStrip.make(run, table.custom_minimum_size.x)
 	for i in run.cards.size():
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 3)
-		row.add_child(column)
-		column.add_child(_card(i, run.cards[i]))
-		var again := _button("TROCADA" if run.rerolled[i] else "%s  TROCAR CARTA" % ["Q", "W", "E"][i], _reroll.bind(i))
+		var card := _card(i, run.cards[i])
+		card.rest = Vector2((table.custom_minimum_size.x - wide) * 0.5 + (ChoiceCard.SIZE.x + CARD_GAP) * i, 2.0)
+		card.position = card.rest
+		if i >= before.size() or before[i] != _on_table[i]:  # a que já estava na mesa não entra de novo
+			card.enter(0.0 if not before.is_empty() else 0.07 * i)
+		table.add_child(card)
+		if card.is_weapon():
+			for on: Signal in [card.mouse_entered, card.focus_entered]:
+				on.connect(_strip.set_leaving.bind(WeaponCatalog.slot_of(card.weapon)))
+			for off: Signal in [card.mouse_exited, card.focus_exited]:
+				off.connect(_strip.set_leaving.bind(&""))
+		var again := _swap_button("TROCADA" if run.rerolled[i] else "%s   TROCAR" % ["Q", "W", "E"][i], _reroll.bind(i))
 		again.disabled = run.rerolled[i]
-		again.custom_minimum_size = Vector2(CARD_SIZE.x, 18)
-		again.add_theme_font_size_override("font_size", 9)
-		column.add_child(again)
-	var held: Array[String] = []
-	for slot in WeaponCatalog.CATEGORIES:
-		var id := run.weapon_in(slot)
-		held.append("%s: %s" % [WeaponCatalog.category_name(slot), WeaponCatalog.name_of(id) if id != &"" else "vazia"])
-	held.append("SKILL: %s" % SkillCatalog.DATA[run.skill].short)
-	box.add_child(_label("   •   ".join(held), 10, CYAN))
-	box.add_child(_label(_cards_note(), 9, INK))
+		again.position = card.rest + Vector2(0, ChoiceCard.SIZE.y + 3.0)
+		table.add_child(again)
+		again.set_deferred(&"size", Vector2(ChoiceCard.SIZE.x, 15))
+	box.add_child(_strip)
 	if not run.taken.is_empty():
-		var names := run.taken.map(func(id: StringName) -> String: return UpgradeCatalog.find(id).name)
-		var list := _label("SUAS MELHORIAS: " + ", ".join(names), 8, Color(INK, 0.75))
-		list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		list.custom_minimum_size = Vector2(CARD_SIZE.x * 3.0, 0)
-		box.add_child(list)
+		box.add_child(_taken_row(table.custom_minimum_size.x))
+	box.add_child(_label(_cards_help(), 8, Color(CREAM, 0.55)))
+
+
+## As melhorias que você já tem: símbolo e nome; quando são muitas, só o símbolo (o nome no mouse).
+func _taken_row(wide: float) -> Control:
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.custom_minimum_size = Vector2(wide, 0)
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 1)
+	for id: StringName in run.taken:
+		var data := UpgradeCatalog.find(id)
+		var ink: Color = UpgradeCatalog.TIER_COLORS[data.tier]
+		var chip := HBoxContainer.new()
+		chip.add_theme_constant_override("separation", 2)
+		chip.tooltip_text = "%s: %s" % [data.name, data.desc]
+		chip.add_child(UpgradeIcon.make(id, ink, 14.0))
+		if run.taken.size() <= NAMED_CHIPS:
+			var text := _label(data.name, 8, ink.lerp(CREAM, 0.4))
+			text.add_theme_constant_override("outline_size", 0)
+			chip.add_child(text)
+		flow.add_child(chip)
+	return flow
 
 
 ## Textos que o PvP troca (ADR-77).
@@ -140,7 +188,7 @@ func _cards_title() -> String:
 
 
 func _cards_help() -> String:
-	return "1, 2, 3 escolhem   •   Q, W, E trocam a carta (uma vez cada)"
+	return "1, 2, 3 ou toque escolhem   •   Q, W, E trocam (uma vez cada)   •   arraste a arma para girar"
 
 
 func _cards_note() -> String:
@@ -148,73 +196,27 @@ func _cards_note() -> String:
 		roundi(run.rider), roundi(run.stats.max_rider), roundi(run.machine), roundi(run.stats.max_machine)]
 
 
-func _card(i: int, data: Dictionary) -> Button:
-	var is_weapon := data.has("weapon_id")
-	var color: Color = WeaponCatalog.color_of(data.weapon_id) if is_weapon else UpgradeCatalog.TIER_COLORS[data.tier]
-	var card := Button.new()
-	card.custom_minimum_size = CARD_SIZE
-	card.focus_mode = Control.FOCUS_NONE
-	card.clip_contents = true
-	for state: Array in [["normal", 0.1, 1], ["hover", 0.28, 2], ["pressed", 0.4, 2]]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.03, 0.03, 0.07).lerp(color, state[1])
-		style.bg_color.a = 0.95
-		style.border_color = color
-		style.set_border_width_all(state[2])
-		style.border_width_top = 4
-		card.add_theme_stylebox_override(state[0], style)
-	card.pressed.connect(_pick.bind(i))
-	var body := VBoxContainer.new()
-	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_constant_override("separation", 2)
-	card.add_child(body)
-	var rules := JoustRules.new()
-	if is_weapon:
-		var id: StringName = data.weapon_id
-		_text(body, "%d   ARMA %s" % [i + 1, WeaponCatalog.category_name(WeaponCatalog.slot_of(id))], 8, color)
-		_text(body, WeaponCatalog.name_of(id), 13, INK)
-		_text(body, WeaponCatalog.desc_of(id), 8, Color(INK, 0.8))
-		for line in WeaponStats.lines(id, WeaponStats.rules_for(rules, id, run.weapon_mods(id))):
-			_stat_row(body, line.label, line.text, color)
-		var old := run.weapon_in(WeaponCatalog.slot_of(id))
-		if old != &"":
-			_text(body, "Entra no lugar de: %s" % WeaponCatalog.name_of(old), 8, RED)
-	else:
-		_text(body, "%d   %s  •  %s" % [i + 1, UpgradeCatalog.TIER_NAMES[data.tier], UpgradeCatalog.scope_name(data)], 8, color)
-		_text(body, data.name, 13, INK)
-		_text(body, data.desc, 10, Color(INK, 0.9))
-		if data.has("weapon"):
-			var id: StringName = data.weapon
-			for line in WeaponStats.compare(id, WeaponStats.rules_for(rules, id, run.weapon_mods(id)),
-					WeaponStats.rules_for(rules, id, run.weapon_mods(id, data))):
-				_stat_row(body, line.label, "%s > %s" % [line.before, line.after], color)
+func _card(i: int, data: Dictionary) -> ChoiceCard:
+	var card := ChoiceCard.make(i, data, run)
+	card.pressed.connect(func() -> void:
+		if not card.was_drag():
+			_pick(i))
 	return card
 
 
-func _text(parent: Control, text: String, size: int, color: Color) -> void:
-	var l := _label(text, size, color)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(CARD_SIZE.x - 16.0, 0)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_constant_override("line_spacing", -1)
-	parent.add_child(l)
-
-
-## Rótulo à esquerda, número à direita.
-func _stat_row(parent: Control, label: String, value: String, color: Color) -> void:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(row)
-	var left := _label(label, 8, Color(INK, 0.65))
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(left)
-	var right := _label(value, 8, color.lerp(Color.WHITE, 0.4))
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(right)
+func _swap_button(text: String, action: Callable) -> Button:
+	var b := _button(text, action)
+	b.custom_minimum_size = Vector2.ZERO
+	b.add_theme_font_size_override("font_size", 8)
+	for state: Array in [["normal", 0.06], ["hover", 0.22], ["pressed", 0.34], ["disabled", 0.0]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(CREAM, state[1])
+		style.skew = Vector2(0.3, 0.0)
+		style.set_content_margin_all(0.0)
+		b.add_theme_stylebox_override(state[0], style)
+	b.add_theme_color_override("font_color", Color(CREAM, 0.85))
+	b.add_theme_color_override("font_disabled_color", Color(CREAM, 0.3))
+	return b
 
 
 func _reroll(i: int) -> void:

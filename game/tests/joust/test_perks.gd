@@ -264,6 +264,22 @@ func test_lance_pierces_aura_and_explodes() -> void:
 	_done()
 
 
+func test_broken_lance_grows_back() -> void:
+	_arena([])
+	bikes[0].lance_state.broken = true
+	f[0].broken_for = ref.rules.lance_regen * 0.5
+	ref._dt = 0.0
+	ref._check_racks(0)
+	assert_true(bikes[0].lance_state.broken, "na metade do tempo ainda falta")
+	assert_almost_eq(ref.lance_regen_part(0), 0.5, 0.01, "é o que a barra mostra")
+	assert_almost_eq(ref.lance_regen_left(0), ref.rules.lance_regen * 0.5, 0.05)
+	f[0].broken_for = ref.rules.lance_regen
+	ref._check_racks(0)
+	assert_false(bikes[0].lance_state.broken)
+	assert_almost_eq(ref.lance_regen_part(0), 1.0, 0.01)
+	_done()
+
+
 func test_spare_lance_rearms() -> void:
 	_arena([&"descartavel"])
 	bikes[0].lance_state.broken = true

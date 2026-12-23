@@ -203,7 +203,10 @@ func test_overlay_builds_every_card() -> void:
 		all.append({"weapon_id": id})
 	for card in all:
 		var node: Button = overlay.call("_card", 0, card)
-		assert_true(node.get_child(0).get_child_count() >= 3)
+		assert_true(node.get_node("Body").get_child_count() >= 2)
+		if card.has("id"):
+			assert_true(UpgradeIcon.glyph_of(card.id) != &"", "%s tem desenho" % card.id)
+		assert_eq((node as ChoiceCard).showcase != null, card.has("weapon_id") or card.has("weapon"), "arma na carta: arma no palco")
 		node.free()
 	run.deal()
 	overlay.call("show_cards")
@@ -212,3 +215,47 @@ func test_overlay_builds_every_card() -> void:
 	overlay.call("_pick", 0)
 	assert_true(run.taken.has(chosen.get("id", &"")) or run.weapons.has(chosen.get("weapon_id", &"")), "ficou com a carta")
 	overlay.free()
+
+
+## Toda arma tem modelo na vitrine, e a caixa medida é a da arma (sem clarões nem partes escondidas).
+func test_every_weapon_has_a_showcase() -> void:
+	for id: StringName in WeaponCatalog.DATA:
+		assert_true(WeaponShowcase.MODELS.has(id), str(id))
+		var model: Node3D = (load(WeaponShowcase.MODELS[id].path) as GDScript).new()
+		model.call("_ready")
+		var box := WeaponShowcase.bounds(model)
+		assert_true(box.size.length() > 0.2 and box.size.length() < 6.0, "%s: %s" % [id, box])
+		model.free()
+
+
+## Toda arma tem barra de dano e de ritmo, e nenhum eixo sai da escala.
+func test_weapon_gauges() -> void:
+	for id: StringName in WeaponCatalog.DATA:
+		var axes := {}
+		for line in WeaponStats.lines(id, WeaponStats.rules_for(JoustRules.new(), id)):
+			var g := WeaponStats.gauge(line)
+			if not g.is_empty():
+				axes[g.axis] = g.part
+				assert_true(g.part >= 0.0 and g.part <= 1.0)
+		assert_true(axes.has(&"dano"), "%s tem barra de dano" % id)
+
+
+## Girar a arma com o dedo não escolhe a carta; um toque escolhe.
+func test_drag_turns_instead_of_picking() -> void:
+	var card := ChoiceCard.make(0, {"weapon_id": WeaponCatalog.BAZOOKA}, CampaignRun.new())
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(80, 40)
+	card._turning = false
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(30, 0)
+	card.showcase._pivot = Node3D.new()
+	card._gui_input(press)
+	assert_false(card.was_drag())
+	card._gui_input(move)
+	assert_true(card.was_drag())
+	card._gui_input(press)
+	assert_false(card.was_drag(), "o toque seguinte vale")
+	card.showcase._pivot.free()
+	card.free()

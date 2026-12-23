@@ -70,7 +70,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"braco", "tier": 0, "weapon": &"lanca", "name": "BRAÇO DE FERRO", "desc": "Aguenta o dobro do tempo nivelado e treme metade", "mods": [["lance_fatigue_start", "*", 2.0], ["lance_wobble", "*", 0.5]]},
 	{"id": &"ponta_ima", "tier": 0, "weapon": &"lanca", "name": "PONTA MAGNÉTICA", "desc": "A ponta acerta 20 cm mais longe do alvo; estocada +60 cm", "mods": [["thrust_reach", "+", 0.6]], "perk": true},
 	{"id": &"titanio", "tier": 1, "weapon": &"lanca", "name": "HASTE DE TITÂNIO", "desc": "O bastonete quebra metade das vezes", "stats": [["titanium", "=", true]]},
-	{"id": &"descartavel", "tier": 1, "weapon": &"lanca", "name": "HASTE RESERVA", "desc": "Quebrou? Outro bastonete na mão em 3 s, sem escudeiro", "perk": true},
+	{"id": &"descartavel", "tier": 1, "weapon": &"lanca", "name": "HASTE RESERVA", "desc": "Quebrou? Outro bastonete na mão em 3 s, em vez de 10", "perk": true},
 	{"id": &"cavalaria", "tier": 1, "weapon": &"lanca", "name": "CARGA DE CAVALARIA", "desc": "O bônus de velocidade do golpe quase dobra", "mods": [["hit_speed_bonus", "*", 1.9]]},
 	{"id": &"quebra_elmo", "tier": 1, "weapon": &"lanca", "name": "QUEBRA-ELMO", "desc": "Capacete: dano ×3 em vez de ×2", "mods": [["crit_multiplier", "+", 1.0]]},
 	{"id": &"perfurante", "tier": 1, "weapon": &"lanca", "name": "PERFURA-AURA", "desc": "Aparado, o golpe ainda passa com 50% do dano", "perk": true},

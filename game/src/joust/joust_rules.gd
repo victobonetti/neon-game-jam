@@ -98,6 +98,8 @@ extends Resource
 @export var rack_count: int = 4
 @export var rack_reach: float = 4.0  ## m ao longo do anel
 @export var rack_lane: float = 3.5  ## m a partir do muro externo
+@export var lance_regen: float = 10.0  ## s até o bastonete quebrado se refazer na mão (ADR-102)
+@export var lance_regen_spare: float = 3.0  ## o mesmo com HASTE RESERVA
 
 @export_group("Armas de fogo (ADR-46)")
 @export var gun_ammo: int = WeaponStats.TABLE.pistola.gun_ammo

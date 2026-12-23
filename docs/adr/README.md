@@ -107,6 +107,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [98](ADR-98-ajuda-de-acerto-armas-e-ritmo.md) | Ajuda de acerto, armas mais fortes e partidas mais curtas | Aceito |
 | [99](ADR-99-carga-em-etapas-e-custo-por-quadro.md) | Carga em etapas e menos custo por quadro | Aceito |
 | [100](ADR-100-trilha-de-fogo-continua.md) | Trilha de fogo contínua, sem traço de desenho | Aceito |
+| [101](ADR-101-tela-de-cartas-com-arma-em-3d.md) | Tela de cartas com a arma em 3D, símbolos e barras | Aceito |
+| [102](ADR-102-bastonete-se-refaz.md) | O bastonete quebrado se refaz em 10 s, com barra | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

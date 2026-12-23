@@ -1647,15 +1647,30 @@ func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int,
 		me.node.call("on_impact", e, other.node.global_position + Vector3.UP if other.node.is_inside_tree() else Vector3.ZERO)
 
 
-## Lança quebrada: passar rente ao escudeiro (muro externo) pega uma nova.
+## Quanto falta para o bastonete quebrado se refazer: 0 = acabou de quebrar, 1 = pronto (ADR-102).
+func lance_regen_part(index: int) -> float:
+	var f := fighters[index]
+	return clampf(f.broken_for / _lance_regen(f), 0.0, 1.0) if f.lance.broken else 1.0
+
+
+func lance_regen_left(index: int) -> float:
+	var f := fighters[index]
+	return maxf(0.0, _lance_regen(f) - f.broken_for) if f.lance.broken else 0.0
+
+
+func _lance_regen(f: Fighter) -> float:
+	return rules.lance_regen_spare if f.has_perk(&"descartavel") else rules.lance_regen
+
+
+## Lança quebrada: se refaz sozinha com o tempo; passar rente ao escudeiro (muro externo) dá uma na hora.
 func _check_racks(index: int) -> void:
 	var f := fighters[index]
 	if not f.lance.broken or f.down or over:
 		f.broken_for = 0.0
 		return
 	f.broken_for += _dt
-	if f.has_perk(&"descartavel") and f.broken_for >= 3.0:
-		f.lance.rearm()  # HASTE RESERVA (ADR-73)
+	if f.broken_for >= _lance_regen(f):
+		f.lance.rearm()
 		rearmed.emit(index, f.sim.world_position() + Vector3.UP * 1.2)
 		return
 	var sim := f.sim
