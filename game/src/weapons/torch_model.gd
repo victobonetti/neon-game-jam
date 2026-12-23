@@ -17,7 +17,7 @@ var firing := false
 var fuel := 1.0  ## 0 a 1, desenhado na faixa do tanque
 var _fuel_bar: MeshInstance3D
 var _fuel_mat: StandardMaterial3D
-var _tip_mat: StandardMaterial3D
+var _tip_mat: ShaderMaterial
 var _heat := 0.0
 var _pilot: MeshInstance3D
 var _jet: MeshInstance3D
@@ -32,9 +32,8 @@ func _ready() -> void:
 	var tank := LowPoly.material(accent, 0.3)
 	var hazard := LowPoly.material(Color(0.08, 0.07, 0.05))
 	var glass := LowPoly.material(Color(0.9, 0.9, 0.8), 0.0, 1.2)
-	var grip_basis := Basis(Vector3.RIGHT, GRIP_TILT)
 	# Cabo e gatilho: a mesma pega da pistola.
-	LowPoly.part(self, LowPoly.box(GRIP_CENTER, Vector3(0.036, 0.12, 0.05), grip_basis), rubber)
+	WeaponParts.grip(self, GRIP_CENTER, GRIP_TILT, frame, rubber, steel)
 	LowPoly.part(self, LowPoly.box(Vector3(0, -0.04, -0.075), Vector3(0.012, 0.006, 0.07)), frame)
 	LowPoly.part(self, LowPoly.box(Vector3(0, -0.018, -0.052), Vector3(0.008, 0.028, 0.008), Basis(Vector3.RIGHT, 0.3)), steel)
 	# Corpo sobre o cabo.
@@ -53,13 +52,14 @@ func _ready() -> void:
 	for i in 5:
 		var z := -0.2 - i * 0.04
 		LowPoly.part(self, LowPoly.frustum(Vector3(0, 0.03, z), Vector3(0, 0.03, z - 0.008), 0.024, 0.024, 8), steel_dark)
-	_tip_mat = LowPoly.material(Color(0.2, 0.2, 0.23), 0.8)
+	_tip_mat = LowPoly.hot(Color(0.2, 0.2, 0.23))
 	LowPoly.part(self, LowPoly.frustum(Vector3(0, 0.03, -0.42), NOZZLE, 0.016, 0.026, 8), _tip_mat)
 	# Faixa de combustível no lado do tanque virado para o olho: encolhe para trás ao gastar.
 	LowPoly.part(self, LowPoly.box(Vector3(0.041, -0.025, -0.2), Vector3(0.004, 0.018, 0.2)), hazard)
 	_fuel_mat = LowPoly.material(Color(1.0, 0.6, 0.15), 0.0, 4.0)
 	_fuel_bar = LowPoly.part(self, LowPoly.box(Vector3(0, 0, -0.1), Vector3(0.004, 0.012, 0.2)), _fuel_mat)
 	_fuel_bar.position = Vector3(0.044, -0.025, -0.1)
+	LowPoly.fuse(self, [_fuel_bar], GunModel.INK)
 	# Chama-piloto azul sob o bico e labareda (só segurando o clique).
 	_pilot = LowPoly.part(self, LowPoly.box(NOZZLE + Vector3(0, -0.03, 0.01), Vector3(0.012, 0.018, 0.012)),
 			LowPoly.material(Color(0.4, 0.7, 1.0), 0.0, 4.0))
@@ -76,9 +76,7 @@ func _process(delta: float) -> void:
 	_time += real
 	_heat = move_toward(_heat, 1.0 if firing else 0.0, real * (2.5 if firing else 0.6))
 	if _tip_mat != null:
-		_tip_mat.emission_enabled = _heat > 0.02
-		_tip_mat.emission = Color(1.0, 0.35, 0.1)
-		_tip_mat.emission_energy_multiplier = 3.0 * _heat
+		LowPoly.glow(_tip_mat, _heat)
 	if _fuel_bar != null:
 		var f := clampf(fuel, 0.0, 1.0)
 		_fuel_bar.scale = Vector3(1.0, 1.0, maxf(f, 0.001))

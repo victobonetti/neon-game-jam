@@ -7,6 +7,7 @@ extends Node3D
 ## Mesma interface que o RivalModel usa no rival_bike.gd (show_lance, knock, flash, set_damage...).
 ## Origem no chão, −Z à frente.
 
+const INK := Color(0.12, 0.02, 0.02)  ## contorno visto de longe
 const HALF_W := 1.05
 ## Perfil lateral (z, y), convexo, da frente para trás: nariz, topo da cunha, traseira.
 const PROFILE := [Vector2(-2.8, 0.45), Vector2(-2.8, 0.95), Vector2(-0.6, 1.95), Vector2(2.8, 1.32), Vector2(2.8, 0.45)]
@@ -18,13 +19,12 @@ var style: StringName = &"blindado"
 var lance_pivot := Node3D.new()  ## a interface do rival espera uma; o blindado não tem lança
 var turret: Node3D
 var _body: Node3D
-var _spike_mat: StandardMaterial3D
+var _spike_mat: ShaderMaterial
 var _flash_mat: ShaderMaterial
 var _flash := 0.0
 var _hop := 0.0  ## 0 a 1: passando por cima de alguém
 var _knock := 0.0
-var _muzzle_flash: MeshInstance3D
-var _flash_t := 0.0
+var _muzzle_flash: MuzzleFlash
 var _smoke: CPUParticles3D
 var _sparks: CPUParticles3D
 var _wheels: Array[Node3D] = []
@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(lance_pivot)
 	_body = Node3D.new()
 	add_child(_body)
-	var steel := LowPoly.material(palette.white, 0.85)
+	var steel := LowPoly.material(palette.white, 0.35, 0.0, LowPoly.Finish.PAINT)
 	var dark := LowPoly.material(Color(0.07, 0.07, 0.08), 0.4)
 	var glass := LowPoly.material(Color(0.05, 0.06, 0.09), 0.9)
 	var rubber := LowPoly.material(Color(0.05, 0.05, 0.06))
@@ -63,12 +63,10 @@ func _ready() -> void:
 			var wheel := Node3D.new()
 			wheel.position = Vector3(side * 0.95, 0.45, z)
 			add_child(wheel)
-			LowPoly.part(wheel, LowPoly.tube(PackedVector3Array([Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0)]),
-					PackedVector2Array([Vector2(0.45, 0.45), Vector2(0.45, 0.45)]), 10, 2.0, Vector3.FORWARD), rubber)
-			LowPoly.part(wheel, LowPoly.box(Vector3(side * 0.17, 0, 0), Vector3(0.03, 0.5, 0.12)), steel)
+			_wheel(wheel, side, rubber, dark)
 			_wheels.append(wheel)
 	# Espinhos: flancos e para-choque.
-	_spike_mat = LowPoly.material(Color(0.8, 0.82, 0.85), 0.95)
+	_spike_mat = LowPoly.hot(Color(0.8, 0.82, 0.85), 0.95)
 	for side: float in [-1.0, 1.0]:
 		for k in 7:
 			var z := -2.4 + 0.8 * k
@@ -77,6 +75,7 @@ func _ready() -> void:
 	for k in 5:
 		var base := Vector3(-0.9 + 0.45 * k, 0.48, -2.96)
 		LowPoly.part(_body, LowPoly.frustum(base, base + Vector3(0, 0.05, -0.5), 0.09, 0.0, 4), _spike_mat)
+	_armor(steel, dark, glass)
 	# Torre com metralhadora de dois canos.
 	turret = Node3D.new()
 	turret.position = TURRET_AT
@@ -86,16 +85,63 @@ func _ready() -> void:
 	LowPoly.part(turret, LowPoly.box(Vector3(0, 0.28, -0.1), Vector3(0.62, 0.3, 0.7)), steel)
 	LowPoly.part(turret, LowPoly.box(Vector3(0, 0.36, 0.28), Vector3(0.4, 0.05, 0.2)), LowPoly.material(palette.blue, 0.0, 2.0))
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(turret, LowPoly.frustum(Vector3(side * 0.1, 0.28, -0.4), Vector3(side * 0.1, 0.28, -1.12), 0.05, 0.045, 6), dark)
-	_muzzle_flash = LowPoly.part(turret, LowPoly.box(MUZZLE, Vector3(0.3, 0.3, 0.3), Basis(Vector3.FORWARD, PI / 4)),
-			LowPoly.material(Color(1.0, 0.8, 0.3), 0.0, 5.0))
-	_muzzle_flash.visible = false
+		# Camisa perfurada, cano e freio de boca.
+		LowPoly.part(turret, LowPoly.lathe(Vector3(side * 0.1, 0.28, -0.42), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.066), Vector2(0.05, 0.066), Vector2(0.055, 0.052), Vector2(0.4, 0.052), Vector2(0.405, 0.034), Vector2(0.6, 0.034),
+				Vector2(0.605, 0.05), Vector2(0.7, 0.05), Vector2(0.7, 0.026), Vector2(0.64, 0.024)]), 14), dark)
+		for k in 5:
+			LowPoly.part(turret, LowPoly.lathe(Vector3(side * 0.1, 0.28, -0.52 - k * 0.06), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.05), Vector2(0.002, 0.058), Vector2(0.02, 0.058), Vector2(0.022, 0.05)]), 14), steel)
+		LowPoly.part(turret, LowPoly.plate(PackedVector2Array([Vector2(-0.4, 0.14), Vector2(-0.52, 0.3), Vector2(-0.4, 0.46), Vector2(0.18, 0.46), Vector2(0.24, 0.3), Vector2(0.18, 0.14)]), 0.05, 0.015, Transform3D(LowPoly.SIDE, Vector3(side * 0.34, 0, 0))), steel)
+		for at: Vector2 in [Vector2(-0.36, 0.18), Vector2(-0.36, 0.42), Vector2(0.14, 0.18), Vector2(0.14, 0.42)]:
+			LowPoly.part(turret, LowPoly.bolt(Vector3(side * 0.366, at.y, at.x), Vector3(side, 0, 0), 0.02, 0.012), dark)
+	_muzzle_flash = MuzzleFlash.new()
+	_muzzle_flash.size = 0.45
+	_muzzle_flash.position = MUZZLE + Vector3(0, 0, -0.12)
+	turret.add_child(_muzzle_flash)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 1.2, -1.8))
 	_sparks = ImpactFx.sparks(self, Vector3(0, 0.8, 1.5))
-	LowPoly.fuse(_body)
-	LowPoly.fuse(turret, [_muzzle_flash])
+	LowPoly.fuse(_body, [], INK)
+	LowPoly.fuse(turret, [], INK)
 	_add_flash_overlay(self)
 	GroundShadow.attach(self, Vector2(2.9, 7.0), Color(1.0, 0.25, 0.15))
+
+
+## Pneu de lama com garras, aro fundo e porcas.
+func _wheel(wheel: Node3D, side: float, rubber: Material, dark: Material) -> void:
+	var tyre := LowPoly.material(Color(0.055, 0.055, 0.06), 0.0, 0.0, LowPoly.Finish.TYRE)
+	var chrome := LowPoly.material(Color(0.6, 0.61, 0.66), 0.9)
+	LowPoly.part(wheel, LowPoly.lathe(Vector3.ZERO, Vector3.RIGHT, PackedVector2Array([Vector2(-0.15, 0.27), Vector2(-0.17, 0.34), Vector2(-0.16, 0.41), Vector2(-0.12, 0.445), Vector2(0.12, 0.445), Vector2(0.16, 0.41), Vector2(0.17, 0.34), Vector2(0.15, 0.27)]), 28), tyre)
+	for k in 14:
+		var b := Basis(Vector3.RIGHT, TAU * k / 14.0)
+		LowPoly.part(wheel, LowPoly.box(b * Vector3(side * 0.07, 0.45, 0), Vector3(0.17, 0.03, 0.09), b * Basis(Vector3.UP, 0.35 * side)), rubber)
+	LowPoly.part(wheel, LowPoly.lathe(Vector3.ZERO, Vector3(side, 0, 0), PackedVector2Array([Vector2(0.15, 0.28), Vector2(0.162, 0.275), Vector2(0.162, 0.25), Vector2(0.09, 0.22), Vector2(0.08, 0.11), Vector2(0.13, 0.1), Vector2(0.14, 0.085), Vector2(0.14, 0)]), 24), dark)
+	for k in 6:
+		var a := TAU * k / 6.0
+		LowPoly.part(wheel, LowPoly.bolt(Vector3(side * 0.13, sin(a) * 0.07, cos(a) * 0.07), Vector3(side, 0, 0), 0.018, 0.03), chrome)
+		LowPoly.part(wheel, LowPoly.box(Vector3(side * 0.12, sin(a) * 0.17, cos(a) * 0.17), Vector3(0.05, 0.05, 0.16), Basis(Vector3.RIGHT, -a)), chrome)
+	LowPoly.fuse(wheel, [], INK)
+
+
+## Blindagem por cima do casco (ADR-85): emendas das portas, chapas rebitadas, faróis, escapes.
+func _armor(steel: Material, dark: Material, glass: Material) -> void:
+	var x := HALF_W + 0.004
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-1.15, 0.05, 1.15]:
+			LowPoly.part(_body, LowPoly.box(Vector3(side * x, 0.9, z), Vector3(0.016, 0.62, 0.014)), dark)
+		LowPoly.part(_body, LowPoly.box(Vector3(side * x, 0.6, 0.0), Vector3(0.016, 0.014, 2.3)), dark)
+		for z: float in [-0.35, 0.75]:
+			LowPoly.part(_body, LowPoly.box(Vector3(side * (x + 0.012), 1.1, z), Vector3(0.03, 0.035, 0.2)), dark)
+		# Chapa extra sobre a porta e o estribo.
+		LowPoly.part(_body, LowPoly.plate(PackedVector2Array([Vector2(-1.05, 0.64), Vector2(-0.95, 0.76), Vector2(0.95, 0.76), Vector2(1.05, 0.64), Vector2(0.95, 0.5), Vector2(-0.95, 0.5)]), 0.06, 0.018, Transform3D(LowPoly.SIDE, Vector3(side * (x + 0.02), 0, 0))), steel)
+		for k in 8:
+			LowPoly.part(_body, LowPoly.bolt(Vector3(side * (x + 0.05), 0.72 if k % 2 else 0.55, -0.9 + k * 0.257), Vector3(side, 0, 0), 0.018, 0.012), dark)
+		LowPoly.part(_body, LowPoly.box(Vector3(side * (x + 0.05), 0.4, 0.0), Vector3(0.2, 0.05, 2.3)), dark)
+		LowPoly.part(_body, LowPoly.lathe(Vector3(side * 0.86, 0.95, 2.45), Vector3.UP, PackedVector2Array([Vector2(0, 0.06), Vector2(0.7, 0.06), Vector2(0.705, 0.075), Vector2(0.9, 0.075), Vector2(0.9, 0.05), Vector2(0.8, 0.045)]), 14), dark)
+		for k in 2:
+			LowPoly.part(_body, LowPoly.lathe(Vector3(side * (0.62 + k * 0.22), 0.72, -2.83), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.095), Vector2(0.05, 0.095), Vector2(0.05, 0.075), Vector2(0.02, 0.07), Vector2(0.02, 0)]), 16), dark if k == 0 else glass)
+	for k in 7:  # grade
+		LowPoly.part(_body, LowPoly.box(Vector3(0, 0.62 + k * 0.035, -2.84), Vector3(0.9, 0.012, 0.05)), dark)
+	for k in 9:
+		LowPoly.part(_body, LowPoly.bolt(Vector3(-1.0 + k * 0.25, 0.56, -2.953), Vector3.FORWARD, 0.022, 0.014), steel)
 
 
 ## Casco: prisma do perfil lateral entre x = ±HALF_W (o teto um pouco mais estreito).
@@ -157,6 +203,8 @@ func _add_flash_overlay(node: Node) -> void:
 		_flash_mat = ShaderMaterial.new()
 		_flash_mat.shader = shader
 	for child in node.get_children():
+		if child is MuzzleFlash or child.has_meta(&"ink"):
+			continue
 		if child is MeshInstance3D:
 			(child as MeshInstance3D).material_overlay = _flash_mat
 		_add_flash_overlay(child)
@@ -184,7 +232,8 @@ func muzzle_world() -> Vector3:
 
 
 func gun_kick() -> void:
-	_flash_t = 0.05
+	if is_instance_valid(_muzzle_flash):
+		_muzzle_flash.fire(0.05)
 
 
 func run_over() -> void:
@@ -271,12 +320,6 @@ func _process(delta: float) -> void:
 	_body.rotation.x = h * 0.18 * (1.0 if _hop > 0.5 else -0.6) + _knock * 0.05
 	for w in _wheels:
 		w.rotation.x -= speed * delta / 0.45
-	_flash_t -= delta
-	if is_instance_valid(_muzzle_flash) and turret != null:
-		_muzzle_flash.visible = _flash_t > 0.0
-		_muzzle_flash.rotation.z = _time * 40.0
 	if _spike_mat != null:
 		var hot := 0.6 + 0.4 * sin(_time * 10.0) if _overdrive else 0.0
-		_spike_mat.emission_enabled = _overdrive
-		_spike_mat.emission = Color(1.0, 0.25, 0.05)
-		_spike_mat.emission_energy_multiplier = 3.0 * hot
+		LowPoly.glow(_spike_mat, hot)

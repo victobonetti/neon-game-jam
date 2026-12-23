@@ -12,6 +12,18 @@ func _count_meshes(n: Node) -> int:
 	return c
 
 
+## As peças de cada nó viram uma malha só (ADR-85): o que conta é a geometria.
+func _triangles(n: Node) -> int:
+	var c := 0
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh is ArrayMesh and not n.has_meta(&"ink"):
+		var mesh := (n as MeshInstance3D).mesh as ArrayMesh
+		for i in mesh.get_surface_count():
+			c += maxi(mesh.surface_get_array_index_len(i), mesh.surface_get_array_len(i)) / 3
+	for child in n.get_children():
+		c += _triangles(child)
+	return c
+
+
 func _model(style: StringName) -> Node3D:
 	var m: Node3D = RivalModel.new()
 	m.set("style", style)
@@ -23,9 +35,9 @@ func test_bosses_have_their_own_parts() -> void:
 	var plain := _model(&"")
 	var ram := _model(&"ariete")
 	var queen := _model(&"rainha")
-	var base := _count_meshes(plain)
-	assert_true(_count_meshes(ram) > base + 8, "Aríete: chifres, cabeça de aríete, placas, fornalha")
-	assert_true(_count_meshes(queen) > base + 8, "Rainha: coroa, capa, asas")
+	var base := _triangles(plain)
+	assert_true(_triangles(ram) > base + 500, "Aríete: chifres, cabeça de aríete, placas, fornalha")
+	assert_true(_triangles(queen) > base + 300, "Rainha: coroa, capa, asas")
 	assert_true(ram.scale.x > 1.05, "o Aríete é maior")
 	assert_true(queen.get("_crown") != null, "coroa de neon")
 	assert_eq((queen.get("_cape") as Array).size(), 6, "capa em tiras")
@@ -65,7 +77,7 @@ func test_truck_model_has_turret_spikes_and_rider_api() -> void:
 func test_sahur_skin_and_bat() -> void:
 	var plain := _model(&"")
 	var sahur := _model(&"sahur")
-	assert_true(_count_meshes(sahur) != _count_meshes(plain), "corpo próprio")
+	assert_true(_triangles(sahur) != _triangles(plain), "corpo próprio")
 	assert_true((sahur.get("_plates") as Array).is_empty(), "sem placas de armadura: é madeira")
 	plain.free()
 	sahur.free()
@@ -74,7 +86,7 @@ func test_sahur_skin_and_bat() -> void:
 	for prop: String in ["length", "charge", "swinging", "scraping"]:
 		assert_true(prop in bat, "mesma interface da espada: %s" % prop)
 	bat.call("pose", Vector3(-0.45, 0.85, -0.4), Vector3(0, -0.5, -1))
-	assert_true(_count_meshes(bat) >= 5, "cabo, corpo, anéis")
+	assert_true(_triangles(bat) > 500, "cabo, corpo, anéis")
 	bat.free()
 	assert_true(Sfx.NAMES.has(&"tung"), "tung tung tung")
 
@@ -88,3 +100,29 @@ func test_truck_hull_faces_point_outward() -> void:
 		var n := (verts[i + 2] - verts[i]).cross(verts[i + 1] - verts[i])
 		assert_true(n.dot(verts[i] - inside) > 0.0, "face %d para fora" % (i / 3))
 	t.free()
+
+
+## ADR-85: as rodas giram com o caminho andado, sem passar do limite em que parecem paradas.
+func test_rival_wheels_turn_with_the_road() -> void:
+	var m := _model(&"")
+	(Engine.get_main_loop() as SceneTree).root.add_child(m)
+	var wheel: Node3D = (m.get("_wheels") as Array)[0]
+	m.call("_spin_wheels", 0.01)
+	m.position += Vector3(0, 0, -0.032)
+	m.call("_spin_wheels", 0.01)
+	assert_almost_eq(wheel.rotation.x, -0.1, 0.001, "0,032 m numa roda de 0,32 m")
+	m.position += Vector3(0, 0, -5.0)
+	m.call("_spin_wheels", 0.01)
+	assert_true(wheel.rotation.x > -0.4, "a 500 m/s não dispara")
+	m.free()
+
+
+## Cada equipe tem a sua pintura.
+func test_teams_have_their_own_livery() -> void:
+	var seen := {}
+	for palette: Dictionary in RivalModel.PALETTES:
+		var m: Node3D = RivalModel.new()
+		m.set("palette", palette)
+		seen[(m.call("livery") as Dictionary).livery_tex] = true
+		m.free()
+	assert_eq(seen.size(), RivalModel.PALETTES.size())

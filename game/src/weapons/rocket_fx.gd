@@ -10,6 +10,7 @@ extends Node3D
 ##   5. coluna de fumaça que sobe, acesa por baixo;
 ##   6. tremor forte na câmera de quem estiver perto (sobe e desce, dura quase 1 s).
 
+const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
 const PUFF_EVERY := 0.01  ## s entre baforadas de cada foguete
 const QUAKE_RANGE := 75.0  ## m: até aqui a câmera do jogador treme
 const NEON_PINK := Color(1.0, 0.25, 0.75)
@@ -75,28 +76,21 @@ func _process(delta: float) -> void:
 func _make_rocket() -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
-	var body := LowPoly.material(Color(0.3, 0.34, 0.2), 0.2)
-	var stripe := LowPoly.material(Color(0.95, 0.75, 0.15), 0.0, 0.8)
-	var red := LowPoly.material(Color(0.9, 0.15, 0.1), 0.2, 1.0)
-	var steel := LowPoly.material(Color(0.4, 0.4, 0.45), 0.9)
-	var glow := LowPoly.material(Color(1.0, 0.7, 0.3), 0.0, 8.0)
-	var core := LowPoly.material(Color(1.0, 0.95, 0.8), 0.0, 10.0)
-	# A chama é o primeiro filho (tremula em _process).
+	# A chama é o primeiro filho (tremula em _process): núcleo e labareda no mesmo material de clarão.
 	var flame := Node3D.new()
 	flame.position = Vector3(0, 0, 0.36)
 	root.add_child(flame)
-	LowPoly.part(flame, LowPoly.frustum(Vector3.ZERO, Vector3(0, 0, 0.8), 0.07, 0.0, 6), glow)
-	LowPoly.part(flame, LowPoly.frustum(Vector3.ZERO, Vector3(0, 0, 0.4), 0.04, 0.0, 6), core)
-	LowPoly.part(flame, LowPoly.frustum(Vector3(0, 0, 0.2), Vector3(0, 0, 3.2), 0.015, 0.0, 4), glow)  # risco de luz
-	LowPoly.part(root, LowPoly.frustum(Vector3(0, 0, 0.36), Vector3(0, 0, -0.2), 0.065, 0.065, 8), body)
-	LowPoly.part(root, LowPoly.frustum(Vector3(0, 0, 0.36), Vector3(0, 0, 0.3), 0.072, 0.072, 8), steel)
-	for z: float in [0.1, -0.12]:
-		LowPoly.part(root, LowPoly.frustum(Vector3(0, 0, z), Vector3(0, 0, z - 0.035), 0.068, 0.068, 8), stripe)
-	LowPoly.part(root, LowPoly.frustum(Vector3(0, 0, -0.2), Vector3(0, 0, -0.42), 0.065, 0.02, 8), red)
-	LowPoly.part(root, LowPoly.frustum(Vector3(0, 0, -0.42), Vector3(0, 0, -0.48), 0.02, 0.004, 6), steel)
-	for a in 4:
-		var b := Basis(Vector3.FORWARD, a * PI / 2.0 + PI / 4.0)
-		LowPoly.part(root, LowPoly.box(b * Vector3(0, 0.1, 0.27), Vector3(0.008, 0.1, 0.16), b), body)
+	for k in 2:
+		var jet := MeshInstance3D.new()
+		jet.mesh = ImpactFx.spark_mesh(0.16, 2.6, Color(1.0, 0.62, 0.25)) if k == 0 else ImpactFx.spark_mesh(0.07, 1.1, Color(1.0, 0.9, 0.7))
+		jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		jet.basis = Basis(Vector3.RIGHT, -PI * 0.5)  # a cabeça da faísca no bocal
+		jet.position = Vector3(0, 0, 1.1 if k == 0 else 0.45)
+		flame.add_child(jet)
+	var body := Node3D.new()
+	body.position = Vector3(0, 0, 0.36)
+	root.add_child(body)
+	BazookaModel.build_rocket(body, 1.2)
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.3)
 	light.light_energy = 3.0
@@ -115,27 +109,35 @@ func _on_exploded(_owner: int, point: Vector3) -> void:
 	Sfx.play_at(parent, &"boom", point, -2.0, 0.6)  # o estrondo grave que sobra
 	ImpactFx.light_flash(parent, point + Vector3.UP, Color(1.0, 0.65, 0.35), 18.0, radius * 4.5, 0.5)
 	ImpactFx.light_flash(parent, point + Vector3.UP * 2.0, NEON_PINK, 8.0, radius * 3.0, 0.9)
-	ImpactFx.streaks(parent, point, GOLD, 70, 30.0, 0.6)
-	ImpactFx.streaks(parent, point, NEON_CYAN, 40, 24.0, 0.5)
-	ImpactFx.streaks(parent, point, NEON_PINK, 40, 20.0, 0.7)
-	ImpactFx.burst(parent, point, Color(1.0, 0.55, 0.15), 60, 16.0, 0.07, 1.0)
-	# Bola de fogo em camadas macias: núcleo branco, amarelo, laranja e a borda magenta.
-	_ball(point, Color(1.0, 0.97, 0.85), radius * 0.2, 0.1, 0.0)
+	ImpactFx.star(parent, point + Vector3.UP * 0.8, Color(1.0, 0.75, 0.35), radius * 0.75, 0.13)
+	ImpactFx.streaks(parent, point, GOLD, 60, 32.0, 0.6)
+	ImpactFx.streaks(parent, point, NEON_CYAN, 24, 24.0, 0.5)
+	ImpactFx.streaks(parent, point, NEON_PINK, 24, 20.0, 0.7)
+	ImpactFx.burst(parent, point, Color(1.0, 0.55, 0.15), 60, 15.0, 0.07, 1.3)
 	_fireball(point, radius)
 	_shockwave(point, radius * 2.2)
+	# Terra e cacos: coluna de detritos que recebe luz, e a fuligem que fica no asfalto.
+	var dirt := ImpactFx.burst(parent, point, Color(0.2, 0.18, 0.18), 34, 17.0, 0.1, 1.5, 16.0, ImpactFx.shard_mesh(0.2, Color(0.24, 0.22, 0.23)))
+	dirt.direction = Vector3.UP
+	dirt.spread = 62.0
+	dirt.particle_flag_rotate_y = true
+	ImpactFx.stain(parent, point + Vector3.DOWN * 0.5, Color(0.03, 0.02, 0.03, 0.75), radius * 0.32, 9.0)
 	for k in 20:
 		var dir := Vector3(randf_range(-1, 1), randf_range(0.1, 1.0), randf_range(-1, 1)).normalized()
-		var hot := Color(1.0, 0.85, 0.4, 1.0).lerp(Color(1.0, 0.3, 0.6, 1.0), randf())
-		hot.a = 0.7
-		_fire.emit(point + dir * randf_range(0.5, 2.0), dir * randf_range(6.0, 16.0), randf_range(0.5, 0.9),
-				randf_range(1.0, 1.6), randf_range(2.4, 4.0), hot, Color(0.9, 0.15, 0.3, 0.0), 3.0, 2.0)
-	for k in 36:
+		_fire.emit(point + dir * randf_range(0.5, 2.0), dir * randf_range(10.0, 22.0), randf_range(0.4, 0.8),
+				randf_range(0.7, 1.3), randf_range(1.6, 2.8), Color(1.0, 0.55, 0.15, 1.0), Color(0.9, 0.15, 0.2, 0.6), 3.0, 2.0)
+	# Fumaça: a saia que corre rente ao chão e a coluna que sobe, acesa por dentro.
+	for k in 18:
+		var ring := Vector3.FORWARD.rotated(Vector3.UP, TAU * (k + randf()) / 18.0)
+		_smoke.emit(point + ring * radius * 0.25 + Vector3.UP * 0.7, ring * randf_range(12.0, 17.0) + Vector3.UP * 0.6,
+				randf_range(1.6, 2.4), 1.6, randf_range(4.0, 6.0), Color(0.78, 0.66, 0.6, 0.85), Color(0.5, 0.45, 0.48, 0.35), 2.6, 0.3)
+	for k in 26:
 		var ring := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)).normalized()
 		var lift := randf_range(0.5, 4.5)
-		_smoke.emit(point + ring * randf_range(0.5, radius * 0.5) + Vector3.UP * lift,
-				ring * randf_range(1.0, 5.0) + Vector3.UP * randf_range(1.0, 5.0),
-				randf_range(2.6, 3.8), randf_range(2.0, 3.0), randf_range(5.0, 8.0),
-				Color(1.0, 0.55, 0.3, 0.75), Color(0.22, 0.17, 0.28, 0.0), 0.8, 1.4)
+		_smoke.emit(point + ring * randf_range(0.3, radius * 0.35) + Vector3.UP * lift,
+				ring * randf_range(0.6, 3.0) + Vector3.UP * randf_range(1.5, 6.0),
+				randf_range(2.4, 3.8), randf_range(2.0, 3.0), randf_range(5.0, 8.0),
+				Color(0.55, 0.32, 0.24, 0.95), Color(0.2, 0.17, 0.22, 0.6), 0.9, 1.5)
 	for k in 14:
 		_spawn_debris(point)
 	_quake_player(point)
@@ -165,79 +167,39 @@ func _quake_player(point: Vector3) -> void:
 	player.call("feel_strike", 0.5 * q)
 
 
-## Bola de fogo sem luz que cresce e some, começando depois de `delay` s.
-func _ball(point: Vector3, color: Color, radius: float, grow_time: float, delay: float) -> void:
-	var ball := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 10
-	mesh.rings = 6
-	ball.mesh = mesh
-	var mat := LowPoly.material(Color(color, 0.6), 0.0, 3.0)
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ball.material_override = mat
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ball)
-	ball.global_position = point
-	ball.scale = Vector3.ONE * 0.01
-	var tween := ball.create_tween()
-	tween.tween_interval(delay)
-	tween.tween_property(ball, "scale", Vector3.ONE * radius, grow_time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.parallel().tween_property(mat, "albedo_color", Color(color.darkened(0.6), 0.0), grow_time * 2.2)
-	tween.tween_callback(ball.queue_free)
-
-
-## Camadas da bola de fogo: cada uma é um punhado de baforadas que brilham (soma de luz), com
-## tamanho, cor e vida próprios; as de fora duram mais, então a borda magenta é a última a sumir.
+## Camadas da bola de fogo: punhados de baforadas de fogo (`puff.gdshader`), de fora para dentro, cada
+## uma com tamanho, cor e vida próprios. As de fora duram mais: a borda rosa é a última a apagar.
 func _fireball(point: Vector3, radius: float) -> void:
 	var layers := [
 		# [quantas, alcance (× raio), tamanho inicial, final, vida, cor]
-		[12, 0.15, 3.0, 7.0, 0.3, Color(1.0, 0.98, 0.85, 1.0)],
-		[22, 0.3, 3.5, 9.0, 0.55, Color(1.0, 0.85, 0.3, 1.0)],
-		[26, 0.45, 4.0, 11.0, 0.8, Color(1.0, 0.5, 0.12, 0.95)],
-		[24, 0.6, 4.0, 12.0, 1.0, Color(NEON_PINK, 0.85)],
+		[12, 0.42, 3.0, 7.0, 0.95, Color(1.0, 0.3, 0.42, 0.95)],
+		[18, 0.32, 3.2, 7.5, 0.85, Color(1.0, 0.42, 0.1, 1.0)],
+		[12, 0.18, 3.0, 6.5, 0.6, Color(1.0, 0.72, 0.25, 1.0)],
 	]
 	for layer: Array in layers:
 		for k in int(layer[0]):
-			var dir := Vector3(randf_range(-1, 1), randf_range(0.0, 1.0), randf_range(-1, 1)).normalized()
-			var at := point + Vector3.UP * 0.8 + dir * radius * float(layer[1]) * randf_range(0.3, 1.0)
+			var dir := Vector3(randf_range(-1, 1), randf_range(0.05, 1.0), randf_range(-1, 1)).normalized()
+			var reach := radius * float(layer[1])
 			var c: Color = layer[5]
-			_fire.emit(at, dir * radius * float(layer[1]) * 2.5 + Vector3.UP * 2.0, float(layer[4]) * randf_range(0.8, 1.2),
-					float(layer[2]), float(layer[3]) * randf_range(0.8, 1.2), c, Color(c.r, c.g * 0.4, c.b * 0.6, 0.0), 3.0, 3.0)
+			_fire.emit(point + Vector3.UP * 1.2 + dir * reach * randf_range(0.2, 0.8), dir * reach * 3.4 + Vector3.UP * 2.0, float(layer[4]) * randf_range(0.75, 1.25),
+					float(layer[2]), float(layer[3]) * randf_range(0.8, 1.2), c, Color(c.r * 0.8, c.g * 0.35, c.b * 0.5, 0.9), 3.4, 3.0)
 
 
-## Onda de choque: anel ciano rente ao chão que corre até `reach` m e some.
+## Onda de choque: anel ciano em pincelada, rente ao chão, que corre até `reach` m e some; e outro,
+## em pé, menor e mais rápido.
 func _shockwave(point: Vector3, reach: float) -> void:
-	var ring := MeshInstance3D.new()
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = 0.93
-	mesh.outer_radius = 1.0
-	mesh.rings = 32
-	mesh.ring_segments = 4
-	ring.mesh = mesh
-	var mat := LowPoly.material(Color(NEON_CYAN, 0.9), 0.0, 6.0)
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-	ring.global_position = point + Vector3.UP * 0.2
-	ring.scale = Vector3(1.0, 0.6, 1.0)
-	var tween := ring.create_tween().set_parallel(true)
-	tween.tween_property(ring, "scale", Vector3(reach, 0.6, reach), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
-	tween.tween_property(mat, "albedo_color", Color(NEON_CYAN, 0.0), 0.6)
-	tween.chain().tween_callback(ring.queue_free)
+	ImpactFx.ring(get_parent(), point + Vector3.UP * 0.25, Vector3.UP, NEON_CYAN, reach, 0.65)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		ImpactFx.ring(get_parent(), point + Vector3.UP * 1.5, (camera.global_position - point).normalized(), GOLD, reach * 0.45, 0.35)
 
 
 ## Pedaço em brasa que voa, gira e cai.
 func _spawn_debris(point: Vector3) -> void:
 	var chunk := MeshInstance3D.new()
-	var size := Vector3(randf_range(0.06, 0.2), randf_range(0.05, 0.14), randf_range(0.06, 0.2))
-	chunk.mesh = LowPoly.box(Vector3.ZERO, size)
 	var hot := randf() < 0.5
-	chunk.material_override = LowPoly.material(Color(1.0, 0.45, 0.15) if hot else Color(0.12, 0.11, 0.13), 0.0, 2.0 if hot else 0.0)
+	chunk.mesh = ImpactFx.shard_mesh(0.22, Color(1.0, 0.45, 0.15) if hot else Color(0.16, 0.15, 0.17))
+	chunk.scale = Vector3.ONE * randf_range(0.5, 1.2)
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(chunk)
 	chunk.global_position = point + Vector3.UP * 0.6

@@ -2,49 +2,47 @@ class_name PuffCloud
 extends Node3D
 ## Nuvem de baforadas redondas e macias numa só MultiMesh (ADR-59, ADR-60): fumaça, bola de fogo,
 ## jato do lança-chamas. Cada baforada nasce com posição, velocidade, vida, tamanho inicial e
-## final e duas cores (do nascimento à morte). `additive` = brilho (fogo); senão, fumaça com
-## transparência. Fica no mundo (top_level), presa a nada.
+## final e duas cores (do nascimento à morte). `additive` = fogo; senão, fumaça (`puff.gdshader`,
+## ADR-85). Fica no mundo (top_level), presa a nada.
 
 var max_puffs := 400
 var additive := false
 var real_time := false  ## anda no relógio real (não desacelera na câmera lenta)
 var _mm: MultiMesh
-## Cada baforada: [pos, vel, age, life, size0, size1, c0, c1, drag, rise]
+## Cada baforada: [pos, vel, age, life, size0, size1, c0, c1, drag, rise, sorteio]
 var _puffs: Array = []
 
 
-static func soft_texture() -> GradientTexture2D:
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	grad.add_point(0.5, Color(1, 1, 1, 0.7))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 32
-	tex.height = 32
-	return tex
+const PUFF := preload("res://src/fx/puff.gdshader")
+static var _smoke_mat: ShaderMaterial
+static var _fire_mat: ShaderMaterial
+
+
+## O material das baforadas (ADR-85), um para fumaça e um para fogo.
+static func material(is_fire: bool) -> ShaderMaterial:
+	var have := _fire_mat if is_fire else _smoke_mat
+	if have != null:
+		return have
+	var m := ShaderMaterial.new()
+	m.shader = PUFF
+	m.set_shader_parameter("fire", is_fire)
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	if is_fire:
+		_fire_mat = m
+	else:
+		_smoke_mat = m
+	return m
 
 
 func _ready() -> void:
 	top_level = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true  # sem isso toda baforada sai do mesmo tamanho
-	mat.vertex_color_use_as_albedo = true
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.albedo_texture = soft_texture()
-	quad.material = mat
+	quad.material = material(additive)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
+	_mm.use_custom_data = true
 	_mm.mesh = quad
 	_mm.instance_count = max_puffs
 	_mm.visible_instance_count = 0
@@ -64,7 +62,7 @@ func emit(pos: Vector3, vel: Vector3, life: float, size0: float, size1: float, c
 		drag: float = 2.0, rise: float = 0.0) -> void:
 	if _puffs.size() >= max_puffs:
 		return
-	_puffs.append([pos, vel, 0.0, life, size0, size1, c0, c1, drag, rise])
+	_puffs.append([pos, vel, 0.0, life, size0, size1, c0, c1, drag, rise, randf()])
 
 
 func _process(delta: float) -> void:
@@ -86,9 +84,10 @@ func _process(delta: float) -> void:
 		var k: float = float(p[2]) / life
 		var size: float = lerpf(p[4], p[5], 1.0 - pow(1.0 - k, 2.0))
 		var c: Color = (p[6] as Color).lerp(p[7], k)
-		c.a *= 1.0 - smoothstep(0.6, 1.0, k)
+		c.a *= 1.0 - smoothstep(0.7, 1.0, k)
 		_mm.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p[0]))
 		_mm.set_instance_color(n, c)
+		_mm.set_instance_custom_data(n, Color(p[10], k, 0.0, 0.0))
 		n += 1
 	_puffs = alive
 	if _mm != null:

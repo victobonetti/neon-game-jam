@@ -30,7 +30,7 @@ func test_copies_hidden_materials_once() -> void:
 	var twin := LowPoly.part(root, gun.mesh, null)
 	twin.material_override = gun.material_override
 	LowPoly.part(root, BoxMesh.new(), LowPoly.material(Color.BLUE, 0.0, 3.0))
-	root.add_child(ImpactFx._emitter(Color.WHITE, 0.1))
+	root.add_child(ImpactFx._emitter(ImpactFx.ember_mesh(0.1, Color.WHITE)))
 	warmup.copy_materials(root)
 	assert_eq(camera.get_child_count(), 3, "arma escondida, brilho e partícula")
 	for copy in camera.get_children():

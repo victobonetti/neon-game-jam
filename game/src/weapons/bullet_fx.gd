@@ -12,17 +12,19 @@ var referee: Node
 var shooters: Array[Node3D] = []  ## rival_bike.gd com `gun_aim` (0..1) e `gun_aim_from/to`
 var _tracers: Array[MeshInstance3D] = []
 var _lasers: Array[MeshInstance3D] = []
-var _amber: StandardMaterial3D
-var _cyan: StandardMaterial3D
+var _amber: ShaderMaterial
+var _cyan: ShaderMaterial
 var _laser: StandardMaterial3D
 var _box: BoxMesh
+var _streak: Mesh  ## risco de 1 m ao longo de Y, a cabeça na frente (ADR-85)
 var _time := 0.0
 
 
 func _ready() -> void:
 	top_level = true
-	_amber = _glow(AMBER, 4.0)
-	_cyan = _glow(CYAN, 4.0)
+	_amber = ImpactFx.sprite_material(ImpactFx.Look.SPARK, AMBER, false)
+	_cyan = ImpactFx.sprite_material(ImpactFx.Look.SPARK, CYAN, false)
+	_streak = ImpactFx.spark_mesh(0.5, 1.0, AMBER)
 	_laser = _glow(LASER, 3.0)
 	_laser.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box = BoxMesh.new()
@@ -54,7 +56,7 @@ func _process(delta: float) -> void:
 		var vel: Vector3 = b.vel
 		var dir := vel.normalized()
 		var wave: bool = b.get("wave", false)  # leque de luz da espada (ADR-73): risco mais grosso
-		_stretch(t, b.pos - dir * TRACER_LENGTH * 0.5, dir, TRACER_LENGTH, 0.14 if wave else 0.05)
+		_stretch(t, b.pos - dir * TRACER_LENGTH * 0.5, dir, TRACER_LENGTH, 0.34 if wave else 0.13, true)
 		t.material_override = _cyan if b.reflected or wave else _amber
 	_grow(_lasers, shooters.size())
 	for i in _lasers.size():
@@ -78,7 +80,7 @@ func _process(delta: float) -> void:
 func _grow(pool: Array[MeshInstance3D], count: int) -> void:
 	while pool.size() < count:
 		var m := MeshInstance3D.new()
-		m.mesh = _box
+		m.mesh = _box if is_same(pool, _lasers) else _streak
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.material_override = _laser if is_same(pool, _lasers) else _amber
 		add_child(m)
@@ -86,7 +88,9 @@ func _grow(pool: Array[MeshInstance3D], count: int) -> void:
 
 
 ## Caixa unitária esticada ao longo de `dir`, centrada em `center`.
-func _stretch(m: MeshInstance3D, center: Vector3, dir: Vector3, length: float, width: float) -> void:
+func _stretch(m: MeshInstance3D, center: Vector3, dir: Vector3, length: float, width: float, streak: bool = false) -> void:
 	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
 	var basis := Basis.looking_at(dir, up)
-	m.global_transform = Transform3D(basis * Basis.from_scale(Vector3(width, width, length)), center)
+	if streak:
+		basis *= Basis(Vector3.RIGHT, -PI * 0.5)  # Y do risco na direção do voo
+	m.global_transform = Transform3D(basis * Basis.from_scale(Vector3(width, length, width) if streak else Vector3(width, width, length)), center)
