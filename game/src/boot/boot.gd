@@ -31,6 +31,7 @@ func _ready() -> void:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
 	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
 	_code_edit.text_submitted.connect(_try_code)
+	TouchTextField.attach(_code_edit)  # no celular (ADR-88)
 
 
 func _open_pvp() -> void:

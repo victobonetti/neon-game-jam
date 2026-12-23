@@ -262,6 +262,7 @@ func _edit(hint: String, width: float, longest: int) -> LineEdit:
 	e.custom_minimum_size = Vector2(width, 0)
 	e.max_length = longest
 	e.add_theme_font_size_override("font_size", 12)
+	TouchTextField.attach(e)  # no celular (ADR-88)
 	return e
 
 
