@@ -32,7 +32,7 @@ const DATA := {
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
 		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Corta balas."},
 	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
-		"desc": "Na mão, a lâmina acende e treme. Carrega sozinho. Aparado, parte do dano atravessa a aura."},
+		"desc": "Clique: varre 180° à frente e pega todos. Carrega sozinho. Aparado, parte do dano passa."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. F: mirar. Recarrega sozinha, munição sem fim."},
 	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "color": Color(0.95, 0.5, 0.35),

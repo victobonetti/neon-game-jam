@@ -91,7 +91,7 @@ const ALL: Array[Dictionary] = [
 	# --- Machado do vazio (ADR-89) ---
 	{"id": &"fio_nada", "tier": 0, "weapon": &"machado", "name": "FIO DO NADA", "desc": "+25% de dano do machado", "mods": [["sword_helmet_rider", "*", 1.25], ["sword_chest_rider", "*", 1.25], ["sword_chest_machine", "*", 1.25], ["sword_bike_machine", "*", 1.25]]},
 	{"id": &"nucleo", "tier": 0, "weapon": &"machado", "name": "NÚCLEO INSTÁVEL", "desc": "Carrega em metade do tempo", "mods": [["sword_charge_time", "*", 0.5]]},
-	{"id": &"abismo", "tier": 0, "weapon": &"machado", "name": "ABISMO FUNDO", "desc": "A energia cresce: +90 cm de alcance", "mods": [["sword_reach_out", "+", 0.9], ["sword_reach_front", "+", 0.9]]},
+	{"id": &"abismo", "tier": 0, "weapon": &"machado", "name": "ABISMO FUNDO", "desc": "A energia cresce: +90 cm de alcance", "mods": [["sword_reach_out", "+", 0.9]]},
 	{"id": &"fenda", "tier": 1, "weapon": &"machado", "name": "FENDA", "desc": "Aparado, 75% do dano atravessa a aura", "mods": [["sword_pierce", "=", 0.75]]},
 	{"id": &"fome", "tier": 1, "weapon": &"machado", "name": "FOME DO VAZIO", "desc": "Cada golpe arranca mais 12% da vida atual do rival", "perk": true},
 	{"id": &"horizonte", "tier": 1, "weapon": &"machado", "name": "HORIZONTE DE EVENTOS", "desc": "Com o machado na mão, ele engole balas: 20% da carga cada", "perk": true},

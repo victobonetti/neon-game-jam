@@ -43,6 +43,7 @@ const TABLE := {
 		"sword_push": 5.0,  ## m/s: o golpe empurra a moto para fora
 		"sword_pierce": 0.0,  ## fração do dano que passa pela aura (a aparada perfeita segura tudo)
 		"sword_rest_angle": 288.0,  ## graus da arma em repouso (`SwordState.ANGLE_REST`)
+		"sword_sweep": false,  ## golpe deitado de 180° à frente em vez do vertical pela esquerda (ADR-94)
 	},
 	## BASTÃO TUNG TUNG: mesma mecânica da espada; só o que muda. Mais lento, bate mais forte e
 	## joga longe; não corta balas; carrega sozinho.
@@ -60,10 +61,14 @@ const TABLE := {
 	},
 	## MACHADO DO VAZIO (ADR-89): a mesma mecânica. Preparo longo e volta lenta, forte no alto; o vazio
 	## atravessa a aura. Corta balas como a espada e carrega sozinho. Fica erguido, não raspa.
+	## O golpe é deitado: varre os 180° da frente, da esquerda para a direita (ADR-94).
 	&"machado": {
 		"sword_length": 2.5,
 		"sword_charge_time": 2.6,
-		"sword_windup": 0.25,
+		"sword_windup": 0.28,
+		"sword_active": 0.22,
+		"sword_sweep": true,
+		"sword_reach_out": 4.0,  ## m: raio da varrida, do centro da moto
 		"sword_recover": 0.6,
 		"sword_cooldown": 0.4,
 		"sword_parried_recover": 1.1,

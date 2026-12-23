@@ -609,7 +609,11 @@ func _on_slashed(attacker: int, defender: int, result: EncounterResolver.Result,
 	ImpactFx.light_flash(self, point, glow, 8.0, 9.0, 0.2)
 	_contact_fx(attacker, defender, result, point)
 	if attacker == 0:
-		bike.call("feel_strike", 0.08)
+		# O machado pesa: o tranco do acerto é o dobro (ADR-94).
+		bike.call("feel_strike", 0.17 if glow != SWORD_GLOW else 0.08)
+	if glow != SWORD_GLOW:
+		_shock(point, glow, 2.6)
+		Sfx.play_at(self, &"crunch", point, -4.0, 0.7)
 
 
 func _on_slash_parried(_attacker: int, _defender: int, perfect: bool, point: Vector3) -> void:

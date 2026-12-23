@@ -26,6 +26,15 @@ const ANGLE_END := 292.0  ## fim do corte: na frente, um pouco para baixo
 const LEAN_REST := 0.5  ## quanto a lâmina abre para fora (x) em repouso
 const LEAN_SWING := 0.72  ## e no golpe: o corte passa a ~2,3 m, na linha do rival
 
+## Varrida (ADR-94, `sword_sweep`): a arma vai para trás do ombro esquerdo, passa deitada por toda a
+## frente e termina baixa, à direita. Guinada em graus: −90 = esquerda, 0 = frente, +90 = direita.
+const SWEEP_BACK := -138.0  ## fim do preparo
+const SWEEP_END := 112.0  ## fim do corte
+const SWEEP_OVER := 128.0  ## o peso ainda leva a arma até aqui
+const SWEEP_LEAD := 50.0  ## graus à frente da lâmina que já contam: passadas são rápidas
+const SWEEP_BEHIND := 0.6  ## m atrás do centro que ainda pegam (quem está bem ao lado)
+const SWEEP_FRONT := 40.0  ## até aqui para cada lado é "na frente": lâmina na altura do capacete
+
 var phase := Phase.IDLE
 var time := 0.0  ## s na fase atual
 var cooldown := 0.0
@@ -35,6 +44,7 @@ var scraping := false  ## a ponta está raspando no chão agora (faíscas, rastr
 var parried := false  ## este golpe foi aparado
 var struck: Array[int] = []  ## índices já cortados neste golpe
 var _extra_recover := 0.0
+var _stopped := 1.0  ## em que ponto do corte a volta começou (aparado, para no meio)
 
 
 ## `in_hand`: espada na mão e livre (sem boost, sem cair). `grounded`: rodas no chão.
@@ -56,6 +66,7 @@ func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: fl
 			if time >= rules.sword_active:
 				phase = Phase.RECOVER
 				time -= rules.sword_active
+				_stopped = 1.0
 		Phase.RECOVER:
 			if time >= rules.sword_recover + _extra_recover:
 				phase = Phase.IDLE
@@ -99,6 +110,7 @@ func active_ratio(rules: JoustRules) -> float:
 
 ## A aura aparou: o golpe acaba e a mão fica travada mais um tempo.
 func parry(rules: JoustRules) -> void:
+	_stopped = active_ratio(rules)
 	parried = true
 	phase = Phase.RECOVER
 	time = 0.0
@@ -107,6 +119,32 @@ func parry(rules: JoustRules) -> void:
 
 func damage_mult(rules: JoustRules) -> float:
 	return lerpf(rules.sword_charge_min_mult, rules.sword_charge_max_mult, swing_charge)
+
+
+## Zona do corte em quem está em `local`: pelo momento (corte vertical) ou pelo lado (varrida: na frente
+## a lâmina passa na altura do capacete; à esquerda vem subindo, no peito; à direita já desce, na moto).
+static func zone_at(local: Vector3, ratio: float, rules: JoustRules) -> int:
+	if not rules.sword_sweep:
+		return zone_for(ratio)
+	var yaw := yaw_of(local)
+	if absf(yaw) <= SWEEP_FRONT:
+		return HitZones.Zone.HELMET
+	return HitZones.Zone.CHEST if yaw < 0.0 else HitZones.Zone.BIKE
+
+
+## Graus do ponto no plano do chão: 0 = frente, + = direita.
+static func yaw_of(local: Vector3) -> float:
+	return rad_to_deg(atan2(local.x, -local.z))
+
+
+## A varrida já chegou no lado em que ele está? (O corte vertical pega a faixa toda.)
+static func swept(local: Vector3, ratio: float, rules: JoustRules) -> bool:
+	return not rules.sword_sweep or yaw_of(local) <= sweep_yaw(ratio) + SWEEP_LEAD
+
+
+## Guinada da lâmina no corte: sai pesada e estala na frente.
+static func sweep_yaw(ratio: float) -> float:
+	return lerpf(SWEEP_BACK, SWEEP_END, pow(clampf(ratio, 0.0, 1.0), 1.3))
 
 
 ## Zona do corte pelo momento em que a lâmina chega: alto, meio, baixo.
@@ -121,6 +159,9 @@ static func zone_for(ratio: float) -> int:
 ## O centro (no chão) da moto adversária, no espaço do atacante, está na faixa do corte?
 ## A lâmina enorme varre um meio-disco vertical à esquerda; `grow` é a ajuda do celular.
 static func in_reach(local: Vector3, rules: JoustRules, grow: float = 0.0) -> bool:
+	if rules.sword_sweep:
+		return Vector2(local.x, local.z).length() <= rules.sword_reach_out + grow \
+				and local.z <= SWEEP_BEHIND + grow and absf(local.y) < 3.0
 	return local.x <= -rules.sword_reach_in + grow and local.x >= -rules.sword_reach_out - grow \
 			and local.z >= -rules.sword_reach_front - grow and local.z <= rules.sword_reach_back + grow \
 			and absf(local.y) < 3.0
@@ -128,6 +169,8 @@ static func in_reach(local: Vector3, rules: JoustRules, grow: float = 0.0) -> bo
 
 ## Pose da lâmina para o desenho: [mão, direção da lâmina] no espaço da moto.
 func blade(rules: JoustRules) -> Array:
+	if rules.sword_sweep:
+		return _sweep_blade(rules)
 	var rest: float = rules.sword_rest_angle
 	var a := rest
 	var lean := LEAN_REST
@@ -149,6 +192,50 @@ func blade(rules: JoustRules) -> Array:
 			lean = lerpf(LEAN_SWING, LEAN_REST, k)
 			hand = HAND_SWING.lerp(HAND_REST, k)
 	return [hand, _above_ground(hand, dir_at(a, lean), rules.sword_length)]
+
+
+func _sweep_blade(rules: JoustRules) -> Array:
+	var rest := dir_at(rules.sword_rest_angle, LEAN_REST)
+	match phase:
+		Phase.WINDUP:
+			# Arranca para trás de uma vez e ainda estica no fim, tomando impulso. Vai por cima do ombro.
+			var t := clampf(time / maxf(rules.sword_windup, 0.001), 0.0, 1.0)
+			var k := _ease(minf(1.0, t * 1.7)) * 0.9 + 0.1 * t
+			var top := sweep_pose(0.0)
+			return [HAND_REST.lerp(top[0], k), rest.slerp(top[1], k)]
+		Phase.ACTIVE:
+			return sweep_pose(active_ratio(rules))
+		Phase.RECOVER:
+			# O peso passa do ponto (ou, aparado, quica de volta) e só depois a arma é puxada para o repouso.
+			var t := clampf(time / maxf(rules.sword_recover + _extra_recover, 0.001), 0.0, 1.0)
+			var from := sweep_pose(_stopped)
+			var over := from
+			if parried:
+				over = sweep_pose(_stopped * 0.55)
+			else:
+				over = [Vector3(0.32, 0.98, -0.56), sweep_dir(SWEEP_OVER, -24.0)]
+			var carry := _ease(t / 0.28)
+			var haul := smoothstep(0.24, 1.0, t)
+			var hand: Vector3 = (from[0] as Vector3).lerp(over[0], carry).lerp(HAND_REST, haul)
+			var dir: Vector3 = (from[1] as Vector3).slerp(over[1], carry)
+			# Volta passando pela frente do corpo, erguida, e não por trás da cabeça.
+			var lift := sweep_dir(28.0, 48.0)
+			return [hand, dir.slerp(lift, smoothstep(0.0, 0.55, haul)).slerp(rest, smoothstep(0.45, 1.0, haul))]
+	return [HAND_REST, rest]
+
+
+## Mão e lâmina em cada ponto da varrida: alta atrás, deitada na frente (na altura das cabeças), baixa à direita.
+static func sweep_pose(ratio: float) -> Array:
+	var yaw := sweep_yaw(ratio)
+	var u := inverse_lerp(SWEEP_BACK, SWEEP_END, yaw)
+	var hand := Vector3(-0.62, 1.4, -0.16).lerp(Vector3(-0.22, 1.12, -0.74), smoothstep(0.0, 0.58, u)).lerp(Vector3(0.24, 1.0, -0.62), smoothstep(0.55, 1.0, u))
+	return [hand, sweep_dir(yaw, lerpf(lerpf(40.0, 24.0, smoothstep(0.0, 0.5, u)), -14.0, smoothstep(0.55, 1.0, u)))]
+
+
+static func sweep_dir(yaw_deg: float, pitch_deg: float) -> Vector3:
+	var yaw := deg_to_rad(yaw_deg)
+	var pitch := deg_to_rad(pitch_deg)
+	return Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
 ## Direção da lâmina para o ângulo `deg` no plano da esquerda, aberta `lean` para fora.

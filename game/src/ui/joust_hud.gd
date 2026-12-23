@@ -152,6 +152,7 @@ func _draw() -> void:
 	_draw_mg_sight(camera)
 	_draw_shotgun_sight(camera)
 	_draw_boost()
+	_draw_outside_panel()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
 		return
@@ -301,6 +302,36 @@ func _on_target(from: Vector3, aim: Vector3, reach: float = -1.0) -> bool:
 		if HitZones.first_hit(f.call("zone_space", inv * from), f.call("zone_space", inv * to), 0.15)[0] != HitZones.Zone.NONE:
 			return true
 	return false
+
+
+## De fora o painel da moto não aparece (ADR-95): piloto, moto e foco vão para o pé da tela, e as setas
+## dos lados fazem o papel dos LEDs (rival fora da vista).
+func _draw_outside_panel() -> void:
+	if camera_owner == null or not camera_owner.has_method("seen_from_outside") or not camera_owner.call("seen_from_outside"):
+		return
+	var f: Object = referee.call("player")
+	if f.get("down"):
+		return
+	var view := get_viewport_rect().size
+	var font := ThemeDB.fallback_font
+	const W := 116.0
+	var origin := Vector2(view.x * 0.5 - W * 0.5, view.y - 57.0)  # acima do tanque de fogo
+	draw_rect(Rect2(origin - Vector2(38, 5), Vector2(W + 44, 38)), Color(0.02, 0.02, 0.06, 0.55))
+	var rows := [["PILOTO", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
+			["MOTO", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)],
+			["FOCO", float(referee.get("energy")), CYAN]]
+	for i in rows.size():
+		var at := origin + Vector2(0, i * 10.0)
+		var ratio := clampf(rows[i][1], 0.0, 1.0)
+		draw_string(font, at + Vector2(-34, 6), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, 32, 8, Color(0.93, 0.92, 0.88, 0.9))
+		draw_rect(Rect2(at, Vector2(W, 6)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(at, Vector2(W * ratio, 6)), RED if i < 2 and ratio < 0.3 else rows[i][2])
+	var leds: Array = camera_owner.get("rival_leds")
+	for side: int in [0, 1]:
+		if leds[side]:
+			var way := -1.0 if side == 0 else 1.0
+			var c := Vector2(view.x * 0.5 + way * view.x * 0.4, view.y * 0.5)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(way * 9, 0), c + Vector2(-way * 5, -9), c + Vector2(-way * 5, 9)]), Color(leds[2], 0.85))
 
 
 ## Boost (ADR-48): barra dourada que esvazia, embaixo da mira.

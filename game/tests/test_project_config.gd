@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## Verifica no código os critérios "Como verificar" dos ADRs de configuração.
 
-const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion", &"aim_up", &"aim_down", &"aim_left", &"aim_right", &"parry", &"swap_weapon"]
+const GAMEPLAY_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right", &"slow_motion", &"aim_up", &"aim_down", &"aim_left", &"aim_right", &"parry", &"swap_weapon", &"change_view"]
 ## Ação só de gamepad: no PC ela é o clique esquerdo, tratado direto em player_input (ADR-35).
 const PAD_ONLY_ACTIONS: Array[StringName] = [&"attack"]
 ## Teclas 1, 2, 3 escolhem a arma (ADR-54); no gamepad, Y passa para a próxima.

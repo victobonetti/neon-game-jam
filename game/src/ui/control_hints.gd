@@ -33,6 +33,7 @@ const MOUSE_ROWS := [
 	[[&"slow_motion"], "câmera lenta"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
+const VIEW_ROW := [[&"change_view"], "primeira ou terceira pessoa"]  ## ADR-95
 const MUSIC_ROW := [["M"], "música"]  ## ADR-36
 const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 primária · 2 secundária · 3 pesada)"]  ## ADR-46, ADR-54
 const FIRE_ROW := [[&"attack"], "com as chamas: segurar solta fogo para trás"]  ## ADR-51, ADR-54
@@ -40,7 +41,7 @@ const BAZOOKA_ROW := [[&"attack"], "arma pesada: munição nas caixas da pista"]
 const SWORD_ROW := [[&"attack"], "com a espada: raspe para carregar · corte pela esquerda"]  ## ADR-63
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"change_view": "R3",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
@@ -110,7 +111,7 @@ func _draw() -> void:
 			rows = rows + [BAZOOKA_ROW]
 		if sword_available:
 			rows = rows + [SWORD_ROW]
-		rows = rows + [MUSIC_ROW]
+		rows = rows + [VIEW_ROW, MUSIC_ROW]
 	else:
 		if gun_available:
 			rows = rows + [GUN_ROW]
@@ -120,6 +121,7 @@ func _draw() -> void:
 			rows = rows + [BAZOOKA_ROW]
 		if sword_available:
 			rows = rows + [SWORD_ROW]
+		rows = rows + [VIEW_ROW]
 	var y := view.y - 10.0 - line * rows.size()
 	for row: Array in rows:
 		var x := 10.0
