@@ -3,8 +3,8 @@ extends Node3D
 ## e retrovisores. Paleta da Ren (Legado/ren.webp): vermelho, faixas brancas, vidro roxo.
 ## Coordenadas da moto: origem no chão, −Z à frente, +X à direita.
 
-const RED := Color(0.56, 0.1, 0.12)
-const RED_DARK := Color(0.36, 0.06, 0.08)
+const RED := Color(0.72, 0.06, 0.09)
+const RED_DARK := Color(0.42, 0.04, 0.07)
 const STRIPE := Color(0.91, 0.86, 0.76)
 const RUBBER := Color(0.07, 0.07, 0.09)
 const STEEL := Color(0.62, 0.64, 0.7)
@@ -71,6 +71,7 @@ func _ready() -> void:
 	_cockpit(steel, steel_dark, rubber)
 	_bars(rubber, steel, steel_dark)
 	_mirrors(red, rubber, steel_dark)
+	LowPoly.fuse(self)
 
 
 func _tank(red: Material, stripe: Material, steel: Material) -> void:
@@ -84,9 +85,9 @@ func _tank(red: Material, stripe: Material, steel: Material) -> void:
 		var stripe_points := PackedVector3Array()
 		var stripe_radii := PackedVector2Array()
 		for i in points.size():
-			stripe_points.append(points[i] + Vector3(side * 0.055, radii[i].y * 0.97, 0))
+			stripe_points.append(points[i] + Vector3(side * 0.055, radii[i].y * 0.97 + 0.004, 0))
 			stripe_radii.append(Vector2(0.018, 0.006))
-		LowPoly.part(self, LowPoly.tube(stripe_points, stripe_radii, 4, 3.0), stripe)
+		LowPoly.part(self, LowPoly.tube(stripe_points, stripe_radii, 6, 3.0), stripe)
 	# Tampa do combustível.
 	LowPoly.part(self, LowPoly.frustum(Vector3(0, 1.065, -0.36), Vector3(0, 1.085, -0.36), 0.045, 0.04, 8), steel)
 
@@ -101,7 +102,7 @@ func _fairing(red: Material, red_dark: Material, stripe: Material) -> void:
 		LowPoly.part(self, LowPoly.box(Vector3(side * 0.3, 0.9, -0.86), Vector3(0.03, 0.05, 0.22)), red_dark)
 		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.2, 1.045, -0.66), Vector3(side * 0.23, 1.06, -0.84),
 				Vector3(side * 0.17, 0.99, -1.04)]), PackedVector2Array([Vector2(0.025, 0.006), Vector2(0.025, 0.006),
-				Vector2(0.02, 0.006)]), 4, 3.0), stripe)
+				Vector2(0.02, 0.006)]), 6, 3.0), stripe)
 	# Para-brisa roxo translúcido, abaixo da linha dos olhos.
 	var glass := LowPoly.material(GLASS)
 	LowPoly.part(self, LowPoly.curved_panel(Vector3(0, 1.055, -0.74), Vector3(0, 1.17, -0.98), 0.25, 0.17, 0.07, 8), glass, "Windscreen")

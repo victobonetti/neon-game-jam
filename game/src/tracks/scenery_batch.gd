@@ -13,6 +13,9 @@ var _face_center := PackedVector3Array()
 var _face_normal := PackedVector3Array()
 var _face_color := PackedColorArray()
 var _face_lit := PackedByteArray()
+var _face_size := PackedVector2Array()  ## m, largura e altura das faces de caixa (0 = sem quinas)
+
+const BIG_FACE := 9.0  ## m² de diagonal: daqui para cima a luz é pintada por vértice, em degradê
 
 
 func is_empty() -> bool:
@@ -83,19 +86,53 @@ func pipe(a: Vector3, b: Vector3, radius: float, color: Color, lit: bool = true,
 		quad(a + o0, a + o1, b + o1, b + o0, color, lit, Rect2(0, 0, 1, 1), n)
 
 
+## Copa em almofada: aba larga embaixo e topo mais estreito e arredondado (árvores do Brejo, ADR-83).
+func pad(center: Vector3, rx: float, rz: float, height: float, turn: float, color: Color) -> void:
+	var sides := 8
+	var at := func(k: int, r: float, y: float) -> Vector3:
+		var a := TAU * k / sides
+		var wave := 1.0 + 0.13 * sin(a * 3.0 + turn * 5.0)
+		return center + Vector3(cos(a) * rx * r * wave, y, sin(a) * rz * r * wave).rotated(Vector3.UP, turn)
+	for k in sides:
+		quad(at.call(k + 1, 1.0, -height * 0.5), at.call(k, 1.0, -height * 0.5), at.call(k, 0.78, height * 0.35), at.call(k + 1, 0.78, height * 0.35), color)
+		quad(at.call(k + 1, 0.78, height * 0.35), at.call(k, 0.78, height * 0.35), center + Vector3.UP * height, center + Vector3.UP * height, color)
+		quad(at.call(k, 1.0, -height * 0.5), at.call(k + 1, 1.0, -height * 0.5), center - Vector3.UP * height * 0.3, center - Vector3.UP * height * 0.3, color)
+
+
 ## Grava as cores finais. `shade(center, normal, base) -> Color` pinta a luz nas faces `lit`.
 ## `pastel` (0 a 1): quanto o cenário vira pastel (ADR-35); 0 deixa a cor como veio.
-func commit(shade: Callable, pastel: float = 0.0) -> ArrayMesh:
+## `detail`: malha para o `scenery.gdshader` (ADR-83), com normais, medida das faces no UV2 e o alfa
+## marcando as faces acesas (0). O tom pálido das faces `lit` fica então por conta do shader.
+func commit(shade: Callable, pastel: float = 0.0, detail: bool = false) -> ArrayMesh:
+	var normals := PackedVector3Array()
+	var sizes := PackedVector2Array()
+	if detail:
+		normals.resize(verts.size())
+		sizes.resize(verts.size())
 	colors.resize(verts.size())
 	var faces := _face_start.size()
 	for f in faces:
 		var start := _face_start[f]
 		var end := _face_start[f + 1] if f + 1 < faces else verts.size()
-		var c := _face_color[f]
-		if _face_lit[f] == 1 and shade.is_valid():
-			c = shade.call(_face_center[f], _face_normal[f], c)
-		if pastel > 0.0:
-			c = ArenaLight.pastel(c, pastel)
+		var base := _face_color[f]
+		var normal := _face_normal[f]
+		var painted := _face_lit[f] == 1 and shade.is_valid()
+		if detail:
+			for i in range(start, end):
+				normals[i] = normal
+				sizes[i] = _face_size[f]
+		if painted and verts[start].distance_squared_to(verts[start + 2]) > BIG_FACE:
+			var around: Array[Color] = []
+			for i: int in [start, start + 1, start + 2, start + 5]:
+				around.append(_finish(shade.call(verts[i], normal, base), pastel, detail, true))
+			colors[start] = around[0]
+			colors[start + 1] = around[1]
+			colors[start + 2] = around[2]
+			colors[start + 3] = around[0]
+			colors[start + 4] = around[2]
+			colors[start + 5] = around[3]
+			continue
+		var c := _finish(shade.call(_face_center[f], normal, base) if painted else base, pastel, detail, _face_lit[f] == 1)
 		for i in range(start, end):
 			colors[i] = c
 	var arrays := []
@@ -103,14 +140,26 @@ func commit(shade: Callable, pastel: float = 0.0) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_COLOR] = colors
+	if detail:
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV2] = sizes
 	var mesh := ArrayMesh.new()
 	if not verts.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 
+static func _finish(c: Color, pastel: float, detail: bool, lit: bool) -> Color:
+	if detail and lit:
+		return Color(c, 1.0)
+	if pastel > 0.0:
+		c = ArenaLight.pastel(c, pastel)
+	return Color(c, 0.0) if detail else c
+
+
 func _box_face(center: Vector3, u: Vector3, v: Vector3, normal: Vector3, color: Color, lit: bool, uv: Rect2 = Rect2(0, 0, 1, 1)) -> void:
 	quad(center - u - v, center + u - v, center + u + v, center - u + v, color, lit, uv, normal.normalized())
+	_face_size[_face_size.size() - 1] = Vector2(u.length(), v.length()) * 2.0
 
 
 func _begin_face(center: Vector3, normal: Vector3, color: Color, lit: bool) -> void:
@@ -119,6 +168,7 @@ func _begin_face(center: Vector3, normal: Vector3, color: Color, lit: bool) -> v
 	_face_normal.append(normal)
 	_face_color.append(color)
 	_face_lit.append(1 if lit else 0)
+	_face_size.append(Vector2.ZERO)
 
 
 func _v(p: Vector3, uv: Vector2) -> void:

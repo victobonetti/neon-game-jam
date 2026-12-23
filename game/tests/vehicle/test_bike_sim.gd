@@ -256,8 +256,8 @@ func _turn_back(speed: float, brake: float, throttle: float) -> Array:
 func test_slow_bike_turns_back_with_steering_alone() -> void:
 	for speed: float in [5.0, 10.0, 15.0]:
 		var r := _turn_back(speed, 0.0, 0.25)
-		assert_true(r[0] < 1.5, "a %d m/s volta em %.2f s" % [speed, r[0]])
-		assert_true(r[1] < 11.0 and not r[2], "sem usar a pista toda (%.1f m)" % r[1])
+		assert_true(r[0] > 1.1 and r[0] < 1.9, "a %d m/s volta em %.2f s" % [speed, r[0]])
+		assert_true(r[1] < 14.0 and not r[2], "sem usar a pista toda (%.1f m)" % r[1])
 
 
 ## ADR-74: freio + direção é o cavalo de pau: rápido, sem parar a moto. ADR-82: na saída a tração volta aos poucos.
@@ -265,8 +265,8 @@ func test_brake_turn_keeps_rolling_and_regrips() -> void:
 	for speed: float in [15.0, 25.0, 40.0]:
 		var r := _turn_back(speed, 1.0, 0.0)
 		var sim: BikeSim = r[3]
-		assert_true(r[0] < 1.1 and not r[2], "a %d m/s volta em %.2f s sem muro" % [speed, r[0]])
-		assert_true(sim.speed >= sim.stats.slide_speed - 0.1, "sai andando (%.1f m/s)" % sim.speed)
+		assert_true(r[0] > 0.9 and r[0] < 1.6 and not r[2], "a %d m/s volta em %.2f s sem muro" % [speed, r[0]])
+		assert_true(sim.speed >= sim.stats.slide_speed - 1.0, "sai andando (%.1f m/s)" % sim.speed)
 		assert_true(sim.slide > 0.9, "derrapando")
 		var v := sim.speed
 		_run(sim, BikeIntent.new(1.0), 0.5)
@@ -308,3 +308,41 @@ func test_fast_cornering_is_untouched() -> void:
 		assert_almost_eq(sim.pivot_cap(0.7), 0.7, 0.001, "a %d m/s" % v)
 	_run(sim, BikeIntent.new(0.0, 1.0), 4.0)
 	assert_eq(sim.speed, 0.0, "freio reto continua parando a moto")
+
+
+## ADR-84: a curva cresce aos poucos em qualquer velocidade, e corrigir para o outro lado é rápido.
+func test_turn_builds_up_gradually() -> void:
+	for speed: float in [8.0, 20.0, 45.0]:
+		var sim := _new_sim()
+		sim.speed = speed
+		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.1)
+		var first := sim.heading
+		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.4)
+		var before := sim.heading
+		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.1)
+		assert_true(first < (sim.heading - before) * 0.35, "a %d m/s o 1º décimo vira %.3f, depois %.3f rad" % [speed, first, sim.heading - before])
+		assert_true(first < 0.05, "sem tranco a %d m/s (%.3f rad)" % [speed, first])
+		var t := 0.0
+		while sim.steering > 0.0:
+			sim.step(BikeIntent.new(0.4, 0.0, -1.0), DT)
+			t += DT
+		assert_true(t < 0.2, "correção rápida (%.2f s)" % t)
+
+
+## ADR-84: puxar o freio no meio da curva não dá um estalo; o cavalo de pau entra com a derrapada.
+func test_brake_turn_enters_smoothly() -> void:
+	var sim := _new_sim()
+	sim.speed = 25.0
+	_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.6)
+	var last := sim.heading
+	var rate := 0.0
+	var jump := 0.0
+	for i in 30:
+		sim.step(BikeIntent.new(0.0, 1.0, 1.0), DT)
+		var now := wrapf(sim.heading - last, -PI * 0.5, PI * 0.5) / DT
+		if i > 0:
+			jump = maxf(jump, absf(now - rate))
+		rate = now
+		last = sim.heading
+	assert_true(jump < 0.4, "maior salto por passo: %.2f rad/s" % jump)
+	assert_true(rate > 2.0, "mas chega lá (%.2f rad/s)" % rate)

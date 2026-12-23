@@ -14,7 +14,7 @@ Justas medievais disputadas em motocicletas, num viaduto-arena de uma metrópole
 
 ## Já decidido
 - Pressão e Vetorização sem botão (ADR-14).
-- Estética lo-fi de PS1, fiel aos esboços (ADR-15).
+- Estética de "PS2 melhorado", nítida e clara, com cenário pálido e pilotos em cores vivas, fiel aos esboços (ADR-83).
 - Coliseu em anel, batalha contínua, último de pé, até 4 oponentes, campanha como sequência de coliseus (ADR-16).
 - Jogável no celular com 3 comandos: acelerar, frear, direção (ADR-18).
 - Combate: acelerar = ataque com a lança, frear = escudo de energia (ADR-17).

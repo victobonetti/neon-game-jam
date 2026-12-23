@@ -15,18 +15,20 @@ const WATER_Y := -0.9
 const LAMP_EVERY := 42.0
 const LAMP_REACH := 15.0
 
-const AMBIENT := Color(0.1, 0.11, 0.17)
+const AMBIENT := Color(0.62, 0.68, 0.74)  ## ADR-83: hora azul, não mais noite fechada
 const AURORA := Color(0.2, 0.55, 0.42)  ## luz verde de cima
 const LAMP := Color(1.0, 0.55, 0.2)
-const ASPHALT := Color(0.22, 0.22, 0.25)
-const MUD := Color(0.18, 0.15, 0.12)
-const WOOD := Color(0.36, 0.26, 0.18)
-const BARK := Color(0.24, 0.2, 0.17)
-const LEAF := Color(0.12, 0.2, 0.14)
+const ASPHALT := Color(0.72, 0.71, 0.72)
+const MUD := Color(0.36, 0.33, 0.3)
+const WOOD := Color(0.5, 0.42, 0.35)
+const BARK := Color(0.42, 0.38, 0.35)
+const LEAF := Color(0.28, 0.42, 0.34)
 const MOSS := Color(0.45, 0.5, 0.42)
 const STEEL_RED := Color(0.82, 0.18, 0.13)
-const WATER := Color(0.03, 0.06, 0.07)
+const WATER := Color(0.42, 0.56, 0.6)
 const LINE := Color(0.9, 0.86, 0.7)
+## Acabamento (ADR-83): madeira, lata e folhas desbotadas pela névoa verde-azulada.
+const LOOK := {"pale": 0.42, "lift": 0.26, "veil": Vector3(0.75, 0.85, 0.87), "grain": 0.2, "gain": 1.1}
 const WINDOW := Color(1.0, 0.72, 0.38)
 
 var track: BrejoTrack
@@ -68,27 +70,28 @@ func build(p_track: RingTrack) -> void:
 
 # --- Ambiente ----------------------------------------------------------------------------------
 
-## Noite: fundo azul-quase-preto, névoa verde-escura baixa, lua fria e fraca. A aurora e as
+## Hora azul (ADR-83): céu e névoa verde-azulados e claros, luz fria e macia. A aurora e as
 ## estrelas não pegam névoa (shader próprio).
 static func make_environment(parent: Node) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.02, 0.03, 0.07)
+	env.background_color = Color(0.58, 0.71, 0.77)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.32, 0.4, 0.5)
-	env.ambient_light_energy = 0.32
+	env.ambient_light_color = Color(0.66, 0.74, 0.8)
+	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.09, 0.09)
-	env.fog_density = 0.0085
+	env.fog_light_color = Color(0.6, 0.72, 0.77)
+	env.fog_density = 0.006
 	env.fog_sky_affect = 0.0
+	SceneLook.reflect_sky(env, Color(0.45, 0.6, 0.7), Color(0.75, 0.86, 0.88), Color(0.2, 0.28, 0.3))
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
 	var moon := DirectionalLight3D.new()
 	moon.name = "Aurora"
 	moon.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
-	moon.light_color = Color(0.45, 0.85, 0.7)
-	moon.light_energy = 0.16
+	moon.light_color = Color(0.78, 0.95, 0.95)
+	moon.light_energy = 0.85
 	parent.add_child(moon)
 
 
@@ -100,9 +103,9 @@ func _p(s: float, x: float, y: float) -> Vector3:
 ## Luz pintada: quase nada de ambiente, a aurora de cima e as poças laranja dos postes.
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 	var l := AMBIENT + AURORA * (maxf(0.0, n.y) * 0.55)
-	l += LAMP * (lamp_glow(p) * 1.6)
+	l += LAMP * (lamp_glow(p) * 0.9)
 	l += sign_glow(p)  # telas de LED e neon (ADR-70)
-	return Color(minf(base.r * l.r * 1.6, 1.0), minf(base.g * l.g * 1.6, 1.0), minf(base.b * l.b * 1.6, 1.0), base.a)
+	return Color(minf(base.r * l.r * 1.25, 1.0), minf(base.g * l.g * 1.25, 1.0), minf(base.b * l.b * 1.25, 1.0), base.a)
 
 
 ## 0 a 1: quanto um poste de sódio ilumina o ponto `p` (só os perto em s).
@@ -140,7 +143,7 @@ func _build_water() -> void:
 			var a1 := TAU * (k + 1) / sectors
 			var r0: float = radii[r]
 			var r1: float = radii[r + 1]
-			var c := WATER.lerp(Color(0.04, 0.1, 0.09), rng.randf() * 0.5)
+			var c := WATER.lerp(Color(0.5, 0.65, 0.65), rng.randf() * 0.5)
 			_far.quad(Vector3(cos(a0) * r0, WATER_Y, sin(a0) * r0), Vector3(cos(a0) * r1, WATER_Y, sin(a0) * r1),
 					Vector3(cos(a1) * r1, WATER_Y, sin(a1) * r1), Vector3(cos(a1) * r0, WATER_Y, sin(a1) * r0), c, false)
 	# Vitórias-régias e juncos perto do aterro.
@@ -608,7 +611,7 @@ var _reflections: Array = []
 
 
 func _commit_cyber() -> void:
-	_add(_junk.commit(_junk_shade, 0.1), _material(), "Junk")
+	_add(_junk.commit(_junk_shade, 0.0, true), SceneLook.scenery(LOOK), "Junk")
 	# Telas de LED (uma malha). UV2.y = proporção da tela para os LEDs ficarem redondos.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -710,7 +713,7 @@ func _cypress(base: Vector3, h: float) -> void:
 		var c := base.lerp(top, t) + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
 		var w := h * (0.32 - 0.05 * k) * rng.randf_range(0.8, 1.2)
 		var leaf := LEAF.darkened(rng.randf() * 0.3)
-		_scenery.box(c, Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(w, h * 0.05, w * 0.8)), leaf)
+		_scenery.pad(c, w, w * 0.8, h * 0.075, rng.randf() * TAU, leaf)
 		# Barba-de-velho pendurada da camada.
 		for m in 3:
 			var a := rng.randf() * TAU
@@ -739,12 +742,19 @@ const FLOOR_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 lamp : source_color = vec3(1.0, 0.55, 0.2);
-uniform float wet = 0.35;
+uniform float wet = 0.5;
+uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+varying vec3 world_pos;
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	EMISSION = lamp * COLOR.a * 0.55 + COLOR.rgb * 0.08;
-	ROUGHNESS = wet;
-	SPECULAR = 0.7;
+	float fine = texture(detail_tex, world_pos.xz * 0.6).r;
+	vec4 wide = texture(detail_tex, world_pos.xz * 0.045);
+	ALBEDO = COLOR.rgb * (1.0 + (fine - 0.5) * 0.3 + (wide.g - 0.5) * 0.5);
+	EMISSION = lamp * COLOR.a * 0.22 + ALBEDO * 0.3;
+	ROUGHNESS = clamp(wet + (wide.b - 0.5) * 0.6, 0.15, 0.9);
+	SPECULAR = 0.4;
 }
 """
 
@@ -796,6 +806,7 @@ func _build_floor() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("lamp", LAMP)
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
 	node.material_override = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
@@ -808,7 +819,7 @@ render_mode cull_disabled;
 uniform float time_scale = 1.0;
 void fragment() {
 	float ripple = sin((UV.x * 18.0 + UV.y * 7.0) + TIME * 2.0) * 0.5 + 0.5;
-	ALBEDO = vec3(0.02, 0.04, 0.05);
+	ALBEDO = vec3(0.12, 0.18, 0.2);
 	ROUGHNESS = 0.04 + ripple * 0.06;
 	SPECULAR = 1.0;
 	METALLIC = 0.2;
@@ -868,23 +879,23 @@ void fragment() {
 	vec3 green = vec3(0.15, 1.0, 0.55);
 	vec3 violet = vec3(0.6, 0.25, 1.0);
 	vec3 c = mix(green, violet, smoothstep(0.25, 0.9, UV.y));
-	ALBEDO = c * rays * fade * ends * 0.75;
+	ALBEDO = c * rays * fade * ends * 0.3;
 }
 """
 
 const STAR_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb * 0.5;
 }
 """
 
 const CONE_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 void fragment() {
-	ALBEDO = vec3(1.0, 0.6, 0.25) * (1.0 - UV.y) * 0.12;
+	ALBEDO = vec3(1.0, 0.6, 0.25) * (1.0 - UV.y) * 0.05;
 }
 """
 
@@ -1053,24 +1064,10 @@ func _process(_delta: float) -> void:
 
 func _commit() -> void:
 	var lit := shade
-	_add(_scenery.commit(lit, 0.15), _material(), "Scenery")
-	_add(_far.commit(lit, 0.0), _material(), "Far")
-	_add(_glow.commit(Callable()), _material(), "Glow")
-	_add(_banners.commit(lit, 0.15), _material(ArenaTextures.banner_atlas(), true), "Banners")
-
-
-func _material(texture: Texture2D = null, scissor: bool = false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if texture:
-		m.albedo_texture = texture
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	if scissor:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.alpha_scissor_threshold = 0.5
-	return m
+	_add(_scenery.commit(lit, 0.0, true), SceneLook.scenery(LOOK), "Scenery")
+	_add(_far.commit(lit), SceneLook.picture(), "Far")
+	_add(_glow.commit(Callable()), SceneLook.picture(), "Glow")
+	_add(_banners.commit(lit, 0.15), SceneLook.picture(ArenaTextures.banner_atlas(), true), "Banners")
 
 
 func _add(mesh: ArrayMesh, material: Material, node_name: String) -> void:

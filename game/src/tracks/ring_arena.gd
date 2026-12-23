@@ -43,6 +43,9 @@ var track: RingTrack
 var light: ArenaLight
 var rng := RandomNumberGenerator.new()
 var _sectors: Array[SceneryBatch] = []
+## Acabamento do cenário (ADR-83): concreto e aço pálidos, puxados para o lilás.
+const LOOK := {"pale": 0.45, "lift": 0.3, "veil": Vector3(0.85, 0.84, 0.9), "grain": 0.22, "gain": 1.2}
+
 var _fence := SceneryBatch.new()
 var _banners := SceneryBatch.new()
 var _signs := SceneryBatch.new()
@@ -785,18 +788,17 @@ func _build_steam() -> void:
 
 func _commit() -> void:
 	var shade := light.shade
-	var plain := _material()
+	var plain := SceneLook.scenery(LOOK)
 	for i in SECTORS:
-		_add(_sectors[i].commit(shade, 1.0), plain, "Scenery%d" % i)
-	_add(_fence.commit(shade, 1.0), _material(ArenaTextures.fence(), true), "Fence")
-	_add(_banners.commit(shade, 1.0), _material(ArenaTextures.banner_atlas(), true), "Banners")
-	_add(_signs.commit(shade, 1.0), _material(_sign_atlas.texture), "Signs")
-	_add(_shops.commit(shade, 1.0), _material(ArenaTextures.shopfront()), "Shopfronts")
-	var city := _material(ArenaTextures.windows())
-	city.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_add(_windows.commit(shade, 1.0), city, "CityWindows")
-	_add(_clock.commit(shade, 1.0), _material(ArenaTextures.clock_face(), true), "Clocks")
-	_add(_halos.commit(shade), _material(ArenaTextures.halo(), false, true), "Halos")
+		_add(_sectors[i].commit(shade, 0.6, true), plain, "Scenery%d" % i)
+	_add(_fence.commit(shade, 0.6), SceneLook.picture(ArenaTextures.fence(), true), "Fence")
+	_add(_banners.commit(shade, 0.6), SceneLook.picture(ArenaTextures.banner_atlas(), true), "Banners")
+	_add(_signs.commit(shade, 0.6), SceneLook.picture(_sign_atlas.texture), "Signs")
+	_add(_shops.commit(shade, 0.6), SceneLook.picture(ArenaTextures.shopfront()), "Shopfronts")
+	var city := SceneLook.picture(ArenaTextures.windows())
+	_add(_windows.commit(shade, 0.6), city, "CityWindows")
+	_add(_clock.commit(shade, 0.6), SceneLook.picture(ArenaTextures.clock_face(), true), "Clocks")
+	_add(_halos.commit(shade), SceneLook.picture(ArenaTextures.halo(), false, true), "Halos")
 	_commit_crowd()
 
 
@@ -840,24 +842,6 @@ func _person_mesh() -> ArrayMesh:
 	b.box(Vector3(0, 1.58, 0), Basis(Vector3.RIGHT * 0.11, Vector3.UP * 0.12, Vector3.BACK * 0.11), Color.WHITE, false, true, Rect2(2, 0, 0, 0))
 	b.box(Vector3(0, 1.72, 0), Basis(Vector3.RIGHT * 0.12, Vector3.UP * 0.03, Vector3.BACK * 0.12), Color.WHITE, false, true, Rect2(3, 0, 0, 0))
 	return b.commit(Callable())
-
-
-func _material(texture: Texture2D = null, scissor: bool = false, additive: bool = false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if texture:
-		m.albedo_texture = texture
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	if scissor:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.alpha_scissor_threshold = 0.5
-	if additive:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	return m
 
 
 func _add(mesh: ArrayMesh, material: Material, node_name: String) -> void:

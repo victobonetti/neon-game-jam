@@ -11,10 +11,10 @@ const NameTags := preload("res://src/ui/name_tags.gd")
 const Spectator := preload("res://src/core/spectator.gd")
 ## Cor da moto de cada lugar da sala: todos veem a mesma pessoa da mesma cor.
 const PLAYER_PALETTES: Array[Dictionary] = [
-	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.12, 0.3, 0.85), "navy": Color(0.06, 0.09, 0.24), "gold": Color(0.88, 0.7, 0.25)},
-	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.1, 0.62, 0.25), "navy": Color(0.04, 0.09, 0.05), "gold": Color(0.75, 0.78, 0.8)},
-	{"white": Color(0.85, 0.82, 0.9), "blue": Color(0.6, 0.15, 0.75), "navy": Color(0.14, 0.05, 0.2), "gold": Color(0.95, 0.6, 0.9)},
-	{"white": Color(0.2, 0.18, 0.16), "blue": Color(0.95, 0.5, 0.08), "navy": Color(0.2, 0.1, 0.03), "gold": Color(1.0, 0.85, 0.4)},
+	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.12, 0.3, 0.85), "navy": Color(0.08, 0.13, 0.36), "gold": Color(0.88, 0.7, 0.25)},
+	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.03, 0.7, 0.24), "navy": Color(0.05, 0.18, 0.09), "gold": Color(0.75, 0.78, 0.8)},
+	{"white": Color(0.85, 0.82, 0.9), "blue": Color(0.6, 0.15, 0.75), "navy": Color(0.24, 0.07, 0.34), "gold": Color(0.95, 0.6, 0.9)},
+	{"white": Color(0.2, 0.18, 0.16), "blue": Color(0.95, 0.5, 0.08), "navy": Color(0.34, 0.17, 0.05), "gold": Color(1.0, 0.85, 0.4)},
 ]
 const SEND_EVERY := 1.0 / 60.0
 const ORB_UP := 1.3

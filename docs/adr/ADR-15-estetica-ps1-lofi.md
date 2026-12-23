@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (direção). Os parâmetros finos são calibrados no protótipo visual |
+| **Status** | Imagem (§4.1) e modelos (§4.2) substituídos pelo ADR-83; áudio e fidelidade aos esboços continuam valendo |
 | **Data** | 2026-12-19 |
 | **Substitui** | ADR-13 (toon/cel shading, proposto) e a seção de resolução do ADR-09 |
 | **Relacionados** | ADR-04, ADR-09, ADR-11 |

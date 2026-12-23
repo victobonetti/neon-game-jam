@@ -52,7 +52,7 @@ func test_truck_model_has_turret_spikes_and_rider_api() -> void:
 	if t.get("turret") == null:
 		t._ready()  # no runner a árvore ainda não roda o _ready
 	assert_true(t.get("turret") != null, "torre da metralhadora")
-	assert_true(_count_meshes(t) > 40, "espinhos, rodas, barras de luz")
+	assert_true(_count_meshes(t) > 15, "espinhos, rodas, barras de luz")
 	for m: String in ["show_lance", "show_gun", "show_torch", "torch_nozzle", "knock", "flash", "set_damage", "detach_rider", "gun_kick", "run_over", "set_overdrive", "wreck"]:
 		assert_true(t.has_method(m), "interface do rival: %s" % m)
 	t.call("aim_turret", Vector3(1, 0, 0))
@@ -77,3 +77,14 @@ func test_sahur_skin_and_bat() -> void:
 	assert_true(_count_meshes(bat) >= 5, "cabo, corpo, anéis")
 	bat.free()
 	assert_true(Sfx.NAMES.has(&"tung"), "tung tung tung")
+
+
+## ADR-83: a lataria do Blindado fecha para fora (antes dava para ver por dentro dela).
+func test_truck_hull_faces_point_outward() -> void:
+	var t: Node3D = TruckModel.new()
+	var verts: PackedVector3Array = (t.call("_hull") as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var inside := Vector3(0.0, 0.9, 0.0)
+	for i in range(0, verts.size(), 3):
+		var n := (verts[i + 2] - verts[i]).cross(verts[i + 1] - verts[i])
+		assert_true(n.dot(verts[i] - inside) > 0.0, "face %d para fora" % (i / 3))
+	t.free()

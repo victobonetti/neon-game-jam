@@ -8,7 +8,6 @@ const PlayerInput := preload("res://src/controls/player_input.gd")
 const TiltReader := preload("res://src/controls/tilt_reader.gd")
 const TouchControls := preload("res://src/controls/touch_controls.gd")
 const RideHud := preload("res://src/ui/ride_hud.gd")
-const PsxPost := preload("res://src/fx/psx_post.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
 
 var track: RingTrack
@@ -69,25 +68,26 @@ func _build_environment() -> void:
 	# e luz quente vinda dos painéis do teto para as motos e pilotos (o cenário tem luz pintada).
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.2, 0.19, 0.27)  # céu lilás acinzentado (pastel, ADR-35)
+	env.background_color = Color(0.76, 0.76, 0.84)  # céu lilás claro, nublado (ADR-83)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.45, 0.55)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.72, 0.7, 0.78)
+	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.36, 0.34, 0.44)
-	env.fog_density = 0.0042
+	env.fog_light_color = Color(0.74, 0.74, 0.82)
+	env.fog_density = 0.0036
 	env.fog_sky_affect = 0.0
+	SceneLook.reflect_sky(env, Color(0.7, 0.68, 0.8), Color(0.95, 0.85, 0.78), Color(0.26, 0.25, 0.3))
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var ceiling := DirectionalLight3D.new()
 	ceiling.rotation_degrees = Vector3(-75.0, -20.0, 0.0)
-	ceiling.light_color = Color(1.0, 0.66, 0.4)
-	ceiling.light_energy = 0.95
+	ceiling.light_color = Color(1.0, 0.86, 0.72)
+	ceiling.light_energy = 1.15
 	add_child(ceiling)
 	var city := DirectionalLight3D.new()
 	city.rotation_degrees = Vector3(-15.0, 140.0, 0.0)
 	city.light_color = Color(0.35, 0.65, 0.75)
 	city.light_energy = 0.35
 	add_child(city)
-	add_child(PsxPost.new())
+	add_child(RenderQuality.new())

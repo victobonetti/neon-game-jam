@@ -23,7 +23,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [12](ADR-12-arquitetura.md) | Arquitetura: composição, sinais, Resources e um único modelo de veículo | Aceito |
 | [13](ADR-13-direcao-de-arte.md) | Direção de arte: anime dos anos 90, cyberpunk e heráldica, com chuva neon | Substituído por ADR-15 |
 | [14](ADR-14-pressao-e-vetorizacao-organicas.md) | Pressão e Vetorização emergem da pilotagem, sem botão dedicado | Aceito |
-| [15](ADR-15-estetica-ps1-lofi.md) | Estética lo-fi de PS1, fiel aos esboços, com áudio condizente | Aceito |
+| [15](ADR-15-estetica-ps1-lofi.md) | Estética lo-fi de PS1, fiel aos esboços, com áudio condizente | Imagem substituída pelo ADR-83; áudio e fidelidade aos esboços valem |
 | [16](ADR-16-coliseu-em-anel.md) | Coliseu em anel, batalha contínua, último de pé, até 4 oponentes | Aceito (o ADR-50 traz um segundo formato) |
 | [17](ADR-17-combate-simplificado.md) | Combate com três comandos: acelerar = ataque, frear = escudo de energia | Aceito |
 | [18](ADR-18-celular-como-alvo.md) | Jogável no celular: três comandos (acelerar, frear, direção) | Aceito |
@@ -89,6 +89,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [80](ADR-80-mira-da-metralhadora.md) | Retículo que mostra o erro real e mira holográfica na metralhadora | Aceito |
 | [81](ADR-81-camera-lenta-online.md) | Câmera lenta em todos os modos online: vale para a partida toda, com carga de 20 s por jogador e pausa entre usos | Aceito |
 | [82](ADR-82-tracao-depois-da-derrapada.md) | Depois do cavalo de pau a tração volta aos poucos, no ritmo em que a direção é acertada (substitui a arrancada do ADR-74) | Aceito |
+| [83](ADR-83-visual-ps2-melhorado.md) | Do PS1 para um "PS2 melhorado": 3D na resolução da tela com qualidade que se ajusta, cenário claro e pálido com textura, modelos lisos com brilho, contorno e sombra na cor da equipe | Aceito |
+| [84](ADR-84-direcao-gradual.md) | Direção que entra aos poucos: guidão e cavalo de pau graduais, correção rápida | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
