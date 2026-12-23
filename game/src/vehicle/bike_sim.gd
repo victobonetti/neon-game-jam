@@ -200,11 +200,10 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 	var ratio := clampf(speed / SerraField.MAX_SPEED, 0.0, 1.0)
 	var input := intent.steer
 	var holding := absf(input) > 0.01
-	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
-	steering = move_toward(steering, input, response * dt)
+	_turn_bars(input, ratio, dt)
 	var cap := minf(maxf(speed, 3.0) * tan(stats.max_steer_angle) / stats.wheelbase, lerpf(SerraField.TURN_SLOW, SerraField.TURN_FAST, ratio))
-	cap = maxf(pivot_cap(cap), drift_rate(intent, ratio))
-	yaw = wrapf(yaw + steering * cap * dt, -PI, PI)
+	cap = _with_slide(pivot_cap(cap), drift_rate(intent, ratio))
+	yaw = wrapf(yaw + steer_curve(steering) * cap * dt, -PI, PI)
 	var target := steering * max_lean_at(speed)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
@@ -215,14 +214,13 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 ## curva aberta, moto bem inclinada.
 func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) -> void:
 	var holding := absf(input) > 0.01
-	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if holding else stats.steer_release
-	steering = move_toward(steering, input, response * dt)
+	_turn_bars(input, ratio, dt)
 
 	var turn_cap := minf(maxf(speed, stats.min_turn_speed) * tan(stats.max_steer_angle) / stats.wheelbase,
 			lerpf(stats.turn_rate_slow, stats.turn_rate_fast, pow(ratio, 0.52)))
-	turn_cap = maxf(pivot_cap(turn_cap), drift)
+	turn_cap = _with_slide(pivot_cap(turn_cap), drift)
 	if absf(steering) > 0.02:
-		heading += steering * turn_cap * dt
+		heading += steer_curve(steering) * turn_cap * dt
 	elif _align_left > 0.0:
 		# Acabou de inverter o sentido e soltou a direção: a moto termina de alinhar (ADR-74).
 		heading *= exp(-stats.align_rate * dt)
@@ -239,6 +237,24 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
+
+
+## O guidão anda até o pedido, sem pulo (ADR-84). Voltar ao meio, para soltar ou para corrigir para o
+## outro lado, é sempre rápido: o que se segura é a entrada da curva, não a correção.
+func _turn_bars(input: float, ratio: float, dt: float) -> void:
+	var entering := absf(input) > 0.01 and input * steering >= 0.0
+	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if entering else stats.steer_release
+	steering = move_toward(steering, input, response * dt)
+
+
+## Quanto da curva o guidão pede: pouco no começo do curso, tudo no fim (ADR-84).
+func steer_curve(value: float) -> float:
+	return value * lerpf(stats.steer_soft, 1.0, absf(value))
+
+
+## O cavalo de pau entra junto com a derrapada, em vez de trocar a curva de uma vez (ADR-84).
+func _with_slide(cap: float, drift: float) -> float:
+	return maxf(cap, lerpf(cap, drift, smoothstep(0.0, 1.0, slide)))
 
 
 ## Inclinação máxima na velocidade dada (legado: freios.gd::bank_max).
@@ -259,9 +275,9 @@ func pivot_cap(cap: float) -> float:
 func _update_slide(drift: float, dt: float) -> void:
 	_align_left = maxf(0.0, _align_left - dt)
 	var sliding := drift > 0.0 and speed > 2.0
-	slide = move_toward(slide, 1.0 if sliding else 0.0, dt * 7.0)
+	slide = move_toward(slide, 1.0 if sliding else 0.0, dt * stats.slide_rate)
 	if sliding:
-		_slide_turned += absf(steering) * drift * dt
+		_slide_turned += absf(steer_curve(steering)) * _with_slide(0.0, drift) * dt
 		loose = maxf(loose, minf(1.0, _slide_turned / stats.regrip_turn))
 		return
 	_slide_turned = 0.0

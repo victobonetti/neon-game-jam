@@ -27,7 +27,7 @@ func test_steering_right_leans_bike_and_camera_to_the_right() -> void:
 	var right := _camera_basis(bike).x
 	assert_true(right.dot(Vector3.UP) < 0.0, "lado direito da visão desce ao virar à direita")
 	var roll := rad_to_deg(asin(-right.dot(Vector3.UP)))
-	assert_almost_eq(roll, 32.0, 0.5, "visão acompanha 80%% de 40° de inclinação")
+	assert_almost_eq(roll, 26.0, 0.5, "visão acompanha 65% de 40° de inclinação")
 	bike.free()
 
 

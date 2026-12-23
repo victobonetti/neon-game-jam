@@ -4,7 +4,7 @@ extends RefCounted
 ## Fontes: ambiente azulado da noite, a faixa de painéis laranja do teto (fonte em linha ao longo
 ## do anel), o brilho azul-petróleo da cidade vindo de fora e luzes pontuais (lâmpadas, neon).
 
-const AMBIENT := Color(0.2, 0.19, 0.27)
+const AMBIENT := Color(0.66, 0.65, 0.72)  ## ADR-83: fim de tarde nublado, não mais noite fechada
 ## Cenário pastel (ADR-35): menos saturado e um véu lilás claro, para as cores fortes dos pilotos
 ## (vermelho da Ren, azul da Aoi, verde, roxo) saltarem do fundo.
 const PASTEL_TINT := Color(0.74, 0.7, 0.8)
@@ -27,7 +27,7 @@ const BUCKETS := 72
 var ring_radius: float
 var ceiling_x: float
 var ceiling_y: float
-var ceiling_power := 1.5
+var ceiling_power := 1.15
 var _pos := PackedVector3Array()
 var _color := PackedColorArray()
 var _radius := PackedFloat32Array()

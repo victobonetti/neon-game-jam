@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números revistos no ADR-84) |
 | **Data** | 2026-12-22 |
 | **Relacionados** | ADR-21 (física da moto), ADR-72 (direção livre, §2.6) |
 

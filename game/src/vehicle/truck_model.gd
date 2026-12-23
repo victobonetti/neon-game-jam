@@ -92,13 +92,18 @@ func _ready() -> void:
 	_muzzle_flash.visible = false
 	_smoke = ImpactFx.smoke(self, Vector3(0, 1.2, -1.8))
 	_sparks = ImpactFx.sparks(self, Vector3(0, 0.8, 1.5))
+	LowPoly.fuse(_body)
+	LowPoly.fuse(turret, [_muzzle_flash])
 	_add_flash_overlay(self)
+	GroundShadow.attach(self, Vector2(2.9, 7.0), Color(1.0, 0.25, 0.15))
 
 
 ## Casco: prisma do perfil lateral entre x = ±HALF_W (o teto um pouco mais estreito).
 func _hull() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	st.set_smooth_group(-1)  # chapa dobrada: cada face com o seu brilho
 	var n := PROFILE.size()
 	var l: Array[Vector3] = []
 	var r: Array[Vector3] = []
@@ -107,12 +112,12 @@ func _hull() -> ArrayMesh:
 		l.append(Vector3(-w, p.y, p.x))
 		r.append(Vector3(w, p.y, p.x))
 	for i in range(1, n - 1):
-		_tri(st, l[0], l[i + 1], l[i])
-		_tri(st, r[0], r[i], r[i + 1])
+		_tri(st, l[0], l[i], l[i + 1])
+		_tri(st, r[0], r[i + 1], r[i])
 	for i in n:
 		var j := (i + 1) % n
-		_tri(st, l[i], l[j], r[j])
-		_tri(st, l[i], r[j], r[i])
+		_tri(st, l[i], r[j], l[j])
+		_tri(st, l[i], r[i], r[j])
 	st.generate_normals()
 	return st.commit()
 
@@ -120,6 +125,8 @@ func _hull() -> ArrayMesh:
 func _slab(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	st.set_smooth_group(-1)  # chapa dobrada: cada face com o seu brilho
 	_tri(st, a, b, c)
 	_tri(st, a, c, d)
 	st.generate_normals()

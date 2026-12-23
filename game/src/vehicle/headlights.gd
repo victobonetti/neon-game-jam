@@ -14,7 +14,7 @@ void vertex() {
 }
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
-	ALBEDO = tint * pow(max(0.0, 1.0 - d), 2.5) * 1.6;
+	ALBEDO = tint * pow(max(0.0, 1.0 - d), 2.5) * 0.7;
 }
 """
 
@@ -37,7 +37,7 @@ static func attach(vehicle: Node3D, player: bool) -> Node3D:
 func _build(player: bool, big: bool) -> void:
 	light = SpotLight3D.new()
 	light.light_color = COLOR if not big else Color(0.95, 0.97, 1.0)
-	light.light_energy = 9.0 if player else 5.0
+	light.light_energy = 6.0 if player else 3.5
 	light.spot_range = 48.0 if player else 28.0
 	light.spot_angle = 28.0 if not big else 40.0
 	light.spot_attenuation = 0.45

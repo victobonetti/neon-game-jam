@@ -13,10 +13,12 @@ extends Resource
 @export_group("Direção")
 ## Curvas herdadas do legado (freios.gd: control, bank_max, yaw_rate), em m/s e com
 ## `pace` = velocidade / máxima. Ver ADR-21, seção de revisões.
-@export var steer_response_slow: float = 9.8  ## por segundo: guidão responde rápido parado
-@export var steer_response_fast: float = 2.65  ## por segundo: e devagar na máxima (suave)
+@export var steer_response_slow: float = 4.2  ## por segundo: guidão devagar (ADR-84: era 9,8)
+@export var steer_response_fast: float = 2.1  ## por segundo: na máxima, mais pesado (era 2,65)
+@export var steer_soft: float = 0.45  ## fração da curva no começo do curso do guidão (1 = linear)
+@export var slide_rate: float = 3.5  ## por segundo: quanto a derrapada leva para entrar (era 7)
 @export var steer_release: float = 6.0  ## por segundo: volta do guidão ao soltar
-@export var turn_rate_slow: float = 1.63  ## rad/s de mudança de rumo em baixa
+@export var turn_rate_slow: float = 1.45  ## rad/s de mudança de rumo em baixa
 @export var turn_rate_fast: float = 0.3  ## rad/s de mudança de rumo na máxima
 @export var wheelbase: float = 2.12  ## m: limita a curva em velocidade muito baixa
 @export var max_steer_angle: float = 0.611  ## rad (35°): ângulo máximo do guidão parado
@@ -34,13 +36,13 @@ extends Resource
 @export var lean_rate_release: float = 9.0  ## 1/s ao soltar a direção
 
 @export_group("Curva livre (ADR-72)")
-@export var drift_turn_slow: float = 5.0  ## rad/s: freio + direção toda devagar (cavalo de pau, ADR-74)
-@export var drift_turn_fast: float = 1.9  ## rad/s: o mesmo na máxima
+@export var drift_turn_slow: float = 3.7  ## rad/s: freio + direção toda devagar (cavalo de pau, ADR-74)
+@export var drift_turn_fast: float = 1.7  ## rad/s: o mesmo na máxima
 @export var min_turn_speed: float = 4.0  ## m/s: abaixo disso a curva não fecha mais (manobra quase parada)
 
 @export_group("Virar rápido (ADR-74)")
-@export var pivot_turn: float = 3.4  ## rad/s só com a direção, devagar (0 = desligado)
-@export var pivot_full_speed: float = 14.0  ## m/s: até aqui a moto gira no máximo
+@export var pivot_turn: float = 2.8  ## rad/s só com a direção, devagar (0 = desligado)
+@export var pivot_full_speed: float = 18.0  ## m/s: até aqui a moto gira no máximo
 @export var pivot_end_speed: float = 28.0  ## m/s: daqui para cima, a curva é a normal
 @export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
 @export var slide_lean: float = 0.42  ## rad de inclinação na derrapada

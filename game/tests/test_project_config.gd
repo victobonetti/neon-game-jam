@@ -38,14 +38,14 @@ func test_gameplay_actions_have_keyboard_and_gamepad() -> void:
 		assert_true(has_pad, "%s sem gamepad" % action)
 
 
-## ADR-15: resolução interna baixa, estilo PS1, preenchendo a tela.
-func test_ps1_display_settings() -> void:
+## ADR-83: a interface continua desenhada em 640×360, mas o 3D usa a resolução da tela, liso.
+func test_display_settings() -> void:
 	assert_eq(ProjectSettings.get_setting("display/window/size/viewport_width"), 640, "largura base")
 	assert_eq(ProjectSettings.get_setting("display/window/size/viewport_height"), 360, "altura base")
-	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "viewport", "modo de stretch")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "canvas_items", "modo de stretch")
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/aspect"), "expand", "aspecto")
-	assert_eq(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d"), 0, "MSAA desligado")
-	assert_eq(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter"), 0, "filtro nearest")
+	assert_true(int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")) > 0, "MSAA ligado")
+	assert_false(bool(ProjectSettings.get_setting("rendering/shading/overrides/force_vertex_shading")), "luz por pixel")
 
 
 ## ADR-04 e ADR-05: renderer Compatibility (web) e Jolt a 120 Hz.

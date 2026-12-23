@@ -54,7 +54,7 @@ func _build_environment() -> void:
 		_:
 			super()
 			return
-	add_child(PsxPost.new())
+	add_child(RenderQuality.new())
 
 
 ## Clima e faróis; chamar com a luta já montada.

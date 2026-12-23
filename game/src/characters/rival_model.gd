@@ -14,9 +14,9 @@ const TorchModel := preload("res://src/weapons/torch_model.gd")
 ## Paletas das equipes (ADR-29): "white" = carenagem e capacete, "blue" = cor da equipe
 ## (faixa, roupa, lança), "navy" = calça, "gold" = emblema. A primeira é a da Aoi.
 const PALETTES: Array[Dictionary] = [
-	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.16, 0.18, 0.55), "navy": Color(0.08, 0.09, 0.2), "gold": Color(0.88, 0.7, 0.25)},
-	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.14, 0.5, 0.26), "navy": Color(0.05, 0.07, 0.06), "gold": Color(0.75, 0.78, 0.8)},
-	{"white": Color(0.85, 0.75, 0.3), "blue": Color(0.38, 0.14, 0.5), "navy": Color(0.12, 0.06, 0.16), "gold": Color(0.95, 0.95, 0.9)},
+	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.05, 0.22, 0.9), "navy": Color(0.08, 0.12, 0.34), "gold": Color(0.88, 0.7, 0.25)},
+	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.03, 0.66, 0.24), "navy": Color(0.06, 0.16, 0.1), "gold": Color(0.75, 0.78, 0.8)},
+	{"white": Color(0.85, 0.75, 0.3), "blue": Color(0.5, 0.08, 0.78), "navy": Color(0.2, 0.07, 0.3), "gold": Color(0.95, 0.95, 0.9)},
 ]
 const RUBBER := Color(0.06, 0.06, 0.08)
 const STEEL := Color(0.68, 0.7, 0.76)
@@ -65,6 +65,7 @@ func _ready() -> void:
 	var rubber := LowPoly.material(RUBBER)
 	var steel := LowPoly.material(STEEL, 0.85)
 	_bike(white, blue, gold, rubber, steel)
+	_bike_details(white, blue, rubber, steel)
 	rider_pivot = Node3D.new()
 	rider_pivot.position = HIPS
 	add_child(rider_pivot)
@@ -108,22 +109,35 @@ func _ready() -> void:
 			_build_ariete(gold, steel, rubber)
 		&"rainha":
 			_build_rainha(white, blue, gold)
+	LowPoly.fuse(self)
+	LowPoly.fuse(_rider_body, _plates + _cape)
 	_add_flash_overlay(self)
+	GroundShadow.attach(self, Vector2(1.5, 2.9), team_glow(palette.blue))
 
 
 ## Pisca de golpe (ADR-39): uma camada sem luz por cima de toda a malha (menos a aura).
+## Parada, ela é só o contorno de luz na cor da equipe (ADR-83), mais forte de longe.
 const FLASH_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform vec4 team : source_color = vec4(1.0);
 uniform float amount = 0.0;
 void fragment() {
-	ALBEDO = tint.rgb * amount;
-	ALPHA = amount;
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	float far = smoothstep(6.0, 45.0, -VERTEX.z);
+	float rim = clamp(edge * mix(0.6, 1.0, far) + far * 0.18, 0.0, 0.85);
+	ALBEDO = mix(team.rgb, tint.rgb, clamp(amount * 1.5, 0.0, 1.0));
+	ALPHA = max(rim, amount);
 }
 """
 var _flash_mat: ShaderMaterial
 var _flash := 0.0
+
+
+## A cor da equipe acesa: mesmo tom, clara e viva, para o contorno e o brilho no chão.
+static func team_glow(color: Color) -> Color:
+	return Color.from_hsv(color.h, clampf(color.s, 0.0, 0.8), 1.0)
 
 
 func _add_flash_overlay(node: Node) -> void:
@@ -131,6 +145,7 @@ func _add_flash_overlay(node: Node) -> void:
 		var shader := ShaderCache.from_code(FLASH_SHADER)
 		_flash_mat = ShaderMaterial.new()
 		_flash_mat.shader = shader
+		_flash_mat.set_shader_parameter("team", team_glow(palette.blue))
 	for child in node.get_children():
 		if child == aura:
 			continue
@@ -251,6 +266,7 @@ func _bike(white: Material, blue: Material, gold: Material, rubber: Material, st
 				PackedVector2Array([Vector2(0.32, 0.32), Vector2(0.32, 0.32)]), 12, 2.0, Vector3.FORWARD), rubber)
 		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(-0.075, 0.32, z), Vector3(0.075, 0.32, z)]),
 				PackedVector2Array([Vector2(0.19, 0.19), Vector2(0.19, 0.19)]), 8, 2.0, Vector3.FORWARD), white)
+		_wheel_details(z, steel, blue)
 	# Garfo e balança.
 	for side: float in [-1.0, 1.0]:
 		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.1, 0.32, -0.72), Vector3(side * 0.12, 0.98, -0.55), 0.03, 0.03, 6), steel)
@@ -276,6 +292,38 @@ func _bike(white: Material, blue: Material, gold: Material, rubber: Material, st
 		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.08, 0.86, 0.8), Vector3(side * 0.08, 0.88, 1.05), 0.04, 0.045, 6), steel)
 
 
+## Detalhes da moto (ADR-83): raios e disco nas rodas, bloco do motor, escape, quadro, rabeta,
+## lanterna, filetes acesos na cor da equipe e a faixa da carenagem.
+func _wheel_details(z: float, steel: Material, blue: Material) -> void:
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.082, 0.32, z), Vector3(side * 0.09, 0.32, z)]),
+				PackedVector2Array([Vector2(0.13, 0.13), Vector2(0.13, 0.13)]), 12, 2.0, Vector3.FORWARD), steel)
+		for k in 5:
+			var a := TAU * k / 5.0
+			var out := Vector3(0.0, sin(a), cos(a))
+			LowPoly.part(self, LowPoly.box(Vector3(side * 0.078, 0.32, z) + out * 0.13, Vector3(0.012, 0.2, 0.035), Basis(Vector3.RIGHT, PI * 0.5 - a)), blue)
+
+
+func _bike_details(white: Material, blue: Material, rubber: Material, steel: Material) -> void:
+	var neon := LowPoly.material(team_glow(palette.blue), 0.0, 1.6)
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.5, 0.12), Vector3(0.3, 0.28, 0.34)), rubber)
+	for side: float in [-1.0, 1.0]:
+		for k in 4:  # aletas do motor
+			LowPoly.part(self, LowPoly.box(Vector3(side * 0.155, 0.41 + 0.06 * k, 0.12), Vector3(0.02, 0.022, 0.3)), steel)
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.14, 0.4, -0.1), Vector3(side * 0.19, 0.3, 0.2), Vector3(side * 0.2, 0.36, 0.62), Vector3(side * 0.2, 0.44, 0.98)]),
+				PackedVector2Array([Vector2.ONE * 0.03, Vector2.ONE * 0.035, Vector2.ONE * 0.055, Vector2.ONE * 0.06]), 8), steel)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.235, 0.86, 0.02), Vector3(0.012, 0.018, 0.75)), neon)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.255, 0.54, -0.42), Vector3(0.012, 0.016, 0.5)), neon)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.26, 0.76, -0.66), Vector3(0.02, 0.05, 0.2), Basis(Vector3.RIGHT, 0.3)), rubber)
+		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.12, 1.0, -0.56), Vector3(side * 0.4, 0.98, -0.52), 0.016, 0.02, 8), rubber)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.34, 1.1, -0.72), Vector3(0.12, 0.06, 0.03)), blue)
+	LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.88, 0.62), Vector3(0, 0.95, 0.85), Vector3(0, 0.99, 1.06)]),
+			PackedVector2Array([Vector2(0.13, 0.05), Vector2(0.1, 0.05), Vector2(0.06, 0.025)]), 8, 2.6), blue)
+	LowPoly.part(self, LowPoly.box(Vector3(0, 0.93, 1.05), Vector3(0.14, 0.03, 0.02)), LowPoly.material(Color(1.0, 0.12, 0.1), 0.0, 2.4))
+	LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.5, -1.03), Vector3(0, 0.68, -0.95), Vector3(0, 0.71, -0.72), Vector3(0, 0.66, -0.5)]),
+			PackedVector2Array([Vector2(0.06, 0.015), Vector2(0.085, 0.02), Vector2(0.09, 0.02), Vector2(0.07, 0.015)]), 8, 2.6), white)
+
+
 func _rider(white: Material, blue: Material, navy: Material, steel: Material, rubber: Material) -> void:
 	var hips := Vector3(0, 1.05, 0.3)
 	var chest := Vector3(0, 1.42, 0.0)
@@ -288,11 +336,20 @@ func _rider(white: Material, blue: Material, navy: Material, steel: Material, ru
 	# Ombreira direita e placa do braço (as primeiras a cair).
 	_plates.push_front(LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.48, 0.05), Vector3(0.26, 1.44, 0.0), Vector3(0.28, 1.36, -0.02)]),
 			PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.1, 0.1), Vector2(0.08, 0.07)]), 8, 2.0), steel))
-	# Capacete branco com viseira azul.
-	var head := Vector3(0, 1.55, -0.08)
-	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(0, 0, 0.15), head, head + Vector3(0, -0.02, -0.15)]),
-			PackedVector2Array([Vector2(0.06, 0.06), Vector2(0.14, 0.15), Vector2(0.07, 0.07)]), 10, 2.0), white)
-	LowPoly.part(_rider_body, LowPoly.box(head + Vector3(0, 0.0, -0.12), Vector3(0.2, 0.07, 0.04)), LowPoly.material(GLASS, 0.0, 0.4))
+	# Capacete branco, viseira escura com filete aceso, queixeira e crista na cor da equipe.
+	var head := Vector3(0, 1.57, -0.08)
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(0, 0, 0.17), head + Vector3(0, 0.01, 0.12), head + Vector3(0, 0.01, 0.03),
+			head + Vector3(0, 0, -0.07), head + Vector3(0, -0.015, -0.14), head + Vector3(0, -0.03, -0.17)]),
+			PackedVector2Array([Vector2(0.05, 0.06), Vector2(0.11, 0.125), Vector2(0.14, 0.155), Vector2(0.135, 0.145), Vector2(0.095, 0.1), Vector2(0.05, 0.05)]), 10, 2.2), white)
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([head + Vector3(0, 0.02, -0.06), head + Vector3(0, 0.02, -0.13), head + Vector3(0, 0.015, -0.175)]),
+			PackedVector2Array([Vector2(0.139, 0.05), Vector2(0.115, 0.046), Vector2(0.07, 0.036)]), 8, 3.0), LowPoly.material(Color(0.05, 0.06, 0.12), 0.5))
+	LowPoly.part(_rider_body, LowPoly.box(head + Vector3(0, 0.055, -0.176), Vector3(0.13, 0.012, 0.012)), LowPoly.material(team_glow(palette.blue), 0.0, 1.6))
+	LowPoly.part(_rider_body, LowPoly.box(head + Vector3(0, 0.15, 0.03), Vector3(0.03, 0.045, 0.22)), blue)
+	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([hips + Vector3(0, -0.02, 0), hips + Vector3(0, 0.05, -0.03)]),
+			PackedVector2Array([Vector2(0.18, 0.13), Vector2(0.18, 0.13)]), 8, 2.4), rubber)  # cinto
+	for side: float in [-1.0, 1.0]:  # luvas e joelheiras
+		LowPoly.part(_rider_body, LowPoly.box(Vector3(side * 0.22, 0.89, -0.25), Vector3(0.11, 0.12, 0.07)), steel)
+	LowPoly.part(_rider_body, LowPoly.box(Vector3(0.3, 0.99, -0.57), Vector3(0.09, 0.08, 0.11)), rubber)
 	# Braço direito no guidão, esquerdo de armadura segurando a lança.
 	LowPoly.part(_rider_body, LowPoly.tube(PackedVector3Array([Vector3(0.2, 1.45, 0.02), Vector3(0.3, 1.2, -0.25), Vector3(0.3, 1.0, -0.55)]),
 			PackedVector2Array([Vector2(0.06, 0.06), Vector2(0.055, 0.05), Vector2(0.045, 0.04)]), 6, 2.0), blue)

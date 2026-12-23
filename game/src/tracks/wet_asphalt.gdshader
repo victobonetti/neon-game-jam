@@ -19,7 +19,7 @@ uniform float panel_length = 4.71;
 uniform float facade_x = 32.0;
 uniform float facade_bottom = 12.8;
 uniform float facade_top = 29.0;
-uniform float reflection = 0.35;  // ADR-30 §8: 0.8 → 0.35, chão menos espelhado
+uniform float reflection = 0.1;  // ADR-83: quase seco (0.35 desenhava os painéis do teto no chão)
 
 varying vec3 world_pos;
 
@@ -89,21 +89,25 @@ void fragment() {
 	// Asfalto: base escura com manchas.
 	float n1 = texture(noise_tex, world_pos.xz * 0.021).r;
 	float n2 = texture(noise_tex, world_pos.xz * 0.11).r;
-	vec3 base = mix(vec3(0.16, 0.16, 0.2), vec3(0.22, 0.21, 0.25), n2);
+	vec3 base = mix(vec3(0.3, 0.3, 0.33), vec3(0.38, 0.375, 0.4), n2);
 	base *= 0.85 + 0.3 * n1;
+	base *= 0.86 + 0.28 * texture(noise_tex, world_pos.xz * 0.9).r;  // grão do asfalto
+	// Trilhas de borracha, onde todo mundo passa.
+	base *= 1.0 - 0.22 * exp(-pow((abs(x + 3.0) - 1.6) * 1.8, 2.0)) * (0.4 + n1);
 	// Parede inclinada: concreto mais claro.
 	float bank = smoothstep(bank_start - 0.3, bank_start + 0.6, x);
-	base = mix(base, vec3(0.3, 0.29, 0.32) * (0.9 + 0.2 * n2), bank);
+	base = mix(base, vec3(0.5, 0.49, 0.52) * (0.9 + 0.2 * n2), bank);
 
-	// Pintura (pixel grosso: lo-fi).
+	// Pintura, com a borda suavizada do tamanho de um ponto da tela.
+	float px = max(fwidth(x), 0.004);
 	float paint = 0.0;
 	vec3 paint_col = vec3(0.92, 0.9, 0.85);
-	if (abs(x) < 0.13 && fract(s / 9.0) < 0.45) paint = 1.0;
-	if ((abs(x - 7.0) < 0.1 || abs(x + 7.0) < 0.1) && fract(s / 9.0 + 0.5) < 0.33) paint = 1.0;
-	if (abs(x + 13.0) < 0.12) { paint = 1.0; paint_col = vec3(0.95, 0.75, 0.2); }
+	if (fract(s / 9.0) < 0.45) paint = 1.0 - smoothstep(0.13 - px, 0.13 + px, abs(x));
+	if (fract(s / 9.0 + 0.5) < 0.33) paint = max(paint, 1.0 - smoothstep(0.1 - px, 0.1 + px, abs(abs(x) - 7.0)));
+	if (abs(x + 13.0) < 0.12 + px) { paint = 1.0 - smoothstep(0.12 - px, 0.12 + px, abs(x + 13.0)); paint_col = vec3(0.95, 0.75, 0.2); }
 	if (x > half_width - 0.9) {
 		paint = 1.0;
-		paint_col = fract(s / 2.0 + x * 0.3) < 0.5 ? vec3(0.95, 0.75, 0.18) : vec3(0.08, 0.08, 0.08);
+		paint_col = fract(s / 2.0 + x * 0.3) < 0.5 ? vec3(0.95, 0.75, 0.18) : vec3(0.16, 0.16, 0.18);
 	}
 	base = mix(base, paint_col * (0.85 + 0.15 * n2), paint * 0.9);
 
@@ -128,6 +132,6 @@ void fragment() {
 	vec3 col = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
 	// Pastel (ADR-35, mesmos números de ArenaLight.pastel): menos saturação, véu lilás claro.
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(col, vec3(lum), 0.4);
-	ALBEDO = mix(col, vec3(0.74, 0.7, 0.8), 0.2);
+	col = mix(col, vec3(lum), 0.45);
+	ALBEDO = mix(col, vec3(0.82, 0.81, 0.87), 0.2);
 }

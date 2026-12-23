@@ -117,7 +117,7 @@ extends Resource
 ## escapa; quem anda reto leva.
 @export var gun_track_lag: float = 0.22
 ## ADR-53: nos últimos s antes do tiro a mira trava na lateral: é o momento de desviar.
-@export var gun_lock_time: float = 0.35
+@export var gun_lock_time: float = 0.45  ## ADR-84: 0,35 → 0,45, com a direção mais gradual
 @export var gun_min_distance: float = 14.0  ## m: mais perto que isso o rival usa a lança
 @export var gun_max_distance: float = 120.0  ## ADR-53: 95 → 120 (mira mais longa)
 @export var ads_spread_scale: float = 0.25  ## mirando (botão de aparar com a pistola, ADR-48): erro × isso

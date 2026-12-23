@@ -19,11 +19,11 @@ const CLOUD_Y := -48.0
 const SUN_DIR := Vector3(0.78, 0.3, -0.55)  ## para onde está o sol (normalizado no uso)
 const SUN := Color(1.0, 0.6, 0.4)
 const SKY := Color(0.36, 0.38, 0.6)
-const AMBIENT := Color(0.38, 0.32, 0.44)
-const TUNNEL_AMBIENT := Color(0.14, 0.12, 0.16)
+const AMBIENT := Color(0.62, 0.57, 0.66)
+const TUNNEL_AMBIENT := Color(0.34, 0.31, 0.36)
 const LAMP := Color(1.0, 0.62, 0.3)
 
-const ASPHALT := Color(0.34, 0.33, 0.36)
+const ASPHALT := Color(0.56, 0.55, 0.58)
 const CONCRETE := Color(0.7, 0.68, 0.66)
 const CONCRETE_DARK := Color(0.5, 0.48, 0.5)
 const STEEL_RED := Color(0.86, 0.2, 0.14)
@@ -36,6 +36,9 @@ const ICE := Color(0.72, 0.9, 1.0)
 const FIELD_SNOW := Color(0.8, 0.78, 0.88)  ## neve do platô: um tom abaixo, para o relevo aparecer
 const WATER := Color(0.3, 0.5, 0.6)
 const LINE := Color(0.95, 0.92, 0.8)
+## Acabamento (ADR-83): pedra e concreto pálidos, rosados pelo fim de tarde.
+const LOOK := {"pale": 0.4, "lift": 0.24, "veil": Vector3(0.93, 0.87, 0.9), "grain": 0.2, "gain": 1.2}
+const LOOK_FAR := {"pale": 0.35, "lift": 0.26, "veil": Vector3(0.93, 0.8, 0.82), "grain": 0.1, "stains": 0.35, "gain": 1.1}
 const KERB_RED := Color(0.85, 0.16, 0.14)
 
 var track: SerraTrack
@@ -75,23 +78,23 @@ func build(p_track: RingTrack) -> void:
 ## Céu do pôr do sol, névoa rosada e o sol baixo (luz para as motos e pilotos).
 static func make_environment(parent: Node) -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.24, 0.48)
-	sky_mat.sky_horizon_color = Color(0.98, 0.62, 0.5)
+	sky_mat.sky_top_color = Color(0.62, 0.7, 0.88)
+	sky_mat.sky_horizon_color = Color(0.99, 0.79, 0.72)
 	sky_mat.sky_curve = 0.12
 	sky_mat.ground_bottom_color = Color(0.85, 0.7, 0.75)
-	sky_mat.ground_horizon_color = Color(0.98, 0.7, 0.6)
+	sky_mat.ground_horizon_color = Color(0.98, 0.8, 0.74)
 	sky_mat.sun_angle_max = 8.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.55, 0.65)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.72, 0.68, 0.78)
+	env.ambient_light_energy = 0.85
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.7, 0.66)
+	env.fog_light_color = Color(0.95, 0.8, 0.79)
 	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.15
 	var world := WorldEnvironment.new()
@@ -99,8 +102,8 @@ static func make_environment(parent: Node) -> void:
 	parent.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = SUN
-	sun.light_energy = 1.1
+	sun.light_color = SUN.lerp(Color.WHITE, 0.6)  # luz das motos: mais branca, para a cor da equipe não virar rosa
+	sun.light_energy = 1.35
 	parent.add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, -SUN_DIR.normalized(), Vector3.UP)
 	var fill := DirectionalLight3D.new()
@@ -651,26 +654,29 @@ func _build_floor() -> void:
 			if x > track.bank_start:
 				base = base.lerp(CONCRETE_DARK, 0.4)
 			row.append(p)
-			crow.append(ArenaLight.pastel(shade(p + n * 0.05, n, base), 0.6))
+			crow.append(ArenaLight.pastel(shade(p + n * 0.05, n, base), 0.9))
 		grid.append(row)
 		tint.append(crow)
 	var verts := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
 	for i in segments:
 		for j in columns.size() - 1:
 			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 				verts.append(grid[i + corner.x][j + corner.y])
 				colors.append(tint[i + corner.x][j + corner.y])
+				uvs.append(Vector2(length * (i + corner.x) / segments, columns[j + corner.y]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
 	node.name = "Floor"
 	node.mesh = mesh
-	node.material_override = _material()
+	node.material_override = SceneLook.road(Color(0.93, 0.76, 0.76), 0.4)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
@@ -756,24 +762,10 @@ func _build_snow() -> void:
 
 func _commit() -> void:
 	var lit := shade
-	_add(_scenery.commit(lit, 0.6), _material(), "Scenery")
-	_add(_far.commit(lit, 0.35), _material(), "Far")
-	_add(_glow.commit(Callable()), _material(), "Glow")
-	_add(_banners.commit(lit, 0.6), _material(ArenaTextures.banner_atlas(), true), "Banners")
-
-
-func _material(texture: Texture2D = null, scissor: bool = false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if texture:
-		m.albedo_texture = texture
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	if scissor:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.alpha_scissor_threshold = 0.5
-	return m
+	_add(_scenery.commit(lit, 0.0, true), SceneLook.scenery(LOOK), "Scenery")
+	_add(_far.commit(lit, 0.0, true), SceneLook.scenery(LOOK_FAR), "Far")
+	_add(_glow.commit(Callable()), SceneLook.picture(), "Glow")
+	_add(_banners.commit(lit, 0.6), SceneLook.picture(ArenaTextures.banner_atlas(), true), "Banners")
 
 
 func _add(mesh: ArrayMesh, material: Material, node_name: String) -> void:

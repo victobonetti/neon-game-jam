@@ -7,7 +7,7 @@ const GOLD := Color(1.0, 0.82, 0.3)
 const INK := Color(0.93, 0.92, 0.88)
 const FONT_SIZE := 9
 const BRIGHT_TIME := 12.0  ## s de legenda forte no começo
-const DIM := 0.4
+const DIM := 0.25
 const LABEL_X := 60.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
 
 enum Device { KEYBOARD, GAMEPAD }
@@ -137,6 +137,7 @@ func _draw() -> void:
 		for action: Variant in row[0]:
 			var label: String = key_label(action, device == Device.GAMEPAD) if action is StringName else str(action)
 			x = _keycap(font, x, y, label, tint, row_alpha) + 3.0
+		draw_string_outline(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 3, Color(0.0, 0.0, 0.05, 0.7 * row_alpha))
 		draw_string(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
 				Color(tint, 0.85 * row_alpha))
 		y += line

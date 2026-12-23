@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (as cores do cenário mudaram no ADR-83) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-17 (acelerar = ataque), ADR-29 (energia da câmera lenta), ADR-30 (cores do cenário), ADR-34 |
 | **Relacionados** | ADR-15, ADR-19, ADR-27 |
