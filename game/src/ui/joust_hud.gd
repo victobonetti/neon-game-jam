@@ -315,7 +315,7 @@ func _draw_outside_panel() -> void:
 	var view := get_viewport_rect().size
 	var font := ThemeDB.fallback_font
 	const W := 116.0
-	var origin := Vector2(view.x * 0.5 - W * 0.5, view.y - 57.0)  # acima do tanque de fogo
+	var origin := Vector2(view.x * 0.5 + 28.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
 	draw_rect(Rect2(origin - Vector2(38, 5), Vector2(W + 44, 38)), Color(0.02, 0.02, 0.06, 0.55))
 	var rows := [["PILOTO", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
 			["MOTO", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)],
