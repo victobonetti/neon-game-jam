@@ -14,6 +14,7 @@ const TorchModel := preload("res://src/weapons/torch_model.gd")
 const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
 const SwordModel := preload("res://src/weapons/sword_model.gd")
 const BatModel := preload("res://src/weapons/bat_model.gd")
+const VoidAxeModel := preload("res://src/weapons/void_axe_model.gd")
 const MachineGunModel := preload("res://src/weapons/machine_gun_model.gd")
 const CasingFx := preload("res://src/weapons/casing_fx.gd")
 
@@ -74,6 +75,7 @@ var _mg_firing := false
 var _mg_reload_sound := 0
 var _casings: Node3D
 var _bat: Node3D
+var _axe: Node3D
 var _loose_rocket: Node3D  ## foguete na mão direita durante a recarga da bazuca (ADR-72)
 var _rocket_rack: Node3D  ## suporte de foguetes no tanque, com a reserva
 var _burner_light: OmniLight3D  ## clarão do pós-combustor, atrás (ADR-72)
@@ -290,11 +292,11 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 			Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 1.7)  # clique em seco
 		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
 		return false
-	if loadout.holding(WeaponCatalog.SWORD) or loadout.holding(WeaponCatalog.BAT):
-		# Espada (ADR-63) e bastão (ADR-72): um clique, um golpe vertical pela esquerda.
+	if WeaponCatalog.is_swung(loadout.active):
+		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um clique, um golpe vertical pela esquerda.
 		if attack and not _trigger_was and not _fallen and not boosting and sword.swing() and is_inside_tree():
 			Sfx.play_at(self, &"slash", global_position + Vector3(-1.0, 1.4, -0.5), -6.0 + 4.0 * sword.swing_charge,
-					1.1 - 0.2 * sword.swing_charge)
+					(0.75 if loadout.holding(WeaponCatalog.AXE) else 1.1) - 0.2 * sword.swing_charge)
 			_arms.call("impulse", Vector3(-1.5, 2.0, 0.0))
 			if perks.has(&"onda") and loadout.holding(WeaponCatalog.SWORD) and sword.swing_charge >= 0.99:
 				var origin := sim.world_position() + sim.surface_up() * 1.1 + sim.forward_vector() * 1.5
@@ -307,12 +309,12 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 
 func _step_sword(dt: float) -> void:
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
-	var bat := loadout.holding(WeaponCatalog.BAT)
-	var holding := (loadout.holding(WeaponCatalog.SWORD) or bat) and not boosting and not _fallen
-	# O bastão não raspa: carrega sozinho na mão, mais devagar que a lâmina raspando (ADR-72).
+	var alone := WeaponCatalog.self_charging(loadout.active)
+	var holding := WeaponCatalog.is_swung(loadout.active) and not boosting and not _fallen
+	# Bastão e machado não raspam: carregam sozinhos na mão, mais devagar que a lâmina raspando (ADR-72).
 	var own := melee_rules()
-	sword.step(dt, own, holding, grounded and not bat, sim.speed)
-	if bat and holding and sword.phase == SwordState.Phase.IDLE:
+	sword.step(dt, own, holding, grounded and not alone, sim.speed)
+	if alone and holding and sword.phase == SwordState.Phase.IDLE:
 		sword.charge = minf(1.0, sword.charge + dt / own.sword_charge_time)
 	if not is_inside_tree():
 		return
@@ -353,6 +355,8 @@ func build_weapon_rules(mods_of: Callable = Callable()) -> void:
 		var own := WeaponStats.rules_for(rules, id, _mods_of.call(id) if _mods_of.is_valid() else [])
 		if own != rules:
 			weapon_rules[id] = own
+	if _axe != null:  # ABISMO FUNDO: a energia do tamanho do alcance
+		_axe.set("grow", rules_of(WeaponCatalog.AXE).sword_reach_out / rules.sword_reach_out)
 	if _sword != null:
 		_sword.scale = Vector3.ONE * (rules_of(WeaponCatalog.SWORD).sword_length / rules.sword_length)
 
@@ -363,7 +367,7 @@ func rules_of(id: StringName) -> JoustRules:
 
 ## Arma de golpe na mão (ou a última): bastão ou espada. O árbitro usa para saber as regras.
 func melee_id() -> StringName:
-	return WeaponCatalog.BAT if loadout.holding(WeaponCatalog.BAT) else WeaponCatalog.SWORD
+	return loadout.active if WeaponCatalog.is_swung(loadout.active) else WeaponCatalog.SWORD
 
 
 func melee_rules() -> JoustRules:
@@ -806,6 +810,12 @@ func _build_view_model() -> void:
 	_bat.set("trail_scale", 0.8)
 	_bat.visible = false
 	_sword_pivot.add_child(_bat)
+	# Machado do Vazio (ADR-89): mesma mão; erguido em vez de raspando.
+	_axe = VoidAxeModel.new()
+	_axe.set("length", WeaponStats.TABLE[WeaponCatalog.AXE].sword_length)
+	_axe.set("trail_scale", 0.8)
+	_axe.visible = false
+	_sword_pivot.add_child(_axe)
 	_aura = ShieldAura.new()
 	add_child(_aura)
 	_boost_aura = ShieldAura.new()
@@ -934,7 +944,7 @@ func _update_camera_fx(dt: float) -> void:
 ## Arma → nó que a leva.
 func _pivots() -> Dictionary:
 	return {WeaponCatalog.LANCE: _lance_pivot, WeaponCatalog.GUN: _gun_pivot, WeaponCatalog.MACHINE_GUN: _mg_pivot,
-			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot}
+			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot, WeaponCatalog.AXE: _sword_pivot}
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -1041,8 +1051,8 @@ func _update_lance_sway(dt: float) -> void:
 		# Pós-combustor (ADR-72): as duas mãos no guidão; o fogo sai do escapamento, atrás.
 		pass
 	var blade := loadout.holding(WeaponCatalog.SWORD)
-	var bat := loadout.holding(WeaponCatalog.BAT)
-	if blade or bat:
+	var swung := WeaponCatalog.is_swung(loadout.active)
+	if swung:
 		var b := sword.blade(melee_rules())
 		# Aparando (ADR-73): a arma sobe num tapa e fica atravessada na frente do corpo.
 		var guard := lance_state.parry_swing()
@@ -1052,7 +1062,7 @@ func _update_lance_sway(dt: float) -> void:
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting or torch:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn or tube or blade or mg or bat:
+	elif gun.drawn or tube or mg or swung:
 		mode = RiderArmsModel.Mode.GUN
 	# Peso, coice e troca de arma por cima da pose (ADR-86).
 	var key: StringName = &"guidao" if mode == RiderArmsModel.Mode.BARS else loadout.active
@@ -1079,7 +1089,7 @@ func _update_lance_sway(dt: float) -> void:
 	var pivot := GunModel.GRIP_CENTER if gun.drawn or mg else Vector3.ZERO
 	if mode == RiderArmsModel.Mode.LANCE:
 		lance_want = (_held_want if _swapping else lance_want) * motion.pose(Vector3.ZERO, 0.3)
-	elif blade or bat:
+	elif swung:
 		gun_want = (_held_want if _swapping else gun_want) * motion.pose(Vector3.ZERO, 0.35 * (1.0 - _steady))
 	else:
 		gun_want = (_held_want if _swapping else gun_want) * motion.pose(pivot)
@@ -1100,11 +1110,11 @@ func _update_lance_sway(dt: float) -> void:
 		if node.visible:
 			if id == WeaponCatalog.LANCE:
 				node.transform = _arms.get("lance_xf")
-			elif id == WeaponCatalog.SWORD or id == WeaponCatalog.BAT:
+			elif WeaponCatalog.is_swung(id):
 				node.transform = gun_want
 			else:
 				node.transform = _arms.get("gun_xf")
-	_sword_pivot.visible = (_held == WeaponCatalog.SWORD or _held == WeaponCatalog.BAT) and mode != RiderArmsModel.Mode.BARS and not _fallen
+	_sword_pivot.visible = WeaponCatalog.is_swung(_held) and mode != RiderArmsModel.Mode.BARS and not _fallen
 	_torch_pivot.visible = false  # o lança-chamas de mão saiu (ADR-72): o fogo é do escapamento
 	_update_rocket_props(_bazooka_pivot.visible, right_hand)
 	if _spare_mag == null:
@@ -1116,15 +1126,16 @@ func _update_lance_sway(dt: float) -> void:
 	_update_burner(dt)
 	_sword.visible = _held == WeaponCatalog.SWORD
 	_bat.visible = _held == WeaponCatalog.BAT
-	var held: Node3D = _bat if bat else _sword
+	_axe.visible = _held == WeaponCatalog.AXE
+	var held: Node3D = {WeaponCatalog.BAT: _bat, WeaponCatalog.AXE: _axe}.get(loadout.active, _sword)
 	# O golpe leva o corpo e a cabeça junto (ADR-86).
-	var swinging := (blade or bat) and sword.phase == SwordState.Phase.ACTIVE
+	var swinging := swung and sword.phase == SwordState.Phase.ACTIVE
 	if swinging and not _was_swinging:
 		_arms.call("impulse", Vector3(-3.0, -3.5, -1.5))
 		motion.view_kick(Vector3(-0.45, 0.3, 0.55))
 	_was_swinging = swinging
 	held.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
-	held.set("swinging", (blade or bat) and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+	held.set("swinging", swung and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
 	held.set("scraping", blade and sword.scraping and _sword_pivot.visible)
 	_torch.set("firing", flame_on and torch and not _fallen)
 	_torch.set("fuel", fire_fuel)

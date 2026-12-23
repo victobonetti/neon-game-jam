@@ -119,7 +119,7 @@ func _draw() -> void:
 				draw_string(font, Vector2(right - w, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.35, 0.3) if mg.is_dry() else Color(INK, alpha))
 				var fill := mg.reload_progress(rules) if mg.reload_left > 0.0 else float(mg.ammo) / float(rules.mg_ammo)
 				draw_rect(Rect2(rect.position.x + 14.0, rect.end.y - 2.0, (rect.size.x - 17.0) * fill, 2.0), Color(color, alpha * 0.8))
-			WeaponCatalog.SWORD, WeaponCatalog.BAT:
+			WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE:
 				# Carga da lâmina (ADR-63): enche raspando; cheia, pisca.
 				var sw: SwordState = bike.get("sword")
 				var bar := Rect2(right - 26.0, rect.position.y + rect.size.y * 0.5 - 2.0, 26.0, 4.0)

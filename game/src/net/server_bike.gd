@@ -63,7 +63,7 @@ func rules_of(id: StringName) -> JoustRules:
 
 
 func melee_id() -> StringName:
-	return WeaponCatalog.BAT if weapon == WeaponCatalog.BAT else WeaponCatalog.SWORD
+	return weapon if WeaponCatalog.is_swung(weapon) else WeaponCatalog.SWORD
 
 
 func has_heavy() -> bool:
@@ -201,10 +201,10 @@ func _step_weapons(dt: float) -> void:
 	lance_state.aim_pitch = p.aim_pitch
 	lance_state.magnet = p.magnet
 	var own := rules_of(melee_id())
-	var bat := weapon == WeaponCatalog.BAT
-	var holding := (bat or weapon == WeaponCatalog.SWORD) and not boosting
-	sword.step(dt, own, holding, grounded and not bat, sim.speed)
-	if bat and holding and sword.phase == SwordState.Phase.IDLE:
+	var alone := WeaponCatalog.self_charging(weapon)
+	var holding := WeaponCatalog.is_swung(weapon) and not boosting
+	sword.step(dt, own, holding, grounded and not alone, sim.speed)
+	if alone and holding and sword.phase == SwordState.Phase.IDLE:
 		sword.charge = minf(1.0, sword.charge + dt / own.sword_charge_time)
 	gun.drawn = weapon == WeaponCatalog.GUN
 	gun.step(dt, rules_of(WeaponCatalog.GUN))

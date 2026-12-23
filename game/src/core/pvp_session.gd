@@ -348,6 +348,9 @@ func _on_boss_event(e: Array) -> void:
 
 func _on_perk_fired(id: StringName, point: Vector3) -> void:
 	overlay.call("banner", str(UpgradeCatalog.find(id).get("name", "")) + "!")
+	if id == &"colapso":
+		_collapse_fx(point)
+		return
 	Sfx.play_at(self, &"tung" if id == &"tungtung" else &"crit", point, -2.0, 1.0)
 
 

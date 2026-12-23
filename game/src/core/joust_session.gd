@@ -26,7 +26,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres. Arena livre: todas.
-var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo (ADR-61, ADR-72)
+var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.GUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]  ## arena: arsenal completo (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -225,6 +225,16 @@ func _on_wave_fired(origin: Vector3, dir: Vector3) -> void:
 	for k in 7:
 		referee.call("fire", 0, origin, dir.rotated(up, deg_to_rad((k - 3) * 3.0)), 1.6, WeaponCatalog.SWORD, true)
 	Sfx.play_at(self, &"zap", origin, -4.0, 0.7)
+
+
+## COLAPSO do Machado do Vazio (ADR-89): implosão roxa no ponto do golpe.
+func _collapse_fx(point: Vector3) -> void:
+	var violet := WeaponCatalog.color_of(WeaponCatalog.AXE)
+	Sfx.play_at(self, &"void_on", point, 2.0, 0.7)
+	Sfx.play_at(self, &"boom", point, -6.0, 1.3)
+	ImpactFx.streaks(self, point, violet, 70, 18.0, 0.5)
+	ImpactFx.light_flash(self, point, violet, 12.0, 14.0, 0.35)
+	ImpactFx.ring(self, point, Vector3.UP, violet, JoustReferee.COLLAPSE_RADIUS * 0.6)
 
 
 var hints: ControlHints
@@ -559,14 +569,21 @@ func _shock(point: Vector3, color: Color, radius: float) -> void:
 const SWORD_GLOW := Color(0.35, 1.0, 0.95)
 
 
+## Cor da energia de quem golpeou: a do machado é roxa (ADR-89).
+func _blade_glow(index: int) -> Color:
+	var by: StringName = (referee.get("fighters") as Array)[index].call("melee_id")
+	return WeaponCatalog.color_of(by) if by == WeaponCatalog.AXE else SWORD_GLOW
+
+
 func _on_slashed(attacker: int, defender: int, result: EncounterResolver.Result, point: Vector3) -> void:
+	var glow := _blade_glow(attacker)
 	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
 	Sfx.play_at(self, &"sever", point, 0.0 if crit else -3.0, 0.9 if crit else 1.0)
 	if crit:
 		Sfx.play_at(self, &"crit", point, -4.0)
-	ImpactFx.streaks(self, point, SWORD_GLOW, 50, 14.0, 0.45)
-	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else SWORD_GLOW, 36, 8.0, 0.04, 0.6, 1.5)
-	ImpactFx.light_flash(self, point, SWORD_GLOW, 8.0, 9.0, 0.2)
+	ImpactFx.streaks(self, point, glow, 50, 14.0, 0.45)
+	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else glow, 36, 8.0, 0.04, 0.6, 1.5)
+	ImpactFx.light_flash(self, point, glow, 8.0, 9.0, 0.2)
 	_contact_fx(attacker, defender, result, point)
 	if attacker == 0:
 		bike.call("feel_strike", 0.08)
@@ -581,9 +598,9 @@ func _on_slash_parried(_attacker: int, _defender: int, perfect: bool, point: Vec
 	_shock(point, ImpactFx.PARRY_CYAN, 2.4 if perfect else 1.4)
 
 
-func _on_bullet_cut(_owner: int, point: Vector3) -> void:
+func _on_bullet_cut(owner: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"sizzle", point, -6.0, 1.4)
-	ImpactFx.streaks(self, point, SWORD_GLOW, 14, 8.0, 0.25)
+	ImpactFx.streaks(self, point, _blade_glow(owner), 14, 8.0, 0.25)
 
 
 func _on_collided(_a: int, _b: int, point: Vector3) -> void:

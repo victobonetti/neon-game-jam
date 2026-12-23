@@ -88,6 +88,15 @@ const ALL: Array[Dictionary] = [
 	{"id": &"ladrao_luz", "tier": 1, "weapon": &"espada", "name": "LADRÃO DE LUZ", "desc": "Cada corte cura 7 do piloto", "perk": true},
 	{"id": &"eletrica", "tier": 1, "weapon": &"espada", "name": "LÂMINA ELÉTRICA", "desc": "O corte atordoa por 1 s e freia o rival", "perk": true},
 	{"id": &"onda", "tier": 2, "weapon": &"espada", "name": "ONDA CORTANTE", "desc": "Golpe com carga cheia lança um leque de luz à frente", "perk": true},
+	# --- Machado do vazio (ADR-89) ---
+	{"id": &"fio_nada", "tier": 0, "weapon": &"machado", "name": "FIO DO NADA", "desc": "+25% de dano do machado", "mods": [["sword_helmet_rider", "*", 1.25], ["sword_chest_rider", "*", 1.25], ["sword_chest_machine", "*", 1.25], ["sword_bike_machine", "*", 1.25]]},
+	{"id": &"nucleo", "tier": 0, "weapon": &"machado", "name": "NÚCLEO INSTÁVEL", "desc": "Carrega em metade do tempo", "mods": [["sword_charge_time", "*", 0.5]]},
+	{"id": &"abismo", "tier": 0, "weapon": &"machado", "name": "ABISMO FUNDO", "desc": "A energia cresce: +90 cm de alcance", "mods": [["sword_reach_out", "+", 0.9], ["sword_reach_front", "+", 0.9]]},
+	{"id": &"fenda", "tier": 1, "weapon": &"machado", "name": "FENDA", "desc": "Aparado, 75% do dano atravessa a aura", "mods": [["sword_pierce", "=", 0.75]]},
+	{"id": &"fome", "tier": 1, "weapon": &"machado", "name": "FOME DO VAZIO", "desc": "Cada golpe arranca mais 12% da vida atual do rival", "perk": true},
+	{"id": &"horizonte", "tier": 1, "weapon": &"machado", "name": "HORIZONTE DE EVENTOS", "desc": "Com o machado na mão, ele engole balas: 20% da carga cada", "perk": true},
+	{"id": &"eco", "tier": 2, "weapon": &"machado", "name": "ECO DO VAZIO", "desc": "Todo golpe se repete sozinho 0,6 s depois, com 60% do dano", "perk": true},
+	{"id": &"colapso", "tier": 2, "weapon": &"machado", "name": "COLAPSO", "desc": "Golpe com carga cheia implode: fere 18 e puxa todos a 9 m", "perk": true},
 	# --- Pistola ---
 	{"id": &"pente", "tier": 0, "weapon": &"pistola", "name": "PENTE ESTENDIDO", "desc": "+4 balas no pente", "mods": [["gun_ammo", "+", 4]]},
 	{"id": &"saque", "tier": 0, "weapon": &"pistola", "name": "MÃO LEVE", "desc": "Recarrega 45% mais rápido", "mods": [["gun_reload", "*", 0.55]]},

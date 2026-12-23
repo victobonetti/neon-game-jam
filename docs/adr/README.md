@@ -95,6 +95,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [86](ADR-86-personagens-esculpidos-e-animacao.md) | Personagens esculpidos com esqueleto e animação com peso: corpo em molas, braços e pernas soltos na queda, arma com atraso e coice, troca e recarga com as duas mãos | Aceito |
 | [87](ADR-87-serra-e-brejo-cyberpunk.md) | Serra e Brejo com as peças do Coliseu: vila, arquibancadas, letreiros e reflexos nos três mapas; pôr do sol na Serra e Brejo noturno com lanternas | Aceito |
 | [88](ADR-88-digitar-no-celular.md) | Digitar no celular: campo nativo da página sobre cada caixa de texto, no topo da tela enquanto se digita | Aceito |
+| [89](ADR-89-machado-do-vazio.md) | Machado do Vazio: primária que acende na mão, com lâmina de plasma sem forma fixa, e atravessa a aura | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

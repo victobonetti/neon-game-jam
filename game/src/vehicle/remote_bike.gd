@@ -6,6 +6,7 @@ extends "res://src/vehicle/rival_bike.gd"
 
 const MachineGunModel := preload("res://src/weapons/machine_gun_model.gd")
 const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
+const VoidAxeModel := preload("res://src/weapons/void_axe_model.gd")
 const BatModel := preload("res://src/weapons/bat_model.gd")
 const MAX_AHEAD := 0.4  ## s que a previsão aceita andar
 const SNAP := 7.0  ## m: diferença maior que isso pula em vez de deslizar
@@ -41,16 +42,18 @@ func rules_of(id: StringName) -> JoustRules:
 
 
 func melee_id() -> StringName:
-	return WeaponCatalog.BAT if weapon == WeaponCatalog.BAT else WeaponCatalog.SWORD
+	return weapon if WeaponCatalog.is_swung(weapon) else WeaponCatalog.SWORD
 
 
 ## As armas do arsenal dele, escondidas até irem para a mão.
 func _build_arms() -> void:
-	for id: StringName in [WeaponCatalog.SWORD, WeaponCatalog.BAT]:
+	for id: StringName in [WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE]:
 		if not run.weapons.has(id):
 			continue
-		var blade: Node3D = SwordModel.new() if id == WeaponCatalog.SWORD else BatModel.new()
+		var blade: Node3D = SwordModel.new() if id == WeaponCatalog.SWORD else (BatModel.new() if id == WeaponCatalog.BAT else VoidAxeModel.new())
 		blade.set("length", rules_of(id).sword_length)
+		if id == WeaponCatalog.AXE:
+			blade.set("grow", rules_of(id).sword_reach_out / rules.sword_reach_out)
 		blade.visible = false
 		add_child(blade)
 		_swords[id] = blade
@@ -158,10 +161,10 @@ func _step_arms(delta: float) -> void:
 	lance_state.aim_pitch = p.aim_pitch
 	lance_state.magnet = p.magnet
 	flame_wanted = p.flame and weapon == WeaponCatalog.FIRE and not boosting
-	var blade_out := (weapon == WeaponCatalog.SWORD or weapon == WeaponCatalog.BAT) and not boosting
+	var blade_out := WeaponCatalog.is_swung(weapon) and not boosting
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
 	var own := rules_of(melee_id())
-	sword.step(delta, own, blade_out, grounded and weapon != WeaponCatalog.BAT, sim.speed)
+	sword.step(delta, own, blade_out, grounded and not WeaponCatalog.self_charging(weapon), sim.speed)
 	model.call("show_lance", lance_state, rules_of(WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
 	model.call("show_torch", false, false)
 	var local_aim := global_transform.basis.inverse() * p.aim_dir

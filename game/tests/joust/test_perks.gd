@@ -202,6 +202,46 @@ func test_bat_hits() -> void:
 	_done()
 
 
+## ADR-89: FOME DO VAZIO arranca parte da vida atual; COLAPSO fere e puxa quem está perto.
+func test_axe_hits() -> void:
+	_arena([&"fome", &"colapso"], 5.0)
+	var e := EncounterResolver.Effect.new()
+	e.rider_damage = 10.0
+	f[1].rider = 50.0
+	bikes[0].sword.swing_charge = 0.5
+	ref._melee_perks(f[0], f[1], WeaponCatalog.AXE, e, bikes[1].sim.world_position())
+	assert_almost_eq(e.rider_damage, 16.0, 0.01, "+12% da vida atual")
+	assert_eq(f[2].rider, 100.0, "sem carga cheia não implode")
+	bikes[0].sword.swing_charge = 1.0
+	ref._melee_perks(f[0], f[1], WeaponCatalog.AXE, e, bikes[1].sim.world_position())
+	assert_almost_eq(f[2].rider, 82.0, 0.01, "o vizinho também sofre")
+	assert_eq(f[0].rider, 100.0, "quem bateu não")
+	_done()
+
+
+func test_axe_echo_and_event_horizon() -> void:
+	_arena([&"eco"])
+	var e := EncounterResolver.Effect.new()
+	e.rider_damage = 20.0
+	ref._melee_perks(f[0], f[1], WeaponCatalog.AXE, e, Vector3.ZERO)
+	ref._step_swords()
+	assert_eq(f[1].rider, 100.0, "ainda não")
+	ref.clock += 0.7
+	ref._step_swords()
+	assert_almost_eq(f[1].rider, 88.0, 0.01, "60% de novo")
+	_done()
+	_arena([])
+	f[1].perks = [&"horizonte"] as Array[StringName]
+	bikes[1].melee = WeaponCatalog.AXE
+	bikes[1].sword.charge = 0.3
+	_shoot(WeaponCatalog.GUN)
+	assert_eq(f[1].rider, 100.0, "engolida")
+	assert_almost_eq(bikes[1].sword.charge, 0.1, 0.001)
+	_shoot(WeaponCatalog.GUN)
+	assert_true(f[1].rider < 100.0, "sem carga, passa")
+	_done()
+
+
 func test_sword_hits() -> void:
 	_arena([&"ladrao_luz", &"eletrica"])
 	f[0].rider = 50.0
