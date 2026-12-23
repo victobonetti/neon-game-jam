@@ -121,6 +121,10 @@ func _spawn_effects() -> void:
 	ImpactFx.splinters(_stage, at, ImpactFx.SPLINTER_RED)
 	ImpactFx.blood(_stage, at, Vector3.FORWARD, 0.5, at.y - 1.0)
 	ImpactFx.smoke(_stage, Vector3.ZERO)
+	ImpactFx.sparks(_stage, Vector3.ZERO)
+	ImpactFx.star(_stage, at, ImpactFx.SPARK)
+	ImpactFx.ring(_stage, at, Vector3.UP, ImpactFx.PARRY_CYAN, 1.0)
+	ImpactFx.stain(_stage, at, ImpactFx.BLOOD, 1.0, 1.0)
 	WarpFx.fall(_stage, at)
 	WarpFx.arrive(_stage, at)
 	var crates := AmmoCrates.new()
@@ -136,6 +140,7 @@ func _spawn_effects() -> void:
 		for emission: float in [0.0, 1.0]:
 			for alpha: float in [1.0, 0.5]:
 				LowPoly.part(_stage, BoxMesh.new(), LowPoly.material(Color(1, 1, 1, alpha), metallic, emission))
+	LowPoly.part(_stage, BoxMesh.new(), LowPoly.ink_material(Color.BLACK))
 	for light in _stage.find_children("*", "Light3D", true, false):
 		(light as Light3D).visible = false
 

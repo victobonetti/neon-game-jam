@@ -532,16 +532,27 @@ func _contact_fx(attacker: int, defender: int, result: EncounterResolver.Result,
 		if result.attacker.outcome == EncounterResolver.Outcome.PARRIED or result.attacker.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 			ImpactFx.light_flash(self, point, ImpactFx.PARRY_CYAN, 5.0, 7.0, 0.2)
 			ImpactFx.streaks(self, point, ImpactFx.PARRY_CYAN, 24, 10.0, 0.35)
+			_shock(point, ImpactFx.PARRY_CYAN, 1.5)
 		return
 	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
 	var power := clampf(hurt / 40.0, 0.2, 1.0)
 	ImpactFx.streaks(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, int(lerpf(20.0, 60.0, power)), lerpf(9.0, 16.0, power), 0.45)
 	ImpactFx.light_flash(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, lerpf(3.0, 9.0, power), lerpf(5.0, 10.0, power), 0.18)
+	ImpactFx.star(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, lerpf(0.45, 1.1, power))
+	if crit:
+		_shock(point, ImpactFx.CRIT_GOLD, 2.2)
 	if d.rider_damage > 0.0:
 		var atk: Node3D = fighters[attacker].get("node")
 		var victim: Node3D = fighters[defender].get("node")
 		var forward := -atk.global_transform.basis.z
 		ImpactFx.blood(self, point, forward, clampf(d.rider_damage / 35.0, 0.15, 1.0), victim.global_position.y)
+
+
+## Anel de choque de frente para quem joga (ADR-85): aparada, crítico.
+func _shock(point: Vector3, color: Color, radius: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var to := camera.global_position - point if camera != null else Vector3.BACK
+	ImpactFx.ring(self, point, to.normalized() if to.length() > 0.1 else Vector3.BACK, color, radius)
 
 
 ## Espada de neon (ADR-63): chiado de plasma, faíscas ciano e o clarão do corte.
@@ -566,6 +577,8 @@ func _on_slash_parried(_attacker: int, _defender: int, perfect: bool, point: Vec
 	Sfx.play_at(self, &"zap", point, -3.0, 1.2 if perfect else 1.0)
 	ImpactFx.streaks(self, point, ImpactFx.PARRY_CYAN, 40 if perfect else 24, 12.0, 0.4)
 	ImpactFx.light_flash(self, point, ImpactFx.PARRY_CYAN, 7.0 if perfect else 4.0, 8.0, 0.2)
+	ImpactFx.star(self, point, ImpactFx.PARRY_CYAN, 0.9 if perfect else 0.6)
+	_shock(point, ImpactFx.PARRY_CYAN, 2.4 if perfect else 1.4)
 
 
 func _on_bullet_cut(_owner: int, point: Vector3) -> void:
@@ -577,7 +590,8 @@ func _on_collided(_a: int, _b: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"crunch", point, 0.0)
 	ImpactFx.streaks(self, point, ImpactFx.SPARK, 60, 14.0, 0.5)
 	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 7.0, 9.0, 0.2)
-	ImpactFx.burst(self, point, ImpactFx.SPARK, 50, 9.0, 0.035, 0.6)
+	ImpactFx.burst(self, point, ImpactFx.SPARK, 40, 9.0, 0.035, 0.6)
+	ImpactFx.star(self, point, ImpactFx.SPARK, 1.2)
 
 
 func fighters_index_of(f: Object) -> int:
@@ -596,6 +610,8 @@ func _on_shot_hit(owner: int, target: int, result: EncounterResolver.Result, poi
 	var d := result.defender
 	var crit := result.attacker.outcome == EncounterResolver.Outcome.CRIT
 	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, 14, 6.0, 0.03, 0.3)
+	ImpactFx.streaks(self, point, ImpactFx.SPARK, 8, 9.0, 0.25)
+	ImpactFx.star(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, 0.4 if crit else 0.22, 0.09)
 	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 2.5, 4.0, 0.08)
 	Sfx.play_at(self, &"crit" if crit else &"clang", point, -6.0 if crit else -9.0, 1.5)
 	if d.rider_damage > 0.0:

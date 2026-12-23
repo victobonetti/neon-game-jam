@@ -3,6 +3,8 @@ extends Node3D
 ## e retrovisores. Paleta da Ren (Legado/ren.webp): vermelho, faixas brancas, vidro roxo.
 ## Coordenadas da moto: origem no chão, −Z à frente, +X à direita.
 
+const LIVERY := preload("res://src/vehicle/livery/top_lion.png")
+const INK := Color(0.02, 0.015, 0.03)
 const RED := Color(0.72, 0.06, 0.09)
 const RED_DARK := Color(0.42, 0.04, 0.07)
 const STRIPE := Color(0.91, 0.86, 0.76)
@@ -63,60 +65,83 @@ func _ready() -> void:
 	var red := LowPoly.material(RED)
 	var red_dark := LowPoly.material(RED_DARK)
 	var stripe := LowPoly.material(STRIPE)
-	var rubber := LowPoly.material(RUBBER)
-	var steel := LowPoly.material(STEEL, 0.8)
+	var rubber := LowPoly.material(RUBBER, 0.0, 0.0, LowPoly.Finish.RUBBER)
+	var steel := LowPoly.material(STEEL, 0.9)
 	var steel_dark := LowPoly.material(STEEL_DARK, 0.6)
-	_tank(red, stripe, steel)
-	_fairing(red, red_dark, stripe)
-	_cockpit(steel, steel_dark, rubber)
-	_bars(rubber, steel, steel_dark)
+	var gold := LowPoly.material(GOLD, 0.8)
+	_tank(red, rubber, steel, gold)
+	_fairing(red, red_dark, stripe, rubber, steel)
+	_cockpit(steel, steel_dark, rubber, gold)
+	_bars(rubber, steel, steel_dark, gold)
 	_mirrors(red, rubber, steel_dark)
-	LowPoly.fuse(self)
+	LowPoly.fuse(self, [], INK, {"livery": 2, "livery_tex": LIVERY, "emblem": GOLD, "team": RED, "pale": STRIPE})
 
 
-func _tank(red: Material, stripe: Material, steel: Material) -> void:
-	var points := PackedVector3Array([Vector3(0, 0.86, 0.18), Vector3(0, 0.94, 0.02), Vector3(0, 0.97, -0.24),
-			Vector3(0, 0.96, -0.48), Vector3(0, 0.93, -0.62)])
-	var radii := PackedVector2Array([Vector2(0.15, 0.06), Vector2(0.2, 0.1), Vector2(0.22, 0.11),
-			Vector2(0.19, 0.1), Vector2(0.14, 0.08)])
-	LowPoly.part(self, LowPoly.tube(points, radii, 12, 2.6), red, "Tank")
-	# Faixas brancas duplas sobre o tanque, como na carenagem da Ren.
+## Tanque com o leão da Ren e as faixas brancas pintados (ADR-85), tampa aparafusada, joelheiras.
+func _tank(red: Material, rubber: Material, steel: Material, gold: Material) -> void:
+	LowPoly.painted(LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.86, 0.18), Vector3(0, 0.94, 0.02), Vector3(0, 0.97, -0.24),
+			Vector3(0, 0.96, -0.48), Vector3(0, 0.93, -0.62)]), PackedVector2Array([Vector2(0.15, 0.06), Vector2(0.2, 0.1), Vector2(0.22, 0.11),
+			Vector2(0.19, 0.1), Vector2(0.14, 0.08)]), 16, 2.6), red, "Tank"))
+	var cap := Vector3(0, 1.066, -0.36)
+	LowPoly.part(self, LowPoly.lathe(cap, Vector3.UP, PackedVector2Array([Vector2(0, 0.054), Vector2(0.007, 0.054), Vector2(0.01, 0.05), Vector2(0.01, 0.042), Vector2(0.006, 0.041), Vector2(0.006, 0.037), Vector2(0.016, 0.035), Vector2(0.018, 0.031), Vector2(0.018, 0)]), 28), steel)
+	LowPoly.part(self, LowPoly.box(cap + Vector3(0.0, 0.019, 0.012), Vector3(0.018, 0.004, 0.03)), rubber)  # fechadura
+	for k in 8:
+		var a := TAU * k / 8.0
+		LowPoly.part(self, LowPoly.bolt(cap + Vector3(cos(a) * 0.0465, 0.009, sin(a) * 0.0465), Vector3.UP, 0.0038, 0.003), gold)
 	for side: float in [-1.0, 1.0]:
-		var stripe_points := PackedVector3Array()
-		var stripe_radii := PackedVector2Array()
-		for i in points.size():
-			stripe_points.append(points[i] + Vector3(side * 0.055, radii[i].y * 0.97 + 0.004, 0))
-			stripe_radii.append(Vector2(0.018, 0.006))
-		LowPoly.part(self, LowPoly.tube(stripe_points, stripe_radii, 6, 3.0), stripe)
-	# Tampa do combustível.
-	LowPoly.part(self, LowPoly.frustum(Vector3(0, 1.065, -0.36), Vector3(0, 1.085, -0.36), 0.045, 0.04, 8), steel)
+		LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(0.06, 0.9), Vector2(-0.06, 0.98), Vector2(-0.3, 0.99), Vector2(-0.36, 0.92), Vector2(-0.2, 0.86), Vector2(0.03, 0.85)]), 0.018, 0.006,
+				Transform3D(LowPoly.SIDE, Vector3(side * 0.219, 0, 0))), rubber)
 
 
-func _fairing(red: Material, red_dark: Material, stripe: Material) -> void:
-	var points := PackedVector3Array([Vector3(0, 0.92, -0.64), Vector3(0, 0.93, -0.84), Vector3(0, 0.88, -1.04),
-			Vector3(0, 0.8, -1.16)])
-	var radii := PackedVector2Array([Vector2(0.27, 0.12), Vector2(0.31, 0.14), Vector2(0.25, 0.12), Vector2(0.12, 0.07)])
-	LowPoly.part(self, LowPoly.tube(points, radii, 12, 2.4), red, "Fairing")
-	# Abas laterais escuras (entradas de ar) e friso branco no alto.
+func _fairing(red: Material, red_dark: Material, stripe: Material, rubber: Material, steel: Material) -> void:
+	LowPoly.painted(LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.92, -0.64), Vector3(0, 0.93, -0.84), Vector3(0, 0.88, -1.04),
+			Vector3(0, 0.8, -1.16)]), PackedVector2Array([Vector2(0.27, 0.12), Vector2(0.31, 0.14), Vector2(0.25, 0.12), Vector2(0.12, 0.07)]), 16, 2.6), red, "Fairing"))
+	# Entradas de ar com aletas, borda do painel e os parafusos que prendem o para-brisa.
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.3, 0.9, -0.86), Vector3(0.03, 0.05, 0.22)), red_dark)
-		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.2, 1.045, -0.66), Vector3(side * 0.23, 1.06, -0.84),
-				Vector3(side * 0.17, 0.99, -1.04)]), PackedVector2Array([Vector2(0.025, 0.006), Vector2(0.025, 0.006),
-				Vector2(0.02, 0.006)]), 6, 3.0), stripe)
-	# Para-brisa roxo translúcido, abaixo da linha dos olhos.
-	var glass := LowPoly.material(GLASS)
-	LowPoly.part(self, LowPoly.curved_panel(Vector3(0, 1.055, -0.74), Vector3(0, 1.17, -0.98), 0.25, 0.17, 0.07, 8), glass, "Windscreen")
+		LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.99, 0.9), Vector2(-0.94, 0.945), Vector2(-0.76, 0.95), Vector2(-0.72, 0.9), Vector2(-0.78, 0.87), Vector2(-0.95, 0.87)]), 0.03, 0.008,
+				Transform3D(LowPoly.SIDE, Vector3(side * 0.302, 0, 0))), red_dark)
+		for k in 4:
+			LowPoly.part(self, LowPoly.box(Vector3(side * 0.32, 0.91, -0.78 - k * 0.045), Vector3(0.008, 0.05, 0.01), Basis(Vector3.RIGHT, 0.5)), rubber)
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.235, 1.03, -0.65), Vector3(side * 0.262, 1.034, -0.78), Vector3(side * 0.25, 1.02, -0.9)]),
+				PackedVector2Array([Vector2(0.012, 0.007), Vector2(0.014, 0.008), Vector2(0.01, 0.006)]), 6, 2.4), stripe)
+	var bottom := Vector3(0, 1.055, -0.74)
+	var top := Vector3(0, 1.17, -0.98)
+	LowPoly.part(self, LowPoly.curved_panel(bottom, top, 0.25, 0.17, 0.07, 8), LowPoly.material(GLASS), "Windscreen")
+	# Borracha em volta do vidro e os parafusos que o prendem.
+	var edge := PackedVector3Array()
+	for i in 9:
+		var u := i / 8.0 * 2.0 - 1.0
+		edge.append(top + Vector3(u * 0.17, 0, -0.07 * (1.0 - u * u)))
+	var thin := PackedVector2Array()
+	thin.resize(9)
+	thin.fill(Vector2.ONE * 0.0042)
+	LowPoly.part(self, LowPoly.tube(edge, thin, 6), rubber)
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([bottom + Vector3(side * 0.25, 0, 0), top + Vector3(side * 0.17, 0, 0)]), PackedVector2Array([Vector2.ONE * 0.0045, Vector2.ONE * 0.0045]), 6), rubber)
+		for t: float in [0.12, 0.5, 0.85]:
+			var at := (bottom + Vector3(side * 0.245, 0, 0)).lerp(top + Vector3(side * 0.165, 0, 0), t)
+			LowPoly.part(self, LowPoly.bolt(at + Vector3(0, 0.002, 0.004), Vector3(0, 0.45, 0.9), 0.0065, 0.004), steel)
 
 
-func _cockpit(steel: Material, steel_dark: Material, rubber: Material) -> void:
-	# Painel inclinado para o piloto, com conta-giros âmbar e barra de velocidade ciano.
+func _cockpit(steel: Material, steel_dark: Material, rubber: Material, gold: Material) -> void:
+	# Painel inclinado para o piloto: caixa com moldura parafusada, viseira e, dos lados, um
+	# conta-giros e um termômetro de ponteiro.
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-35.0))
-	LowPoly.part(self, LowPoly.box(Vector3(0, 1.06, -0.72), Vector3(0.26, 0.09, 0.05), tilt), rubber, "Dash")
+	var center := Vector3(0, 1.06, -0.72)
+	LowPoly.part(self, LowPoly.box(center, Vector3(0.262, 0.092, 0.05), tilt), rubber, "Dash")
+	for y: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.box(center + tilt * Vector3(0, y * 0.046, 0.024), Vector3(0.276, 0.009, 0.014), tilt), steel_dark)
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(self, LowPoly.box(center + tilt * Vector3(side * 0.1345, 0, 0.024), Vector3(0.009, 0.1, 0.014), tilt), steel_dark)
+		for y: float in [-1.0, 1.0]:
+			LowPoly.part(self, LowPoly.bolt(center + tilt * Vector3(side * 0.1335, y * 0.0455, 0.031), tilt.z, 0.0042, 0.003), gold)
+		_gauge(center + tilt * Vector3(side * 0.182, -0.004, 0.0), tilt, 0.034, 0.9 if side < 0.0 else -0.5, steel, rubber)
+	LowPoly.part(self, LowPoly.box(center + tilt * Vector3(0, 0.056, 0.03), Vector3(0.29, 0.006, 0.05), tilt * Basis(Vector3.RIGHT, 0.25)), rubber)
 	# Face do painel (ADR-27): barra âmbar = piloto, barra ciano = moto; LEDs vermelhos nas
 	# bordas acendem quando o rival está fora da visão daquele lado. Sem texto.
 	_face = Node3D.new()
 	_face.name = "DashFace"
-	_face.position = Vector3(0, 1.06, -0.72) + tilt * Vector3(0, 0, 0.026)
+	_face.position = center + tilt * Vector3(0, 0, 0.026)
 	_face.basis = tilt
 	add_child(_face)
 	_rider_meter = _meter(AMBER, 0.024)
@@ -125,35 +150,85 @@ func _cockpit(steel: Material, steel_dark: Material, rubber: Material) -> void:
 	_bike_meter = _meter(CYAN, -0.024)
 	_led_left = _led(-1.0)
 	_led_right = _led(1.0)
-	# Mesa superior e topo dos garfos.
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.975, -0.64), Vector3(0.34, 0.03, 0.1)), steel_dark)
+	# Mesa superior usinada, porca da direção, tampas do garfo com regulagem dourada e a chave.
+	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.175, -0.02), Vector2(-0.16, 0.036), Vector2(-0.1, 0.04), Vector2(-0.05, 0.02), Vector2(0.05, 0.02), Vector2(0.1, 0.04), Vector2(0.16, 0.036), Vector2(0.175, -0.02), Vector2(0.12, -0.05), Vector2(0.04, -0.062), Vector2(-0.04, -0.062), Vector2(-0.12, -0.05)]), 0.03, 0.006,
+			Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 0.975, -0.64))), steel_dark)
+	LowPoly.part(self, LowPoly.bolt(Vector3(0, 0.99, -0.655), Vector3.UP, 0.022, 0.012), steel)
+	LowPoly.part(self, LowPoly.lathe(Vector3(0, 0.99, -0.612), Vector3.UP, PackedVector2Array([Vector2(0, 0.013), Vector2(0.006, 0.013), Vector2(0.007, 0.0)]), 14), steel)
+	LowPoly.part(self, LowPoly.box(Vector3(0, 1.006, -0.612), Vector3(0.004, 0.022, 0.02)), rubber)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 1.0, -0.64), Vector3(side * 0.13, 0.62, -0.84), 0.03, 0.03, 8), steel)
-		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 0.995, -0.64), Vector3(side * 0.13, 1.01, -0.64), 0.022, 0.018, 6), steel_dark)
+		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 1.0, -0.64), Vector3(side * 0.13, 0.62, -0.84), 0.03, 0.03, 12), steel)
+		LowPoly.part(self, LowPoly.lathe(Vector3(side * 0.13, 0.99, -0.64), Vector3.UP, PackedVector2Array([Vector2(0, 0.031), Vector2(0.008, 0.031), Vector2(0.011, 0.028), Vector2(0.011, 0.018), Vector2(0.022, 0.016), Vector2(0.024, 0.013), Vector2(0.024, 0.006), Vector2(0.03, 0.005), Vector2(0.03, 0)]), 16), gold)
 
 
-func _bars(rubber: Material, steel: Material, steel_dark: Material) -> void:
+## Mostrador de ponteiro: aro cromado, fundo preto, riscos e o ponteiro vermelho aceso.
+func _gauge(at: Vector3, tilt: Basis, r: float, angle: float, steel: Material, rubber: Material) -> void:
+	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(-0.03, 0), Vector2(-0.03, r * 0.8), Vector2(0.004, r * 0.96)]), 18), rubber)
+	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(0.002, r * 0.98), Vector2(0.008, r), Vector2(0.012, r * 0.95), Vector2(0.011, r * 0.88), Vector2(0.005, r * 0.86)]), 24), steel)
+	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(0.005, r * 0.88), Vector2(0.005, 0)]), 20), LowPoly.material(Color(0.012, 0.012, 0.016)))
+	var mark := LowPoly.material(STRIPE, 0.0, 0.7)
+	for k in 9:
+		var spin := tilt * Basis(Vector3.BACK, lerpf(2.2, -2.2, k / 8.0))
+		LowPoly.part(self, LowPoly.box(at + spin * Vector3(0, r * 0.72, 0.006), Vector3(0.0018, 0.006 if k % 2 else 0.009, 0.001), spin), mark)
+	var hand := tilt * Basis(Vector3.BACK, angle)
+	LowPoly.part(self, LowPoly.box(at + hand * Vector3(0, r * 0.3, 0.0075), Vector3(0.0022, r * 0.75, 0.0014), hand), LowPoly.material(Color(1.0, 0.2, 0.12), 0.0, 2.0))
+	LowPoly.part(self, LowPoly.bolt(at + tilt.z * 0.006, tilt.z, 0.004, 0.003), steel)
+
+
+func _bars(rubber: Material, steel: Material, steel_dark: Material, gold: Material) -> void:
 	for side: float in [-1.0, 1.0]:
 		var clamp_point := Vector3(side * 0.13, 0.975, -0.64)
 		var bar_end := Vector3(side * 0.3, 0.955, -0.58)
 		var grip_end := Vector3(side * 0.42, 0.945, -0.555)
-		LowPoly.part(self, LowPoly.frustum(clamp_point, bar_end, 0.017, 0.017, 6), steel_dark)
-		LowPoly.part(self, LowPoly.frustum(bar_end, grip_end, 0.021, 0.021, 8), rubber)
-		LowPoly.part(self, LowPoly.frustum(grip_end, grip_end + (grip_end - bar_end).normalized() * 0.02, 0.019, 0.016, 8), steel)
-		# Manete (freio à direita, embreagem à esquerda) e reservatório.
-		var lever_basis := Basis(Vector3.UP, side * deg_to_rad(-14.0))
-		LowPoly.part(self, LowPoly.box(bar_end.lerp(grip_end, 0.55) + Vector3(0, 0.01, -0.045), Vector3(0.13, 0.012, 0.018), lever_basis), steel)
-		LowPoly.part(self, LowPoly.box(bar_end + Vector3(-side * 0.02, 0.03, 0), Vector3(0.045, 0.03, 0.035)), steel_dark)
+		var dir := (grip_end - bar_end).normalized()
+		LowPoly.part(self, LowPoly.lathe(clamp_point, bar_end - clamp_point, PackedVector2Array([Vector2(0.0, 0.026), Vector2(0.024, 0.026), Vector2(0.028, 0.0155), Vector2(0.19, 0.0155)]), 14), steel_dark)
+		# Punho de borracha com sulcos, flange e contrapeso.
+		var grip := PackedVector2Array([Vector2(-0.006, 0.018), Vector2(-0.006, 0.028), Vector2(0.0, 0.028), Vector2(0.002, 0.021)])
+		for k in 8:
+			var z := 0.008 + k * 0.0135
+			grip.append_array([Vector2(z, 0.0213), Vector2(z + 0.0085, 0.0213), Vector2(z + 0.01, 0.0192), Vector2(z + 0.012, 0.0192)])
+		grip.append(Vector2(0.1235, 0.0225))
+		LowPoly.part(self, LowPoly.lathe(bar_end, dir, grip, 14), rubber)
+		LowPoly.part(self, LowPoly.lathe(grip_end, dir, PackedVector2Array([Vector2(0, 0.0195), Vector2(0.004, 0.021), Vector2(0.018, 0.0205), Vector2(0.024, 0.015), Vector2(0.024, 0.006), Vector2(0.02, 0.0)]), 16), steel)
+		# Manete em curva com o parafuso do pivô, bomba e reservatório de tampa parafusada.
+		var pivot := bar_end + Vector3(-side * 0.012, 0.008, -0.034)
+		var reach := grip_end + Vector3(-side * 0.004, 0.006, -0.05)
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([pivot, pivot.lerp(reach, 0.3) + Vector3(0, 0, -0.012), pivot.lerp(reach, 0.75) + Vector3(0, 0, -0.004), reach]),
+				PackedVector2Array([Vector2(0.01, 0.006), Vector2(0.0085, 0.005), Vector2(0.0075, 0.0045), Vector2(0.008, 0.006)]), 8), steel)
+		LowPoly.part(self, LowPoly.bolt(pivot + Vector3(0, 0.005, 0), Vector3.UP, 0.007, 0.004), gold)
+		LowPoly.part(self, LowPoly.box(bar_end + Vector3(-side * 0.03, 0.004, -0.018), Vector3(0.05, 0.028, 0.04), Basis(Vector3.UP, side * -0.2)), steel_dark)
+		var pot := bar_end + Vector3(-side * 0.045, 0.022, -0.03)
+		LowPoly.part(self, LowPoly.lathe(pot, Vector3.UP, PackedVector2Array([Vector2(-0.008, 0.014), Vector2(0, 0.018), Vector2(0.026, 0.0185), Vector2(0.027, 0.0215), Vector2(0.034, 0.0215), Vector2(0.036, 0.019), Vector2(0.036, 0)]), 16), steel_dark)
+		for k in 3:
+			var a := TAU * k / 3.0
+			LowPoly.part(self, LowPoly.bolt(pot + Vector3(cos(a) * 0.0145, 0.036, sin(a) * 0.0145), Vector3.UP, 0.0028, 0.002), steel)
+		# Punho de comandos com botões e os cabos que somem por baixo do painel.
+		LowPoly.part(self, LowPoly.box(bar_end + dir * -0.017, Vector3(0.026, 0.042, 0.044), Basis(Vector3.UP, side * -0.2)), rubber)
+		LowPoly.part(self, LowPoly.box(bar_end + dir * -0.017 + Vector3(0, 0.022, 0.008), Vector3(0.012, 0.005, 0.012)), LowPoly.material(Color(0.8, 0.1, 0.08) if side > 0.0 else Color(0.85, 0.65, 0.15)))
+		var cable := LowPoly.material(Color(0.04, 0.04, 0.05), 0.0, 0.0, LowPoly.Finish.RUBBER)
+		for k in 2:
+			var from := bar_end + Vector3(-side * (0.03 + k * 0.02), 0.012 - k * 0.012, -0.034)
+			LowPoly.part(self, LowPoly.tube(PackedVector3Array([from, from + Vector3(-side * 0.02, 0.035 - 0.02 * k, -0.05), Vector3(side * (0.15 - k * 0.03), 1.0 - k * 0.02, -0.73), Vector3(side * 0.1, 0.93, -0.76)]),
+					PackedVector2Array([Vector2.ONE * 0.0045, Vector2.ONE * 0.005, Vector2.ONE * 0.005, Vector2.ONE * 0.005]), 6), cable)
 
 
 func _mirrors(red: Material, rubber: Material, steel_dark: Material) -> void:
 	for side: float in [-1.0, 1.0]:
 		var base := Vector3(side * 0.27, 1.0, -0.84)
 		var head := Vector3(side * 0.37, 1.09, -0.8)
-		LowPoly.part(self, LowPoly.frustum(base, head, 0.01, 0.008, 5), steel_dark)
+		LowPoly.part(self, LowPoly.tube(PackedVector3Array([base, base.lerp(head, 0.6) + Vector3(0, 0.02, 0), head]), PackedVector2Array([Vector2(0.013, 0.01), Vector2(0.009, 0.007), Vector2(0.008, 0.008)]), 8), steel_dark)
+		LowPoly.part(self, LowPoly.lathe(base + Vector3(0, -0.006, 0), Vector3.UP, PackedVector2Array([Vector2(0, 0.022), Vector2(0.008, 0.02), Vector2(0.014, 0.012)]), 12), rubber)
 		var basis := Basis(Vector3.UP, side * deg_to_rad(-18.0))
-		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0), Vector3(0.13, 0.065, 0.03), basis), red)
-		LowPoly.part(self, LowPoly.box(head + Vector3(side * 0.04, 0.01, 0.016), Vector3(0.11, 0.05, 0.004), basis), _mirror_glass())
+		var shell := PackedVector2Array([Vector2(-0.066, -0.016), Vector2(-0.056, 0.03), Vector2(0.044, 0.036), Vector2(0.068, 0.012), Vector2(0.06, -0.026), Vector2(-0.044, -0.034)])
+		var glass := PackedVector2Array()
+		for p in shell:
+			glass.append(p * Vector2(side * 0.86, 0.8))
+		for i in shell.size():
+			shell[i].x *= side
+		var at := head + Vector3(side * 0.04, 0.01, 0)
+		LowPoly.part(self, LowPoly.plate(shell, 0.034, 0.011, Transform3D(basis, at)), red)
+		LowPoly.part(self, LowPoly.box(at + basis * Vector3(0, 0, 0.0165), Vector3(0.108, 0.05, 0.004), basis), rubber)
+		LowPoly.part(self, LowPoly.box(at + basis * Vector3(0, 0, 0.0185), Vector3(0.1, 0.043, 0.003), basis), _mirror_glass())
 
 
 ## Vida (0 a 1): barras esvaziam da direita para a esquerda; abaixo de 25% piscam.

@@ -91,6 +91,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [82](ADR-82-tracao-depois-da-derrapada.md) | Depois do cavalo de pau a tração volta aos poucos, no ritmo em que a direção é acertada (substitui a arrancada do ADR-74) | Aceito |
 | [83](ADR-83-visual-ps2-melhorado.md) | Do PS1 para um "PS2 melhorado": 3D na resolução da tela com qualidade que se ajusta, cenário claro e pálido com textura, modelos lisos com brilho, contorno e sombra na cor da equipe | Aceito |
 | [84](ADR-84-direcao-gradual.md) | Direção que entra aos poucos: guidão e cavalo de pau graduais, correção rápida | Aceito |
+| [85](ADR-85-detalhe-de-motos-armas-e-particulas.md) | Motos, armas e partículas com matéria realista e traço de mangá: acabamento único, contorno de nanquim, pinturas de equipe, fumaça e fogo com volume | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

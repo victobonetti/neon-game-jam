@@ -192,9 +192,12 @@ func test_hunt_all_stages() -> void:
 func test_hunt_boss_beats_idle_team() -> void:
 	_open(PvpMatch.HUNT, 1)
 	room.handle(0, {"m": "start"}, now)
-	room.game.stages[0] = [&"ariete"]  # o Sahur às vezes se quebra batendo na moto parada
+	room.game.stages[0] = [&"ariete"]
 	_next_round()
-	_run(PvpRoom.COUNTDOWN + 300.0)
+	_run(PvpRoom.COUNTDOWN + 0.5)
+	for f: Object in room.referee.get("fighters").slice(1):
+		f.set("machine", 1e6)  # às vezes o chefe se quebra sozinho, na moto parada ou no muro
+	_run(300.0)
 	assert_eq(room.phase, PvpRoom.Phase.RESULT)
 	assert_eq([room.game.lives, room.game.stage], [2, 0])
 	print("      parado contra %s: caiu em %.0f s" % [room.game.bosses(), room.t])
@@ -233,6 +236,8 @@ func test_slow_motion_is_shared() -> void:
 func test_slow_motion_cards() -> void:
 	_fight(PvpMatch.ARENA, 2)
 	_run(PvpRoom.COUNTDOWN + 1.0)
+	room.game.runs[0].stats.focus_drain_scale = 1.0  # a carta sorteada no começo pode ser uma destas
+	room.game.runs[0].taken.clear()
 	room.game.runs[0].apply(&"senhor_tempo")
 	room.game.runs[0].apply(&"faminto")
 	room.focus.fill(0.5)

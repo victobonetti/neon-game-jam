@@ -29,7 +29,7 @@ func _ready() -> void:
 	mesh.top_radius = 0.009
 	mesh.bottom_radius = 0.009
 	mesh.height = 0.04
-	mesh.radial_segments = 5
+	mesh.radial_segments = 8
 	mesh.rings = 0
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.9, 0.66, 0.24)

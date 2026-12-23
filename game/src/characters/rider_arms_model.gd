@@ -19,6 +19,7 @@ extends Node3D
 
 const GunModel := preload("res://src/weapons/gun_model.gd")
 
+const INK := Color(0.02, 0.015, 0.03)
 const COAT := Color(0.6, 0.11, 0.12)
 const COAT_DARK := Color(0.4, 0.07, 0.08)
 const STRIPE := Color(0.91, 0.86, 0.76)
@@ -171,7 +172,10 @@ class Hand extends Node3D:
 			for i in 3:
 				LowPoly.part(self, LowPoly.box(Vector3(0, 0.017 + i * 0.002, -0.012 - i * 0.026),
 						Vector3(0.09 - i * 0.004, 0.008, 0.03)), skin if i % 2 == 0 else detail)
-			LowPoly.part(self, LowPoly.frustum(Vector3(0, 0, 0.035), Vector3(0, 0, -0.002), 0.058, 0.044, 8), skin)
+			LowPoly.part(self, LowPoly.lathe(Vector3(0, 0, 0.04), Vector3.FORWARD, PackedVector2Array([Vector2(0.004, 0.056), Vector2(0, 0.06), Vector2(0.006, 0.062), Vector2(0.02, 0.054), Vector2(0.044, 0.043)]), 18), skin)
+			for k in 10:
+				var out := Vector3(cos(k * TAU / 10.0), sin(k * TAU / 10.0), 0.0)
+				LowPoly.part(self, LowPoly.bolt(out * 0.0565 + Vector3(0, 0, 0.026), out, 0.0035, 0.003), detail)
 		else:
 			LowPoly.part(self, LowPoly.box(Vector3(side * 0.012, 0.0135, -0.04), Vector3(0.05, 0.003, 0.05)), detail)
 			LowPoly.part(self, LowPoly.frustum(Vector3(0, 0, 0.03), Vector3(0, 0, -0.004), 0.048, 0.042, 8), skin)
@@ -186,9 +190,14 @@ class Hand extends Node3D:
 				parent.add_child(joint)
 				var length: float = FINGER_LENGTHS[i] * PHALANX[k]
 				var width := 0.019 - k * 0.0015 - (0.002 if i == 3 else 0.0)
-				LowPoly.part(joint, LowPoly.box(Vector3(0, 0, -length * 0.5), Vector3(width, 0.018 - k * 0.001, length * 1.04)), skin)
-				if armored:
-					LowPoly.part(joint, LowPoly.box(Vector3(0, 0.0095, -length * 0.45), Vector3(width * 0.8, 0.004, length * 0.7)), detail)
+				var tip := 0.8 if k == 2 else 0.97
+				LowPoly.part(joint, LowPoly.tube(PackedVector3Array([Vector3(0, 0, 0.004), Vector3(0, 0.0006, -length * 0.45), Vector3(0, 0, -length * 1.02)]),
+						PackedVector2Array([Vector2(width, 0.018 - k * 0.001) * 0.5, Vector2(width * 0.94, 0.017 - k * 0.001) * 0.5, Vector2(width, 0.018 - k * 0.001) * 0.5 * tip]), 8, 2.8), skin)
+				if armored:  # lâmina com quina no dorso e o rebite da junta
+					LowPoly.part(joint, LowPoly.plate(PackedVector2Array([Vector2(-width * 0.5, 0.0), Vector2(width * 0.5, 0.0), Vector2(width * 0.5, length * 0.62), Vector2(0.0, length * 0.9), Vector2(-width * 0.5, length * 0.62)]), 0.005, 0.0018,
+							Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0, 0.0098, 0.002))), detail)
+				elif k == 0:  # costura da luva
+					LowPoly.part(joint, LowPoly.box(Vector3(0, 0.0088, -length * 0.5), Vector3(0.003, 0.002, length * 0.8)), detail)
 				joints.append(joint)
 				var next := Node3D.new()
 				next.position = Vector3(0, 0, -length)
@@ -205,7 +214,8 @@ class Hand extends Node3D:
 			var joint := Node3D.new()
 			parent_t.add_child(joint)
 			var length := 0.038 if k == 0 else 0.03
-			LowPoly.part(joint, LowPoly.box(Vector3(0, 0, -length * 0.5), Vector3(0.021, 0.019, length * 1.04)), skin)
+			LowPoly.part(joint, LowPoly.tube(PackedVector3Array([Vector3(0, 0, 0.004), Vector3(0, 0, -length * 0.5), Vector3(0, 0, -length * 1.02)]),
+					PackedVector2Array([Vector2(0.0105, 0.0098), Vector2(0.0105, 0.0095), Vector2(0.0088, 0.0082)]), 8, 2.8), skin)
 			if armored:
 				LowPoly.part(joint, LowPoly.box(Vector3(0, 0.01, -length * 0.45), Vector3(0.015, 0.004, length * 0.7)), detail)
 			_thumb.append(joint)
@@ -214,6 +224,12 @@ class Hand extends Node3D:
 			joint.add_child(next)
 			parent_t = next
 		apply(0.0)
+
+	func joints() -> Array:
+		var all := _thumb.duplicate()
+		for finger: Array in _fingers:
+			all.append_array(finger)
+		return all
 
 	## Fecha os dedos na direção de `targets`, com um atraso curto (dedos não teleportam).
 	func apply(dt: float) -> void:
@@ -269,6 +285,11 @@ func _ready() -> void:
 	_build_legs()
 	_build_right_arm()
 	_build_left_arm(Transform3D(lance_rest, LANCE_GRIP) * lance_hand_frame())
+	# Cada osso vira uma malha só (ADR-85); os dedos ficam sem contorno para poupar desenhos.
+	for node: Node3D in [_torso, _arm_l.upper, _arm_l.fore, _arm_r.upper, _arm_r.fore, _hand_l, _hand_r]:
+		LowPoly.fuse(node, [], INK)
+	for node: Node3D in _coat_flaps + [_leg_l.upper, _leg_l.fore, _leg_r.upper, _leg_r.fore] + _hand_l.joints() + _hand_r.joints():
+		LowPoly.fuse(node)
 	animate(0.0, {})
 
 
@@ -391,9 +412,9 @@ func _build_torso() -> void:
 	_torso = Node3D.new()
 	_torso.name = "Torso"
 	add_child(_torso)
-	var shirt := LowPoly.material(SHIRT)
-	var coat := LowPoly.material(COAT)
-	var coat_dark := LowPoly.material(COAT_DARK)
+	var shirt := LowPoly.material(SHIRT, 0.0, 0.0, LowPoly.Finish.CLOTH)
+	var coat := LowPoly.material(COAT, 0.0, 0.0, LowPoly.Finish.CLOTH)
+	var coat_dark := LowPoly.material(COAT_DARK, 0.0, 0.0, LowPoly.Finish.CLOTH)
 	var stripe := LowPoly.material(STRIPE)
 	var steel := LowPoly.material(STEEL, 0.85)
 	var steel_dark := LowPoly.material(STEEL_DARK, 0.7)
@@ -433,8 +454,8 @@ func _build_torso() -> void:
 
 
 func _build_legs() -> void:
-	var pants := LowPoly.material(PANTS)
-	var boot := LowPoly.material(BOOT, 0.3)
+	var pants := LowPoly.material(PANTS, 0.0, 0.0, LowPoly.Finish.CLOTH)
+	var boot := LowPoly.material(BOOT, 0.0, 0.0, LowPoly.Finish.RUBBER)
 	var buckle := LowPoly.material(STEEL_DARK, 0.7)
 	for side: float in [-1.0, 1.0]:
 		var hip := HIP_L if side < 0.0 else HIP_R
@@ -457,9 +478,9 @@ func _build_legs() -> void:
 
 
 func _build_right_arm() -> void:
-	var coat := LowPoly.material(COAT)
+	var coat := LowPoly.material(COAT, 0.0, 0.0, LowPoly.Finish.CLOTH)
 	var stripe := LowPoly.material(STRIPE)
-	var glove := LowPoly.material(GLOVE)
+	var glove := LowPoly.material(GLOVE, 0.0, 0.0, LowPoly.Finish.RUBBER)
 	var seam := LowPoly.material(GLOVE_SEAM)
 	var rest_hand := bar_frame(true)
 	_arm_r = Rig.new(self, SHOULDER_R, rest_hand.origin, UPPER_LEN, FORE_LEN, Vector3(0.7, -0.6, 0.3))
@@ -471,6 +492,11 @@ func _build_right_arm() -> void:
 			PackedVector2Array([Vector2(0.075, 0.07), Vector2(0.066, 0.062), Vector2(0.06, 0.056)]), 8, 2.2), coat, "RightSleeve")
 	LowPoly.part(_arm_r.fore, LowPoly.tube(PackedVector3Array([e + (e - w).normalized() * 0.035, e, e.lerp(w, 0.6), w]),
 			PackedVector2Array([Vector2(0.045, 0.045), Vector2(0.06, 0.056), Vector2(0.052, 0.048), Vector2(0.046, 0.042)]), 8, 2.2), coat)
+	for k in 5:  # pregas da manga no cotovelo e no punho
+		var at := e.lerp(w, [-0.04, 0.06, 0.16, 0.78, 0.88][k])
+		var r: float = [0.061, 0.0625, 0.0595, 0.0505, 0.049][k]
+		LowPoly.part(_arm_r.fore, LowPoly.lathe(at, (w - e) + Vector3(0.02, 0.03, 0) * (1.0 if k % 2 else -1.0), PackedVector2Array([Vector2(-0.012, r - 0.006), Vector2(-0.004, r + 0.002), Vector2(0.003, r + 0.002), Vector2(0.012, r - 0.006)]), 12), coat)
+	LowPoly.part(_arm_r.fore, LowPoly.lathe(w, e - w, PackedVector2Array([Vector2(0.002, 0.04), Vector2(0, 0.049), Vector2(0.004, 0.051), Vector2(0.034, 0.052), Vector2(0.038, 0.046)]), 14), stripe)
 	for offset: float in [0.0, 0.022]:
 		var lift := Vector3(0.0, offset, 0.0)
 		LowPoly.part(_arm_r.upper, LowPoly.tube(PackedVector3Array([s + Vector3(0.07, 0, 0) + lift, e + Vector3(0.058, 0, 0) + lift]),
@@ -484,7 +510,7 @@ func _build_right_arm() -> void:
 func _build_left_arm(rest_hand: Transform3D) -> void:
 	var steel := LowPoly.material(STEEL, 0.85)
 	var steel_dark := LowPoly.material(STEEL_DARK, 0.7)
-	var coat := LowPoly.material(COAT)
+	var coat := LowPoly.material(COAT, 0.0, 0.0, LowPoly.Finish.CLOTH)
 	var gold := LowPoly.material(GOLD, 0.7)
 	var amber := LowPoly.material(AMBER, 0.0, 1.8)
 	var arm := Node3D.new()
@@ -504,6 +530,8 @@ func _build_left_arm(rest_hand: Transform3D) -> void:
 				PackedVector2Array([Vector2(0.05, 0.05), Vector2(0.11 - i * 0.012, 0.085 - i * 0.01), Vector2(0.05, 0.05)]), 8, 2.0),
 				coat if i == 0 else steel)
 	LowPoly.part(_arm_l.upper, LowPoly.box(s + Vector3(-0.1, 0.06, -0.01), Vector3(0.012, 0.05, 0.05), Basis(Vector3.RIGHT, PI * 0.25)), gold)
+	for k in 6:
+		LowPoly.part(_arm_l.upper, LowPoly.bolt(s + Vector3(-0.085, 0.105, 0.07 - k * 0.028), Vector3(-0.75, 0.65, 0), 0.005, 0.004), gold)
 	# Braço (rerebrace) em placas sobre a manga.
 	LowPoly.part(_arm_l.upper, LowPoly.tube(PackedVector3Array([s, s.lerp(e, 0.5), e]),
 			PackedVector2Array([Vector2(0.075, 0.07), Vector2(0.068, 0.064), Vector2(0.062, 0.058)]), 8, 2.4), steel, "LeftRerebrace")
@@ -518,7 +546,12 @@ func _build_left_arm(rest_hand: Transform3D) -> void:
 		var a := e.lerp(w, float(i) / 3.0 - 0.02)
 		var b := e.lerp(w, float(i + 1) / 3.0 + 0.04)
 		var r := lerpf(0.064, 0.05, float(i) / 2.0)
-		LowPoly.part(_arm_l.fore, LowPoly.frustum(a, b, r * 0.92, r * 1.05, 8), steel if i != 1 else steel_dark)
+		var n := a.distance_to(b)
+		LowPoly.part(_arm_l.fore, LowPoly.lathe(a, b - a, PackedVector2Array([Vector2(0, r * 0.88), Vector2(n * 0.1, r * 0.95), Vector2(n * 0.82, r * 1.0), Vector2(n * 0.88, r * 1.07), Vector2(n * 0.96, r * 1.07), Vector2(n, r * 0.98)]), 18), steel if i != 1 else steel_dark)
+		var ring := Basis.looking_at(b - a, Vector3.UP)
+		for k in 8:
+			var out := ring * Vector3(cos(k * TAU / 8.0), sin(k * TAU / 8.0), 0.0)
+			LowPoly.part(_arm_l.fore, LowPoly.bolt(a.lerp(b, 0.74) + out * r * 0.985, out, 0.0045, 0.003), gold)
 	var mid := e.lerp(w, 0.5)
 	LowPoly.part(_arm_l.fore, LowPoly.box(mid + Vector3(0.0, 0.06, 0.0), Vector3(0.03, 0.012, 0.05), Basis.looking_at(w - e, Vector3.UP)), amber)
 	LowPoly.part(_arm_l.fore, LowPoly.frustum(w + (e - w).normalized() * 0.03, w, 0.054, 0.056, 8), coat)

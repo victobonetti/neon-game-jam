@@ -1,7 +1,7 @@
 class_name LowPoly
 extends RefCounted
-## Malhas procedurais das motos, pilotos e armas (ADR-83, era PS1 no ADR-15): curvas lisas, quinas
-## chanfradas e sombra pintada. Usadas até existirem modelos feitos à mão (ADR-11).
+## Malhas procedurais das motos, pilotos e armas (ADR-83, ADR-85): curvas lisas, quinas chanfradas,
+## sombra pintada e um acabamento só, `paint.gdshader`, com contorno de nanquim. Usadas até existirem modelos feitos à mão (ADR-11).
 ## Tudo em coordenadas locais do nó que recebe a malha.
 
 
@@ -188,15 +188,127 @@ static func curved_panel(bottom_center: Vector3, top_center: Vector3, half_width
 	return b.commit()
 
 
-## Pintura das motos, armaduras e armas (ADR-83): brilho de verniz, reflexo do céu e uma borda de
-## luz que separa a peça do fundo. Cores quase pretas (borracha, couro) ficam foscas.
-## `emission` > 0 deixa a cor acesa (luzes do painel, lanternas).
-static func material(color: Color, metallic: float = 0.0, emission: float = 0.0) -> StandardMaterial3D:
+## Peça torneada: gira o perfil em volta de `axis`. `profile[i]` = (distância ao longo do eixo, raio).
+## Quinas do perfil com mais de ~40° ficam marcadas; o resto é liso.
+static func lathe(center: Vector3, axis: Vector3, profile: PackedVector2Array, sides: int = 20) -> ArrayMesh:
+	var z := axis.normalized()
+	var x := (Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT).cross(z).normalized()
+	var y := z.cross(x)
+	var last := profile.size() - 1
+	var flat := PackedVector2Array()  # normal de cada trecho no plano (eixo, raio)
+	for i in last:
+		var d := profile[i + 1] - profile[i]
+		flat.append(Vector2(-d.y, d.x).normalized())
+	var b := Build.new()
+	for i in last:
+		var na := flat[i]
+		var nb := flat[i]
+		if i > 0 and flat[i].dot(flat[i - 1]) > 0.76:
+			na = (flat[i] + flat[i - 1]).normalized()
+		if i < last - 1 and flat[i].dot(flat[i + 1]) > 0.76:
+			nb = (flat[i] + flat[i + 1]).normalized()
+		var base := b.verts.size()
+		for k in sides + 1:
+			var a := TAU * k / sides
+			var out := x * cos(a) + y * sin(a)
+			b.point(center + z * profile[i].x + out * profile[i].y, z * na.x + out * na.y)
+			b.point(center + z * profile[i + 1].x + out * profile[i + 1].y, z * nb.x + out * nb.y)
+		for k in sides:
+			var q := base + k * 2
+			if profile[i].y > 0.0001:
+				b.index.append_array([q, q + 3, q + 2] if profile[i + 1].y > 0.0001 else [q, q + 1, q + 2])
+			if profile[i + 1].y > 0.0001:
+				b.index.append_array([q, q + 1, q + 3])
+	return b.commit()
+
+
+## Chapa recortada: o contorno (anti-horário ou não) no plano XY de `xf`, com a espessura em Z e as
+## quinas chanfradas.
+static func plate(outline: PackedVector2Array, thick: float, bevel: float = 0.006, xf: Transform3D = Transform3D.IDENTITY) -> ArrayMesh:
+	var pts := outline.duplicate()
+	if Geometry2D.is_polygon_clockwise(pts):
+		pts.reverse()
+	var n := pts.size()
+	var inner := PackedVector2Array()
+	var side := PackedVector2Array()
+	for i in n:
+		var e := (pts[(i + 1) % n] - pts[i]).normalized()
+		side.append(Vector2(e.y, -e.x))  # para fora
+	for i in n:
+		var m := side[i] + side[(i - 1 + n) % n]
+		inner.append(pts[i] - m / maxf(m.length_squared() * 0.5, 0.35) * bevel)
+	var tris := Geometry2D.triangulate_polygon(inner)
+	var h := thick * 0.5
+	var b := Build.new()
+	var put := func(p: Vector2, z: float, normal: Vector3) -> void:
+		b.point(xf * Vector3(p.x, p.y, z), (xf.basis * normal).normalized())
+	for s: float in [1.0, -1.0]:
+		var base := b.verts.size()
+		for p in inner:
+			put.call(p, h * s, Vector3(0, 0, s))
+		for t in range(0, tris.size(), 3):
+			var o := (inner[tris[t + 1]] - inner[tris[t]]).cross(inner[tris[t + 2]] - inner[tris[t]]) * s
+			b.index.append_array([base + tris[t], base + tris[t + 2], base + tris[t + 1]] if o > 0.0 else [base + tris[t], base + tris[t + 1], base + tris[t + 2]])
+	for i in n:
+		var j := (i + 1) % n
+		var out := Vector3(side[i].x, side[i].y, 0.0)
+		var base := b.verts.size()
+		for p: Vector2 in [pts[i], pts[j]]:
+			put.call(p, h - bevel, out)
+			put.call(p, -h + bevel, out)
+		b.index.append_array([base, base + 3, base + 1, base, base + 2, base + 3])
+		for s: float in [1.0, -1.0]:
+			var c := b.verts.size()
+			for q: int in [i, j]:
+				put.call(inner[q], h * s, Vector3(0, 0, s))
+				put.call(pts[q], (h - bevel) * s, out)
+			b.index.append_array([c, c + 3, c + 1, c, c + 2, c + 3] if s > 0.0 else [c, c + 1, c + 3, c, c + 3, c + 2])
+	return b.commit()
+
+
+## Cabeça de parafuso sextavada, apontada para `normal`.
+static func bolt(at: Vector3, normal: Vector3, radius: float = 0.006, height: float = 0.004) -> ArrayMesh:
+	return lathe(at, normal, PackedVector2Array([Vector2(0.0, radius), Vector2(height * 0.6, radius), Vector2(height, radius * 0.7), Vector2(height, 0.0)]), 6)
+
+
+## Mola: fio enrolado de `a` até `b`.
+static func coil(a: Vector3, b: Vector3, radius: float, wire: float, turns: float) -> ArrayMesh:
+	var z := (b - a).normalized()
+	var x := (Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT).cross(z).normalized()
+	var y := z.cross(x)
+	var points := PackedVector3Array()
+	var radii := PackedVector2Array()
+	var steps := int(turns * 9.0)
+	for i in steps + 1:
+		var t := float(i) / steps
+		points.append(a.lerp(b, t) + (x * cos(TAU * turns * t) + y * sin(TAU * turns * t)) * radius)
+		radii.append(Vector2(wire, wire))
+	return tube(points, radii, 4)
+
+
+enum Finish { AUTO = -1, PAINT, STEEL, RUBBER, WOOD, TYRE, CLOTH }
+
+const PAINT := preload("res://src/fx/paint.gdshader")
+const INK := preload("res://src/fx/ink.gdshader")
+
+## Para `plate`: contorno dado em (z, y), visto de lado, com a espessura em X.
+const SIDE := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
+
+static var _shared: ShaderMaterial  ## material de todas as malhas juntadas sem pintura de equipe
+static var _inks := {}
+
+
+## Material das motos, armaduras e armas (ADR-85): `paint.gdshader`, com a matéria escolhida pela cor
+## e pelo metal (ou por `finish`). `emission` > 0 (luzes) e transparência continuam num material
+## comum, que quem chama pode mexer.
+static func material(color: Color, metallic: float = 0.0, emission: float = 0.0, finish: Finish = Finish.AUTO) -> Material:
+	if emission <= 0.0 and color.a >= 1.0:
+		return paint(color, metallic, finish)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.vertex_color_use_as_albedo = true  # sombra pintada na parte de baixo de cada peça
 	m.metallic = metallic * 0.85
-	m.roughness = 0.3 if metallic > 0.0 else (0.75 if color.get_luminance() < 0.03 else 0.38)
+	m.roughness = 0.3 if metallic > 0.0 else 0.38
 	m.metallic_specular = 0.5
 	if emission > 0.0:
 		m.emission_enabled = true
@@ -212,16 +324,54 @@ static func material(color: Color, metallic: float = 0.0, emission: float = 0.0)
 	return m
 
 
-## Junta as peças soltas de `parent` que usam o mesmo material numa malha só: a moto continua igual
-## e custa bem menos desenhos por quadro. `keep`: peças que se mexem, somem ou caem.
-static func fuse(parent: Node3D, keep: Array = []) -> void:
+## Pintura que muda durante o jogo (cano que fica em brasa): `fuse` a deixa solta. Mexa nela por `glow`.
+static func hot(color: Color, metallic: float = 0.8) -> ShaderMaterial:
+	var m := paint(color, metallic)
+	m.set_meta(&"live", true)
+	return m
+
+
+## `heat` 0 a 1: a peça vai do aço à brasa.
+static func glow(m: ShaderMaterial, heat: float, energy: float = 3.0) -> void:
+	m.set_shader_parameter("heat", heat * energy)
+	m.set_shader_parameter("heat_tint", heat)
+
+
+static func paint(color: Color, metallic: float = 0.0, finish: Finish = Finish.AUTO) -> ShaderMaterial:
+	if finish == Finish.AUTO:
+		if metallic >= 0.4:
+			finish = Finish.STEEL
+		else:
+			finish = Finish.RUBBER if color.get_luminance() < 0.03 else Finish.PAINT
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	m.set_shader_parameter("albedo", color)
+	m.set_shader_parameter("metal", metallic)
+	m.set_shader_parameter("rough", 0.3 if finish == Finish.STEEL else 0.34)
+	m.set_shader_parameter("kind", float(finish))
+	return m
+
+
+## Junta as peças soltas de `parent`: as pintadas viram uma malha só, com a matéria de cada uma
+## guardada nos vértices, e as acesas uma por material. A moto continua igual e custa bem menos
+## desenhos por quadro. `keep`: peças que se mexem, somem ou caem.
+## `ink`: cor do contorno de longe (transparente = sem contorno). `livery`: parâmetros da pintura de
+## equipe (`paint.gdshader`); só entra nas peças marcadas por `painted`.
+static func fuse(parent: Node3D, keep: Array = [], ink: Color = Color.TRANSPARENT, livery: Dictionary = {}) -> MeshInstance3D:
 	var groups := {}
+	var solid: Array[MeshInstance3D] = []
 	for child in parent.get_children():
 		var node := child as MeshInstance3D
 		if node == null or keep.has(node) or not node.visible or node.get_child_count() > 0 or node.get_script() != null \
 				or node.material_override == null or not node.mesh is ArrayMesh:
 			continue
-		var key := node.material_override.get_instance_id()
+		var mat := node.material_override
+		if mat is ShaderMaterial:
+			if (mat as ShaderMaterial).shader == PAINT and not mat.has_meta(&"live"):
+				solid.append(node)
+			continue
+		var key := mat.get_instance_id()
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(node)
@@ -237,6 +387,132 @@ static func fuse(parent: Node3D, keep: Array = []) -> void:
 		for k in range(1, list.size()):
 			parent.remove_child(list[k])
 			(list[k] as Node).free()
+	if solid.is_empty():
+		return null
+	# Muita coisa miúda (parafusos, furos, elos): vai para uma malha à parte, sem contorno, que some
+	# de longe.
+	var big: Array[MeshInstance3D] = []
+	var small: Array[MeshInstance3D] = []
+	for node in solid:
+		if (node.transform * node.mesh.get_aabb()).get_longest_axis_size() < DETAIL_SIZE:
+			small.append(node)
+		else:
+			big.append(node)
+	if small.size() < DETAIL_MIN or big.is_empty():
+		big = solid
+		small = []
+	var mat := _baked_material(livery)
+	var body := _baked_part(parent, big, mat)
+	if not small.is_empty():
+		var detail := _baked_part(parent, small, mat)
+		detail.visibility_range_end = DETAIL_RANGE
+		detail.set_meta(&"detail", true)
+	if ink.a > 0.0:
+		var line := part(parent, body.mesh, ink_material(ink))
+		line.lod_bias = 0.5  # o traço aguenta uma malha mais simples
+		line.set_meta(&"ink", true)
+	for node in solid:
+		parent.remove_child(node)
+		node.free()
+	return body
+
+
+const DETAIL_SIZE := 0.06  ## m: peça menor que isto só se vê de perto
+const DETAIL_MIN := 12
+const DETAIL_RANGE := 32.0
+
+
+static func _baked_part(parent: Node3D, nodes: Array[MeshInstance3D], mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = _bake(nodes)
+	node.material_override = mat
+	node.lod_bias = 0.7
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
+
+
+static func _baked_material(livery: Dictionary) -> ShaderMaterial:
+	if livery.is_empty() and _shared != null:
+		return _shared
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	m.set_shader_parameter("baked", true)
+	for key: String in livery:
+		m.set_shader_parameter(key, livery[key])
+	if livery.is_empty():
+		_shared = m
+	return m
+
+
+static func ink_material(far: Color) -> ShaderMaterial:
+	if not _inks.has(far):
+		var m := ShaderMaterial.new()
+		m.shader = INK
+		m.set_shader_parameter("far_ink", far)
+		_inks[far] = m
+	return _inks[far]
+
+
+static func _bake(nodes: Array[MeshInstance3D]) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var index := PackedInt32Array()
+	for node in nodes:
+		var mat := node.material_override as ShaderMaterial
+		var color: Color = mat.get_shader_parameter("albedo")
+		var arrays := node.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var base := verts.size()
+		if node.transform != Transform3D.IDENTITY:
+			v = node.transform * v
+			nrm = Transform3D(node.transform.basis.orthonormalized(), Vector3.ZERO) * nrm
+		verts.append_array(v)
+		normals.append_array(nrm)
+		for c: Color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
+			colors.append(Color(color.r, color.g, color.b, c.r))
+		var a := PackedVector2Array()
+		a.resize(v.size())
+		a.fill(Vector2(mat.get_shader_parameter("kind"), mat.get_shader_parameter("metal")))
+		uv.append_array(a)
+		a.fill(Vector2(mat.get_shader_parameter("rough"), 1.0 if node.has_meta(&"livery") else 0.0))
+		uv2.append_array(a)
+		if arrays[Mesh.ARRAY_INDEX] == null or (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+			index.append_array(PackedInt32Array(range(base, base + v.size())))
+		else:
+			for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+				index.append(base + i)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_COLOR] = colors
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_TEX_UV2] = uv2
+	out[Mesh.ARRAY_INDEX] = index
+	if index.size() < LOD_MIN * 3:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+		return mesh
+	# Malha pesada: versões mais leves da mesma forma, que o motor troca sozinho conforme a distância.
+	var rich := ImporterMesh.new()
+	rich.add_surface(Mesh.PRIMITIVE_TRIANGLES, out)
+	rich.generate_lods(60.0, 25.0, [])
+	return rich.get_mesh()
+
+
+const LOD_MIN := 700  ## triângulos
+
+
+## Marca a peça para receber a pintura de equipe quando `fuse` juntar tudo.
+static func painted(node: MeshInstance3D) -> MeshInstance3D:
+	node.set_meta(&"livery", true)
+	return node
 
 
 ## Cria o nó com a malha e o material, sem sombra (view model).

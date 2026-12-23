@@ -10,73 +10,95 @@ const MUZZLE := Vector3(0.0, 0.04, -0.245)
 const SIGHT_Y := 0.077  ## altura da linha de mira (alça e massa) acima da origem
 const GRIP_CENTER := Vector3(0.0, -0.05, 0.03)
 const GRIP_TILT := -0.26  ## rad: o cabo inclina com a base para trás
+const INK := Color(0.02, 0.015, 0.03)  ## contorno das armas
 const GRIP_HALF := 0.018  ## meia largura do cabo (onde a mão fecha)
 var accent := Color(0.3, 1.0, 0.9)
 var _slide_back := 0.0
 var _slide: Node3D
-var _flash: MeshInstance3D
+var _flash: MuzzleFlash
 var _mag: Node3D
 
 
 func _ready() -> void:
-	var frame := LowPoly.material(Color(0.09, 0.09, 0.11), 0.2)
-	var rubber := LowPoly.material(Color(0.05, 0.05, 0.06))
-	var steel := LowPoly.material(Color(0.36, 0.37, 0.42), 0.9)
-	var steel_dark := LowPoly.material(Color(0.2, 0.2, 0.23), 0.8)
+	var frame := LowPoly.material(Color(0.17, 0.17, 0.2), 0.2, 0.0, LowPoly.Finish.RUBBER)
+	var rubber := LowPoly.material(Color(0.1, 0.1, 0.12), 0.0, 0.0, LowPoly.Finish.RUBBER)
+	var steel := LowPoly.material(Color(0.46, 0.47, 0.53), 0.9)
+	var steel_dark := LowPoly.material(Color(0.33, 0.34, 0.39), 0.8)
+	var chrome := LowPoly.material(Color(0.78, 0.79, 0.83), 0.95)
 	var bore := LowPoly.material(Color(0.01, 0.01, 0.01))
 	var glow := LowPoly.material(accent, 0.0, 2.5)
 	var dot := LowPoly.material(Color(1.0, 0.9, 0.5), 0.0, 3.0)
-	var grip_basis := Basis(Vector3.RIGHT, GRIP_TILT)
-	# Armação: cabo inclinado, painéis de borracha, rabo de castor e corpo sob o ferrolho.
-	LowPoly.part(self, LowPoly.box(GRIP_CENTER, Vector3(GRIP_HALF * 2.0, 0.12, 0.05), grip_basis), frame)
+	var side_xf := Transform3D(LowPoly.SIDE, Vector3.ZERO)
+	# Armação de polímero: rabo de castor, corpo sob o ferrolho e proteção do cano.
+	WeaponParts.grip(self, GRIP_CENTER, GRIP_TILT, frame, rubber, steel)
+	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(0.074, 0.006), Vector2(0.05, 0.016), Vector2(-0.146, 0.016), Vector2(-0.15, 0.006), Vector2(-0.146, -0.01),
+			Vector2(-0.1, -0.014), Vector2(-0.04, -0.012), Vector2(0.0, -0.02), Vector2(0.05, -0.004)]), 0.035, 0.005, side_xf), frame)
+	WeaponParts.trigger(self, frame, steel)
+	# Trilho e módulo de laser sob o cano, com lente e parafusos.
+	WeaponParts.rail(self, Vector3(0, -0.014, -0.128), 0.055, 0.026, steel_dark, true)
+	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.102, -0.022), Vector2(-0.166, -0.022), Vector2(-0.17, -0.03), Vector2(-0.166, -0.042), Vector2(-0.112, -0.042), Vector2(-0.102, -0.034)]),
+			0.026, 0.004, side_xf), frame)
+	LowPoly.part(self, LowPoly.lathe(Vector3(0, -0.031, -0.168), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.009), Vector2(0.006, 0.009), Vector2(0.006, 0.006), Vector2(0.002, 0.005)]), 12), steel_dark)
+	LowPoly.part(self, LowPoly.box(Vector3(0, -0.031, -0.1715), Vector3(0.008, 0.008, 0.002)), LowPoly.material(Color(1.0, 0.2, 0.15), 0.0, 3.0))
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.box(GRIP_CENTER + Vector3(side * (GRIP_HALF + 0.001), -0.005, 0.0), Vector3(0.003, 0.085, 0.038), grip_basis), rubber)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.008, 0.058), Vector3(0.034, 0.014, 0.03)), frame)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.003, -0.07), Vector3(0.036, 0.024, 0.15)), frame)
-	# Guarda-mato e gatilho.
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.04, -0.075), Vector3(0.012, 0.006, 0.07)), frame)
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.022, -0.108), Vector3(0.012, 0.04, 0.008)), frame)
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.018, -0.052), Vector3(0.008, 0.028, 0.008), Basis(Vector3.RIGHT, 0.3)), steel)
-	# Trilho e módulo de laser sob o cano.
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.016, -0.135), Vector3(0.03, 0.012, 0.06)), steel_dark)
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.03, -0.14), Vector3(0.026, 0.022, 0.055)), frame)
-	LowPoly.part(self, LowPoly.box(Vector3(0, -0.03, -0.168), Vector3(0.008, 0.008, 0.002)), LowPoly.material(Color(1.0, 0.2, 0.15), 0.0, 3.0))
-	# Ferrolho: corre para trás no tiro.
+		LowPoly.part(self, LowPoly.bolt(Vector3(side * 0.0125, -0.032, -0.122), Vector3(side, 0, 0), 0.0032, 0.0016), steel)
+		for z: float in [0.03, -0.022, -0.082]:  # pinos da armação
+			LowPoly.part(self, LowPoly.bolt(Vector3(side * 0.0172, 0.004, z), Vector3(side, 0, 0), 0.0032, 0.0014), steel)
+	# Ferrolho: corre para trás no tiro. Perfil chanfrado, ranhuras inclinadas, janela com o cano dentro.
 	_slide = Node3D.new()
 	add_child(_slide)
-	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.04, -0.09), Vector3(0.042, 0.05, 0.23)), steel)
-	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.066, -0.09), Vector3(0.03, 0.004, 0.21)), steel_dark)
-	for i in 5:
-		for side: float in [-1.0, 1.0]:
-			LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0215, 0.042, 0.005 - i * 0.008), Vector3(0.002, 0.036, 0.003)), steel_dark)
-			if i < 3:
-				LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0215, 0.042, -0.175 - i * 0.008), Vector3(0.002, 0.03, 0.003)), steel_dark)
-	LowPoly.part(_slide, LowPoly.box(Vector3(0.0215, 0.05, -0.06), Vector3(0.002, 0.02, 0.05)), bore)  # janela de ejeção
-	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.04, 0.021), Vector3(0.036, 0.04, 0.002)), steel_dark)
+	LowPoly.part(_slide, LowPoly.plate(PackedVector2Array([Vector2(0.024, 0.018), Vector2(0.026, 0.05), Vector2(0.02, 0.064), Vector2(-0.19, 0.064), Vector2(-0.204, 0.054),
+			Vector2(-0.206, 0.03), Vector2(-0.196, 0.018)]), 0.04, 0.007, side_xf), steel)
+	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.0655, -0.085), Vector3(0.019, 0.004, 0.2)), steel_dark)
+	for i in 14:  # filetes antirreflexo no alto
+		LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.068, -0.012 - i * 0.012), Vector3(0.017, 0.0016, 0.004)), steel_dark)
+	var slant := Basis(Vector3.RIGHT, 0.3)
+	for side: float in [-1.0, 1.0]:
+		for i in 7:
+			LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0202, 0.041, 0.012 - i * 0.0068), Vector3(0.0022, 0.034, 0.0028), slant), steel_dark)
+		for i in 5:
+			LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0202, 0.04, -0.164 - i * 0.0068), Vector3(0.0022, 0.028, 0.0028), slant), steel_dark)
+		# Filete neon num rebaixo.
+		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0198, 0.029, -0.1), Vector3(0.0024, 0.0095, 0.1)), bore)
+		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0205, 0.029, -0.1), Vector3(0.0024, 0.0045, 0.092)), glow)
+	LowPoly.part(_slide, LowPoly.box(Vector3(0.0165, 0.0545, -0.062), Vector3(0.0085, 0.0205, 0.052)), bore)  # janela de ejeção
+	LowPoly.part(_slide, LowPoly.lathe(Vector3(0.0125, 0.053, -0.037), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.0), Vector2(0, 0.0095), Vector2(0.047, 0.0095), Vector2(0.047, 0.0)]), 12), chrome)
+	LowPoly.part(_slide, LowPoly.box(Vector3(0.0206, 0.05, -0.028), Vector3(0.002, 0.005, 0.018)), chrome)  # extrator
+	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.04, 0.0265), Vector3(0.03, 0.034, 0.003)), steel_dark)
+	LowPoly.part(_slide, LowPoly.bolt(Vector3(0, 0.044, 0.028), Vector3.BACK, 0.006, 0.002), chrome)
 	# Alça (dois pontos) e massa (um ponto na cor da equipe).
+	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.068, 0.012), Vector3(0.034, 0.007, 0.015)), steel_dark)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.012, 0.071, 0.012), Vector3(0.01, 0.012, 0.012)), steel_dark)
-		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.012, SIGHT_Y - 0.003, 0.019), Vector3(0.005, 0.005, 0.002)), dot)
-	LowPoly.part(_slide, LowPoly.box(Vector3(0, 0.072, -0.19), Vector3(0.006, 0.014, 0.01)), steel_dark)
-	LowPoly.part(_slide, LowPoly.box(Vector3(0, SIGHT_Y - 0.001, -0.184), Vector3(0.005, 0.005, 0.002)), glow)
-	# Filetes neon nas laterais do ferrolho.
+		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0115, 0.0745, 0.012), Vector3(0.0105, 0.0085, 0.014)), steel_dark)
+		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.012, SIGHT_Y - 0.003, 0.0195), Vector3(0.005, 0.005, 0.002)), dot)
+	LowPoly.part(_slide, LowPoly.plate(PackedVector2Array([Vector2(-0.176, 0.066), Vector2(-0.184, SIGHT_Y + 0.0015), Vector2(-0.189, SIGHT_Y + 0.0015), Vector2(-0.198, 0.066)]), 0.006, 0.001, side_xf), steel_dark)
+	LowPoly.part(_slide, LowPoly.box(Vector3(0, SIGHT_Y - 0.001, -0.1825), Vector3(0.005, 0.005, 0.002)), glow)
+	# Cano e compensador com duas janelas em cima.
+	LowPoly.part(self, LowPoly.lathe(Vector3(0, 0.04, -0.196), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.012), Vector2(0.012, 0.012), Vector2(0.012, 0.0185), Vector2(0.015, 0.02),
+			Vector2(0.042, 0.02), Vector2(0.046, 0.0175), Vector2(0.046, 0.0095), Vector2(0.03, 0.008)]), 16), chrome)
+	for z: float in [-0.219, -0.231]:
+		LowPoly.part(self, LowPoly.box(Vector3(0, 0.0585, z), Vector3(0.016, 0.004, 0.005)), bore)
+	LowPoly.part(self, LowPoly.lathe(Vector3(0, 0.04, -0.228), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.0085), Vector2(0, 0)]), 12), bore)
+	# Cão, trava do ferrolho e retém do pente.
+	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(0.022, 0.03), Vector2(0.034, 0.034), Vector2(0.043, 0.056), Vector2(0.036, 0.06), Vector2(0.026, 0.046)]), 0.009, 0.002, side_xf), steel_dark)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(_slide, LowPoly.box(Vector3(side * 0.0215, 0.03, -0.12), Vector3(0.003, 0.006, 0.08)), glow)
-	# Cano com bucha e boca escura.
-	LowPoly.part(self, LowPoly.frustum(Vector3(0, 0.04, -0.2), Vector3(0, 0.04, -0.24), 0.014, 0.014, 8), steel)
-	LowPoly.part(self, LowPoly.frustum(Vector3(0, 0.04, -0.2405), Vector3(0, 0.04, -0.242), 0.008, 0.008, 6), bore)
-	# Cão e trava do ferrolho.
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.05, 0.03), Vector3(0.01, 0.022, 0.012), Basis(Vector3.RIGHT, -0.4)), steel_dark)
-	LowPoly.part(self, LowPoly.box(Vector3(-0.022, 0.02, -0.03), Vector3(0.004, 0.008, 0.025)), steel_dark)
+		LowPoly.part(self, LowPoly.box(Vector3(side * 0.0195, 0.012, -0.02), Vector3(0.004, 0.007, 0.034)), steel_dark)
+		LowPoly.part(self, LowPoly.bolt(Vector3(side * 0.0175, -0.018, -0.006), Vector3(side, 0, 0), 0.005, 0.003), steel_dark)
 	# Pente: base com filete na cor da equipe; sai e entra na recarga.
+	var grip_basis := Basis(Vector3.RIGHT, GRIP_TILT)
 	_mag = Node3D.new()
 	add_child(_mag)
-	LowPoly.part(_mag, LowPoly.box(GRIP_CENTER + grip_basis * Vector3(0, -0.055, 0.002), Vector3(0.032, 0.03, 0.044), grip_basis), steel)
-	LowPoly.part(_mag, LowPoly.box(GRIP_CENTER + grip_basis * Vector3(0, -0.072, 0.004), Vector3(0.038, 0.008, 0.05), grip_basis), glow)
+	LowPoly.part(_mag, LowPoly.box(GRIP_CENTER + grip_basis * Vector3(0, -0.055, 0.001), Vector3(0.027, 0.03, 0.044), grip_basis), steel)
+	LowPoly.part(_mag, LowPoly.box(GRIP_CENTER + grip_basis * Vector3(0, -0.0665, 0.001), Vector3(0.036, 0.007, 0.056), grip_basis), steel_dark)
+	LowPoly.part(_mag, LowPoly.box(GRIP_CENTER + grip_basis * Vector3(0, -0.0725, 0.001), Vector3(0.033, 0.0055, 0.052), grip_basis), glow)
+	LowPoly.fuse(self, [], INK)
+	LowPoly.fuse(_slide, [], INK)
+	LowPoly.fuse(_mag)
 	# Clarão da boca: visível só no instante do tiro.
-	_flash = LowPoly.part(self, LowPoly.box(MUZZLE + Vector3(0, 0, -0.045), Vector3(0.1, 0.1, 0.11)),
-			LowPoly.material(Color(1.0, 0.85, 0.4), 0.0, 6.0))
-	_flash.visible = false
+	_flash = MuzzleFlash.new()
+	_flash.size = 0.16
+	_flash.position = MUZZLE + Vector3(0, 0, -0.03)
+	add_child(_flash)
 
 
 func set_mag(present: bool) -> void:
@@ -99,13 +121,11 @@ func drop_mag(holder: Node3D) -> void:
 func kick() -> void:
 	_slide_back = 1.0
 	if _flash != null:
-		_flash.visible = true
+		_flash.fire(0.05)
 
 
 func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)
 	_slide_back = maxf(0.0, _slide_back - real * 9.0)
-	if _flash != null and _flash.visible and _slide_back < 0.7:
-		_flash.visible = false
 	if _slide != null:
 		_slide.position = Vector3(0, 0, 0.035 * sin(_slide_back * PI * 0.5))
