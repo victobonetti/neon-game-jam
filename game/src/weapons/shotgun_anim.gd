@@ -85,7 +85,7 @@ static func at(p: float, hip: Transform3D) -> Dictionary:
 	if p > PUSH:
 		shells = above.interpolate_with(seat, smoothstep(PUSH, SEATED, p))
 	var tip := shells.basis * Vector3.FORWARD
-	var hand: Transform3D = RiderArms.grip_frame(shells * Vector3(0, 0, 0.004), -tip, Vector3(1.0, 0.45, 0.35), 0.024)
+	var hand: Transform3D = RiderArms.grip_frame(shells * Vector3(0, 0, -0.008), tip, Vector3(1.0, 0.45, 0.35), 0.024)
 	if p > SEATED:
 		hand.origin += Vector3(0.12, 0.05, 0.08) * smoothstep(SEATED, 0.86, p)
 	var out := {"gun": gun, "open": open, "left": left, "left_grip": left_grip, "xf": hand,

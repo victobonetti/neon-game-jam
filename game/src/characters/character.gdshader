@@ -5,6 +5,7 @@
 //   s: metal, aspereza, pano, luz acesa             e: um emblema de equipe por canal
 // Nas três últimas o alfa vai invertido: a importação apaga a cor onde o alfa é 0.
 // O que nenhuma cor cobre é couro preto ou, onde há metal, aço.
+// Metal e pano ao mesmo tempo é pele (ADR-93): aí a cor da equipe vira o rosado e a clara, a unha.
 shader_type spatial;
 
 uniform sampler2D map_n : filter_linear_mipmap_anisotropic, hint_default_white;
@@ -18,6 +19,7 @@ uniform vec4 gold : source_color = vec4(0.88, 0.7, 0.25, 1.0);
 uniform vec4 dark : source_color = vec4(0.08, 0.12, 0.34, 1.0);
 uniform vec4 steel : source_color = vec4(0.62, 0.63, 0.68, 1.0);
 uniform vec4 leather : source_color = vec4(0.06, 0.055, 0.065, 1.0);
+uniform vec4 flesh : source_color = vec4(0.82, 0.57, 0.42, 1.0);
 uniform vec4 lamp : source_color = vec4(1.0, 0.55, 0.15, 1.0);
 uniform float lamp_energy = 2.2;
 uniform float gold_metal = 0.75;  // 0 = tinta (madeira do Sahur)
@@ -56,6 +58,10 @@ void fragment() {
 	vec2 q = t.xy * 2.0 - 1.0;
 	vec4 wide = texture(detail_tex, UV * detail_scale * 0.22);
 	vec4 fine = texture(detail_tex, UV * detail_scale);
+	float skin = smoothstep(0.3, 0.6, s.r * s.b);
+	vec2 tone = m.rg * skin;
+	m *= 1.0 - skin;
+	s.rb *= 1.0 - smoothstep(0.02, 0.3, s.r * s.b);
 	float cloth = s.b;
 	q += (fine.rg - 0.5) * near * mix(0.05, 0.16, cloth);
 	vec3 n = normalize(TANGENT * q.x + BINORMAL * q.y + NORMAL * sqrt(max(0.0, 1.0 - dot(q, q))));
@@ -66,6 +72,13 @@ void fragment() {
 	float r = s.g;
 	float free = clamp(1.0 - m.r - m.g - m.b - m.a, 0.0, 1.0);
 	vec3 col = team.rgb * m.r + pale.rgb * m.g + gold.rgb * m.b + dark.rgb * m.a + mix(leather.rgb, steel.rgb, metal) * free;
+	// Pele: rosado nas juntas e nas pontas, manchas leves, unha clara, vincos quentes em vez de pretos.
+	vec3 hue = flesh.rgb * mix(vec3(1.0), vec3(1.08, 0.74, 0.7), tone.r);
+	hue = mix(hue, flesh.rgb * vec3(1.16, 1.12, 1.16) + 0.04, tone.g);
+	hue *= 0.94 + (wide.g - 0.5) * 0.2 + (fine.r - 0.5) * 0.1 * (1.0 - tone.g);
+	hue *= mix(vec3(1.0), vec3(0.62, 0.36, 0.3), smoothstep(0.1, 0.9, vale));
+	hue *= mix(vec3(0.8, 0.52, 0.46), vec3(1.0), smoothstep(0.1, 0.85, ao));
+	col = mix(col, hue, skin);
 	metal = mix(metal, gold_metal, m.b);
 	col = mix(col, gold.rgb, emb);
 	metal = mix(metal, gold_metal * (1.0 - cloth * 0.6), emb);
@@ -92,7 +105,7 @@ void fragment() {
 	r = clamp(r + ((brush - 0.5) * 0.2 + (wide.b - 0.5) * 0.24) * mt + oil * 0.25, 0.05, 0.95);
 	col = mix(col, vec3(0.92, 0.92, 0.95) * max(max(col.r, col.g), col.b) * 1.3, edge * mt * 0.6);
 	// Couro e borracha: grão e quinas gastas.
-	float hide = hard * (1.0 - metal) * free;
+	float hide = hard * (1.0 - metal) * free * (1.0 - skin);
 	col = col * mix(1.0, 0.85 + fine.r * 0.3, hide) + vec3(0.06) * edge * hide * wide.g;
 	NORMAL = n;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -119,10 +132,10 @@ void fragment() {
 	float h = (UV.x + UV.y) * 340.0;
 	float hw = fwidth(h);
 	float hatch = 1.0 - smoothstep(0.16, 0.16 + hw * 1.5, abs(fract(h) - 0.5));
-	col *= 1.0 - hatch * shade * 0.35 * clamp(0.45 / hw - 0.6, 0.0, 1.0) * (1.0 - metal * 0.5) * (1.0 - glass);
+	col *= 1.0 - hatch * shade * 0.35 * clamp(0.45 / hw - 0.6, 0.0, 1.0) * (1.0 - metal * 0.5) * (1.0 - skin * 0.7) * (1.0 - glass);
 	// Nanquim: nas emendas, nos vincos fundos e onde a superfície vira.
-	col *= 1.0 - smoothstep(0.3, 0.9, vale) * mix(0.75, 0.45, cloth);
-	col *= mix(1.0, 0.25, smoothstep(0.24, 0.1, ndv) * near);
+	col *= 1.0 - smoothstep(0.3, 0.9, vale) * mix(0.75, 0.45, cloth) * (1.0 - skin * 0.8);
+	col *= mix(vec3(1.0), mix(vec3(0.25), vec3(0.6, 0.36, 0.32), skin), smoothstep(0.24, 0.1, ndv) * near);
 	ALBEDO = clamp(col, 0.0, 1.0) * mix(0.42, 1.0, ao);
 	METALLIC = metal * 0.9;
 	ROUGHNESS = r;

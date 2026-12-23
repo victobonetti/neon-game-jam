@@ -80,6 +80,29 @@ def union(parts, P):
     return d
 
 
+def soft_skin(part, V, F, bones):
+    """Pele macia: cada vértice segue o osso mais perto e os pesos se espalham pela malha, sem dobra dura."""
+    names = [b[0] for b in bones]
+    D = []
+    for _, a, b in part.segs:
+        ab = b - a
+        t = np.clip((V - a) @ ab / (ab @ ab), 0, 1)
+        D.append(np.linalg.norm(V - a - t[:, None] * ab, axis=1))
+    own = np.array([names.index(s[0]) for s in part.segs])[np.argmin(D, 0)]
+    W = np.zeros((len(V), len(bones)))
+    W[np.arange(len(V)), own] = 1
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    deg = np.bincount(E.reshape(-1), minlength=len(V))[:, None] + 1e-9
+    for _ in range(part.soft):
+        S = np.zeros_like(W)
+        np.add.at(S, E[:, 0], W[E[:, 1]])
+        np.add.at(S, E[:, 1], W[E[:, 0]])
+        W = 0.5 * W + 0.5 * S / deg
+    J = np.argsort(-W, 1)[:, :4]
+    W = np.take_along_axis(W, J, 1)
+    return J.astype(np.uint16), (W / W.sum(1)[:, None]).astype(np.float32)
+
+
 def skin(part, V, bones):
     """Osso mais perto e, junto da junta, meio a meio com o vizinho."""
     names = [b[0] for b in bones]
@@ -260,14 +283,14 @@ def forge(recipe, out_dir, size=1024, log=print):
         Vs, Fs, Js, Ws, Is, off = [], [], [], [], [], 0
         for i, p in enumerate(parts):
             V, F = meshes[p.name]
-            ok = seen[p.name]
+            ok = seen[p.name] | hasattr(p, "whole")
             vis = np.zeros(len(V), bool)
             for _ in range(2):  # folga de dois triângulos em volta do que se vê
                 vis[F[ok].reshape(-1)] = True
                 ok = ok | vis[F].any(1)
             log("   %-14s %5d de %5d" % (p.name, ok.sum(), len(F)))
             F = F[ok]
-            J, W = skin(p, V, bones)
+            J, W = soft_skin(p, V, meshes[p.name][1], bones) if hasattr(p, "segs") else skin(p, V, bones)
             Vs.append(V); Fs.append(F + off); Js.append(J); Ws.append(W); Is.append(np.full(len(V), i))
             off += len(V)
         V, F, J, W, I = map(np.concatenate, (Vs, Fs, Js, Ws, Is))

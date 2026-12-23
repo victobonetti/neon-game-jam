@@ -148,3 +148,40 @@ func test_thrown_rider_lets_go_of_the_lance() -> void:
 		drop._process(1.0 / 60.0)
 	assert_true(drop.position.y < 0.1 and drop.position.y >= 0.0, "a lança para no chão")
 	world.free()
+
+
+## O punho direito nunca dobra além do que um braço de verdade alcança, em nenhuma recarga (ADR-93).
+func test_right_wrist_never_breaks() -> void:
+	var arms := RiderArms.new()
+	arms._ready()
+	arms.mode = RiderArms.Mode.GUN
+	var hip := Transform3D(Basis.IDENTITY, RiderArms.GUN_HAND)
+	var moves := {
+		"pistola": func(p: float) -> Dictionary: return ReloadAnim.pistol_hand(p, hip * ReloadAnim.pistol_pose(p)),
+		"metralhadora": func(p: float) -> Dictionary: return ReloadAnim.mg_hand(p, hip * ReloadAnim.mg_pose(p)),
+		"escopeta": func(p: float) -> Dictionary: return ShotgunAnim.at(p, hip),
+	}
+	for name: String in moves:
+		var worst := 0.0
+		var last := Vector3.INF
+		var jump := 0.0
+		for k in 201:
+			var h: Dictionary = (moves[name] as Callable).call(k / 200.0)
+			arms.animate(0.0, {"gun": hip, "right": h.xf, "right_blend": h.blend, "right_grip": h.grip})
+			var palm := arms.right_xf * RiderArms.GRIP_POINT
+			worst = maxf(worst, arms._arm_r.aim().angle_to(-arms.right_xf.basis.z))
+			jump = maxf(jump, 0.0 if last == Vector3.INF else palm.distance_to(last))
+			last = palm
+		assert_true(rad_to_deg(worst) < 68.0, "%s: o punho dobra %.0f°" % [name, rad_to_deg(worst)])
+		assert_true(jump < 0.045, "%s: a mão pulou %.3f m" % [name, jump])
+	arms.free()
+
+
+## O polegar foi esculpido na mesma dobra que o jogo usa (constantes de mao.py e da classe Hand).
+func test_thumb_matches_the_sculpture() -> void:
+	var skin := CharacterSkin.make(&"ren", RiderArms.COLORS)
+	for j in 3:
+		var rest := skin.skeleton.get_bone_rest(skin.skeleton.find_bone("f_r_4_%d" % j)).basis.get_rotation_quaternion()
+		var span: Array = RiderArms.Hand.THUMB[j]
+		assert_true((span[0] as Quaternion).slerp(span[1], RiderArms.Hand.SCULPT_THUMB).angle_to(rest) < 0.01, "junta %d do polegar" % j)
+	skin.free()

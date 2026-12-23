@@ -3,6 +3,7 @@ import numpy as np
 from sdf import *
 from forja import Part
 from corpo import *
+import mao
 
 
 def bone(name, parent, a, b, fr=None):
@@ -325,7 +326,10 @@ def ren():
     for s, f, sd in (("l", hl, 1), ("r", hr, -1)):
         B.append(bone("hand_" + s, None, f.o, f.out([0, 0, -0.085]), f))
         names = ["hand_" + s]
-        for i, row in enumerate(hand_joints(f, sd, [C] * 4, TH)):
+        if s == "r":  # dobra entre a mão e a manga (ADR-93)
+            B.append(bone("wrist_r", None, f.o, f.out([0, 0, 0.09]), f))
+            names.append("wrist_r")
+        for i, row in enumerate(hand_joints(f, sd, [C] * 4, TH) if s == "l" else mao.joints(f, sd, C, TH)):
             for j, (g_, ln) in enumerate(row):
                 nm = "f_%s_%d_%d" % (s, i, j)
                 B.append(bone(nm, "hand_" + s if j == 0 else "f_%s_%d_%d" % (s, i, j - 1), g_.o, g_.out([0, 0, -ln]), g_))
@@ -377,7 +381,7 @@ def ren():
     a_l = norm(el - sl)
     P = [
         sleeve("sleeve_r", sr, er, hr.o + hr.dir([0, 0, 0.03]), ["arm_r", "fore_r"], paint=stripes, r=(0.08, 0.07, 0.062, 0.058, 0.044), amp=0.014, tris=4200, density=1.9, res=0.0028),
-        hand("hand_r", hr, -1, [C] * 4, TH, False, fing["r"], tris=6500, density=3.4, fine=1.15),
+        mao.human_hand("hand_r", hr, -1, C, TH, fing["r"]),
         sleeve("sleeve_l", sl, el, hl.o, ["arm_l", "fore_l"], r=(0.06, 0.055, 0.05, 0.044, 0.034), amp=0.005, tris=900, density=0.7, cuff=False),
         hand("hand_l", hl, 1, [C] * 4, TH, True, fing["l"], tris=8500, density=3.4, fine=1.15, flare=0.0075, bell_end=0.048),
         rerebrace("rerebrace_l", sl, el, "arm_l", tris=2000, density=1.8, res=0.0024),

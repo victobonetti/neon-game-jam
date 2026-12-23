@@ -748,9 +748,11 @@ func _update_rocket_props(show: bool, reload: Dictionary) -> void:
 	var rocket: Variant = reload.get("rocket")
 	_loose_rocket.visible = show and rocket is Transform3D
 	if _loose_rocket.visible:
-		# O foguete vai com a mão (onde o braço conseguiu chegar).
-		var hand: Transform3D = _arms.get("right_xf")
-		_loose_rocket.transform = hand * BazookaModel.rocket_grip(BAZOOKA_SCALE).affine_inverse()
+		# O foguete vai com a mão (onde o braço conseguiu chegar), mas sem entortar com o punho.
+		var at: Transform3D = rocket
+		var palm: Vector3 = (_arms.get("right_xf") as Transform3D) * RiderArmsModel.GRIP_POINT
+		at.origin += palm - at * BazookaModel.rocket_grip(BAZOOKA_SCALE) * RiderArmsModel.GRIP_POINT
+		_loose_rocket.transform = at
 
 
 ## Pós-combustor aceso (ADR-72): clarão laranja que pisca atrás, retrovisores em brasa e um
