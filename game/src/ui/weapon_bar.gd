@@ -149,6 +149,11 @@ func _draw() -> void:
 				var full := sw.charge >= 1.0
 				var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02) if full else 1.0
 				draw_rect(Rect2(bar.position, Vector2(bar.size.x * sw.charge, bar.size.y)), Color(color.lerp(Color.WHITE, 0.4 if full else 0.0), alpha * blink))
+			WeaponCatalog.LANCE:
+				# Quebrado, a barra enche até ele se refazer (ADR-102), mesmo com outra arma na mão.
+				if (bike.get("lance_state") as LanceState).broken and referee != null and referee.has_method("lance_regen_part"):
+					draw_rect(Rect2(rect.position.x + 2.0, rect.end.y - 2.0, rect.size.x - 4.0, 2.0), Color(0, 0, 0, 0.6))
+					draw_rect(Rect2(rect.position.x + 2.0, rect.end.y - 2.0, (rect.size.x - 4.0) * float(referee.call("lance_regen_part", 0)), 2.0), color)
 			WeaponCatalog.FIRE:
 				var fuel := 1.0
 				if referee != null and not (referee.get("fighters") as Array).is_empty():

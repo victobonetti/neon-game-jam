@@ -9,6 +9,7 @@ extends Control
 ##   capacete, vermelho no peito/braço, branco na moto); vazado e tremendo se não vai acertar;
 ## - fim: só o botão de revanche, depois de a queda acontecer na pista.
 
+const REGEN_CELLS := 10
 const RED := Color(1.0, 0.32, 0.28)
 const CYAN := Color(0.35, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -171,6 +172,7 @@ func _draw() -> void:
 	_draw_mg_sight(camera)
 	_draw_shotgun_sight(camera)
 	_draw_boost()
+	_draw_lance_regen()
 	_draw_skill()
 	_draw_outside_panel()
 	var target: Object = referee.get("player_aim_target")
@@ -411,6 +413,39 @@ func _draw_boost() -> void:
 	draw_string(font, origin + Vector2(0, -3), "BOOST", HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(1.0, 0.75, 0.25, flash))
 	draw_rect(Rect2(origin, Vector2(w, 4)), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(origin, Vector2(w * k, 4)), Color(1.0, 0.75, 0.25, 0.95))
+
+
+## Bastonete quebrado na mão (ADR-102): a barra enche até ele se refazer; quase pronta, clareia.
+func _draw_lance_regen() -> void:
+	if camera_owner == null:
+		return
+	var loadout: Loadout = camera_owner.get("loadout")
+	var lance: LanceState = camera_owner.get("lance_state")
+	if loadout == null or lance == null or not lance.broken or not loadout.holding(WeaponCatalog.LANCE):
+		return
+	var part: float = referee.call("lance_regen_part", 0)
+	var left: float = referee.call("lance_regen_left", 0)
+	var view := get_viewport_rect().size
+	var w := 130.0
+	var at := Vector2(view.x * 0.5 - w * 0.5, view.y * 0.5 + 62.0)
+	var font := ThemeDB.fallback_font
+	var ink := WeaponCatalog.color_of(WeaponCatalog.LANCE).lerp(Color.WHITE, 0.6 * smoothstep(0.8, 1.0, part))
+	draw_string_outline(font, at + Vector2(0, -3), "BASTONETE QUEBRADO", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0, 0, 0, 0.8))
+	draw_string(font, at + Vector2(0, -3), "BASTONETE QUEBRADO", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ink)
+	draw_string_outline(font, at + Vector2(0, -3), "%d s" % ceili(left), HORIZONTAL_ALIGNMENT_RIGHT, w, 9, 3, Color(0, 0, 0, 0.8))
+	draw_string(font, at + Vector2(0, -3), "%d s" % ceili(left), HORIZONTAL_ALIGNMENT_RIGHT, w, 9, Color.WHITE)
+	# Dez gomos inclinados, como energia voltando; o gomo em curso enche aos poucos.
+	for k in REGEN_CELLS:
+		var x := at.x + k * w / REGEN_CELLS
+		var wide := w / REGEN_CELLS - 2.0
+		var fill := clampf(part * REGEN_CELLS - k, 0.0, 1.0)
+		_slant(x, at.y, wide, Color(0, 0, 0, 0.6))
+		if fill > 0.0:
+			_slant(x, at.y, wide * fill, Color(ink, 0.95 if fill >= 1.0 else 0.6))
+
+
+func _slant(x: float, y: float, w: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 2, y), Vector2(x + w + 2, y), Vector2(x + w, y + 6), Vector2(x, y + 6)]), color)
 
 
 ## Aura em pulso (ADR-42): anel ciano em volta da mira. Acesa: o anel se esvazia com o tempo que

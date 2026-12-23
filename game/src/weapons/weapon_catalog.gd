@@ -26,13 +26,13 @@ const CATEGORY_NAMES := {&"fisica": "PRIMÁRIA", &"leve": "SECUNDÁRIA", &"pesad
 ## id → nome na tela, nome curto (barra de armas), categoria, cor e o que faz.
 const DATA := {
 	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "color": Color(1.0, 0.34, 0.24),
-		"desc": "Segure o clique: baixa e acerta quem vem de frente. Quebra ao acertar."},
+		"desc": "Segure o clique: baixa e acerta quem vem de frente. Quebra ao acertar e se refaz em 10 s."},
 	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
 		"desc": "Taco lento e pesado, carrega sozinho. Clique: bastonada que joga longe."},
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
 		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Corta balas."},
 	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
-		"desc": "Clique: varre 180° à frente e pega todos. Carrega sozinho. Aparado, parte do dano passa."},
+		"desc": "Clique: varre 180° à frente e pega todos. Aparado, parte do dano passa."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. F: mirar. Recarrega sozinha, munição sem fim."},
 	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "color": Color(0.95, 0.5, 0.35),

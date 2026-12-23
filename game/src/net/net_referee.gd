@@ -49,6 +49,7 @@ func step(delta: float) -> void:
 	var gap := client.clock() - clock
 	clock = maxf(0.0, clock + (gap if absf(gap) > 0.25 else gap * minf(1.0, delta * 2.0)))
 	_predict_player()
+	_count_broken(delta)
 	_step_bullets(delta)
 	_step_rockets(delta)
 	_step_nukes(delta)
@@ -58,6 +59,12 @@ func step(delta: float) -> void:
 	_step_skills()
 	_push_health()
 	stepped.emit()
+
+
+## O servidor é quem devolve o bastonete; aqui só conta o tempo, para a barra (ADR-102).
+func _count_broken(delta: float) -> void:
+	for f in fighters:
+		f.broken_for = f.broken_for + delta if f.lance.broken else 0.0
 
 
 func _step_bullets(delta: float) -> void:

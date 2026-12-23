@@ -4,6 +4,7 @@ extends "res://src/ui/campaign_overlay.gd"
 
 const RIVAL := Color(1.0, 0.45, 0.35)
 const REASONS := {"queda": "Conexão perdida", "parou": "Sem sinal de um dos lados", "luta": ""}
+const RIVAL_NAMES := 4  ## melhorias do rival que cabem na linha dele
 const FALL_NOTE := 3.0  ## s do aviso de quem caiu
 
 var client: Node  ## PvpClient
@@ -100,16 +101,22 @@ func show_cards() -> void:
 	var runs: Array[PvpRun] = client.get("runs")
 	var lines: Array[String] = []
 	for i in range(1, runs.size()):
-		var text := ", ".join(runs[i].weapons.map(func(w: StringName) -> String: return WeaponCatalog.name_of(w)))
-		text += "   •   SKILL %s" % SkillCatalog.DATA[runs[i].skill].short
+		var held: Array = runs[i].weapons.map(func(w: StringName) -> String: return WeaponCatalog.short_of(w))
+		held.append(SkillCatalog.DATA[runs[i].skill].short)
+		var text := ", ".join(held)
 		if runs.size() == 2 and not runs[i].taken.is_empty():  # com mais gente não cabe a lista toda
-			text += "   •   " + ", ".join(runs[i].taken.map(func(u: StringName) -> String: return UpgradeCatalog.find(u).name))
-		lines.append("%s TEM: %s" % [_nicks()[i], text])
+			var names := runs[i].taken.map(func(u: StringName) -> String: return UpgradeCatalog.find(u).name)
+			text += "   •   " + ", ".join(names.slice(-RIVAL_NAMES))
+			if names.size() > RIVAL_NAMES:
+				text += " e mais %d" % (names.size() - RIVAL_NAMES)
+		lines.append("%s: %s" % [_nicks()[i], text])
 	if not lines.is_empty():
 		var theirs := _label("   •   ".join(lines), 8, CYAN if _mode() == PvpMatch.HUNT else RIVAL)
-		theirs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		theirs.custom_minimum_size = Vector2(CARD_SIZE.x * 3.0, 0)
+		theirs.add_theme_constant_override("outline_size", 0)
+		theirs.clip_text = true
+		theirs.custom_minimum_size = Vector2(ChoiceCard.SIZE.x * 3.0, 0)
 		box.add_child(theirs)
+	box.add_theme_constant_override("separation", 3)
 	# Relógio e saída nos cantos: a altura da tela é das cartas.
 	_clock_label = _label("", 18, GOLD)
 	_panel.add_child(_clock_label)
@@ -138,7 +145,7 @@ func _cards_help() -> String:
 	var data: Dictionary = client.get("cards_data")
 	var extra := int(data.bonus)
 	var times: String = ["uma vez cada", "duas vezes cada: ajuda para quem está atrás", "três vezes cada: ajuda para quem está atrás"][clampi(extra, 0, 2)]
-	return "1, 2, 3 escolhem   •   Q, W, E trocam a carta (%s)" % times
+	return "1, 2, 3 escolhem   •   Q, W, E trocam (%s)" % times
 
 
 func _cards_note() -> String:

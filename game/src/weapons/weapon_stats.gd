@@ -206,9 +206,10 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("DANO", "%s a %s" % [num(r.hit_base), num(top)], top))
 			out.append(_line("CAPACETE", num(top * r.crit_multiplier), top * r.crit_multiplier))
 			out.append(_line("MOTO", num(top * r.bike_hit_multiplier), top * r.bike_hit_multiplier))
-			out.append(_line("CADÊNCIA", "1 por encontro", 1.0))
+			out.append(_line("CADÊNCIA", LANCE_RATE, 1.0))
 			out.append(_line("ALCANCE", "%s m" % num(r.lance_length + r.thrust_reach), r.lance_length + r.thrust_reach))
 			out.append(_line("FÔLEGO", "%s s" % num(r.lance_fatigue_start), r.lance_fatigue_start))
+			out.append(_line("REFAZ EM", "%s s" % num(r.lance_regen), r.lance_regen, -1))
 		&"espada", &"bastao", &"machado":
 			var cycle: float = r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown
 			var k: float = r.sword_charge_max_mult
@@ -231,16 +232,18 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
 		&"escopeta":
 			var pellet: float = r.gun_damage_rider * r.sg_damage
-			out.append(_line("DANO POR TIRO", "%s (%d chumbos)" % [num(pellet * r.sg_pellets), r.sg_pellets], pellet * r.sg_pellets))
+			out.append(_line("DANO/TIRO", num(pellet * r.sg_pellets), pellet * r.sg_pellets))
+			out.append(_line("CHUMBOS", "%d" % r.sg_pellets, r.sg_pellets))
 			out.append(_line("NA MOTO", num(r.gun_damage_bike * r.sg_damage * r.sg_pellets), r.gun_damage_bike * r.sg_damage * r.sg_pellets))
 			out.append(_line("CARTUCHOS", "%d" % r.sg_ammo, r.sg_ammo))
 			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.sg_cooldown), r.sg_cooldown, -1))
 			out.append(_line("RECARGA", "%s s" % num(r.sg_reload), r.sg_reload, -1))
-			out.append(_line("ALCANCE", "%s m (cheio até %s m)" % [num(r.sg_range), num(r.sg_near)], r.sg_range))
+			out.append(_line("ALCANCE", "%s m" % num(r.sg_range), r.sg_range))
+			out.append(_line("CHEIO ATÉ", "%s m" % num(r.sg_near), r.sg_near))
 			out.append(_line("ABERTURA", "%s°" % num(r.sg_spread), r.sg_spread, -1))
 		&"rastro":
 			var per_second: float = r.fire_spray_rider / r.fire_spray_cooldown
-			out.append(_line("DANO DO JATO", "%s/s" % num(per_second), per_second))
+			out.append(_line("DANO/S", "%s/s" % num(per_second), per_second))
 			out.append(_line("PISAR NO FOGO", num(r.fire_touch_rider), r.fire_touch_rider))
 			out.append(_line("QUEIMADURA", "%s/s por %s s" % [num(r.fire_burn_rider), num(r.fire_burn_time)], r.fire_burn_rider * r.fire_burn_time))
 			out.append(_line("TANQUE", "%s s" % num(r.fire_fuel_time), r.fire_fuel_time))
@@ -258,14 +261,14 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("RESERVA", "%d de %d pentes" % [r.mg_reserve_start, r.mg_reserve_max], r.mg_reserve_start * 10 + r.mg_reserve_max))
 			out.append(_line("PRECISÃO", "%s° a %s°" % [num(r.mg_spread), num(r.mg_spread + r.mg_heat_spread)], r.mg_spread + r.mg_heat_spread, -1))
 		&"bazuca":
-			out.append(_line("DANO EM CHEIO", num(r.blast_rider * r.blast_direct), r.blast_rider * r.blast_direct))
+			out.append(_line("DANO", num(r.blast_rider * r.blast_direct), r.blast_rider * r.blast_direct))
 			out.append(_line("NA MOTO", num(r.blast_machine * r.blast_direct), r.blast_machine * r.blast_direct))
 			out.append(_line("EXPLOSÃO", "%s m" % num(r.blast_radius), r.blast_radius))
 			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.bazooka_reload), r.bazooka_reload, -1))
 			out.append(_line("RESERVA", "%d de %d foguetes" % [r.bazooka_reserve_start, r.bazooka_reserve_max], r.bazooka_reserve_start * 10 + r.bazooka_reserve_max))
 			out.append(_line("VELOCIDADE", "%s m/s" % num(r.rocket_speed), r.rocket_speed))
 		&"nuke":
-			out.append(_line("DANO NO CENTRO", num(r.blast_rider), r.blast_rider))
+			out.append(_line("DANO", num(r.blast_rider), r.blast_rider))
 			out.append(_line("NA MOTO", num(r.blast_machine), r.blast_machine))
 			out.append(_line("RAIO", "%s m" % num(r.blast_radius), r.blast_radius))
 			out.append(_line("QUEDA", "%s s" % num(r.nuke_delay), r.nuke_delay, -1))
@@ -284,6 +287,28 @@ static func compare(id: StringName, before: Resource, after: Resource) -> Array[
 			var gain: float = (float(b[i].value) - float(a[i].value)) * int(a[i].better)
 			out.append({"label": a[i].label, "before": a[i].text, "after": b[i].text, "better": gain > 0.0})
 	return out
+
+
+## Escala das barras da ficha (ADR-101): eixo → [mínimo, máximo] em escala logarítmica, porque as armas vão
+## de 7 a 120 de dano e de 2 a 260 m de alcance.
+const LANCE_RATE := "1 por encontro"
+const GAUGES := {&"dano": [4.0, 130.0], &"ritmo": [0.05, 14.0], &"alcance": [2.0, 220.0]}
+const GAUGE_LABELS := {"DANO": &"dano", "DANO/TIRO": &"dano", "DANO/S": &"dano",
+	"CADÊNCIA": &"ritmo", "CAIXAS": &"ritmo", "ALCANCE": &"alcance"}
+
+
+## A linha da ficha como barra: {axis, part 0 a 1}; vazio quando ela é só número.
+static func gauge(line: Dictionary) -> Dictionary:
+	if not GAUGE_LABELS.has(line.label):
+		return {}
+	var axis: StringName = GAUGE_LABELS[line.label]
+	var v := float(line.value)
+	if line.better < 0:  # "1 a cada N s"
+		v = 1.0 / maxf(v, 0.01)
+	elif str(line.text) == LANCE_RATE:
+		v = 0.2
+	var span: Array = GAUGES[axis]
+	return {"axis": axis, "part": clampf(log(v / span[0]) / log(span[1] / span[0]), 0.0, 1.0)}
 
 
 ## Número curto, com vírgula: 28,6 · 13 · 0,8.
