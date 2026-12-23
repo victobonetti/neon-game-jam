@@ -92,11 +92,13 @@ void fragment() {
 """
 
 static var _person: ArrayMesh
+static var _person_far: ArrayMesh
 
 var track: RingTrack
 var rng := RandomNumberGenerator.new()
 var lantern_people := 0.0  ## parte do público que segura uma lanterna de papel
 var _solid: Array[SceneryBatch] = []
+const CROWD_NEAR := 55.0  ## m do centro do trecho: daqui em diante o público é o simples
 var _crowd: Array = []  ## por trecho: [transformações, cores]
 var _fence := SceneryBatch.new()
 var _banners := SceneryBatch.new()
@@ -229,6 +231,41 @@ func crowd_row(s0: float, s1: float, x: float, y: float, side: float, spacing: f
 			continue
 		var s := lerpf(s0, s1, (i + rng.randf_range(0.3, 0.7)) / count)
 		person(p(s, x + rng.randf_range(-0.12, 0.12), y), -track.outward(s) * side)
+
+
+## Um trecho de público com dois níveis (ADR-99): de longe, cada pessoa é um par de planos cruzados. As
+## cores são chapadas, então a silhueta é a mesma com um terço dos triângulos.
+static func add_crowd(host: Node3D, spots: Array, colors: PackedColorArray, material: Material, node_name: String) -> void:
+	for level: Array in [[person_mesh(), node_name, 0.0, CROWD_NEAR], [person_far_mesh(), node_name + "Far", CROWD_NEAR, 0.0]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = level[0]
+		mm.instance_count = spots.size()
+		for k in spots.size():
+			mm.set_instance_transform(k, spots[k])
+			mm.set_instance_color(k, colors[k])
+		var node := MultiMeshInstance3D.new()
+		node.name = level[1]
+		node.multimesh = mm
+		node.material_override = material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_begin = level[2]
+		node.visibility_range_end = level[3]
+		host.add_child(node)
+
+
+static func person_far_mesh() -> ArrayMesh:
+	if _person_far != null:
+		return _person_far
+	var b := SceneryBatch.new()
+	# [y embaixo, y em cima, meia-largura embaixo, em cima, parte]
+	for part: Array in [[0.0, 0.86, 0.15, 0.18, 1.0], [0.86, 1.45, 0.19, 0.22, 0.0], [1.45, 1.7, 0.09, 0.11, 2.0], [1.68, 1.79, 0.12, 0.12, 3.0]]:
+		for side: Vector3 in [Vector3.RIGHT, Vector3.BACK * 0.7]:
+			b.quad(-side * part[2] + Vector3.UP * part[0], side * part[2] + Vector3.UP * part[0], side * part[3] + Vector3.UP * part[1], -side * part[3] + Vector3.UP * part[1],
+					Color.WHITE, false, Rect2(part[4], 0, 0, 0))
+	_person_far = b.commit(Callable())
+	return _person_far
 
 
 ## Boneco do público: calça, casaco (cor da instância), cabeça e cabelo.
@@ -785,17 +822,27 @@ func sky_lane(a: Vector3, b: Vector3, cars: int, speed: float) -> void:
 
 ## `shade(ponto, normal, cor)` pinta a luz do mapa; `look` é o acabamento dele.
 func commit(host: Node3D, shade: Callable, look: Dictionary, halo_power: float = 1.0) -> void:
+	for step in commit_steps(host, shade, look, halo_power):
+		step.call()
+
+
+## O mesmo em partes (ADR-99).
+func commit_steps(host: Node3D, shade: Callable, look: Dictionary, halo_power: float = 1.0) -> Array[Callable]:
 	var material := SceneLook.scenery(look)
+	var steps: Array[Callable] = []
 	for i in CHUNKS:
-		_add(host, _solid[i].commit(shade, 0.0, true), material, "Street%d" % i)
+		steps.append(func() -> void: _add(host, _solid[i].commit(shade, 0.0, true), material, "Street%d" % i))
+	steps.append_array([_commit_boards.bind(host, shade), _commit_crowd.bind(host, shade), _commit_effects.bind(host, halo_power)])
+	return steps
+
+
+func _commit_boards(host: Node3D, shade: Callable) -> void:
 	_add(host, _fence.commit(shade, 0.4), SceneLook.picture(ArenaTextures.fence(), true), "Fence")
 	_add(host, _banners.commit(shade, 0.4), SceneLook.picture(ArenaTextures.banner_atlas(), true), "StreetBanners")
 	_add(host, _signs.commit(Callable()), SceneLook.picture(_atlas.texture), "Signs")
 	_add(host, _shops.commit(Callable()), SceneLook.picture(ArenaTextures.shopfront()), "Shopfronts")
 	_add(host, _windows.commit(Callable()), SceneLook.picture(ArenaTextures.windows()), "CityWindows")
 	_add(host, _clock.commit(Callable()), SceneLook.picture(ArenaTextures.clock_face(), true), "Clocks")
-	_commit_crowd(host, shade)
-	_commit_effects(host, halo_power)
 
 
 func _commit_crowd(host: Node3D, shade: Callable) -> void:
@@ -805,23 +852,13 @@ func _commit_crowd(host: Node3D, shade: Callable) -> void:
 		var transforms: Array = _crowd[i][0]
 		if transforms.is_empty():
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = person_mesh()
-		mm.instance_count = transforms.size()
+		var colors := PackedColorArray()
 		for k in transforms.size():
 			var t: Transform3D = transforms[k]
 			var l: Color = shade.call(t.origin + Vector3.UP * 1.2, t.basis.z, Color.WHITE)
 			var coat: Color = _crowd[i][1][k]
-			mm.set_instance_transform(k, t)
-			mm.set_instance_color(k, Color(coat.r * l.r, coat.g * l.g, coat.b * l.b, minf((l.r + l.g + l.b) / 3.0 * 0.7, 1.0)))
-		var node := MultiMeshInstance3D.new()
-		node.name = "Crowd%d" % i
-		node.multimesh = mm
-		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		host.add_child(node)
+			colors.append(Color(coat.r * l.r, coat.g * l.g, coat.b * l.b, minf((l.r + l.g + l.b) / 3.0 * 0.7, 1.0)))
+		add_crowd(host, transforms, colors, material, "Crowd%d" % i)
 
 
 func _commit_effects(host: Node3D, halo_power: float) -> void:

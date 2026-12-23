@@ -153,6 +153,9 @@ var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capa
 var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
 var free_aim := false  ## modo mouse ativo neste tick
 var auto_lance := false  ## celular (ADR-58): a lança baixa sozinha na reta final, dada pela sessão
+var _soft_id := -1
+var _soft_chest := Vector3.ZERO
+var _soft_seen := Vector2.INF  ## onde o alvo estava no passo anterior (guinada e arfagem)
 var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 var lance_time_boost := 1.0
@@ -275,12 +278,13 @@ func _physics_process(delta: float) -> void:
 		if free_aim:
 			aim_choice = 0.0
 			lance_state.free_aim_at(camera.position if camera != null else Vector3(0, EYE_HEIGHT, EYE_FORWARD),
-					look_direction(), rules, lance_dt)
+					look_direction(), rules, lance_dt, aim_lateral, aim_strength)
 		else:
 			lance_state.free_aim = false
 			aim_choice = intent.aim
 			lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
 					sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
+		_line_help(intent)
 	_update_nitro()
 	sim.step(intent, delta)
 	sync_visuals(delta)
@@ -829,10 +833,45 @@ func _update_look(intent: BikeIntent, delta: float) -> void:
 	free_aim = intent.free_aim and not _fallen
 	if free_aim:
 		look += intent.look
+		_stick(delta)
 	else:
 		look = look.lerp(hint_look(), 1.0 - exp(-LOOK_RECENTER_RATE * delta))
 	look.x = clampf(look.x, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
 	look.y = clampf(look.y, -LOOK_PITCH_DOWN, LOOK_PITCH_UP)
+
+
+## A sessão diz em quem o centro da tela está (−1 = ninguém) e onde fica o peito dele.
+func follow_target(id: int, chest: Vector3) -> void:
+	if id != _soft_id:
+		_soft_seen = Vector2.INF
+	_soft_id = id
+	_soft_chest = chest
+
+
+## A mira acompanha (ADR-98): com arma de fogo na mão, o olhar segue parte do movimento do alvo na tela e
+## escorrega um pouco para ele. O mouse continua mandando: soma por cima.
+func _stick(delta: float) -> void:
+	if _soft_id < 0 or camera == null or boosting or not (gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.SHOTGUN)):
+		_soft_seen = Vector2.INF
+		return
+	var to := global_transform.affine_inverse() * _soft_chest - camera.position
+	var at := Vector2(atan2(-to.x, -to.z), asin(clampf(to.normalized().y, -1.0, 1.0)) - CAMERA_PITCH)
+	var before := _soft_seen
+	_soft_seen = at
+	if before == Vector2.INF:
+		return
+	var off := Vector2(wrapf(at.x - look.x, -PI, PI), at.y - look.y)
+	var weight := 1.0 - smoothstep(0.35, 1.0, off.length() / deg_to_rad(AimHelp.STICK_ANGLE))
+	var moved := Vector2(wrapf(at.x - before.x, -PI, PI), at.y - before.y).limit_length(2.5 * delta)
+	look += (moved * AimHelp.STICK + off * minf(1.0, AimHelp.STICK_PULL * delta)) * weight
+
+
+## Mãos soltas e arma branca na mão: a moto vai para a linha em que o golpe pega (ADR-98).
+func _line_help(intent: BikeIntent) -> void:
+	if not (aim_lateral is float) or absf(intent.steer) > 0.02 or intent.brake > 0.1 or not loadout.holding_primary() or boosting or _fallen \
+			or sim.mode != BikeSim.Mode.TRACK:
+		return
+	intent.steer = AimHelp.line_steer(aim_lateral, rules.ideal_distance)
 
 
 ## Olhar pedido pelo `look_hint` (celular, ADR-56): uma parte da guinada até o ponto, limitada,

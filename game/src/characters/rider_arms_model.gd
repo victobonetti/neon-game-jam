@@ -210,6 +210,7 @@ var _t := 0.0
 func _ready() -> void:
 	skin = CharacterSkin.make(&"ren", COLORS)
 	skin.material.set_shader_parameter("lamp", AMBER)
+	skin.mesh.lod_bias = 0.45 if OS.has_feature("web") or MobileMode.active() else 1.0  # 38 mil triângulos, duas vezes com o contorno (ADR-99)
 	add_child(skin)
 	for i in skin.skeleton.get_bone_count():
 		_bone[StringName(skin.skeleton.get_bone_name(i))] = i

@@ -59,7 +59,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	Sfx.warm_next()
+	if not Sfx.warm_next():
+		MatchLoader.warm_next()
 	if client.state == PvpClient.State.CONNECTING:
 		_since += delta
 		_wait_text.text = "Falando com o servidor..." if _since < 5.0 else "Acordando o servidor: pode levar até um minuto (%d s)" % int(_since)

@@ -16,22 +16,22 @@ const STATS := preload("res://src/vehicle/bike_stats_default.tres")
 const DT_DUEL := 1.0 / 120.0
 const DT_CROWD := 1.0 / 60.0  ## com mais gente, metade dos passos: o servidor é pequeno e os golpes são varridos entre um passo e outro
 const MAX_STEPS := 30  ## passos por quadro, para o servidor atrasado não travar
-const CARD_TIME := 35.0
-const OPENING_TIME := 60.0
+const CARD_TIME := 20.0  ## ADR-98: esperas menores entre as lutas
+const OPENING_TIME := 35.0
 const LOAD_TIME := 75.0
-const COUNTDOWN := 3.6
-const RESULT_TIME := 4.5
-const RESULT_TIME_CROWD := 7.0  ## tem tabela de pontos para ler
+const COUNTDOWN := 3.0
+const RESULT_TIME := 3.2
+const RESULT_TIME_CROWD := 5.0  ## tem tabela de pontos para ler
 const GRACE := 30.0  ## s para voltar depois de cair a conexão
 const SILENCE := 6.0  ## s de luta sem foto: fora do round
-static var sudden_at := 100.0  ## s de luta até a arena começar a machucar todos
+static var sudden_at := 65.0  ## s de luta até a arena começar a machucar todos
 const HUNT_EXTRA_TIME := 140.0  ## s a mais na caçada
 const SUDDEN_RATE := 0.02  ## fração da vida por s, subindo com o tempo
 const DONE_TIME := 90.0
 const WAIT_TIME := 1200.0
 ## Skills (ADR-97): recarga e números no SkillCatalog, os mesmos do roguelike.
 const FOCUS_GAP := 6.0  ## s de tempo normal entre duas paradas de tempo, de quem for
-const PUBLIC_START := 15.0  ## s que a partida rápida espera por mais gente depois do 2º jogador
+const PUBLIC_START := 10.0  ## s que a partida rápida espera por mais gente depois do 2º jogador
 const SNAPSHOT_EVERY := 0.05
 const MIN_DELAY := 0.03
 const MAX_DELAY := 0.3
@@ -461,6 +461,7 @@ func _open_round() -> void:
 		f.set("rider", game.runs[i].stats.max_rider)
 		f.set("machine", game.runs[i].stats.max_machine)
 		f.set("fire_owned", game.runs[i].weapons.has(WeaponCatalog.FIRE))
+		AimHelp.apply(f, true)
 		if mode == PvpMatch.HUNT:
 			f.set("side", 0)
 		seats[i].ready = false

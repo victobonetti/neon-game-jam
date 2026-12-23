@@ -188,12 +188,33 @@ func _step_thrust(dt: float, rules: JoustRules) -> void:
 ## Mira livre (ADR-34): `look_from` e `look_dir` (espaço da moto) são o olho e o olhar do piloto.
 ## A ponta vai para o ponto do olhar a um comprimento de lança da mão, dentro do alcance do braço
 ## esquerdo; o braço tem peso, então a lança segue com algum atraso.
-func free_aim_at(look_from: Vector3, look_dir: Vector3, rules: JoustRules, dt: float) -> void:
+## `lateral_left` e `strength`: por onde o rival vai passar e a força do ímã (ADR-98). Olhando perto da linha do golpe,
+## a ponta encaixa nela, na altura (moto, peito, capacete) mais perto do olhar.
+func free_aim_at(look_from: Vector3, look_dir: Vector3, rules: JoustRules, dt: float, lateral_left: Variant = null, strength: float = 0.0) -> void:
 	free_aim = true
 	magnet = 0.0
 	assist_yaw = 0.0
 	aim_pitch = 0.0
-	free_dir = free_dir.slerp(free_target(look_from, look_dir, rules), 1.0 - exp(-rules.free_aim_rate * dt)).normalized()
+	var want := free_target(look_from, look_dir, rules)
+	if lateral_left is float:
+		want = snap_to_line(want, lateral_left, strength, rules)
+	free_dir = free_dir.slerp(want, 1.0 - exp(-rules.free_aim_rate * dt)).normalized()
+
+
+static func snap_to_line(want: Vector3, lateral_left: float, strength: float, rules: JoustRules) -> Vector3:
+	var best := want
+	var best_angle := deg_to_rad(AimHelp.LANCE_ANGLE)
+	for height: float in [rules.aim_bike_height, CHEST_HEIGHT, rules.aim_helmet_height]:
+		var lateral := lateral_left + (signf(lateral_left) * rules.aim_depth if height > rules.aim_bike_height else 0.0)
+		var x := -lateral - HAND.x
+		var y := height - HAND.y
+		var line := clamp_reach(Vector3(x, y, -sqrt(maxf(0.01, rules.lance_length * rules.lance_length - x * x - y * y))).normalized(), rules)
+		var angle := want.angle_to(line)
+		if angle < best_angle:
+			best_angle = angle
+			best = line
+	var near := 1.0 - smoothstep(0.6, 1.0, best_angle / deg_to_rad(AimHelp.LANCE_ANGLE))
+	return want.slerp(best, clampf(strength, 0.0, 1.2) * AimHelp.LANCE_PULL * near).normalized()
 
 
 ## Direção da mão até onde o olhar cruza a esfera do comprimento da lança, limitada pelo braço.

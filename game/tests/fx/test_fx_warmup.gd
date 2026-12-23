@@ -21,6 +21,7 @@ func test_warm_next_generates_everything_once() -> void:
 
 ## Um material de cada tipo, inclusive de peças escondidas, e sem repetir.
 func test_copies_hidden_materials_once() -> void:
+	FxWarmup._warm.clear()  # o que outra luta já desenhou não se repete
 	var warmup := FxWarmup.new()
 	var camera := Camera3D.new()
 	warmup.set("_camera", camera)

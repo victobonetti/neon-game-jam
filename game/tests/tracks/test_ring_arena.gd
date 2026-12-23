@@ -43,7 +43,7 @@ func test_arena_builds_few_meshes_with_crowd() -> void:
 	for child in arena.get_children():
 		if child is MeshInstance3D:
 			meshes += 1
-		elif child is MultiMeshInstance3D:
+		elif child is MultiMeshInstance3D and not String(child.name).ends_with("Far"):  # o de longe é a mesma gente
 			people += (child as MultiMeshInstance3D).multimesh.instance_count
 	assert_true(meshes <= 20, "cenário em poucas malhas (draw calls no celular): %d" % meshes)
 	assert_true(people > 2000 and people < 9000, "público cheio mas dentro do orçamento: %d" % people)

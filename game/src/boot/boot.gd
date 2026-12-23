@@ -23,11 +23,11 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 func _ready() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version", "dev")
 	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
-	_joust_button.pressed.connect(_choose_skill.bind(func() -> void: get_tree().change_scene_to_file("res://src/core/joust_session.tscn")))
+	_joust_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/joust_session.tscn", &"anel")))
 	_campaign_button.pressed.connect(_choose_skill.bind(func() -> void:
 		CampaignRun.start()
-		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")))
-	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: get_tree().change_scene_to_file("res://src/core/sandbox_session.tscn")))
+		MatchLoader.go(get_tree(), "res://src/core/campaign_session.tscn", CampaignRun.map_of(CampaignRun.current.level))))
+	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
 	_pvp_button.pressed.connect(_open_pvp)
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
@@ -82,9 +82,11 @@ func _open_pvp() -> void:
 	get_tree().change_scene_to_file("res://src/ui/pvp_lobby.tscn")
 
 
-## Os sons são gerados aos poucos enquanto o menu está aberto (ADR-75).
+## Sons e scripts da luta entram aos poucos enquanto o menu está aberto (ADR-75, ADR-99).
 func _process(_delta: float) -> void:
-	if not Sfx.warm_next():
+	if not _stage.shown:
+		return
+	if not Sfx.warm_next() and not MatchLoader.warm_next():
 		set_process(false)
 
 
@@ -100,4 +102,4 @@ func _try_code(text: String) -> void:
 		var run := CampaignRun.start_at(int(code.level), int(code.seed))
 		if code.get("sahur", false):
 			run.make_sahur(int(code.level))
-		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))
+		MatchLoader.go(get_tree(), "res://src/core/campaign_session.tscn", CampaignRun.map_of(run.level)))

@@ -375,7 +375,8 @@ func _handle(msg: Dictionary) -> void:
 			t0 = INF
 			overlay.call("close_panel")
 			get_tree().paused = false
-			get_tree().change_scene_to_file(SESSION)
+			var map := StringName(str(msg.get("map", "anel")))
+			MatchLoader.go(get_tree(), SESSION, map if CampaignRun.MAPS.has(map) else &"anel")
 		"go":
 			t0 = float(msg.t0)
 			slow.reset()
@@ -443,6 +444,7 @@ func _on_error(why: String) -> void:
 
 func _to_lobby() -> void:
 	get_tree().paused = false
+	MatchLoader.cancel()
 	get_tree().change_scene_to_file(LOBBY)
 
 

@@ -23,9 +23,13 @@ var hud: Control
 func _ready() -> void:
 	track = _make_track()
 	_build_environment()
-	arena = _make_arena()
-	add_child(arena)
-	arena.call("build", track)
+	arena = MatchLoader.take_arena(map_id())  # pronto, da tela de carga (ADR-99)
+	if arena != null:
+		add_child(arena)
+	else:
+		arena = _make_arena()
+		add_child(arena)
+		arena.call("build", track)
 
 	tilt = TiltReader.new()
 	add_child(tilt)
@@ -52,6 +56,10 @@ func _ready() -> void:
 ## Mapa da sessão (ADR-50): o anel por padrão; a campanha troca pela Serra.
 func _make_track() -> RingTrack:
 	return RingTrack.new()
+
+
+func map_id() -> StringName:
+	return &"anel"
 
 
 func _make_arena() -> Node3D:

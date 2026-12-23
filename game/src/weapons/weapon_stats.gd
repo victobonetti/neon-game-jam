@@ -10,11 +10,11 @@ const TABLE := {
 	## BASTONETE MEDIEVAL: dano = hit_base + hit_speed_bonus × velocidade (0 a 1)
 	&"lanca": {
 		"lance_length": 4.55,  ## m da mão à ponta
-		"hit_base": 16.0,  ## no piloto (peito)
-		"hit_speed_bonus": 20.0,  ## a mais com o atacante na velocidade máxima
-		"crit_multiplier": 2.0,  ## capacete
+		"hit_base": 26.0,  ## no piloto (peito)
+		"hit_speed_bonus": 28.0,  ## a mais com o atacante na velocidade máxima
+		"crit_multiplier": 1.8,  ## capacete
 		"arm_multiplier": 0.5,  ## raspão no braço
-		"bike_hit_multiplier": 0.5,  ## golpe na moto (lança cansada: segurar direto não compensa)
+		"bike_hit_multiplier": 0.6,  ## golpe na moto (lança cansada: segurar direto não compensa)
 		"wheel_multiplier": 0.35,  ## golpe na roda (pouco dano, muita derrapagem)
 		"lance_fatigue_start": 1.6,  ## s nivelada até a ponta começar a pesar
 		"lance_wobble": 0.5,  ## graus de tremor base (cresce com fadiga e velocidade)
@@ -23,21 +23,21 @@ const TABLE := {
 	## ESPADA DE LUZ
 	&"espada": {
 		"sword_length": 3.2,  ## m da mão à ponta: enorme
-		"sword_charge_time": 2.0,  ## s raspando no chão para carregar de 0 a 100%
+		"sword_charge_time": 1.7,  ## s raspando no chão para carregar de 0 a 100%
 		"sword_charge_min_speed": 8.0,  ## m/s: abaixo disso a ponta não raspa de verdade
 		"sword_windup": 0.16,  ## s: a lâmina sobe e passa por cima do ombro
 		"sword_active": 0.2,  ## s: desce pela frente, cortando
-		"sword_recover": 0.45,  ## s: volta a raspar
-		"sword_cooldown": 0.35,  ## s depois de voltar, antes do próximo golpe
+		"sword_recover": 0.38,  ## s: volta a raspar
+		"sword_cooldown": 0.28,  ## s depois de voltar, antes do próximo golpe
 		"sword_parried_recover": 0.9,  ## s a mais travado quando a aura apara
 		"sword_reach_in": 0.7,  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
 		"sword_reach_out": 3.3,  ## m: até aqui à esquerda
 		"sword_reach_front": 3.4,  ## m à frente do centro
 		"sword_reach_back": 2.4,  ## m atrás do centro
-		"sword_helmet_rider": 38.0,
-		"sword_chest_rider": 28.0,
-		"sword_chest_machine": 6.0,
-		"sword_bike_machine": 24.0,
+		"sword_helmet_rider": 54.0,
+		"sword_chest_rider": 42.0,
+		"sword_chest_machine": 10.0,
+		"sword_bike_machine": 38.0,
 		"sword_charge_min_mult": 0.7,  ## dano sem carga
 		"sword_charge_max_mult": 1.3,  ## dano com a lâmina cheia
 		"sword_push": 5.0,  ## m/s: o golpe empurra a moto para fora
@@ -48,15 +48,15 @@ const TABLE := {
 	## BASTÃO TUNG TUNG: mesma mecânica da espada; só o que muda. Mais lento, bate mais forte e
 	## joga longe; não corta balas; carrega sozinho.
 	&"bastao": {
-		"sword_charge_time": 3.0,
+		"sword_charge_time": 2.5,
 		"sword_windup": 0.22,
-		"sword_recover": 0.55,
-		"sword_cooldown": 0.45,
+		"sword_recover": 0.48,
+		"sword_cooldown": 0.38,
 		"sword_reach_out": 3.1,
-		"sword_helmet_rider": 44.0,
-		"sword_chest_rider": 33.0,
-		"sword_chest_machine": 8.0,
-		"sword_bike_machine": 32.0,
+		"sword_helmet_rider": 62.0,
+		"sword_chest_rider": 48.0,
+		"sword_chest_machine": 12.0,
+		"sword_bike_machine": 48.0,
 		"sword_push": 9.0,
 	},
 	## MACHADO DO VAZIO (ADR-89): a mesma mecânica. Preparo longo e volta lenta, forte no alto; o vazio
@@ -64,18 +64,18 @@ const TABLE := {
 	## O golpe é deitado: varre os 180° da frente, da esquerda para a direita (ADR-94).
 	&"machado": {
 		"sword_length": 2.5,
-		"sword_charge_time": 2.6,
+		"sword_charge_time": 2.2,
 		"sword_windup": 0.28,
 		"sword_active": 0.22,
 		"sword_sweep": true,
 		"sword_reach_out": 4.0,  ## m: raio da varrida, do centro da moto
-		"sword_recover": 0.6,
-		"sword_cooldown": 0.4,
+		"sword_recover": 0.52,
+		"sword_cooldown": 0.34,
 		"sword_parried_recover": 1.1,
-		"sword_helmet_rider": 46.0,
-		"sword_chest_rider": 30.0,
-		"sword_chest_machine": 8.0,
-		"sword_bike_machine": 26.0,
+		"sword_helmet_rider": 64.0,
+		"sword_chest_rider": 44.0,
+		"sword_chest_machine": 12.0,
+		"sword_bike_machine": 40.0,
 		"sword_push": 3.0,
 		"sword_pierce": 0.35,
 		"sword_rest_angle": 231.0,
@@ -84,12 +84,12 @@ const TABLE := {
 	&"pistola": {
 		"gun_ammo": 6,  ## balas no pente
 		"gun_cooldown": 0.28,  ## s entre tiros
-		"gun_reload": 1.6,  ## s para recarregar sozinho quando esvazia
-		"gun_damage_rider": 8.0,  ## peito
-		"gun_damage_bike": 6.0,
+		"gun_reload": 1.3,  ## s para recarregar sozinho quando esvazia
+		"gun_damage_rider": 14.0,  ## peito
+		"gun_damage_bike": 10.0,
 		"gun_helmet_multiplier": 1.8,
 		"gun_arm_multiplier": 0.6,
-		"player_gun_spread": 0.6,  ## graus de erro do jogador
+		"player_gun_spread": 0.45,  ## graus de erro do jogador
 		"bullet_range": 200.0,  ## m até sumir
 	},
 	## ESCOPETA REMENDADA (ADR-91): o dano por chumbo é sg_damage × gun_damage_*
@@ -99,7 +99,7 @@ const TABLE := {
 		"sg_reload": 1.7,  ## s do malabarismo
 		"sg_pellets": 9,  ## chumbos por tiro
 		"sg_spread": 4.0,  ## graus: meia abertura do cone
-		"sg_damage": 0.5,  ## × o da pistola (8 no peito → 4 por chumbo, 36 o tiro)
+		"sg_damage": 0.33,  ## × o da pistola (14 no peito → 4,6 por chumbo, 42 o tiro)
 		"sg_near": 14.0,  ## m com o dano cheio
 		"sg_range": 48.0,  ## m até o chumbo sumir
 		"sg_far_keep": 0.3,  ## fração do dano no fim do alcance
@@ -111,34 +111,34 @@ const TABLE := {
 		"fire_regen": 0.25,  ## fração do tanque por s (4 s do vazio ao cheio)
 		"fire_life": 5.0,  ## s de cada chama no chão
 		"fire_radius": 1.3,  ## m de alcance de cada chama
-		"fire_touch_rider": 5.0,  ## dano no contato (piloto)
-		"fire_touch_machine": 4.0,
+		"fire_touch_rider": 8.0,  ## dano no contato (piloto)
+		"fire_touch_machine": 6.0,
 		"fire_touch_cooldown": 0.6,  ## s entre dois danos de contato no mesmo piloto
 		"fire_burn_time": 3.0,  ## s queimando depois do último contato
-		"fire_burn_rider": 3.0,  ## dano por s queimando
-		"fire_burn_machine": 2.0,
+		"fire_burn_rider": 4.5,  ## dano por s queimando
+		"fire_burn_machine": 3.0,
 		"fire_spray_range": 11.0,  ## m de alcance do jato
 		"fire_spray_angle": 18.0,  ## graus de abertura (meia) do cone
 		"fire_spray_width": 1.2,  ## m de largura do jato logo na boca
-		"fire_spray_rider": 6.0,  ## dano por lambida (piloto)
-		"fire_spray_machine": 4.0,
+		"fire_spray_rider": 9.0,  ## dano por lambida (piloto)
+		"fire_spray_machine": 6.0,
 		"fire_spray_cooldown": 0.3,  ## s entre duas lambidas no mesmo piloto
 	},
 	## METRALHADORA: o dano por bala é mg_damage × gun_damage_*
 	&"metralhadora": {
 		"mg_ammo": 45,  ## balas no pente
 		"mg_rate": 13.0,  ## balas por segundo segurando o gatilho
-		"mg_reload": 3.4,  ## s para recarregar (demora)
-		"mg_damage": 0.55,  ## dano de cada bala × o da pistola (8 no peito → 4,4)
-		"mg_spread": 1.6,  ## graus de erro (mirando: × ads_spread_scale)
-		"mg_heat_spread": 1.4,  ## graus a mais com o cano quente
-		"mg_reserve_start": 1,  ## pentes de reserva no começo da luta (ADR-73)
-		"mg_reserve_max": 3,  ## pentes de reserva que cabem
+		"mg_reload": 2.4,  ## s para recarregar (demora)
+		"mg_damage": 0.5,  ## dano de cada bala × o da pistola (14 no peito → 7)
+		"mg_spread": 0.9,  ## graus de erro (mirando: × ads_spread_scale)
+		"mg_heat_spread": 0.9,  ## graus a mais com o cano quente
+		"mg_reserve_start": 2,  ## pentes de reserva no começo da luta (ADR-73)
+		"mg_reserve_max": 4,  ## pentes de reserva que cabem
 		"mg_crate_mags": 1,  ## pentes por caixa de munição
 	},
 	## BAZUCA
 	&"bazuca": {
-		"bazooka_reload": 5.0,  ## s com a bazuca na mão para pôr um foguete novo
+		"bazooka_reload": 4.0,  ## s com a bazuca na mão para pôr um foguete novo
 		"bazooka_reserve_start": 0,  ## foguetes de reserva no começo da luta (ADR-73)
 		"bazooka_crate_rockets": 1,  ## foguetes por caixa de munição
 		"bazooka_reserve_max": 2,  ## foguetes de reserva (achados na pista)
@@ -146,8 +146,8 @@ const TABLE := {
 		"rocket_range": 260.0,
 		"rocket_spread": 0.4,  ## graus
 		"blast_radius": 10.0,  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10)
-		"blast_rider": 55.0,  ## no centro; cai com a distância
-		"blast_machine": 70.0,
+		"blast_rider": 68.0,  ## no centro; cai com a distância
+		"blast_machine": 84.0,
 		"blast_direct": 1.3,  ## acerto em cheio: × isso
 		"blast_push": 16.0,  ## m/s para longe da explosão
 		"blast_lift": 11.0,  ## m/s para cima

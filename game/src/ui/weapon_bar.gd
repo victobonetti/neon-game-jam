@@ -16,6 +16,9 @@ var referee: Node  ## joust_referee.gd (tanque do fogo), opcional
 var _flash := 0.0
 var _last_active: StringName = &""
 var _last_usec := 0
+var _until_draw := 0.0
+var _drawn: StringName = &""
+const REDRAW := 0.066  ## s: texto e barras não precisam de todo quadro (ADR-99)
 
 
 func _ready() -> void:
@@ -36,7 +39,11 @@ func _process(_delta: float) -> void:
 		_flash = 1.0 if _last_active != &"" else 0.0
 		_last_active = loadout.active
 	_flash = maxf(0.0, _flash - dt * 3.0)
-	queue_redraw()
+	_until_draw -= dt
+	if _until_draw <= 0.0 or loadout.active != _drawn:
+		_until_draw = REDRAW
+		_drawn = loadout.active
+		queue_redraw()
 
 
 ## Retículo mirando (F) com a bazuca (ADR-72): o centro da luneta com marcas de queda. O da

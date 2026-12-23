@@ -13,30 +13,33 @@ const RocketFx := preload("res://src/weapons/rocket_fx.gd")
 const AmmoCrates := preload("res://src/pickups/ammo_crates.gd")
 const CasingFx := preload("res://src/weapons/casing_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
-const DARK_FRAMES := 2  ## quadros sem luz pontual
-const LIT_FRAMES := 4  ## quadros com ela, um para cada lado do cenário
+const TURNS := 4  ## quadros olhando em volta no fim, um para cada lado do cenário
+const BATCH := 16  ## cópias novas por quadro, no máximo: compilar tudo num quadro só congelava a tela (ADR-99)
+const PIECES := 48  ## peças da sessão que aparecem por quadro, no máximo
+const QUICK := 40000  ## µs: um quadro mais curto que isso aguenta o dobro
 const COPY_SIZE := 0.05  ## m: tamanho das cópias
 
 ## Materiais dos efeitos passageiros. Sem ninguém os usando, o motor joga o shader fora e o
 ## próximo tiro compilaria tudo de novo.
 static var _keep := {}
+static var _warm := {}  ## o que já foi desenhado em outra luta: não precisa de novo
 
 signal finished
 
 var session: Node3D
-var _cover: ColorRect
+var _cover: LoadCover
 var _stage: Node3D
 var _camera: Camera3D
 var _seen := {}
 var _count := 0
+var _copies: Array[GeometryInstance3D] = []
+var _hidden: Array = []  ## peças da sessão fora da vista: [nó, camadas dele]
 
 
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_cover = ColorRect.new()
-	_cover.color = Color(0.03, 0.03, 0.06)
-	_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cover = LoadCover.new()
 	add_child(_cover)
 	var shapes := Control.new()  # as formas soltas da mira e dos avisos têm shader próprio
 	shapes.draw.connect(func() -> void:
@@ -48,14 +51,7 @@ func _ready() -> void:
 		shapes.draw_circle(Vector2(2, 2), 2.0, Color.WHITE))
 	add_child(shapes)
 	move_child(shapes, 0)
-	var label := Label.new()
-	label.text = "LIGANDO OS MOTORES..."
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cover.add_child(label)
+	_hide_session.call_deferred()  # antes do primeiro desenho, com a sessão já montada
 	_run()
 
 
@@ -63,6 +59,16 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	get_tree().paused = false
 	Sfx.muted = false
+	LoadCover.reset()
+
+
+## Tira a sessão da vista (sem mexer no `visible`, que é dela): ela volta aos poucos.
+func _hide_session() -> void:
+	if session == null:
+		return
+	for node: GeometryInstance3D in session.find_children("*", "GeometryInstance3D", true, false):
+		_hidden.append([node, node.layers])
+		node.layers = 0
 
 
 func _run() -> void:
@@ -71,22 +77,58 @@ func _run() -> void:
 	await tree.process_frame  # a sessão termina de montar e a capa aparece
 	await tree.process_frame
 	while Sfx.warm_next():
-		pass
+		await tree.process_frame
 	var original := get_viewport().get_camera_3d()
 	if original != null:
 		Sfx.muted = true
 		_build(original)
-		for i in DARK_FRAMES + LIT_FRAMES:
-			if i == DARK_FRAMES:
+		for copy in _copies:
+			copy.visible = false
+		await tree.process_frame  # o céu e a sombra, sozinhos
+		var total := _copies.size() * 2.0 + _hidden.size()
+		var done := 0
+		for lit: bool in [false, true]:
+			if lit:
 				_light_up()
-			_camera.rotation.y = original.global_rotation.y + TAU * i / float(LIT_FRAMES)
+			var size := 1
+			var from := 0
+			while from < _copies.size():
+				for i in _copies.size():
+					_copies[i].visible = i >= from and i < from + size
+				done += mini(size, _copies.size() - from)
+				from += size
+				size = await _draw_part(done / total, size, BATCH)
+		var pieces := 4
+		while not _hidden.is_empty():
+			for i in mini(pieces, _hidden.size()):
+				_show(_hidden.pop_back())
+				done += 1
+			pieces = await _draw_part(done / total, pieces, PIECES)
+		for i in TURNS:
+			_camera.rotation.y = original.global_rotation.y + TAU * i / float(TURNS)
 			await tree.process_frame
 		original.make_current()
 		_stage.queue_free()
 		Sfx.muted = false
+	while not _hidden.is_empty():
+		_show(_hidden.pop_back())
 	tree.paused = false
 	finished.emit()
 	queue_free()
+
+
+## Desenha o que está à mostra e diz quantos cabem no próximo quadro: placa rápida leva mais de uma
+## vez, e onde compilar é lento vai um por um, para a barra não parar.
+func _draw_part(part: float, size: int, most: int) -> int:
+	_cover.advance(lerpf(MatchLoader.SHARE, 1.0, part))
+	var before := Time.get_ticks_usec()
+	await get_tree().process_frame
+	return clampi(size * 2 if Time.get_ticks_usec() - before < QUICK else size / 2, 1, most)
+
+
+func _show(entry: Array) -> void:
+	if is_instance_valid(entry[0]):
+		(entry[0] as GeometryInstance3D).layers = entry[1]
 
 
 func _build(original: Camera3D) -> void:
@@ -173,20 +215,30 @@ func copy_materials(node: Node) -> void:
 
 
 func _is_new(key: String) -> bool:
-	if _seen.has(key):
+	if _seen.has(key) or _warm.has(key):
 		return false
 	_seen[key] = true
+	_warm[key] = true
 	return true
 
 
-static func _id(material: Material) -> int:
-	return material.get_instance_id() if material != null else 0
+## O que decide o shader de um material: dois do mesmo tipo compilam uma vez só.
+static func _id(material: Material) -> String:
+	if material == null:
+		return "-"
+	var key := str(material.get_instance_id())
+	if material is StandardMaterial3D:
+		key = _kind(material as StandardMaterial3D)
+	elif material is ShaderMaterial and (material as ShaderMaterial).shader != null:
+		key = "s%d" % (material as ShaderMaterial).shader.get_instance_id()
+	_keep[key] = material
+	return key + (">" + _id(material.next_pass) if material.next_pass != null else "")
 
 
 func _copy_mesh(source: MeshInstance3D) -> void:
-	var key := "m%d,%d" % [_id(source.material_override), _id(source.material_overlay)]
+	var key := "%s%s,%s" % ["k" if source.skin != null else "m", _id(source.material_override), _id(source.material_overlay)]
 	for i in source.mesh.get_surface_count():
-		key += ",%d" % _id(source.get_active_material(i))
+		key += ",%s" % _id(source.get_active_material(i))
 	if not _is_new(key):
 		return
 	var copy := MeshInstance3D.new()
@@ -200,7 +252,7 @@ func _copy_mesh(source: MeshInstance3D) -> void:
 
 func _copy_multimesh(source: MultiMeshInstance3D) -> void:
 	var mm := source.multimesh
-	if mm.mesh == null or not _is_new("x%d,%d" % [_id(source.material_override), mm.mesh.get_instance_id()]):
+	if mm.mesh == null or not _is_new("x%s,%s" % [_id(source.material_override), _id(mm.mesh.surface_get_material(0)) if mm.mesh.get_surface_count() > 0 else ""]):
 		return
 	var copy := MultiMeshInstance3D.new()
 	copy.multimesh = _one_instance(mm.mesh, mm.use_colors, mm.use_custom_data)
@@ -213,7 +265,7 @@ func _copy_particles(source: CPUParticles3D) -> void:
 	var material := source.material_override
 	if material == null and source.mesh.get_surface_count() > 0:
 		material = source.mesh.surface_get_material(0)
-	if not _is_new("p%d" % _id(material)):
+	if not _is_new("p%s" % _id(material)):
 		return
 	var copy := MultiMeshInstance3D.new()
 	copy.multimesh = _one_instance(source.mesh, true, true)
@@ -237,6 +289,7 @@ static func _one_instance(mesh: Mesh, colors: bool, custom: bool) -> MultiMesh:
 ## Fila de miudezas na frente da câmera, presas a ela.
 func _place(copy: GeometryInstance3D, box: AABB) -> void:
 	_camera.add_child(copy)
+	_copies.append(copy)
 	var column := _count % 24
 	var row := (_count / 24) % 14
 	copy.scale = Vector3.ONE * (COPY_SIZE / maxf(box.get_longest_axis_size(), 0.001))
@@ -246,7 +299,7 @@ func _place(copy: GeometryInstance3D, box: AABB) -> void:
 
 ## Telas de efeito (boost, vinheta, clarão): um quadradinho com o mesmo material, por baixo da capa.
 func _copy_canvas(source: CanvasItem) -> void:
-	if not _is_new("c%d" % _id(source.material)):
+	if not _is_new("c%s" % _id(source.material)):
 		return
 	var rect := ColorRect.new()
 	rect.material = source.material

@@ -100,6 +100,9 @@ static func _ring(z: float, r: float, width: float) -> ArrayMesh:
 
 ## Trecho da haste com caneluras que giram, como nas lanças de torneio.
 static func _fluted(z0: float, z1: float, r0: float, r1: float, phase: float) -> ArrayMesh:
+	var key := [&"fluted", z0, z1, r0, r1, phase]
+	if LowPoly._made.has(key):
+		return LowPoly._made[key]
 	var b := LowPoly.Build.new()
 	var around := 18
 	var along := 3
@@ -116,7 +119,8 @@ static func _fluted(z0: float, z1: float, r0: float, r1: float, phase: float) ->
 				var c := b.verts.size() - 1
 				var up := c - around - 1
 				b.index.append_array([up, up + 1, c + 1, up, c + 1, c])
-	return b.commit()
+	LowPoly._made[key] = b.commit()
+	return LowPoly._made[key]
 
 
 ## Cor do brilho; alfa 0 apaga.

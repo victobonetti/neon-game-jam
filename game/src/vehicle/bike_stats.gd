@@ -4,28 +4,28 @@ extends Resource
 ## Valores iniciais de calibração do M1 (ADR-21: 200 a 250 km/h).
 
 @export_group("Velocidade")
-@export var max_speed: float = 62.0  ## m/s (~223 km/h)
-@export var acceleration: float = 16.0  ## m/s² a partir do zero
-@export var brake_deceleration: float = 32.0  ## m/s² com freio total
+@export var max_speed: float = 58.0  ## m/s (~209 km/h; ADR-98: era 62, o encontro dura um pouco mais)
+@export var acceleration: float = 21.0  ## m/s² a partir do zero
+@export var brake_deceleration: float = 38.0  ## m/s² com freio total
 @export var coast_drag: float = 0.12  ## desaceleração ao soltar, por m/s de velocidade
 @export var overspeed_decay: float = 0.8  ## quanto o excesso acima da máxima se dissipa por segundo
 
 @export_group("Direção")
 ## Curvas herdadas do legado (freios.gd: control, bank_max, yaw_rate), em m/s e com
 ## `pace` = velocidade / máxima. Ver ADR-21, seção de revisões.
-@export var steer_response_slow: float = 4.2  ## por segundo: guidão devagar (ADR-84: era 9,8)
-@export var steer_response_fast: float = 2.1  ## por segundo: na máxima, mais pesado (era 2,65)
+@export var steer_response_slow: float = 5.0  ## por segundo: guidão devagar (ADR-84: era 9,8)
+@export var steer_response_fast: float = 2.9  ## por segundo: na máxima, mais pesado (era 2,65)
 @export var steer_soft: float = 0.45  ## fração da curva no começo do curso do guidão (1 = linear)
 @export var slide_rate: float = 3.5  ## por segundo: quanto a derrapada leva para entrar (era 7)
 @export var steer_release: float = 6.0  ## por segundo: volta do guidão ao soltar
 @export var turn_rate_slow: float = 1.45  ## rad/s de mudança de rumo em baixa
-@export var turn_rate_fast: float = 0.3  ## rad/s de mudança de rumo na máxima
+@export var turn_rate_fast: float = 0.38  ## rad/s de mudança de rumo na máxima
 @export var wheelbase: float = 2.12  ## m: limita a curva em velocidade muito baixa
 @export var max_steer_angle: float = 0.611  ## rad (35°): ângulo máximo do guidão parado
 @export var max_heading_slow: float = 0.6  ## rad: o quanto o piloto pode apontar para os lados em baixa
-@export var max_heading_fast: float = 0.18  ## rad na máxima (~11 m/s de deriva lateral)
+@export var max_heading_fast: float = 0.23  ## rad na máxima (~13 m/s de deriva lateral)
 @export var heading_return_slow: float = 3.0  ## 1/s: volta exponencial ao rumo da pista em baixa
-@export var heading_return_fast: float = 1.2  ## 1/s na máxima
+@export var heading_return_fast: float = 1.5  ## 1/s na máxima
 
 @export_group("Inclinação")
 @export var max_lean: float = 0.7  ## rad (40°) com direção toda na máxima
@@ -47,8 +47,8 @@ extends Resource
 @export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
 @export var slide_lean: float = 0.42  ## rad de inclinação na derrapada
 @export var regrip_turn: float = 1.2  ## rad girados na derrapada que soltam o pneu por completo (ADR-82)
-@export var regrip_accel: float = 0.25  ## fração da aceleração logo ao sair dela
-@export var regrip_time: float = 1.3  ## s até a aceleração inteira, com a moto já reta
+@export var regrip_accel: float = 0.28  ## fração da aceleração logo ao sair dela
+@export var regrip_time: float = 1.15  ## s até a aceleração inteira, com a moto já reta
 @export var regrip_turning: float = 0.2  ## fração desse ritmo enquanto ainda se acerta a direção
 @export var align_rate: float = 5.0  ## 1/s: solto depois de inverter o sentido, alinha com a pista
 @export var align_time: float = 1.2  ## s que essa ajuda dura
@@ -59,6 +59,6 @@ extends Resource
 
 @export_group("Muros")
 @export var wall_margin: float = 0.6  ## m
-@export var wall_scrape_deceleration: float = 18.0  ## m/s² raspando no muro
+@export var wall_scrape_deceleration: float = 10.0  ## m/s² raspando no muro
 @export var head_height: float = 1.6  ## m: do chão ao topo do capacete (olho a 1,42; ADR-27)
 @export var head_margin: float = 0.3  ## m: o capacete nunca chega mais perto que isso do muro

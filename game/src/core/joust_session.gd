@@ -70,6 +70,7 @@ func _ready() -> void:
 	referee.rules = rules
 	referee.call("add_fighter", bike, PLAYER_TEAM)
 	_spawn_rivals()
+	AimHelp.apply(referee.get("fighters")[0])  # antes do celular, que troca por números próprios (ADR-98)
 	add_child(referee)
 	bullet_fx = BulletFx.new()
 	bullet_fx.referee = referee
@@ -352,6 +353,7 @@ func _physics_process(_delta: float) -> void:
 		drop = ahead.world_position() + ahead.forward_vector() * ahead.speed * (bike.call("rules_of", WeaponCatalog.NUKE) as JoustRules).nuke_delay
 	bike.set("nuke_target", drop)
 	bike.set("aim_lateral", aim)
+	_mark_soft_target()
 	bike.set("auto_lance", auto_lance)
 	bike.set("aim_strength", strength)
 	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") and slow_speeds_lance else 1.0)
@@ -362,6 +364,26 @@ func _physics_process(_delta: float) -> void:
 	_update_leds()
 	_update_orb(_delta)
 	_update_rival_fire()
+
+
+## Quem está mais perto do centro da tela: é nele que a mira acompanha (ADR-98).
+func _mark_soft_target() -> void:
+	var camera: Camera3D = bike.get("camera")
+	if camera == null or not camera.is_inside_tree() or not bool(bike.get("free_aim")):
+		bike.call("follow_target", -1, Vector3.ZERO)
+		return
+	var fighters: Array = referee.get("fighters")
+	var ahead := -camera.global_basis.z
+	var best := -1
+	var best_angle := deg_to_rad(AimHelp.STICK_ANGLE)
+	for i in range(1, fighters.size()):
+		if fighters[i].get("down") or referee.call("allied", 0, i) or (fighters[i].get("sim") as BikeSim).untouchable():
+			continue
+		var to: Vector3 = referee.call("chest_of", i) - camera.global_position
+		if to.length() < AimHelp.STICK_RANGE and ahead.angle_to(to) < best_angle:
+			best_angle = ahead.angle_to(to)
+			best = i
+	bike.call("follow_target", best, referee.call("chest_of", best) if best > 0 else Vector3.ZERO)
 
 
 ## Câmera lenta no celular (ADR-56): tocar no capacete do rival marca o capacete; no corpo, o

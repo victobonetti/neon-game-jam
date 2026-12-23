@@ -58,32 +58,36 @@ var _people := 0
 var _crowd: Array = []  # por setor: [Array de Transform3D, Array de Color]
 var _sign_atlas: Dictionary
 var _steam_points: Array[Vector3] = []
+var _plain: ShaderMaterial
+var _crowd_material: ShaderMaterial
 
 
 func build(p_track: RingTrack) -> void:
+	for step in build_steps(p_track):
+		step.call()
+
+
+## A montagem em partes, na ordem: a tela de carga faz algumas por quadro (ADR-99).
+func build_steps(p_track: RingTrack) -> Array[Callable]:
 	track = p_track
 	rng.seed = 1977
 	light = ArenaLight.new(track.radius, ROOF_X, ROOF_Y - 1.0)
 	for i in SECTORS:
 		_sectors.append(SceneryBatch.new())
 		_crowd.append([[], []])
-	_sign_atlas = ArenaTextures.sign_atlas()
-	_build_inner_edge()
-	_build_outer_stands()
-	_build_facade()
-	_build_arches()
-	_build_roof()
-	_build_pipes()
-	_build_bridges()
-	_build_banners()
-	_build_facade_signs()
-	_build_booths()
-	_build_market()
-	_build_city_core()
-	_build_skyline()
-	_build_floor()  # por último: a luz do chão precisa de todas as lâmpadas
-	_commit()
-	_build_steam()
+	_plain = SceneLook.scenery(LOOK)
+	_crowd_material = ShaderMaterial.new()
+	_crowd_material.shader = CROWD_SHADER
+	var steps: Array[Callable] = [func() -> void: _sign_atlas = ArenaTextures.sign_atlas(),
+		_build_inner_edge, _build_outer_stands, _build_facade, _build_arches, _build_roof, _build_pipes, _build_bridges,
+		_build_banners, _build_facade_signs, _build_booths, _build_market, _build_city_core, _build_skyline,
+		_build_floor]  # o chão por último: a luz dele precisa de todas as lâmpadas
+	for i in SECTORS:
+		steps.append(_commit_sector.bind(i))
+	for i in SECTORS:
+		steps.append(_commit_crowd.bind(i))
+	steps.append_array([_commit_boards, _commit_city, _build_steam])
+	return steps
 
 
 # --- Coordenadas -------------------------------------------------------------------------------
@@ -786,51 +790,41 @@ func _build_steam() -> void:
 
 # --- Montagem ----------------------------------------------------------------------------------
 
-func _commit() -> void:
+func _commit_sector(i: int) -> void:
+	_add(_sectors[i].commit(light.shade, 0.6, true), _plain, "Scenery%d" % i)
+
+
+func _commit_boards() -> void:
 	var shade := light.shade
-	var plain := SceneLook.scenery(LOOK)
-	for i in SECTORS:
-		_add(_sectors[i].commit(shade, 0.6, true), plain, "Scenery%d" % i)
 	_add(_fence.commit(shade, 0.6), SceneLook.picture(ArenaTextures.fence(), true), "Fence")
 	_add(_banners.commit(shade, 0.6), SceneLook.picture(ArenaTextures.banner_atlas(), true), "Banners")
 	_add(_signs.commit(shade, 0.6), SceneLook.picture(_sign_atlas.texture), "Signs")
+
+
+func _commit_city() -> void:
+	var shade := light.shade
 	_add(_shops.commit(shade, 0.6), SceneLook.picture(ArenaTextures.shopfront()), "Shopfronts")
 	var city := SceneLook.picture(ArenaTextures.windows())
 	_add(_windows.commit(shade, 0.6), city, "CityWindows")
 	_add(_clock.commit(shade, 0.6), SceneLook.picture(ArenaTextures.clock_face(), true), "Clocks")
 	_add(_halos.commit(shade), SceneLook.picture(ArenaTextures.halo(), false, true), "Halos")
-	_commit_crowd()
 
 
-func _commit_crowd() -> void:
-	var person := StreetKit.person_mesh()
-	var material := ShaderMaterial.new()
-	material.shader = CROWD_SHADER
-	for i in SECTORS:
-		var entry: Array = _crowd[i]
-		var transforms: Array = entry[0]
-		var clothes: Array = entry[1]
-		if transforms.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = person
-		mm.instance_count = transforms.size()
-		for k in transforms.size():
-			var t: Transform3D = transforms[k]
-			mm.set_instance_transform(k, t)
-			var l := light.light_at(t.origin + Vector3.UP * 1.3, t.basis.z.normalized())
-			var c: Color = clothes[k]
-			var lum := (l.r + l.g + l.b) / 3.0
-			var crowd_col := ArenaLight.pastel(Color(minf(c.r * l.r * 1.4, 1.0), minf(c.g * l.g * 1.4, 1.0), minf(c.b * l.b * 1.4, 1.0)), 0.8)
-			mm.set_instance_color(k, Color(crowd_col, minf(lum * 0.7, 1.0)))
-		var node := MultiMeshInstance3D.new()
-		node.name = "Crowd%d" % i
-		node.multimesh = mm
-		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+func _commit_crowd(i: int) -> void:
+	var entry: Array = _crowd[i]
+	var transforms: Array = entry[0]
+	var clothes: Array = entry[1]
+	if transforms.is_empty():
+		return
+	var colors := PackedColorArray()
+	for k in transforms.size():
+		var t: Transform3D = transforms[k]
+		var l := light.light_at(t.origin + Vector3.UP * 1.3, t.basis.z.normalized())
+		var c: Color = clothes[k]
+		var lum := (l.r + l.g + l.b) / 3.0
+		var crowd_col := ArenaLight.pastel(Color(minf(c.r * l.r * 1.4, 1.0), minf(c.g * l.g * 1.4, 1.0), minf(c.b * l.b * 1.4, 1.0)), 0.8)
+		colors.append(Color(crowd_col, minf(lum * 0.7, 1.0)))
+	StreetKit.add_crowd(self, transforms, colors, _crowd_material, "Crowd%d" % i)
 
 
 func _add(mesh: ArrayMesh, material: Material, node_name: String) -> void:

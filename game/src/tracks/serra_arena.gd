@@ -57,28 +57,21 @@ var follow: Node3D
 
 
 func build(p_track: RingTrack) -> void:
+	for step in build_steps(p_track):
+		step.call()
+
+
+## A montagem em partes, na ordem: a tela de carga faz algumas por quadro (ADR-99).
+func build_steps(p_track: RingTrack) -> Array[Callable]:
 	track = p_track as SerraTrack
 	weather = SerraWeather.new(track)
 	rng.seed = 2049
 	_kit = StreetKit.new(track, 2050)
-	_build_stands()
-	_build_village()
-	_build_overlook()
-	_build_north()
-	_build_city()
-	_build_edges()
-	_build_dam()
-	_build_field()
-	_build_mountain()
-	_build_promontory()
-	_build_far()
-	_build_gorge()
-	_build_floor()
-	_build_markings()
-	_commit()
-	_build_cable_car()
-	_build_windsocks()
-	_build_snow()
+	var steps: Array[Callable] = [_build_stands, _build_village, _build_overlook, _build_north, _build_city, _build_edges, _build_dam,
+			_build_field, _build_mountain, _build_promontory, _build_far, _build_gorge, _build_floor, _build_markings]
+	steps.append_array(_kit.commit_steps(self, shade, LOOK, 0.9))
+	steps.append_array([_commit, _build_cable_car, _build_windsocks, _build_snow])
+	return steps
 
 
 ## Céu do pôr do sol, névoa rosada e o sol baixo (luz para as motos e pilotos).
@@ -133,7 +126,7 @@ func _process(_delta: float) -> void:
 		node.rotation.x = sin(t * 0.9 + float(c[3])) * 0.04 + _wind * 0.12
 	if _snow != null:
 		_snow.gravity = Vector3(26.0 * _wind, -1.6, -3.0 * _wind)
-		if follow != null:
+		if is_instance_valid(follow):
 			_snow.global_position = follow.global_position + Vector3.UP * 5.0
 
 
@@ -941,7 +934,6 @@ func _build_snow() -> void:
 
 func _commit() -> void:
 	var lit := shade
-	_kit.commit(self, lit, LOOK, 0.9)
 	_add(_scenery.commit(lit, 0.0, true), SceneLook.scenery(LOOK), "Scenery")
 	_add(_far.commit(lit, 0.0, true), SceneLook.scenery(LOOK_FAR), "Far")
 	_add(_glow.commit(Callable()), SceneLook.picture(), "Glow")
