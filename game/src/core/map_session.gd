@@ -7,7 +7,7 @@ const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
 const MAP_NOTES := {
 	&"serra": ["A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."],
-	&"brejo": ["O BREJO", "Noite fechada. Poças no asfalto seguram e escorregam."],
+	&"brejo": ["O BREJO", "Noite de lanternas. Poças no asfalto seguram e escorregam."],
 }
 
 var overlay: Control

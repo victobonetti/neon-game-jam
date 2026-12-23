@@ -7,6 +7,9 @@ extends Node3D
 ## - palafitas de torcida com janelas acesas;
 ## - ciprestes com raízes de escora e barba-de-velho pendurada, vaga-lumes;
 ## - AURORA BOREAL verde e violeta ondulando no céu estrelado.
+## ADR-87: NOITE FECHADA com lanternas. Um bairro flutuante de sobrados e passarelas com as peças do
+## Coliseu (`StreetKit`): arcos de ferro com cordões de lanternas de papel sobre a pista, público de
+## lanterna na mão, sampanas e lanternas boiando, lanternas subindo no céu e a cidade acesa em volta.
 ## Escuro de verdade: o asfalto é iluminado de fato (material com luz) para os FARÓIS das motos
 ## aparecerem; o resto tem a luz pintada nos vértices (ADR-15), bem baixa.
 
@@ -15,20 +18,20 @@ const WATER_Y := -0.9
 const LAMP_EVERY := 42.0
 const LAMP_REACH := 15.0
 
-const AMBIENT := Color(0.62, 0.68, 0.74)  ## ADR-83: hora azul, não mais noite fechada
-const AURORA := Color(0.2, 0.55, 0.42)  ## luz verde de cima
+const AMBIENT := Color(0.2, 0.23, 0.36)  ## ADR-87: noite, mas dá para ler as formas
+const AURORA := Color(0.05, 0.17, 0.15)  ## luz verde de cima
 const LAMP := Color(1.0, 0.55, 0.2)
-const ASPHALT := Color(0.72, 0.71, 0.72)
+const ASPHALT := Color(0.3, 0.3, 0.34)
 const MUD := Color(0.36, 0.33, 0.3)
 const WOOD := Color(0.5, 0.42, 0.35)
 const BARK := Color(0.42, 0.38, 0.35)
 const LEAF := Color(0.28, 0.42, 0.34)
 const MOSS := Color(0.45, 0.5, 0.42)
 const STEEL_RED := Color(0.82, 0.18, 0.13)
-const WATER := Color(0.42, 0.56, 0.6)
+const WATER := Color(0.03, 0.07, 0.1)
 const LINE := Color(0.9, 0.86, 0.7)
 ## Acabamento (ADR-83): madeira, lata e folhas desbotadas pela névoa verde-azulada.
-const LOOK := {"pale": 0.42, "lift": 0.26, "veil": Vector3(0.75, 0.85, 0.87), "grain": 0.2, "gain": 1.1}
+const LOOK := {"pale": 0.1, "lift": 0.07, "veil": Vector3(0.16, 0.24, 0.36), "grain": 0.26, "gain": 1.1}
 const WINDOW := Color(1.0, 0.72, 0.38)
 
 var track: BrejoTrack
@@ -42,12 +45,20 @@ var _lamp_s: PackedFloat32Array = []  ## s dos postes (para as poças de luz)
 var _fireflies: CPUParticles3D
 var _spray: CPUParticles3D
 var _aurora_mat: ShaderMaterial
+var _kit: StreetKit
+var _sky_lanterns: CPUParticles3D
 
 
 func build(p_track: RingTrack) -> void:
 	track = p_track as BrejoTrack
 	rng.seed = 3301
+	_kit = StreetKit.new(track, 3302)
+	_kit.lantern_people = 0.14
 	_place_lamps()
+	_build_shanty()
+	_build_arches()
+	_build_floating_market()
+	_build_city()
 	_build_water()
 	_build_banks()
 	_build_rail()
@@ -64,35 +75,49 @@ func build(p_track: RingTrack) -> void:
 	_build_puddles()
 	_commit()
 	_commit_cyber()
+	_build_pools()
 	_build_sky()
 	_build_fireflies()
+	_build_sky_lanterns()
 
 
 # --- Ambiente ----------------------------------------------------------------------------------
 
-## Hora azul (ADR-83): céu e névoa verde-azulados e claros, luz fria e macia. A aurora e as
-## estrelas não pegam névoa (shader próprio).
+## Noite (ADR-87): céu azul-tinta com o clarão da cidade no horizonte e a lua. A luz fria e baixa deixa
+## as lanternas mandarem na cor; o ambiente das motos fica mais alto que o do cenário, para os
+## pilotos saltarem do escuro. A aurora e as estrelas não pegam névoa (shader próprio).
 static func make_environment(parent: Node) -> void:
+	var sky := Sky.new()
+	sky.sky_material = SceneLook.sky({"top": Color(0.015, 0.025, 0.075), "middle": Color(0.04, 0.07, 0.16), "horizon": Color(0.12, 0.17, 0.27),
+			"ground": Color(0.03, 0.05, 0.08), "disc": Color(0.95, 0.92, 0.8), "disc_dir": Vector3(-0.5, 0.42, -0.7), "disc_size": 0.055, "halo": 0.16,
+			"cloud": Color(0.09, 0.1, 0.19), "clouds": 0.6, "city": Color(0.24, 0.1, 0.2), "city_height": 0.1})
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.58, 0.71, 0.77)
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.66, 0.74, 0.8)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.5, 0.56, 0.78)
+	env.ambient_light_energy = 0.62
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.6, 0.72, 0.77)
-	env.fog_density = 0.006
+	env.fog_light_color = Color(0.09, 0.11, 0.2)
+	env.fog_density = 0.0035
 	env.fog_sky_affect = 0.0
-	SceneLook.reflect_sky(env, Color(0.45, 0.6, 0.7), Color(0.75, 0.86, 0.88), Color(0.2, 0.28, 0.3))
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
 	var moon := DirectionalLight3D.new()
 	moon.name = "Aurora"
-	moon.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
-	moon.light_color = Color(0.78, 0.95, 0.95)
-	moon.light_energy = 0.85
+	moon.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
+	moon.light_color = Color(0.72, 0.82, 1.0)
+	moon.light_energy = 0.55
 	parent.add_child(moon)
+	var warm := DirectionalLight3D.new()  # as lanternas, de um lado só: recorta motos e pilotos
+	warm.name = "Lanterns"
+	warm.rotation_degrees = Vector3(-24.0, -120.0, 0.0)
+	warm.light_color = Color(1.0, 0.58, 0.32)
+	warm.light_energy = 0.55
+	parent.add_child(warm)
 
 
 func _p(s: float, x: float, y: float) -> Vector3:
@@ -103,8 +128,7 @@ func _p(s: float, x: float, y: float) -> Vector3:
 ## Luz pintada: quase nada de ambiente, a aurora de cima e as poças laranja dos postes.
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 	var l := AMBIENT + AURORA * (maxf(0.0, n.y) * 0.55)
-	l += LAMP * (lamp_glow(p) * 0.9)
-	l += sign_glow(p)  # telas de LED e neon (ADR-70)
+	l += _kit.light_at(p, n)  # postes, lanternas, telões e neon
 	return Color(minf(base.r * l.r * 1.25, 1.0), minf(base.g * l.g * 1.25, 1.0), minf(base.b * l.b * 1.25, 1.0), base.a)
 
 
@@ -128,6 +152,7 @@ func _place_lamps() -> void:
 	var s := 12.0
 	while s < track.length() - 10.0:
 		_lamp_s.append(s)
+		_kit.add_light(_p(s, track.half_width - 0.5, track.bank_height + 5.0), LAMP * 1.6, LAMP_REACH + 3.0)
 		s += LAMP_EVERY
 
 
@@ -143,7 +168,7 @@ func _build_water() -> void:
 			var a1 := TAU * (k + 1) / sectors
 			var r0: float = radii[r]
 			var r1: float = radii[r + 1]
-			var c := WATER.lerp(Color(0.5, 0.65, 0.65), rng.randf() * 0.5)
+			var c := WATER.lerp(Color(0.05, 0.12, 0.15), rng.randf() * 0.5)
 			_far.quad(Vector3(cos(a0) * r0, WATER_Y, sin(a0) * r0), Vector3(cos(a0) * r1, WATER_Y, sin(a0) * r1),
 					Vector3(cos(a1) * r1, WATER_Y, sin(a1) * r1), Vector3(cos(a1) * r0, WATER_Y, sin(a1) * r0), c, false)
 	# Vitórias-régias e juncos perto do aterro.
@@ -262,31 +287,146 @@ func _banner(s: float, x: float, top_y: float, width: float, lion: bool) -> void
 			c + right * width * 0.5, c - right * width * 0.5, Color(0.9, 0.9, 0.9), true, uv, -fwd)
 
 
+## Bares sobre palafitas entre os sobrados, com o neon deles (ADR-70).
 func _build_huts() -> void:
-	var hw := track.half_width
 	var st := track.section_starts()
 	for s: float in [st[0] + 50.0, st[0] + 115.0, st[2] + 40.0, st[2] + 100.0, st[1] + track.arc_length() * 0.5]:
 		_hut_s.append(s)
-		var x := hw + 9.0
-		var floor_y := 2.4
-		var c := _p(s, x, floor_y)
-		var fwd := track.tangent(s)
-		var out := track.outward(s)
-		# Palafitas.
-		for k in 4:
-			var o := fwd * (2.2 if k % 2 == 0 else -2.2) + out * (1.6 if k < 2 else -1.6)
-			_scenery.beam(c + o + Vector3.UP * (WATER_Y - floor_y), c + o, 0.18, 0.18, fwd, WOOD.darkened(0.3))
-		# Casa de tábuas, telhado de zinco, janelas acesas viradas para a pista.
-		_scenery.box(c + Vector3.UP * 1.3, Basis(out * 1.8, Vector3.UP * 1.3, fwd * 2.6), WOOD.darkened(0.1))
-		_scenery.box(c + Vector3.UP * 2.75, Basis(out * 2.1, Vector3.UP * 0.12, fwd * 2.9), Color(0.4, 0.42, 0.44))
-		for w in 3:
-			_glow.box(c - out * 1.82 + Vector3.UP * 1.5 + fwd * (-1.6 + 1.6 * w), Basis(out * 0.03, Vector3.UP * 0.4, fwd * 0.5), WINDOW, false)
-		# Varanda com a torcida (silhuetas) e um pendão.
-		_scenery.box(c - out * 2.6 + Vector3.UP * 0.05, Basis(out * 0.8, Vector3.UP * 0.08, fwd * 2.6), WOOD)
-		for p in 4:
-			var head := c - out * 2.7 + fwd * (-1.8 + 1.2 * p) + Vector3.UP * 1.2
-			_scenery.box(head - Vector3.UP * 0.45, Basis(out * 0.18, Vector3.UP * 0.4, fwd * 0.2), Color(0.1, 0.1, 0.12))
-			_scenery.box(head, Basis.IDENTITY.scaled(Vector3(0.12, 0.12, 0.12)), Color(0.14, 0.12, 0.12))
+		_kit.shop_block(s, track.half_width + 7.2, 2.4, 1.0, 5.2, 1, WATER_Y - 0.5)
+
+
+# --- Bairro flutuante (ADR-87) --------------------------------------------------------------------
+
+## Do lado de fora: passarela com público e alambrado, e sobrados sobre estacas atrás dela.
+func _build_shanty() -> void:
+	var st := track.section_starts()
+	var hw := track.half_width
+	var y := track.bank_height + 0.5
+	var arc := track.arc_length()
+	for span: Vector2 in [Vector2(st[0] + 10.0, st[0] + 146.0), Vector2(st[1] + arc * 0.2, st[1] + arc * 0.8), Vector2(st[2] + 4.0, st[2] + 146.0), Vector2(st[3] + arc * 0.2, st[3] + arc * 0.8)]:
+		_kit.ribbon(span.x, span.y, Vector2(hw + 1.7, y), Vector2(hw + 7.4, y), WOOD.darkened(0.15))
+		_kit.ribbon(span.x, span.y, Vector2(hw + 1.7, y), Vector2(hw + 1.7, y - 0.35), WOOD.darkened(0.35))
+		_kit.fence(span.x, span.y, hw + 1.8, y, 1.0, 1.25)
+		_kit.crowd_row(span.x, span.y, hw + 2.5, y, 1.0, 0.7, 0.75)
+		_kit.crowd_row(span.x, span.y, hw + 3.4, y, 1.0, 0.8, 0.45)
+		var u := span.x
+		while u < span.y:  # estacas e tábuas soltas
+			_kit.solid(u).beam(p_water(u, hw + 2.0), _p(u, hw + 2.0, y), 0.22, 0.22, track.tangent(u), WOOD.darkened(0.45))
+			_kit.solid(u).beam(p_water(u, hw + 7.0), _p(u, hw + 7.0, y), 0.22, 0.22, track.tangent(u), WOOD.darkened(0.45))
+			u += 4.0
+		var s := span.x + 4.0
+		var k := 0
+		while s < span.y - 3.0:
+			var w := _kit.rng.randf_range(5.8, 8.2)
+			var free := true
+			for h: float in [st[0] + 50.0, st[0] + 115.0, st[2] + 40.0, st[2] + 100.0, st[1] + arc * 0.5, st[0] + 75.0, st[2] + 70.0]:
+				free = free and absf(s - h) > w * 0.5 + 4.0
+			if free:
+				_kit.shop_block(s, hw + 7.4, y, 1.0, w, 2 + _kit.rng.randi() % 3, WATER_Y - 0.5)
+			s += w + _kit.rng.randf_range(0.6, 2.4)
+			k += 1
+	# Arquibancadas de frente para as duas retas, do lado de dentro, sobre a água.
+	for span: Vector2 in [Vector2(st[0] + 34.0, st[0] + 58.0), Vector2(st[0] + 92.0, st[0] + 116.0), Vector2(st[2] + 34.0, st[2] + 58.0), Vector2(st[2] + 92.0, st[2] + 116.0)]:
+		_kit.stand(span.x, span.y, -hw - 4.0, 1.0, -1.0, 5, int(span.x) % 3, WATER_Y - 0.5)
+	_kit.clock_bridge(st[2] + track.straight * 0.5, -hw - 2.6, hw + 2.6, 8.6, WATER_Y, track.bank_height)
+
+
+func p_water(s: float, x: float) -> Vector3:
+	return _p(s, x, WATER_Y - 0.3)
+
+
+## Arcos de ferro sobre a pista a cada poste, com lanternas de um lado ao outro e cordões em zigue-zague
+## entre eles: é o teto aceso do Coliseu, feito de papel.
+func _build_arches() -> void:
+	var hw := track.half_width
+	var top := track.bank_height
+	var bridge := track.section_starts()[2] + track.straight * 0.5
+	for i in _lamp_s.size():
+		var s := _lamp_s[i] + 10.0
+		if absf(s - bridge) < 7.0 or absf(s - track.straight * 0.5) < 5.0:
+			continue
+		_kit.arch(s, -hw - 2.2, hw + 1.3, WATER_Y, top, 6.4, 11.5, StreetKit.IRON.lerp(STEEL_RED, 0.25 * (i % 3)))
+		_kit.lantern_string(_p(s, -hw - 1.6, 7.4), _p(s, hw + 0.8, 7.4), 0.75, 1.9, 0.34, 1.5)
+		var next := _lamp_s[(i + 1) % _lamp_s.size()] + 10.0
+		if next < s or next - s > LAMP_EVERY * 1.5 or (bridge > s and bridge < next):
+			continue
+		var mid := (s + next) * 0.5
+		_kit.solid(mid).pipe(_p(mid, hw + 1.2, top), _p(mid, hw + 1.2, 7.6), 0.07, IRON_POST, true, 5)
+		_kit.solid(mid).pipe(_p(mid, -hw - 1.6, WATER_Y), _p(mid, -hw - 1.6, 7.6), 0.07, IRON_POST, true, 5)
+		_kit.lantern_string(_p(s, -hw - 1.6, 7.6), _p(mid, hw + 1.2, 7.4), 1.1, 2.5, 0.32, 1.4)
+		_kit.lantern_string(_p(mid, hw + 1.2, 7.4), _p(next, -hw - 1.6, 7.6), 1.1, 2.5, 0.32, 1.4)
+		for k in 4:  # cordão da mureta, em trechos curtos: um só cortaria a curva por cima da pista
+			var u0 := lerpf(s, next, k / 4.0)
+			var u1 := lerpf(s, next, (k + 1) / 4.0)
+			_kit.solid(u1).pipe(_p(u1, hw + 1.5, top), _p(u1, hw + 1.5, 5.4), 0.05, IRON_POST, true, 4)
+			_kit.lantern_string(_p(u0, hw + 1.5, 5.4), _p(u1, hw + 1.5, 5.4), 0.35, 2.2, 0.24)
+
+
+const IRON_POST := Color(0.36, 0.32, 0.34)
+var _floats: Array = []  ## clarões na água: [centro, raio, cor]
+
+
+## Lado de dentro: sampanas com toldo e lanterna, e lanternas de papel boiando por toda a água.
+func _build_floating_market() -> void:
+	var hw := track.half_width
+	for i in 22:
+		var s := track.length() * (i + _kit.rng.randf_range(0.2, 0.8)) / 22.0
+		var x := -hw - _kit.rng.randf_range(13.0, 26.0)
+		if track.section_at(s) % 2 == 1:
+			x = -hw - _kit.rng.randf_range(6.0, 14.0)
+		_sampan(_p(s, x, WATER_Y), track.angle_at(s) + _kit.rng.randf_range(-0.5, 0.5))
+	for i in 210:
+		var s := _kit.rng.randf() * track.length()
+		var inside := _kit.rng.randf() < 0.75
+		var x := -hw - _kit.rng.randf_range(3.5, 34.0) if inside else hw + _kit.rng.randf_range(15.0, 30.0)
+		var c := _p(s, x, WATER_Y + 0.28)
+		if absf(track.project(c).y) < hw + 3.0:
+			continue
+		var color: Color = StreetKit.PAPER[i % 3]
+		var b := _kit.solid(s)
+		b.box(c, Basis(Vector3.UP, _kit.rng.randf() * TAU) * Basis.from_scale(Vector3(0.24, 0.24, 0.24)), color, false)
+		b.box(c - Vector3.UP * 0.25, Basis.from_scale(Vector3(0.36, 0.04, 0.36)), Color(0.14, 0.08, 0.06), false)
+		_kit.halo(c, 1.8, color * 0.5)
+		_floats.append([Vector3(c.x, WATER_Y + 0.02, c.z), 2.1, color])
+
+
+func _sampan(c: Vector3, yaw: float) -> void:
+	var b := _kit.solid(track.project(c).x)
+	var r := Basis(Vector3.UP, -yaw)
+	var fwd := r * Vector3.FORWARD
+	var side := r * Vector3.RIGHT
+	var hull := Color(0.4, 0.26, 0.2)
+	b.box(c + Vector3.UP * 0.2, Basis(side * 0.85, Vector3.UP * 0.35, fwd * 2.4), hull)
+	for e: float in [-1.0, 1.0]:  # proa e popa erguidas
+		var a := c + fwd * e * 2.4 + Vector3.UP * 0.55
+		var tip := c + fwd * e * 3.7 + Vector3.UP * 1.0
+		b.quad(a - side * 0.85, a + side * 0.85, tip + side * 0.3, tip - side * 0.3, hull.lightened(0.1), true, Rect2(0, 0, 1, 1), Vector3.UP)
+		b.quad(a - side * 0.85 - Vector3.UP * 0.7, a + side * 0.85 - Vector3.UP * 0.7, tip + side * 0.3, tip - side * 0.3, hull.darkened(0.2), true, Rect2(0, 0, 1, 1), fwd * e)
+	# Cobertura curva de esteira.
+	for k in 5:
+		var a0 := PI * k / 5.0
+		var a1 := PI * (k + 1) / 5.0
+		var o0 := side * cos(a0) * 0.95 + Vector3.UP * (0.6 + sin(a0) * 1.15)
+		var o1 := side * cos(a1) * 0.95 + Vector3.UP * (0.6 + sin(a1) * 1.15)
+		b.quad(c + o0 - fwd * 1.2, c + o1 - fwd * 1.2, c + o1 + fwd * 1.2, c + o0 + fwd * 1.2, Color(0.62, 0.48, 0.3).darkened(0.12 * (k % 2)), true, Rect2(0, 0, 1, 1), (o0 + o1 - Vector3.UP * 1.2).normalized())
+	for e: float in [-1.0, 1.0]:
+		var pole := c + fwd * e * 2.2 + Vector3.UP * 0.5
+		b.pipe(pole, pole + Vector3.UP * 1.9, 0.04, IRON_POST, true, 3)
+		_kit.lantern(pole + Vector3.UP * 1.6, 0.26, StreetKit.PAPER[0 if e > 0.0 else 2], 0.6)
+	_kit.add_light(c + Vector3.UP * 2.0, Color(1.5, 0.75, 0.35), 8.0)
+	_kit.person(c + fwd * 1.8 + Vector3.UP * 0.5, -fwd)
+	_floats.append([Vector3(c.x, WATER_Y + 0.02, c.z), 5.0, Color(1.0, 0.5, 0.2)])
+
+
+## A cidade em volta do brejo: torres acesas acima das árvores e trânsito no céu.
+func _build_city() -> void:
+	for i in 78:
+		var a := TAU * i / 78.0 + _kit.rng.randf_range(-0.03, 0.03)
+		var r := _kit.rng.randf_range(230.0, 420.0)
+		var w := _kit.rng.randf_range(16.0, 32.0)
+		_kit.tower(Vector3(cos(a) * r, WATER_Y, sin(a) * r), Vector2(w, w * _kit.rng.randf_range(0.7, 1.1)), _kit.rng.randf_range(45.0, 125.0) + r * 0.08, Color(0.8, 0.82, 1.0))
+	for lane: Array in [[Vector3(-190, 58, 340), Vector3(-170, 52, -340), 22], [Vector3(200, 70, -340), Vector3(230, 62, 340), 22], [Vector3(-330, 84, -190), Vector3(330, 78, -210), 20]]:
+		_kit.sky_lane(lane[0], lane[1], lane[2], 34.0)
 
 
 # --- Sucata cyberpunk (ADR-70) -------------------------------------------------------------------
@@ -307,8 +447,6 @@ var _hut_s: PackedFloat32Array = []
 var _screens: Array = []
 ## Neon e luzes que piscam: caixa + cor + fase (0 = acesa fixa; > 0 = falhando).
 var _flickers: Array = []
-## Brilho que as telas jogam no cenário (luz pintada): [posição, cor].
-var _signs: Array = []
 
 
 ## Ponto na água longe da pista e das palafitas. `side` −1 dentro, +1 fora.
@@ -450,7 +588,7 @@ func _build_track_panels() -> void:
 			_junk.beam(top - right * 1.5, top + right * 1.5, 0.08, 0.08, Vector3.UP, RUST_DARK)
 		_junk.box(center - face * 0.08, Basis(r * 1.06, u * 1.12, face * 0.06), Color(0.1, 0.1, 0.11))
 		_screens.append([center, r, u, NEON[(k + 2) % NEON.size()], fmod(0.13 + k * 0.071, 1.0)])
-		_signs.append([center + face * 1.5, NEON[(k + 2) % NEON.size()] * 0.35])
+		_kit.add_light(center + face * 1.5, NEON[(k + 2) % NEON.size()] * 0.35, SIGN_REACH)
 		s += 52.0
 		k += 1
 
@@ -489,7 +627,7 @@ func _build_screens() -> void:
 		_junk.box(center - up - Vector3.UP * 0.3 - face * 0.4, Basis(fwd * w * 1.05, Vector3.UP * 0.08, face * 0.7), RUST_DARK)
 		_junk.box(center - face * 0.25, Basis(fwd * (w + 0.35), Vector3.UP * (h + 0.35), face * 0.2), Color(0.12, 0.12, 0.13))
 		_screens.append([center + face * 0.02, right, up, NEON[i % NEON.size()], float(i) / spots.size() + 0.05])
-		_signs.append([center + face * 3.0, NEON[i % NEON.size()]])
+		_kit.add_light(center + face * 3.0, NEON[i % NEON.size()], SIGN_REACH)
 		_reflections.append([center, face, w, NEON[i % NEON.size()]])
 	# Um outdoor tombado, meio afundado e ainda falhando.
 	var p := _spot(-1.0, 18.0, 30.0)
@@ -498,7 +636,7 @@ func _build_screens() -> void:
 		var c := p + Vector3.UP * 1.2
 		_junk.box(c - b.z * 0.25, Basis(b.x * 5.3, b.y * 2.8, b.z * 0.2), Color(0.12, 0.12, 0.13))
 		_screens.append([c + b.z * 0.02, b.x * 5.0, b.y * 2.5, NEON[1], 0.93])
-		_signs.append([c + b.z * 2.0, NEON[1]])
+		_kit.add_light(c + b.z * 2.0, NEON[1], SIGN_REACH)
 	# Letreiros de LED nos pórticos vermelhos (faixa corrida por cima da pista).
 	for gs: float in [6.0, track.straight * 0.5]:
 		var c := _p(gs, 0.0, 8.7)
@@ -517,30 +655,16 @@ func _build_hut_neon() -> void:
 		var out := track.outward(s)
 		var col: Color = NEON[(i + 1) % NEON.size()]
 		var phase := 0.0 if i % 2 == 0 else 0.55
-		var front := c - out * 1.86 + Vector3.UP * 2.35
+		var front := c - out * 2.0 + Vector3.UP * 4.0
 		_flicker_box(front, Basis(out * 0.03, Vector3.UP * 0.05, fwd * 1.6), col, phase)
 		_flicker_box(front - Vector3.UP * 0.35, Basis(out * 0.03, Vector3.UP * 0.05, fwd * 1.6), col, phase)
 		for k in 4:
 			_flicker_box(front + fwd * (-1.2 + 0.8 * k) - Vector3.UP * 0.17, Basis(out * 0.03, Vector3.UP * 0.12, fwd * 0.05), col, phase)
-		# Telhado de zinco enferrujado por cima do original e um ar-condicionado velho.
-		_junk.box(c + Vector3.UP * 2.9 + fwd * 0.6, Basis(out * 1.4, Vector3.UP * 0.05, fwd * 1.2), RUST)
-		_junk.box(c + out * 1.95 + Vector3.UP * 1.6, Basis(out * 0.3, Vector3.UP * 0.35, fwd * 0.45), Color(0.4, 0.4, 0.38).lerp(RUST, 0.5))
-		_signs.append([front - out * 2.0, col * 0.6])
+		_kit.add_light(front - out * 2.0, col * 0.6, SIGN_REACH)
 
 
 func _flicker_box(center: Vector3, basis: Basis, color: Color, phase: float) -> void:
 	_flickers.append([center, basis, color, phase])
-
-
-## 0 a 1 por cor: quanto as telas e o neon pintam o ponto.
-func sign_glow(p: Vector3) -> Color:
-	var out := Color(0, 0, 0)
-	for sg: Array in _signs:
-		var d := p.distance_to(sg[0])
-		if d < SIGN_REACH:
-			var k := 1.0 - d / SIGN_REACH
-			out += (sg[1] as Color) * (k * k * 0.9)
-	return out
 
 
 const LED_SHADER := """
@@ -677,16 +801,16 @@ func _build_trees() -> void:
 	var length := track.length()
 	var placed := 0
 	var tries := 0
-	while placed < 170 and tries < 2000:
+	while placed < 100 and tries < 2000:
 		tries += 1
 		var s := rng.randf() * length
 		var side := -1.0 if rng.randf() < 0.45 else 1.0
-		var x := side * (track.half_width + rng.randf_range(7.0, 70.0))
+		var x := side * (track.half_width + rng.randf_range(13.0, 70.0))
 		var p := _p(s, x, WATER_Y)
 		# Longe da pista (o miolo é o pântano entre as retas) e das palafitas.
 		var q := track.project(p)
-		if absf(q.y) < track.half_width + 6.0:
-			continue
+		if absf(q.y) < track.half_width + (17.0 if q.y > 0.0 else 9.0):
+			continue  # nem dentro dos sobrados
 		_cypress(p, rng.randf_range(9.0, 18.0))
 		placed += 1
 	# Troncos mortos caídos na água.
@@ -732,7 +856,7 @@ func _build_markings() -> void:
 	var s := 0.0
 	while s < length - 3.0:
 		if rng.randf() > 0.15:
-			_scenery.quad(_p(s, -0.15, 0.03), _p(s + 3.0, -0.15, 0.03), _p(s + 3.0, 0.15, 0.03), _p(s, 0.15, 0.03), LINE.darkened(rng.randf() * 0.4))
+			_scenery.quad(_p(s, -0.15, 0.03), _p(s + 3.0, -0.15, 0.03), _p(s + 3.0, 0.15, 0.03), _p(s, 0.15, 0.03), Color(0.62, 0.58, 0.5).darkened(rng.randf() * 0.35), false)
 		s += 8.0
 
 
@@ -744,6 +868,7 @@ render_mode cull_disabled;
 uniform vec3 lamp : source_color = vec3(1.0, 0.55, 0.2);
 uniform float wet = 0.5;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+#include "res://src/tracks/street_reflection.gdshaderinc"
 varying vec3 world_pos;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -752,7 +877,11 @@ void fragment() {
 	float fine = texture(detail_tex, world_pos.xz * 0.6).r;
 	vec4 wide = texture(detail_tex, world_pos.xz * 0.045);
 	ALBEDO = COLOR.rgb * (1.0 + (fine - 0.5) * 0.3 + (wide.g - 0.5) * 0.5);
-	EMISSION = lamp * COLOR.a * 0.22 + ALBEDO * 0.3;
+	// O que as lanternas pintam no chão (cor do vértice) e o reflexo delas no molhado (ADR-87).
+	vec2 ripple = texture(detail_tex, world_pos.xz * 0.13).rg - 0.5;
+	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	EMISSION = lamp * COLOR.a * 0.12 + ALBEDO * 0.55;
+	EMISSION += street_glow(world_pos, CAMERA_POSITION_WORLD, up.y < 0.0 ? -up : up, ripple) * (0.45 + 1.1 * wide.b);
 	ROUGHNESS = clamp(wet + (wide.b - 0.5) * 0.6, 0.15, 0.9);
 	SPECULAR = 0.4;
 }
@@ -777,7 +906,9 @@ func _build_floor() -> void:
 			var p := track.to_world(s, x)
 			var base := ASPHALT.darkened(noise.randf() * 0.25)
 			if noise.randf() < 0.08:
-				base = base.lerp(MUD, 0.6)  # remendos de barro
+				base = base.lerp(MUD, 0.4)  # remendos de barro
+			var l := _kit.light_at(p + Vector3.UP * 0.05, Vector3.UP)
+			base = Color(minf(base.r * (0.75 + l.r * 0.55), 1.0), minf(base.g * (0.75 + l.g * 0.55), 1.0), minf(base.b * (0.8 + l.b * 0.55), 1.0))
 			row.append(p)
 			crow.append(Color(base.r, base.g, base.b, lamp_glow(p)))
 		grid.append(row)
@@ -806,24 +937,39 @@ func _build_floor() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("lamp", LAMP)
-	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	_set_glow(m)
 	node.material_override = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
 
-## Poças: espelho escuro com luz (reflete os faróis) e um verde de aurora.
+func _set_glow(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("detail_tex", SceneLook.detail())
+	var glow := {"track_radius": track.radius, "track_half": track.straight * 0.5, "wall_out": track.half_width + 3.0, "wall_in": track.half_width + 3.0,
+			"glow_height": 5.6, "glow_step": 2.7, "glow_neon": 0.3, "glow_power": 1.1}
+	for key: String in glow:
+		m.set_shader_parameter(key, glow[key])
+
+
+## Poças: espelho das lanternas, com a beira clara para se ver de longe (é uma regra do mapa).
 const PUDDLE_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
-uniform float time_scale = 1.0;
+uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+#include "res://src/tracks/street_reflection.gdshaderinc"
+varying vec3 world_pos;
+void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float ripple = sin((UV.x * 18.0 + UV.y * 7.0) + TIME * 2.0) * 0.5 + 0.5;
-	ALBEDO = vec3(0.12, 0.18, 0.2);
-	ROUGHNESS = 0.04 + ripple * 0.06;
+	vec2 ripple = texture(detail_tex, world_pos.xz * 0.2 + TIME * 0.02).rg - 0.5;
+	float rim = 1.0 - smoothstep(0.0, 0.07, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y)));
+	vec3 v = normalize(CAMERA_POSITION_WORLD - world_pos);
+	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 4.0);
+	ALBEDO = vec3(0.03, 0.05, 0.08);
+	ROUGHNESS = 0.06;
 	SPECULAR = 1.0;
 	METALLIC = 0.2;
-	EMISSION = vec3(0.05, 0.22, 0.16) * (0.4 + 0.6 * ripple * (1.0 - UV.y));
+	EMISSION = mix(vec3(0.015, 0.05, 0.07), vec3(0.08, 0.2, 0.24), graze) + vec3(0.12, 0.3, 0.34) * rim;
+	EMISSION += street_glow(world_pos, CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0), ripple) * 1.9;
 }
 """
 
@@ -852,9 +998,9 @@ func _build_puddles() -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Puddles"
 	node.mesh = st.commit()
-	var shader := ShaderCache.from_code(PUDDLE_SHADER)
 	var m := ShaderMaterial.new()
-	m.shader = shader
+	m.shader = ShaderCache.from_code(PUDDLE_SHADER)
+	_set_glow(m)
 	node.material_override = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
@@ -1060,10 +1206,89 @@ func _process(_delta: float) -> void:
 		_spray.direction = back * 0.6 + Vector3.UP
 
 
+## Lanternas de papel subindo devagar no céu, em volta de quem corre.
+func _build_sky_lanterns() -> void:
+	_sky_lanterns = CPUParticles3D.new()
+	_sky_lanterns.name = "SkyLanterns"
+	_sky_lanterns.amount = 70
+	_sky_lanterns.lifetime = 40.0
+	_sky_lanterns.preprocess = 40.0
+	_sky_lanterns.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	_sky_lanterns.emission_ring_axis = Vector3.UP
+	_sky_lanterns.emission_ring_height = 4.0
+	_sky_lanterns.emission_ring_radius = 170.0
+	_sky_lanterns.emission_ring_inner_radius = 35.0
+	_sky_lanterns.direction = Vector3.UP
+	_sky_lanterns.spread = 14.0
+	_sky_lanterns.initial_velocity_min = 1.1
+	_sky_lanterns.initial_velocity_max = 2.2
+	_sky_lanterns.gravity = Vector3(0.02, 0.0, 0.01)
+	_sky_lanterns.scale_amount_min = 0.8
+	_sky_lanterns.scale_amount_max = 1.5
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.8, 1.0])
+	fade.colors = PackedColorArray([Color.BLACK, Color.WHITE, Color.WHITE, Color.BLACK])
+	_sky_lanterns.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.4, 3.4)
+	var m := ShaderMaterial.new()
+	m.shader = ShaderCache.from_code(SKY_LANTERN_SHADER)
+	quad.material = m
+	_sky_lanterns.mesh = quad
+	_sky_lanterns.position.y = 4.0
+	add_child(_sky_lanterns)
+
+
+## Uma lanterna de papel e o clarão dela num quadrado só, de frente para a câmera.
+const SKY_LANTERN_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+void vertex() {
+	float size = length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
+}
+void fragment() {
+	vec2 c = UV * 2.0 - 1.0;
+	float glow = pow(max(0.0, 1.0 - length(c)), 2.5);
+	float wide = 0.17 - 0.05 * smoothstep(-0.2, 0.25, c.y);
+	float body = smoothstep(wide, wide - 0.03, abs(c.x)) * smoothstep(0.25, 0.22, abs(c.y));
+	vec3 paper = mix(vec3(1.0, 0.36, 0.1), vec3(1.0, 0.85, 0.45), smoothstep(-0.25, 0.25, c.y));
+	ALBEDO = (paper * body + vec3(1.0, 0.42, 0.14) * glow * 0.45) * COLOR.rgb;
+}
+"""
+
+
+## Clarão das lanternas na água: discos aditivos rentes à superfície, tremidos.
+const POOL_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+varying vec3 world_pos;
+void vertex() { world_pos = VERTEX; }
+void fragment() {
+	vec2 c = UV * 2.0 - 1.0;
+	c += 0.12 * vec2(sin(world_pos.z * 5.0 + TIME * 1.6), sin(world_pos.x * 4.0 - TIME * 1.3));
+	float d = max(0.0, 1.0 - length(c));
+	ALBEDO = COLOR.rgb * d * d * (0.7 + 0.3 * sin(world_pos.x * 7.0 + world_pos.z * 9.0 + TIME * 2.0)) * 0.55;
+}
+"""
+
+
+func _build_pools() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in _floats:
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_color(f[2])
+			st.set_uv(c)
+			st.add_vertex((f[0] as Vector3) + Vector3(c.x * 2.0 - 1.0, 0.0, c.y * 2.0 - 1.0) * float(f[1]))
+	_add_shader_mesh(st.commit(), POOL_SHADER, "Pools")
+
+
 # --- Montagem ----------------------------------------------------------------------------------
 
 func _commit() -> void:
 	var lit := shade
+	_kit.commit(self, lit, LOOK, 1.0)
 	_add(_scenery.commit(lit, 0.0, true), SceneLook.scenery(LOOK), "Scenery")
 	_add(_far.commit(lit), SceneLook.picture(), "Far")
 	_add(_glow.commit(Callable()), SceneLook.picture(), "Glow")

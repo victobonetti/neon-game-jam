@@ -54,6 +54,16 @@ static func road(sky: Color, shine: float) -> ShaderMaterial:
 	return m
 
 
+## Céu pintado (`dusk_sky.gdshader`, ADR-87), com os parâmetros de cada mapa.
+static func sky(look: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/tracks/dusk_sky.gdshader")
+	m.set_shader_parameter("noise_tex", detail())
+	for key: String in look:
+		m.set_shader_parameter(key, look[key])
+	return m
+
+
 ## Panos, letreiros e vitrines: a imagem com a luz pintada por cima.
 static func picture(texture: Texture2D = null, scissor: bool = false, additive: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

@@ -93,7 +93,8 @@ func test_arena_builds_and_campaign_uses_it_after_four_fights() -> void:
 	for child in arena.get_children():
 		if child is MeshInstance3D:
 			meshes += 1
-	assert_true(meshes <= 20, "poucas malhas: %d" % meshes)
+	# ADR-87: 8 são os pedaços da rua, para a câmera descartar os que não vê.
+	assert_true(meshes <= 30, "poucas malhas: %d" % meshes)
 	assert_true(arena.get_node_or_null(^"Snow") != null, "neve caindo")
 	arena.call("set_wind", 1.0)
 	arena.free()

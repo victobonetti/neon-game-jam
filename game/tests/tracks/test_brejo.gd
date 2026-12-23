@@ -53,7 +53,8 @@ func test_arena_builds_dark_with_aurora_and_lit_floor() -> void:
 	for c in arena.get_children():
 		if c is MeshInstance3D:
 			meshes += 1
-	assert_true(meshes <= 18, "poucas malhas: %d" % meshes)
+	# ADR-87: 16 são os 8 pedaços do bairro e do público, para a câmera descartar os que não vê.
+	assert_true(meshes <= 34, "poucas malhas: %d" % meshes)
 	for node_name: String in ["Junk", "LedScreens", "Neon", "Reflections"]:
 		assert_true(arena.get_node_or_null(NodePath(node_name)) != null, "sucata cyberpunk: %s" % node_name)
 	# Ao lado de um poste a luz pintada é bem mais forte que no meio do escuro.

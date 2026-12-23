@@ -93,6 +93,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [84](ADR-84-direcao-gradual.md) | Direção que entra aos poucos: guidão e cavalo de pau graduais, correção rápida | Aceito |
 | [85](ADR-85-detalhe-de-motos-armas-e-particulas.md) | Motos, armas e partículas com matéria realista e traço de mangá: acabamento único, contorno de nanquim, pinturas de equipe, fumaça e fogo com volume | Aceito |
 | [86](ADR-86-personagens-esculpidos-e-animacao.md) | Personagens esculpidos com esqueleto e animação com peso: corpo em molas, braços e pernas soltos na queda, arma com atraso e coice, troca e recarga com as duas mãos | Aceito |
+| [87](ADR-87-serra-e-brejo-cyberpunk.md) | Serra e Brejo com as peças do Coliseu: vila, arquibancadas, letreiros e reflexos nos três mapas; pôr do sol na Serra e Brejo noturno com lanternas | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
