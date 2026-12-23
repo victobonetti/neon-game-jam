@@ -76,7 +76,7 @@ size_flags_horizontal = 0
 theme_override_font_sizes/font_size = 14
 flat = true
 alignment = 0
-text = "ROGUELIKE: 12 LUTAS"
+text = "ROGUELIKE"
 
 [node name="PvpButton" type="Button" parent="Menu"]
 unique_name_in_owner = true

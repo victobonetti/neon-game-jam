@@ -214,6 +214,7 @@ class Fighter:
 		return p / hit_scale
 
 
+var skills_allowed := true  ## falso: a regra da sala desligou as skills (ADR-104)
 var rules: JoustRules
 var fighters: Array[Fighter] = []  ## 0 = jogador
 var over := false

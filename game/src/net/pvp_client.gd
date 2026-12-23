@@ -30,6 +30,7 @@ var nick := ""
 var online := 0
 var code := ""
 var best_of := 5
+var rules := PvpRules.defaults()  ## regras da sala (ADR-104)
 var token := ""
 var mode := PvpMatch.DUEL
 var room := {}  ## a sala de espera, como o servidor mandou
@@ -223,6 +224,10 @@ func focus() -> float:
 	return clampf(_focus + (real() - _focus_at) / focus_full, 0.0, 1.0) if t0 != INF else 0.0
 
 
+func skills_on() -> bool:
+	return mode == PvpMatch.HUNT or bool(PvpRules.value(rules, &"skill"))
+
+
 ## Quanto falta para poder usar a skill, em s (0 = já dá).
 func skill_wait() -> float:
 	return maxf(0.0, maxf(slow_free - real() if run.skill == SkillCatalog.TEMPO else 0.0, (focus_cost - focus()) * focus_full))
@@ -348,7 +353,16 @@ func _handle(msg: Dictionary) -> void:
 			code = str(msg.code)
 			mode = StringName(str(msg.mode))
 			best_of = int(msg.best_of)
+			rules = PvpRules.clean(msg.get("rules"))
+			var from_match := state == State.MATCH
+			if from_match:  # o dono levou todos de volta à sala
+				save_pref("token", "")
+				token = ""
+				t0 = INF
+				overlay.call("clear")
 			_set_state(State.ROOM)
+			if from_match:
+				_to_lobby()
 		"match":
 			token = str(msg.token)
 			save_pref("token", token)
@@ -357,6 +371,7 @@ func _handle(msg: Dictionary) -> void:
 			slots.assign((msg.slots as Array).map(func(v: Variant) -> int: return int(v)))
 			online_flags.assign(msg.online)
 			best_of = int(msg.best_of)
+			rules = PvpRules.clean(msg.get("rules"))
 			_lost_at = -1.0
 			_read_scores(msg)
 			_set_state(State.MATCH)

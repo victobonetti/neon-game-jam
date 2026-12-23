@@ -19,13 +19,13 @@ func _process(_delta: float) -> void:
 	var running := started and not over
 	Engine.time_scale = client.slow.rate(client.real()) if running else 1.0
 	slow_active = running and client.slow.active(client.real())
-	energy = client.focus()
+	energy = client.focus() if client.skills_on() else 0.0
 
 
 ## Só pede: quem confere a carga e liga é o servidor. A parada de tempo não desliga antes da hora: o
 ## tempo é de todos.
 func use_skill() -> void:
-	if not started or over or fighters[0].down or fighters[0].ghosted(clock) or clock < fighters[0].pulse_until:
+	if not started or over or not client.skills_on() or fighters[0].down or fighters[0].ghosted(clock) or clock < fighters[0].pulse_until:
 		return
 	if client.skill_wait() > 0.0:
 		skill_denied.emit(client.skill_wait())

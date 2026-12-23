@@ -138,7 +138,7 @@ func _ready() -> void:
 	_orb_rng.randomize()
 	_orb_timer = rules.orb_first_delay
 	_build_racks()
-	controller.get("touch_controls").set("slow_available", true)
+	controller.get("touch_controls").set("slow_available", bool(referee.get("skills_allowed")))
 	# Visão do boost por baixo de toda a HUD (ADR-49).
 	var boost_view := BoostOverlay.new()
 	boost_view.referee = referee

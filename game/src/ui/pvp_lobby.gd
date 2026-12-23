@@ -28,6 +28,10 @@ var _wait_title: Label
 var _wait_text: Label
 var _wait_note: Label
 var _rounds: Control
+var _panel: RoomRules
+var _panel_code := ""  ## sala que o painel mostra: o dono só recebe as regras uma vez, o resto é dele
+var _title: Label
+var _back_row: Control
 var _copy: Button
 var _start: Button
 var _skill: Button
@@ -82,7 +86,8 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	center.add_child(box)
-	box.add_child(_label("ONLINE", 32, RED))
+	_title = _label("ONLINE", 32, RED)
+	box.add_child(_title)
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 9)
 	box.add_child(_menu)
@@ -104,7 +109,7 @@ func _build() -> void:
 	_set_mode(saved if PvpMatch.MODES.has(saved) else PvpMatch.DUEL)
 	var play_row := _row(_menu)
 	play_row.add_child(_button("JOGAR AGORA", 190, func() -> void: _ask({"m": "quick", "mode": str(_mode)})))
-	play_row.add_child(_button("SALA COM AMIGOS", 190, func() -> void: _ask({"m": "create", "mode": str(_mode), "best_of": 5})))
+	play_row.add_child(_button("SALA COM AMIGOS", 190, func() -> void: _ask({"m": "create", "mode": str(_mode), "best_of": 5, "rules": RoomRules.saved()})))
 	var join_row := _row(_menu)
 	join_row.add_child(_label("TEM UM CÓDIGO?", 11, INK))
 	_code = _edit("ABCD", 70, PvpWire.CODE_SIZE)
@@ -113,7 +118,7 @@ func _build() -> void:
 	join_row.add_child(_button("ENTRAR", 80, _join))
 
 	_wait = VBoxContainer.new()
-	_wait.add_theme_constant_override("separation", 8)
+	_wait.add_theme_constant_override("separation", 6)
 	box.add_child(_wait)
 	_wait_title = _label("", 34, GOLD)
 	_wait.add_child(_wait_title)
@@ -126,6 +131,11 @@ func _build() -> void:
 		b.toggle_mode = true
 		_best_buttons.append(b)
 		_rounds.add_child(b)
+	_panel = RoomRules.new()
+	_panel.changed.connect(func(rules: Dictionary) -> void:
+		PvpClient.save_pref("rules", JSON.stringify(rules))
+		client.send({"m": "config", "rules": rules}))
+	_wait.add_child(_panel)
 	_wait_note = _label("", 11, CYAN)
 	_wait.add_child(_wait_note)
 	var wait_row := _row(_wait)
@@ -142,8 +152,8 @@ func _build() -> void:
 
 	_status = _label("", 11, RED)
 	box.add_child(_status)
-	var back_row := _row(box)
-	back_row.add_child(_button("VOLTAR AO MENU", 130, _back))
+	_back_row = _row(box)
+	_back_row.add_child(_button("VOLTAR AO MENU", 130, _back))
 
 
 func _refresh() -> void:
@@ -154,6 +164,12 @@ func _refresh() -> void:
 	_wait.visible = waiting
 	_start.visible = false
 	_rounds.visible = false
+	_panel.visible = false
+	_title.visible = true
+	_back_row.visible = true
+	_wait_title.add_theme_font_size_override("font_size", 34)
+	if not in_room:
+		_panel_code = ""
 	_copy.visible = in_room
 	_skill.visible = in_room
 	_skill.text = "SKILL: %s" % SkillCatalog.DATA[SkillCatalog.chosen].short
@@ -174,16 +190,28 @@ func _refresh() -> void:
 	_starts = float(room.starts)
 	if not public:
 		var enough := names.size() >= int(room.least)
-		_start.visible = bool(room.host) and int(room.most) > 2
+		var by_hand := int(room.most) > 2 or bool(room.get("by_hand", false))
+		_start.visible = bool(room.host) and by_hand
 		_start.disabled = not enough
-		_rounds.visible = bool(room.host) and client.mode != PvpMatch.HUNT
+		_light(_start, enough)
+		_skill.visible = client.skills_on()
+		var custom := room.has("rules")  # o servidor já conhece as regras da sala (ADR-104)
+		_rounds.visible = bool(room.host) and client.mode != PvpMatch.HUNT and not custom
+		if custom:
+			_panel.visible = true
+			_title.visible = false
+			_back_row.visible = false
+			_wait_title.add_theme_font_size_override("font_size", 20)
+			if not bool(room.host) or _panel_code != client.code:
+				_panel_code = client.code
+				_panel.show_rules(client.rules, client.mode, bool(room.host))
 		for i in _best_buttons.size():
 			_best_buttons[i].set_pressed_no_signal(PvpMatch.BEST_OF[i] == client.best_of)
 			_light(_best_buttons[i], PvpMatch.BEST_OF[i] == client.best_of)
-		if int(room.most) == 2:
+		if not by_hand:
 			_wait_note.text = "Mande o convite: começa quando o rival entrar."
 		elif bool(room.host):
-			_wait_note.text = "Mande o convite e comece quando todos chegarem." if enough else "Mande o convite: precisa de mais gente para começar."
+			_wait_note.text = ("Os mapas acesos entram no sorteio. Comece quando todos chegarem." if custom else "Comece quando todos chegarem.") if enough else "Mande o convite. Os mapas acesos entram no sorteio." if custom else "Mande o convite: precisa de mais gente para começar."
 		else:
 			_wait_note.text = "Esperando %s começar." % names[0]
 	elif names.size() < 2:

@@ -342,6 +342,8 @@ func _draw_outside_panel() -> void:
 	var rows := [["PILOTO", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
 			["MOTO", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)],
 			["SKILL", float(referee.get("energy")), SkillCatalog.color_of(f.get("skill"))]]
+	if not bool(referee.get("skills_allowed")):
+		rows.pop_back()
 	for i in rows.size():
 		var at := origin + Vector2(0, i * 10.0)
 		var ratio := clampf(rows[i][1], 0.0, 1.0)
@@ -366,7 +368,7 @@ func _draw_skill() -> void:
 	var view := get_viewport_rect().size
 	var font := ThemeDB.fallback_font
 	var clock: float = referee.get("clock")
-	if not MobileMode.active():  # no toque o botão já mostra
+	if not MobileMode.active() and bool(referee.get("skills_allowed")):  # no toque o botão já mostra
 		var c := Vector2(view.x - 126.0, view.y - 26.0)  # ao lado da coluna de armas
 		var charge := clampf(float(referee.get("energy")) / float(f.get("skill_cost")), 0.0, 1.0)
 		var on := charge >= 1.0 or bool(referee.call("skill_active", 0))

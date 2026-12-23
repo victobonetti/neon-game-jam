@@ -60,6 +60,8 @@ var code := ""
 var mode := PvpMatch.DUEL
 var public := false  ## partida rápida: qualquer um entra e começa sozinha
 var best_of := 5
+var rules_set := PvpRules.defaults()  ## mapas e regras do dono (ADR-104)
+var by_hand := false  ## o duelo espera o dono apertar COMEÇAR, para dar tempo de acertar as regras
 var seats: Array[Seat] = []  ## o primeiro é o dono da sala
 var game: PvpMatch
 var phase := Phase.WAITING
@@ -144,7 +146,7 @@ func waiting_changed(p_now: float) -> void:
 	if phase != Phase.WAITING or dead:
 		return
 	deadline = now + WAIT_TIME
-	if (public or mode == PvpMatch.DUEL) and seats.size() == most():
+	if (public or (mode == PvpMatch.DUEL and not by_hand)) and seats.size() == most():
 		begin(now)
 		return
 	start_at = INF
@@ -157,7 +159,7 @@ func waiting_changed(p_now: float) -> void:
 func _send_room(i: int) -> void:
 	seats[i].send({"m": "room", "code": code, "mode": str(mode), "best_of": best_of, "public": public, "host": i == 0 and not public,
 			"players": seats.map(func(s: Seat) -> String: return s.nick), "you": i, "least": least(), "most": most(),
-			"starts": -1.0 if start_at == INF else maxf(0.0, start_at - now)})
+			"rules": rules_set, "by_hand": by_hand, "starts": -1.0 if start_at == INF else maxf(0.0, start_at - now)})
 
 
 func seat_index(peer: Object) -> int:
@@ -194,7 +196,7 @@ func begin(p_now: float) -> void:
 	now = p_now
 	start_at = INF
 	seats = seats.filter(func(s: Seat) -> bool: return not s.gone)
-	game = PvpMatch.new(best_of, -1, mode, seats.size())
+	game = PvpMatch.new(best_of, -1, mode, seats.size(), rules_set)
 	for i in seats.size():
 		seats[i].rematch = false
 		game.runs[i].skill = seats[i].skill
@@ -208,7 +210,7 @@ func _view(i: int, list: Array) -> Array:
 
 
 func _send_match(i: int) -> void:
-	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "code": code, "token": seats[i].token,
+	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "rules": rules_set, "code": code, "token": seats[i].token,
 			"players": _view(i, seats.map(func(s: Seat) -> String: return s.nick)),
 			"online": _view(i, seats.map(func(s: Seat) -> bool: return s.peer != null)),
 			"slots": PvpWire.view_order(i, seats.size()), "scores": _view(i, game.scores), "lives": game.lives, "stage": game.stage})
@@ -303,9 +305,11 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 			if phase == Phase.WAITING and i == 0 and not public and seats.size() >= least():
 				begin(now)
 		"config":
-			if phase == Phase.WAITING and i == 0 and not public and PvpMatch.BEST_OF.has(_int(msg.get("best_of"))):
-				best_of = _int(msg.best_of)
+			if phase == Phase.WAITING and i == 0 and not public:
+				configure(msg)
 				waiting_changed(now)
+		"lobby":
+			_back_to_room(i)
 		"pick":
 			if phase == Phase.CARDS and game.pick(i, _int(msg.get("i"))):
 				for k in seats.size():
@@ -328,6 +332,31 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 				seats[i].rematch = true
 				_tell_others(i, {"m": "rematch_wanted"})
 				_try_rematch()
+
+
+## O dono mudou as regras. `best_of` sozinho é de quem ainda está na versão anterior.
+func configure(msg: Dictionary) -> void:
+	if msg.get("rules") is Dictionary:
+		rules_set = PvpRules.clean(msg.rules)
+		best_of = PvpRules.value(rules_set, &"rounds")
+	elif PvpMatch.BEST_OF.has(_int(msg.get("best_of"))):
+		best_of = _int(msg.best_of)
+		rules_set.rounds = PvpRules.rounds_index(best_of)
+
+
+## O dono é o primeiro lugar que ainda tem gente.
+func _host() -> int:
+	return -1 if public else _last_one()
+
+
+## Fim de partida: o dono leva todos de volta à sala, para mudar mapas e regras (ADR-104).
+func _back_to_room(i: int) -> void:
+	if phase != Phase.DONE or dead or i != _host():
+		return
+	_clear_round()
+	phase = Phase.WAITING
+	seats = seats.filter(func(s: Seat) -> bool: return not s.gone and s.peer != null)
+	waiting_changed(now)
 
 
 func _try_rematch() -> void:
@@ -464,6 +493,8 @@ func _open_round() -> void:
 		f.set("machine", game.runs[i].stats.max_machine)
 		f.set("fire_owned", game.runs[i].weapons.has(WeaponCatalog.FIRE))
 		AimHelp.apply(f, true)
+		if mode != PvpMatch.HUNT:
+			f.set("dmg_out", float(f.get("dmg_out")) * float(PvpRules.value(rules_set, &"damage")))
 		if mode == PvpMatch.HUNT:
 			f.set("side", 0)
 			f.set("assist_in", AimHelp.DAMAGE_IN)  # contra os rivais da casa, como na campanha
@@ -497,7 +528,7 @@ func _open_round() -> void:
 	_sudden = false
 	_events.clear()
 	_orb = Vector2.INF
-	_orb_left = rules.orb_first_delay
+	_orb_left = rules.orb_first_delay / _boost_rate()
 	_crates.clear()
 	_crate_left = 4.0
 	if mode == PvpMatch.HUNT:
@@ -640,6 +671,10 @@ func _play(real_dt: float) -> void:
 				return
 
 
+func skills_on() -> bool:
+	return mode == PvpMatch.HUNT or bool(PvpRules.value(rules_set, &"skill"))
+
+
 func _recharge(i: int) -> float:
 	return SkillCatalog.recharge(game.runs[i].skill, float(game.runs[i].stats.skill_recharge))
 
@@ -649,6 +684,8 @@ func _recharge(i: int) -> float:
 func _use_skill(i: int) -> void:
 	var real := now - t0
 	if phase != Phase.PLAYING or real < 0.0 or bikes[i].eliminated or bool(referee.get("over")):
+		return
+	if not skills_on():
 		return
 	var run := game.runs[i]
 	var cost := float(run.stats.skill_cost)
@@ -735,6 +772,11 @@ static func wave_fan(dir: Vector3, up: Vector3) -> Array[Vector3]:
 	return out
 
 
+## Quantas vezes mais esferas de boost aparecem; quase zero = nenhuma.
+func _boost_rate() -> float:
+	return maxf(1e-6, float(PvpRules.value(rules_set, &"boost"))) if mode != PvpMatch.HUNT else 1.0
+
+
 ## Esfera de boost e caixas de munição: uma só pista, quem chegar primeiro leva.
 func _step_pickups() -> void:
 	var fighters: Array = referee.get("fighters")
@@ -749,7 +791,7 @@ func _step_pickups() -> void:
 			var reach := rules.orb_pickup_radius * (2.0 if fighters[i].has_perk(&"ima") else 1.0)
 			if not fighters[i].down and (bikes[i].sim.pose() * Vector3(0, 1, 0)).distance_to(at) < reach:
 				_orb = Vector2.INF
-				_orb_left = rules.orb_respawn * (0.5 if game.runs.any(func(r: PvpRun) -> bool: return r.perks().has(&"ima")) else 1.0)
+				_orb_left = rules.orb_respawn / _boost_rate() * (0.5 if game.runs.any(func(r: PvpRun) -> bool: return r.perks().has(&"ima")) else 1.0)
 				_push(["orb_taken", i], 1)
 				referee.call("grant_boost", i)
 				break
@@ -802,7 +844,7 @@ func _far_s() -> float:
 
 ## MORTE SÚBITA: ninguém ganha fugindo. Na caçada demora mais e só machuca os jogadores.
 func _step_sudden(fighters: Array) -> void:
-	var from := sudden_at + (HUNT_EXTRA_TIME if hunt != null else 0.0)
+	var from := sudden_at + HUNT_EXTRA_TIME if hunt != null else sudden_at * float(PvpRules.value(rules_set, &"time"))
 	if t < from:
 		return
 	if not _sudden:
@@ -866,7 +908,7 @@ func _end_match(winner: int, reason: String) -> void:
 		seats[i].rematch = false
 		seats[i].send({"m": "match_end", "winner": winner if mode == PvpMatch.HUNT else PvpWire.index_for(winner, i), "reason": reason,
 				"scores": _view(i, game.scores), "kills": _view(i, game.kills), "damage": _view(i, game.damage.map(roundi)),
-				"ranks": ranks.map(func(k: int) -> int: return PvpWire.index_for(k, i)), "stage": game.stage, "lives": game.lives})
+				"ranks": ranks.map(func(k: int) -> int: return PvpWire.index_for(k, i)), "stage": game.stage, "lives": game.lives, "host": i == _host()})
 	# Quem saiu da conexão agora não volta: a revanche é com quem está.
 	for i in seats.size():
 		if seats[i].peer == null:

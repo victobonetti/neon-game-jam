@@ -243,6 +243,8 @@ func show_match_end(msg: Dictionary) -> void:
 			again.text = "ESPERANDO..."
 			client.call("send", {"m": "rematch"}))
 		row.add_child(again)
+	if bool(msg.get("host", false)):
+		row.add_child(_button("MUDAR REGRAS", func() -> void: client.call("send", {"m": "lobby"})))
 	row.add_child(_button("SAIR", _leave))
 
 

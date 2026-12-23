@@ -129,6 +129,7 @@ var stats := {
 }
 var rng := RandomNumberGenerator.new()
 var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
+var banned_weapons: Array[StringName] = []  ## armas fora das cartas (regras da sala, ADR-104)
 
 
 static func start(p_seed: int = -1) -> CampaignRun:
@@ -393,14 +394,17 @@ func missing_slots() -> Array[StringName]:
 ## repete um tipo antes de mostrar os outros. Com os três (ou se só falta trocar o bastonete e o
 ## jogador já recusou uma primária), qualquer arma não equipada, sem repetir o tipo anterior.
 func next_weapon() -> StringName:
-	var missing := missing_slots()
+	var stocked := func(c: StringName) -> bool: return not weapon_options(c).is_empty()
+	var missing := missing_slots().filter(stocked)
 	var fresh := missing.filter(func(c: StringName) -> bool: return not shown_slots.has(c))
 	if fresh.is_empty():
 		var last: StringName = shown_slots.back() if not shown_slots.is_empty() else &""
 		var free := missing.is_empty() or (missing.size() == 1 and weapon_in(missing[0]) != &"")
-		var base: Array[StringName] = WeaponCatalog.CATEGORIES.duplicate() if free else missing
+		var base: Array[StringName] = (WeaponCatalog.CATEGORIES.filter(stocked) as Array[StringName]) if free else missing
 		shown_slots.clear()
 		fresh = base.filter(func(c: StringName) -> bool: return c != last or base.size() == 1)
+	if fresh.is_empty():
+		return &""
 	var slot: StringName = fresh[rng.randi() % fresh.size()]
 	shown_slots.append(slot)
 	var options := weapon_options(slot)
@@ -411,7 +415,7 @@ func next_weapon() -> StringName:
 func weapon_options(slot: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for id: StringName in WeaponCatalog.DATA:
-		if not weapons.has(id) and (slot == &"" or WeaponCatalog.slot_of(id) == slot):
+		if not weapons.has(id) and not banned_weapons.has(id) and (slot == &"" or WeaponCatalog.slot_of(id) == slot):
 			out.append(id)
 	return out
 

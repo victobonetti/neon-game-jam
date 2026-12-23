@@ -13,6 +13,7 @@ const NEEDS_CROWD: Array[StringName] = [&"ferro_velho", &"folego", &"frenesi", &
 const NEEDS_BOSS: Array[StringName] = [&"caca_chefes"]
 
 var forced_tier := UpgradeCatalog.SILVER
+var health := HEALTH  ## vida de cada um, pela regra da sala (ADR-104)
 var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
 var _extra: Array[int] = []
 
@@ -33,9 +34,18 @@ static func banned_in(mode: StringName, players: int) -> Array[StringName]:
 
 
 func _reset_stats() -> void:
-	stats.merge({"max_rider": HEALTH, "max_machine": HEALTH, "unseat": UNSEAT}, true)
-	rider = HEALTH
-	machine = HEALTH
+	stats.merge({"max_rider": health, "max_machine": health, "unseat": UNSEAT}, true)
+	rider = health
+	machine = health
+
+
+## As regras da sala que valem para quem corre: vida, armas e melhorias.
+func use_rules(rules: Dictionary, mode: StringName, players: int) -> void:
+	health = HEALTH * float(PvpRules.value(rules, &"life"))
+	banned = banned_in(mode, players)
+	banned.append_array(PvpRules.banned_upgrades(rules))
+	banned_weapons = PvpRules.banned_weapons(rules)
+	_reset_stats()
 
 
 func _roll_tier() -> int:
@@ -61,7 +71,7 @@ func reroll(i: int) -> bool:
 
 ## O que o dono (`with_cards`) e o rival podem ver.
 func state(with_cards: bool) -> Dictionary:
-	var d := {"skill": str(skill), "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
+	var d := {"skill": str(skill), "hp": health, "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
 			"taken": taken.map(func(u: StringName) -> String: return str(u))}
 	if with_cards:
 		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
@@ -73,6 +83,7 @@ func state(with_cards: bool) -> Dictionary:
 ## vieram de sorteios (PACTO, PILHAGEM) já estão na lista.
 func load_state(d: Dictionary) -> void:
 	stats = CampaignRun.new().stats
+	health = float(d.get("hp", HEALTH))
 	_reset_stats()
 	skill = SkillCatalog.clean(d.get("skill", ""))
 	weapons.clear()

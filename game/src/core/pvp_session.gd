@@ -128,6 +128,7 @@ func map_id() -> StringName:
 func _make_referee() -> Node:
 	var r := NetReferee.new()
 	r.client = client
+	r.skills_allowed = client.skills_on()
 	return r
 
 
