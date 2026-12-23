@@ -123,6 +123,7 @@ func show_cards() -> void:
 	for slot in WeaponCatalog.CATEGORIES:
 		var id := run.weapon_in(slot)
 		held.append("%s: %s" % [WeaponCatalog.category_name(slot), WeaponCatalog.name_of(id) if id != &"" else "vazia"])
+	held.append("SKILL: %s" % SkillCatalog.DATA[run.skill].short)
 	box.add_child(_label("   •   ".join(held), 10, CYAN))
 	box.add_child(_label(_cards_note(), 9, INK))
 	if not run.taken.is_empty():

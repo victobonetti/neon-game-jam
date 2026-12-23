@@ -153,7 +153,7 @@ func _tricks(b: Bot) -> void:
 	var f := b.fighter
 	var clock := room.t
 	if b.profile == &"ariete":
-		f.set("dmg_in", b.armor * (2.5 if clock <= b.stun_until else 1.0))
+		f.set("dmg_in", (1.0 if f.call("opened", clock) else b.armor) * (2.5 if clock <= b.stun_until else 1.0))
 	var left := minf(float(f.get("rider")) / float(f.get("max_rider")), float(f.get("machine")) / float(f.get("max_machine")))
 	f.set("unseat_scale", 0.8 if left <= UNSEAT_BELOW else 0.0)
 	if b.phase == 1 and left <= 0.5:

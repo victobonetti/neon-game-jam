@@ -115,7 +115,7 @@ func test_every_upgrade_is_wired() -> void:
 	var run := CampaignRun.new()
 	var code := ""
 	for path in ["res://src/joust/joust_referee.gd", "res://src/vehicle/bike.gd", "res://src/core/joust_session.gd",
-			"res://src/core/campaign_session.gd", "res://src/pickups/ammo_crates.gd"]:
+			"res://src/core/campaign_session.gd", "res://src/joust/skill_catalog.gd", "res://src/pickups/ammo_crates.gd"]:
 		code += FileAccess.get_file_as_string(path)
 	var own := FileAccess.get_file_as_string("res://src/campaign/campaign_run.gd")
 	var ids := {}

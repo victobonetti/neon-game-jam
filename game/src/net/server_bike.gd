@@ -22,6 +22,7 @@ var shotgun := ShotgunState.new()
 var nuke := NukeState.new()
 var weapon := WeaponCatalog.LANCE
 var boosting := false
+var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97); as armas dele também desaceleram
 var flame_wanted := false
 var flame_on := false
 var eliminated := false
@@ -140,10 +141,10 @@ func advance(t: float, dt: float) -> void:
 				sample.apply_sim(sim)
 			# Faltou foto (rede lenta): segue com os últimos comandos até a próxima chegar.
 			sim.recording = false
-			sim.step(sample.intent(), minf(dt, t - sample.t) if fresh else dt)
+			sim.step(sample.intent(), (minf(dt, t - sample.t) if fresh else dt) * time_rate)
 			sim.recording = true
 			sim.hit_wall = sample.hit_wall
-		_step_weapons(dt)
+		_step_weapons(dt * time_rate)
 	sim.events.clear()
 	for i in BikeSample.EVENTS.size():
 		if events & (1 << i):

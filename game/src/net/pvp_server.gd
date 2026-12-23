@@ -23,6 +23,7 @@ class Client:
 	extends RefCounted
 	var ws := WebSocketPeer.new()
 	var ready := false  ## já mandou o `hello`
+	var skill := SkillCatalog.TEMPO
 	var nick := "PILOTO"
 	var room: PvpRoom = null
 	var opened := 0.0
@@ -161,6 +162,8 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 		return
 	if c.room != null and c.room.seat_index(c) < 0:
 		c.room = null  # perdeu o lugar (não carregou a tempo)
+	if msg.has("skill"):
+		c.skill = SkillCatalog.clean(msg.skill)
 	match kind:
 		"quick":
 			if c.room == null:
@@ -208,7 +211,7 @@ func _new_room(mode: StringName, best_of: int, at: float) -> PvpRoom:
 
 
 func _enter(c: Client, room: PvpRoom, at: float) -> void:
-	room.add_seat(c.nick, _token(), c)
+	room.add_seat(c.nick, _token(), c, c.skill)
 	c.room = room
 	room.waiting_changed(at)
 

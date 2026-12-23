@@ -106,8 +106,7 @@ func _configure_player() -> void:
 	run.apply_to_fighter(me)
 	me.set("rider", run.rider)
 	me.set("machine", run.machine)
-	referee.set("focus_drain_scale", s.focus_drain_scale)
-	referee.set("focus_hit_refill", s.focus_hit_refill)
+	referee.set("energy", SkillCatalog.start_charge(perks))
 
 
 ## Uma melhoria agiu (ADR-73): aviso curto e som.
@@ -135,7 +134,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var clock: float = referee.get("clock")
 	if boss_id == &"ariete":
-		var armor: float = CampaignRun.RIVALS[&"ariete"].armor if boss_phase == 1 else 1.0
+		var armor: float = CampaignRun.RIVALS[&"ariete"].armor if boss_phase == 1 and not boss.call("opened", clock) else 1.0  # o PULSO tira as placas
 		boss.set("dmg_in", armor * (2.5 if clock <= _boss_stun_until else 1.0))
 	var left := minf(float(boss.get("rider")) / float(boss.get("max_rider")), float(boss.get("machine")) / float(boss.get("max_machine")))
 	if boss_phase == 1 and left <= 0.5:
@@ -214,8 +213,9 @@ func _next() -> void:
 
 
 func _restart() -> void:
-	CampaignRun.start()
-	_change(SCENE)
+	SkillSelect.open(ui, func() -> void:
+		CampaignRun.start()
+		_change(SCENE))
 
 
 func _to_menu() -> void:

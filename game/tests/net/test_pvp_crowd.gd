@@ -204,20 +204,21 @@ func test_hunt_boss_beats_idle_team() -> void:
 	room.free()
 
 
-## Câmera lenta (ADR-81): vale para a partida toda, com recarga por pessoa e pausa entre usos.
+## Parada de tempo (ADR-81, ADR-97): vale para a partida toda, com recarga por pessoa e pausa entre usos.
 func test_slow_motion_is_shared() -> void:
 	for mode: StringName in [PvpMatch.DUEL, PvpMatch.ARENA, PvpMatch.HUNT]:
 		_fight(mode, 2)
 		_run(PvpRoom.COUNTDOWN + 2.0)
 		for run in room.game.runs:  # a carta sorteada no começo pode baratear ou recarregar a câmera lenta
-			run.stats.focus_drain_scale = 1.0
-			run.stats.focus_hit_refill = 0.0
+			run.stats.skill_cost = 1.0
+			run.stats.skill_refill = 0.0
+			run.stats.skill_recharge = 1.0
 			run.taken.clear()
-		room.handle(0, {"m": "slow"}, now)
+		room.handle(0, {"m": "skill"}, now)
 		assert_true(peers[1].last("slow").is_empty(), "carga pela metade: ainda não")
 		room.focus.fill(1.0)
 		var before := room.t
-		room.handle(0, {"m": "slow"}, now)
+		room.handle(0, {"m": "skill"}, now)
 		assert_eq(int(peers[0].last("slow").i), 0)
 		assert_eq(int(peers[1].last("slow").i), 1)
 		_run(2.0)
@@ -225,36 +226,101 @@ func test_slow_motion_is_shared() -> void:
 		assert_eq(room.referee.get("slow_by"), 0)
 		assert_true(room.focus[0] < 0.2)
 		peers[0].last("slow").clear()
-		room.handle(1, {"m": "slow"}, now)
+		room.handle(1, {"m": "skill"}, now)
 		assert_eq(room.slow.starts.size(), 1, "o outro espera acabar e a pausa")
 		_run(1.0 + PvpRoom.FOCUS_GAP)
 		assert_eq(room.phase, PvpRoom.Phase.PLAYING)
 		assert_eq(room.referee.get("slow_by"), -1)
 		assert_true(room.delay < 0.15, "a rede não parece pior por causa dela: %.2f" % room.delay)
-		room.handle(1, {"m": "slow"}, now)
+		room.handle(1, {"m": "skill"}, now)
 		assert_eq(room.slow.starts.size(), 2)
 		room.free()
 
 
-## As cartas da câmera lenta: gastar menos, bater mais só na sua, recarregar acertando.
-func test_slow_motion_cards() -> void:
+## As cartas da parada de tempo: gastar menos, durar mais.
+func test_time_stop_cards() -> void:
 	_fight(PvpMatch.ARENA, 2)
 	_run(PvpRoom.COUNTDOWN + 1.0)
 	for r in room.game.runs:  # a carta sorteada no começo pode ser uma destas
-		r.stats.focus_drain_scale = 1.0
+		r.stats.skill_cost = 1.0
 		r.taken.clear()
 	room.game.runs[0].apply(&"senhor_tempo")
-	room.game.runs[0].apply(&"faminto")
-	room.focus.fill(0.5)
-	room.handle(1, {"m": "slow"}, now)
+	room.game.runs[0].apply(&"ampulheta")
+	room.focus.fill(0.65)
+	room.handle(1, {"m": "skill"}, now)
 	assert_eq(room.slow.starts.size(), 0)
-	room.handle(0, {"m": "slow"}, now)
-	assert_eq(room.slow.starts.size(), 1, "gasta 40% da carga")
-	assert_almost_eq(room.focus[0], 0.1, 0.02)
-	_run(0.5)
-	var hit := EncounterResolver.Result.new()
-	hit.defender.rider_damage = 10.0
-	room._hungry(1, hit)
-	room._hungry(0, hit)
-	assert_true(room.focus[0] > 0.34 and room.focus[1] < 0.6)
+	room.handle(0, {"m": "skill"}, now)
+	assert_eq(room.slow.starts.size(), 1, "gasta 60% da carga")
+	assert_almost_eq(room.focus[0], 0.05, 0.02)
+	assert_almost_eq(float(peers[1].last("slow").hold), SlowClock.HOLD * 1.35, 0.01, "todos sabem que dura mais")
+	assert_true(room.slow.last_end() - room.slow.starts[0] > 3.5)
 	room.free()
+
+
+func _clean_fight(mode: StringName, count: int, skill: StringName) -> void:
+	_open(mode, count)
+	room.handle(0, {"m": "skill", "skill": str(skill)}, now)
+	if room.phase == PvpRoom.Phase.WAITING:
+		room.handle(0, {"m": "start"}, now)
+	else:
+		room.game.runs[0].skill = skill  # o duelo já começou sozinho
+	_next_round()
+	for r in room.game.runs:  # a carta sorteada no começo pode ser de skill
+		r.stats.skill_cost = 1.0
+	_run(PvpRoom.COUNTDOWN + 0.5)
+	for f: Object in room.referee.get("fighters"):
+		f.set("perks", [] as Array[StringName])
+
+
+## FANTASMA (ADR-97): os outros pela metade no servidor e o aviso com a hora de acabar para todos.
+func test_ghost_online() -> void:
+	_clean_fight(PvpMatch.ARENA, 3, SkillCatalog.FANTASMA)
+	assert_eq(room.game.runs[0].skill, SkillCatalog.FANTASMA, "escolhida na espera")
+	assert_eq(room.game.runs[1].skill, SkillCatalog.TEMPO)
+	room.focus.fill(1.0)
+	room.handle(0, {"m": "skill"}, now)
+	_run(0.2)
+	assert_eq(room.slow.starts.size(), 0, "o relógio de todos segue normal")
+	assert_true(room.focus[0] < 0.1, "gastou")
+	assert_almost_eq(room.bikes[1].time_rate, SkillCatalog.DRAG, 0.001)
+	assert_almost_eq(room.bikes[0].time_rate, 1.0, 0.001)
+	assert_true(room.bikes[0].sim.boost_speed > 0.0)
+	assert_eq(int(peers[1].events("skill")[0][1]), 1, "o rival sabe de quem é")
+	assert_true(peers[1].events("drag").any(func(e: Array) -> bool: return int(e[1]) == 0), "e que ele está lento")
+	assert_true(float(peers[1].events("drag")[0][3]) > room.t + 2.0, "e até quando")
+	var life: float = room.referee.get("fighters")[0].get("rider")
+	room.referee.call("_hurt", 0, 1, 30.0, 30.0, &"melee")
+	assert_eq(float(room.referee.get("fighters")[0].get("rider")), life, "nada fere")
+	_run(SkillCatalog.GHOST_TIME + 0.3)
+	assert_almost_eq(room.bikes[1].time_rate, 1.0, 0.001, "voltou ao normal")
+	assert_eq(room.bikes[0].sim.boost_speed, 0.0)
+	room.free()
+
+
+## PULSO (ADR-97): na caçada só pega os chefes.
+func test_pulse_spares_the_team() -> void:
+	_clean_fight(PvpMatch.HUNT, 2, SkillCatalog.PULSO)
+	var fighters: Array = room.referee.get("fighters")
+	var boss: Object = fighters[2]
+	var me: BikeSim = fighters[0].get("sim")
+	(boss.get("sim") as BikeSim).s = me.s + 5.0
+	room.focus.fill(1.0)
+	room.handle(0, {"m": "skill"}, now)
+	var clock: float = room.referee.get("clock")
+	assert_true(bool(boss.call("opened", clock)), "chefe aberto")
+	assert_false(bool(fighters[1].call("opened", clock)), "companheiro não")
+	_run(0.1)
+	assert_eq(peers[1].events("open").size(), 1)
+	room.free()
+
+
+func test_skill_survives_a_rejoin_state() -> void:
+	var run := PvpRun.new()
+	run.skill = SkillCatalog.PULSO
+	run.apply(&"onda_larga")
+	run.apply(&"vulto")
+	var mirror := PvpRun.new()
+	mirror.load_state(JSON.parse_string(JSON.stringify(run.state(false))))
+	assert_eq(mirror.skill, SkillCatalog.PULSO)
+	assert_eq(mirror.perks(), [&"onda_larga"] as Array[StringName], "a melhoria de outra skill não vale")
+	assert_eq(SkillCatalog.clean("qualquer coisa"), SkillCatalog.TEMPO)

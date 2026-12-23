@@ -29,10 +29,8 @@ const HUNT_EXTRA_TIME := 140.0  ## s a mais na caçada
 const SUDDEN_RATE := 0.02  ## fração da vida por s, subindo com o tempo
 const DONE_TIME := 90.0
 const WAIT_TIME := 1200.0
-## Câmera lenta (ADR-81): cada uso gasta a carga cheia (menos com CÉLULA EXTRA e SENHOR DO TEMPO).
-const FOCUS_TIME := 20.0  ## s para carregar de novo; no roguelike são uns 3
-const FOCUS_START := 0.5  ## carga no começo do round
-const FOCUS_GAP := 6.0  ## s de tempo normal entre dois usos, de quem for
+## Skills (ADR-97): recarga e números no SkillCatalog, os mesmos do roguelike.
+const FOCUS_GAP := 6.0  ## s de tempo normal entre duas paradas de tempo, de quem for
 const PUBLIC_START := 15.0  ## s que a partida rápida espera por mais gente depois do 2º jogador
 const SNAPSHOT_EVERY := 0.05
 const MIN_DELAY := 0.03
@@ -43,6 +41,7 @@ enum Phase { WAITING, CARDS, LOADING, PLAYING, RESULT, DONE }
 
 class Seat:
 	var nick := "PILOTO"
+	var skill := SkillCatalog.TEMPO
 	var token := ""
 	var peer: Object = null  ## tem send_json(Dictionary) e send_bytes(PackedByteArray)
 	var gone := false  ## não volta mais nesta partida
@@ -119,8 +118,9 @@ func has_place() -> bool:
 	return phase == Phase.WAITING and not dead and seats.size() < most()
 
 
-func add_seat(nick: String, token: String, peer: Object) -> Seat:
+func add_seat(nick: String, token: String, peer: Object, skill: StringName = SkillCatalog.TEMPO) -> Seat:
 	var seat := Seat.new()
+	seat.skill = skill
 	seat.nick = _free_nick(nick)
 	seat.token = token
 	seat.peer = peer
@@ -197,6 +197,7 @@ func begin(p_now: float) -> void:
 	game = PvpMatch.new(best_of, -1, mode, seats.size())
 	for i in seats.size():
 		seats[i].rematch = false
+		game.runs[i].skill = seats[i].skill
 		_send_match(i)
 	_open_cards()
 
@@ -317,8 +318,11 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 			if phase == Phase.LOADING and here[i] and _int(msg.get("n")) == game.round_index:
 				seats[i].ready = true
 				_try_go()
-		"slow":
-			_start_slow(i)
+		"skill":
+			if phase == Phase.WAITING:
+				seats[i].skill = SkillCatalog.clean(msg.get("skill", ""))
+			else:
+				_use_skill(i)
 		"rematch":
 			if phase == Phase.DONE:
 				seats[i].rematch = true
@@ -472,9 +476,10 @@ func _open_round() -> void:
 		if on:
 			_push(["boost", i, snappedf(float(referee.get("fighters")[i].get("boost_until")) - t, 0.01)], 1))
 	referee.connect("eliminated", _on_eliminated)
-	referee.connect("iced", func(i: int) -> void: _add_focus(i, 1.0))
-	referee.connect("struck", func(a: int, _d: int, r: EncounterResolver.Result, _p: Vector3) -> void: _hungry(a, r))
-	referee.connect("slashed", func(a: int, _d: int, r: EncounterResolver.Result, _p: Vector3) -> void: _hungry(a, r))
+	referee.connect("charged", _add_focus)
+	referee.connect("skill_used", func(i: int, id: StringName, until: float) -> void: _push(["skill", i, str(id), snappedf(until, 0.001)], 1))
+	referee.connect("dragged", func(i: int, rate: float, until: float) -> void: _push(["drag", i, rate, snappedf(until, 0.001)], 1))
+	referee.connect("guard_opened", func(i: int, until: float, mult: float) -> void: _push(["open", i, snappedf(until, 0.001), mult], 1))
 	t = 0.0
 	dt = DT_DUEL if mode == PvpMatch.DUEL else DT_CROWD
 	delay = 0.08
@@ -483,7 +488,8 @@ func _open_round() -> void:
 	_slow_by = -1
 	_slow_free = 0.0
 	focus.resize(seats.size())
-	focus.fill(FOCUS_START)
+	for i in seats.size():
+		focus[i] = SkillCatalog.start_charge(game.runs[i].perks())
 	_sudden = false
 	_events.clear()
 	_orb = Vector2.INF
@@ -595,7 +601,7 @@ func _play(real_dt: float) -> void:
 	if real < 0.0:
 		return
 	for i in focus.size():
-		focus[i] = minf(1.0, focus[i] + real_dt / FOCUS_TIME)
+		focus[i] = minf(1.0, focus[i] + real_dt / _recharge(i))
 	referee.set("slow_by", _slow_by if slow.active(real) else -1)
 	if not _live:
 		_live = true
@@ -630,22 +636,34 @@ func _play(real_dt: float) -> void:
 				return
 
 
-## Pediu câmera lenta. Começa daqui a um instante, para o aviso chegar a todos antes.
-func _start_slow(i: int) -> void:
+func _recharge(i: int) -> float:
+	return SkillCatalog.recharge(game.runs[i].skill, float(game.runs[i].stats.skill_recharge))
+
+
+## Apertou o botão da skill (ADR-97). A parada de tempo começa daqui a um instante, para o aviso chegar a
+## todos antes; as outras, no próximo passo.
+func _use_skill(i: int) -> void:
 	var real := now - t0
 	if phase != Phase.PLAYING or real < 0.0 or bikes[i].eliminated or bool(referee.get("over")):
 		return
-	var cost := float(game.runs[i].stats.focus_drain_scale)
-	if focus[i] < cost - 0.03 or real < _slow_free:
+	var run := game.runs[i]
+	var cost := float(run.stats.skill_cost)
+	var stops := run.skill == SkillCatalog.TEMPO
+	if focus[i] < cost - 0.03 or (stops and real < _slow_free) or bool(referee.call("skill_active", i)):
 		_send_focus(i)  # os relógios divergiram um pouco: acerta o mostrador dele
 		return
-	var at := real + clampf(delay, 0.06, 0.2)
-	slow.begin(at)
-	_slow_by = i
-	_slow_free = at + SlowClock.TOTAL + FOCUS_GAP
 	focus[i] = maxf(0.0, focus[i] - cost)
+	if not stops:
+		referee.call("cast", i)
+		_send_focus(i)
+		return
+	var at := real + clampf(delay, 0.06, 0.2)
+	var hold := SlowClock.HOLD * SkillCatalog.slow_stretch(run.perks())
+	slow.begin(at, hold)
+	_slow_by = i
+	_slow_free = slow.last_end() + FOCUS_GAP
 	for j in seats.size():
-		seats[j].send({"m": "slow", "i": PvpWire.index_for(i, j), "at": at, "free": _slow_free})
+		seats[j].send({"m": "slow", "i": PvpWire.index_for(i, j), "at": at, "hold": hold, "free": _slow_free})
 	_send_focus(i)
 
 
@@ -655,14 +673,8 @@ func _add_focus(i: int, amount: float) -> void:
 		_send_focus(i)
 
 
-## TEMPO FAMINTO: acertar na sua câmera lenta devolve carga.
-func _hungry(attacker: int, r: EncounterResolver.Result) -> void:
-	if attacker < focus.size() and referee.get("slow_by") == attacker and r.defender.rider_damage + r.defender.bike_damage > 0.0:
-		_add_focus(attacker, float(game.runs[attacker].stats.focus_hit_refill))
-
-
 func _send_focus(i: int) -> void:
-	seats[i].send({"m": "focus", "v": focus[i], "at": maxf(0.0, now - t0), "cost": game.runs[i].stats.focus_drain_scale})
+	seats[i].send({"m": "focus", "v": focus[i], "at": maxf(0.0, now - t0), "cost": game.runs[i].stats.skill_cost, "full": _recharge(i)})
 
 
 func _step() -> void:

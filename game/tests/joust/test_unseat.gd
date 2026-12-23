@@ -62,7 +62,8 @@ func test_body_stays_inside_the_ring() -> void:
 	body.free()
 
 
-func test_slow_motion_recharges_fast() -> void:
-	var seconds := (1.0 - 0.0) / rules.focus_passive_gain
-	assert_true(seconds <= 4.0, "recarrega do zero em %.1f s" % seconds)
-	assert_true(rules.focus_min_to_start <= 0.1, "liga quase vazia")
+## ADR-97: a skill é um golpe especial; a parada de tempo é a que mais demora.
+func test_skills_recharge_like_an_ultimate() -> void:
+	for id in SkillCatalog.IDS:
+		assert_true(SkillCatalog.recharge(id) >= 15.0, "%s em %.0f s" % [id, SkillCatalog.recharge(id)])
+		assert_true(SkillCatalog.recharge(id) <= SkillCatalog.recharge(SkillCatalog.TEMPO), "o tempo é a mais lenta")

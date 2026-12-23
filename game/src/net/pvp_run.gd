@@ -61,7 +61,7 @@ func reroll(i: int) -> bool:
 
 ## O que o dono (`with_cards`) e o rival podem ver.
 func state(with_cards: bool) -> Dictionary:
-	var d := {"weapons": weapons.map(func(w: StringName) -> String: return str(w)),
+	var d := {"skill": str(skill), "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
 			"taken": taken.map(func(u: StringName) -> String: return str(u))}
 	if with_cards:
 		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
@@ -74,6 +74,7 @@ func state(with_cards: bool) -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	stats = CampaignRun.new().stats
 	_reset_stats()
+	skill = SkillCatalog.clean(d.get("skill", ""))
 	weapons.clear()
 	for w: Variant in d.get("weapons", []):
 		if WeaponCatalog.DATA.has(StringName(str(w))):

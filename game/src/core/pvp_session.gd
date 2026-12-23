@@ -71,11 +71,6 @@ func _ready() -> void:
 			f.set("down", true)
 	for b in bosses:
 		_aims(b)
-	rules.focus_min_to_start = float(run.stats.focus_drain_scale)
-	controller.get("touch_controls").set("slow_min", rules.focus_min_to_start)
-	referee.connect("slow_denied", func(wait: float) -> void:
-		overlay.call("flash_note", "CÂMERA LENTA EM %d s" % ceili(wait))
-		Sfx.play(self, &"crack", -20.0, 1.6))
 	client.slowed.connect(_on_slowed)
 	hud.set("menu_action", func() -> void: overlay.call("ask_leave"))
 	for child in ui.get_children():
@@ -326,7 +321,7 @@ func _exit_tree() -> void:
 
 
 func _on_slowed(who: int) -> void:
-	overlay.call("flash_note", "CÂMERA LENTA" if who == 0 else "CÂMERA LENTA DE %s" % client.nicks[who])
+	overlay.call("flash_note", "PARADA DE TEMPO" if who == 0 else "PARADA DE TEMPO DE %s" % client.nicks[who])
 
 
 func _on_eliminated(index: int) -> void:

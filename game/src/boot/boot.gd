@@ -23,11 +23,11 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 func _ready() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version", "dev")
 	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
-	_joust_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://src/core/joust_session.tscn"))
-	_campaign_button.pressed.connect(func() -> void:
+	_joust_button.pressed.connect(_choose_skill.bind(func() -> void: get_tree().change_scene_to_file("res://src/core/joust_session.tscn")))
+	_campaign_button.pressed.connect(_choose_skill.bind(func() -> void:
 		CampaignRun.start()
-		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))
-	_sandbox_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://src/core/sandbox_session.tscn"))
+		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")))
+	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: get_tree().change_scene_to_file("res://src/core/sandbox_session.tscn")))
 	_pvp_button.pressed.connect(_open_pvp)
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
@@ -69,6 +69,15 @@ func _fit() -> void:
 	_stage.view_x = clampf((_frame.cut(size.y * 0.6) / maxf(1.0, size.x) + 1.0) * 0.5 - 0.04, 0.5, 0.9)
 
 
+## Toda partida começa pela escolha da skill (ADR-97); no online ela vem depois, no lobby.
+func _choose_skill(go: Callable) -> void:
+	var back := get_viewport().gui_get_focus_owner()
+	var screen := SkillSelect.open(self, go)
+	screen.tree_exited.connect(func() -> void:
+		if is_instance_valid(back) and back.is_inside_tree():
+			back.grab_focus())
+
+
 func _open_pvp() -> void:
 	get_tree().change_scene_to_file("res://src/ui/pvp_lobby.tscn")
 
@@ -87,7 +96,8 @@ func _try_code(text: String) -> void:
 		_code_edit.select_all()
 		_code_edit.edit()
 		return
-	var run := CampaignRun.start_at(int(code.level), int(code.seed))
-	if code.get("sahur", false):
-		run.make_sahur(int(code.level))
-	get_tree().change_scene_to_file("res://src/core/campaign_session.tscn")
+	_choose_skill(func() -> void:
+		var run := CampaignRun.start_at(int(code.level), int(code.seed))
+		if code.get("sahur", false):
+			run.make_sahur(int(code.level))
+		get_tree().change_scene_to_file("res://src/core/campaign_session.tscn"))

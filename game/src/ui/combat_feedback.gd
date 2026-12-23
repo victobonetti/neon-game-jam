@@ -394,6 +394,13 @@ func _draw_bars(camera: Camera3D) -> void:
 		var max_m: float = float(f.get("max_machine")) if f.get("max_machine") != null else max_health
 		_bar(at + Vector2(-w * 0.5, 0.0), w, maxf(0.0, f.get("rider")) / max_r, _ghost[i].x / max_r, AMBER, team, alpha)
 		_bar(at + Vector2(-w * 0.5, 4.0 * ui), w, maxf(0.0, f.get("machine")) / max_m, _ghost[i].y / max_m, CYAN, team, alpha)
+		# O que uma skill fez com ele (ADR-97).
+		var clock := float(referee.get("clock")) if referee.get("clock") != null else 0.0
+		var state := "SEM GUARDA" if f.get("open_until") != null and float(f.get("open_until")) > clock else ("LENTO" if f.get("drag_until") != null and float(f.get("drag_until")) > clock else "")
+		if state != "":
+			var tint := SkillCatalog.color_of(SkillCatalog.PULSO if state != "LENTO" else SkillCatalog.FANTASMA)
+			var wide := ThemeDB.fallback_font.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, int(10.0 * ui)).x
+			_hp_text(ThemeDB.fallback_font, at + Vector2(-wide * 0.5, -14.0 * ui), state, tint, alpha)
 		if i < _focus_until.size() and _now() <= _focus_until[i]:
 			# Quem você acabou de acertar: quanto resta, em número, ao lado das barras.
 			var font := ThemeDB.fallback_font

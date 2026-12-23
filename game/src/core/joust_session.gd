@@ -130,6 +130,10 @@ func _ready() -> void:
 	referee.connect("slashed", _on_slashed)
 	referee.connect("slash_parried", _on_slash_parried)
 	referee.connect("bullet_cut", _on_bullet_cut)
+	referee.connect("skill_used", _on_skill_used)
+	referee.connect("ghost_changed", _on_ghost_changed)
+	referee.connect("skill_denied", _on_skill_denied)
+	referee.get("fighters")[0].set("skill", SkillCatalog.chosen)  # a corrida e o online trocam pela deles
 	_orb_rng.randomize()
 	_orb_timer = rules.orb_first_delay
 	_build_racks()
@@ -247,6 +251,37 @@ func _collapse_fx(point: Vector3) -> void:
 	ImpactFx.ring(self, point, Vector3.UP, violet, JoustReferee.COLLAPSE_RADIUS * 0.6)
 
 
+## Skills (ADR-97): som e efeito no mundo; a tela é da JoustHud e da BoostOverlay.
+func _on_skill_used(index: int, id: StringName, _until: float) -> void:
+	var f: Object = referee.get("fighters")[index]
+	var sim: BikeSim = f.get("sim")
+	var at := sim.world_position() + sim.surface_up() * 0.8
+	var color := SkillCatalog.color_of(id)
+	match id:
+		SkillCatalog.FANTASMA:
+			Sfx.play_at(self, &"warp", at, 0.0, 0.8)
+			Sfx.play_at(self, &"void_on", at, -4.0, 1.5)
+			ImpactFx.streaks(self, at, color, 50, 14.0, 0.5)
+			ImpactFx.light_flash(self, at, color, 8.0, 14.0, 0.3)
+		SkillCatalog.PULSO:
+			var radius := SkillCatalog.pulse_radius(f.get("perks"))
+			Sfx.play_at(self, &"boom", at, -2.0, 1.7)
+			Sfx.play_at(self, &"zap", at, 0.0, 0.6)
+			ImpactFx.ring(self, sim.world_position() + sim.surface_up() * 0.35, sim.surface_up(), color, radius, 0.7)
+			ImpactFx.ring(self, at, sim.surface_up(), Color.WHITE, radius * 0.6, 0.45)
+			ImpactFx.streaks(self, at, color, 80, 34.0, 0.5)
+			ImpactFx.light_flash(self, at, color, 14.0, radius, 0.4)
+
+
+func _on_ghost_changed(index: int, on: bool) -> void:
+	if not on and index == 0:
+		Sfx.play(self, &"slow_out", -6.0, 1.3)
+
+
+func _on_skill_denied(_wait: float) -> void:
+	Sfx.play(self, &"crack", -20.0, 1.6)
+
+
 var hints: ControlHints
 var _was_slow := false
 var slow_speeds_lance := true  ## na câmera lenta a sua lança anda no tempo de verdade
@@ -261,7 +296,7 @@ func _process(_delta: float) -> void:
 		MobileAssist.apply(rules, referee.get("fighters")[0])
 		bike.call("build_weapon_rules")  # as cópias de cada arma pegam a ajuda
 	if controller.call("take_slow_request"):
-		referee.call("toggle_slow")
+		referee.call("use_skill")
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
 	var slow: bool = referee.get("slow_active")
 	if slow != _was_slow:
@@ -271,8 +306,11 @@ func _process(_delta: float) -> void:
 	if music != null:
 		music.set("slow_wanted", slow)
 	var touch: Control = controller.get("touch_controls")
+	var me: Object = referee.get("fighters")[0]
 	touch.set("energy", referee.get("energy"))
-	touch.set("slow_active", referee.get("slow_active"))
+	touch.set("skill", me.get("skill"))
+	touch.set("slow_min", me.get("skill_cost"))
+	touch.set("slow_active", slow or bool(referee.call("skill_active", 0)))
 	touch.set("weapon_count", (bike.get("loadout") as Loadout).order().size())
 	bike.call("set_energy", referee.get("energy"))
 
