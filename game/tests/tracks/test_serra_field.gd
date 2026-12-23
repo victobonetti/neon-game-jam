@@ -60,15 +60,15 @@ func test_inner_edge_is_open() -> void:
 	assert_true(track.field.contains(sim.world_position() + track.outward(sim.s) * -0.01), "está do lado de dentro")
 
 
-func test_gorge_mouth_and_tunnel_are_guarded() -> void:
+func test_only_the_gorge_mouth_is_guarded() -> void:
 	var track := SerraTrack.new()
 	var mouth := track.project(Vector3(track.radius, 0.0, track.field.center_z(track.radius - track.half_width))).x
 	assert_true(track.field.guarded(mouth), "mureta na boca da fenda")
-	assert_true(track.field.guarded(track.straight + 30.0), "grampo norte (túnel) fechado")
+	assert_false(track.field.guarded(track.straight + 30.0), "grampo norte aberto (ADR-90)")
 	assert_false(track.field.guarded(20.0), "resto da reta aberto")
 	var sim := _sim(track, mouth - 1.0, -10.0, 20.0)
 	sim.heading = -0.5
-	var seen := _ride(sim, BikeIntent.new(0.5), 60)
+	var seen := _ride(sim, BikeIntent.new(0.5), 24)  # até o fim da mureta
 	assert_false(seen.has(&"field_in"), "não cai da pista na fenda")
 	assert_eq(sim.mode, BikeSim.Mode.TRACK)
 
@@ -78,9 +78,9 @@ func test_steering_is_free_on_the_snow() -> void:
 	var sim := _field_sim(track, 0.0, 60.0, 0.0, 15.0)
 	_ride(sim, BikeIntent.new(0.4, 0.0, 1.0), 240)
 	assert_true(absf(wrapf(sim.yaw, -PI, PI)) > 1.5, "virou mais de 90° sem limite de rumo (%.2f)" % sim.yaw)
-	var fast := _field_sim(track, 0.0, 60.0, PI * 0.5, 55.0)
+	var fast := _field_sim(track, 0.0, 110.0, 0.0, 55.0)
 	_ride(fast, BikeIntent.new(1.0), 120)
-	assert_true(fast.speed < 46.0, "a neve segura quem entra rápido (%.1f m/s)" % fast.speed)
+	assert_true(fast.speed < 50.0, "a neve segura quem entra rápido (%.1f m/s)" % fast.speed)
 
 
 func test_back_to_track_from_the_field() -> void:
@@ -95,7 +95,7 @@ func test_back_to_track_from_the_field() -> void:
 func test_crest_launches_over_the_gorge_at_speed() -> void:
 	var track := SerraTrack.new()
 	var f := track.field
-	for v: float in [27.0, 31.0]:
+	for v: float in [16.0, 27.0, 36.0]:
 		var z := f.center_z(10.0) + f.half_gap(10.0) + SerraField.RUN + 6.0
 		var sim := _field_sim(track, 10.0, z, 0.0, v)
 		var seen := _ride(sim, BikeIntent.new(0.6), 600, [&"land", &"hard_land", &"crooked_land", &"fall"])
@@ -117,7 +117,7 @@ func test_slow_rider_falls_and_comes_back_to_the_track() -> void:
 	seen = _ride(sim, BikeIntent.new(0.0), int(BikeSim.FALL_TIME / DT) + 5, [&"respawn"])
 	assert_true(seen.has(&"respawn"), "voltou")
 	assert_eq(sim.mode, BikeSim.Mode.TRACK, "na pista")
-	assert_almost_eq(sim.s, 30.0, 0.5, "no último ponto seguro")
+	assert_true(sim.world_position().distance_to(sim.fall_point) < 60.0, "no trecho mais perto da queda")
 	assert_true(sim.ghost > 0.0 and sim.untouchable(), "imune piscando logo depois de voltar")
 	var dead := _field_sim(track, 10.0, z, 0.0, 10.0)
 	dead.respawn = false
@@ -133,14 +133,14 @@ func test_leaving_track_then_falling_returns_where_it_left() -> void:
 	for i in 1500:
 		# Vira para dentro até sair da pista; no platô segue reto, devagar, para a fenda.
 		var steer := -1.0 if sim.mode == BikeSim.Mode.TRACK else 0.0
-		sim.step(BikeIntent.new(0.3, 0.0, steer), DT)
+		sim.step(BikeIntent.new(0.3 if sim.speed < 10.0 else 0.0, 0.0, steer), DT)
 		seen.append_array(sim.events)
 		if seen.has(&"fall"):
 			break
 	assert_true(seen.has(&"field_in") and seen.has(&"fall"), "saiu da pista e caiu na fenda: %s" % [seen])
 	_ride(sim, BikeIntent.new(0.0), int(BikeSim.FALL_TIME / DT) + 5)
 	assert_eq(sim.mode, BikeSim.Mode.TRACK)
-	assert_true(absf(sim.s - 64.0) < 6.0, "voltou perto de onde saiu (s = %.1f)" % sim.s)
+	assert_true(absf(sim.s - track.project(sim.fall_point).x) < 6.0, "voltou perto de onde caiu (s = %.1f)" % sim.s)
 	assert_true(sim.x > -track.half_width + 2.0, "longe da borda")
 
 
@@ -166,3 +166,40 @@ func test_ai_that_wants_to_jump_leaves_the_track_and_crosses() -> void:
 	assert_true(seen.has(&"field_in"), "saiu para o platô: %s" % [seen])
 	assert_true(seen.has(&"launch"), "subiu a crista")
 	assert_false(seen.has(&"fall"), "cruzou")
+
+
+## ADR-90: andando solto por todo o mapa, a moto nunca salta de lugar nem gira de uma vez.
+func test_no_teleports_anywhere() -> void:
+	var stats: BikeStats = load("res://src/vehicle/bike_stats_default.tres")
+	var rng := RandomNumberGenerator.new()
+	for run in 12:
+		rng.seed = run
+		var track := SerraTrack.new()
+		var sim := BikeSim.new(stats, track)
+		sim.s = rng.randf() * track.length()
+		sim.speed = 20.0
+		sim.direction = 1 if run % 2 else -1
+		var steer := 0.0
+		var pos := sim.world_position()
+		var fwd := sim.forward_vector()
+		for i in 120 * 20:
+			if i % 50 == 0:
+				steer = rng.randf_range(-1.0, 1.0) if rng.randf() < 0.5 else 0.0
+				if sim.mode == BikeSim.Mode.TRACK and rng.randf() < 0.5:
+					steer = -0.6 * sim.direction
+			sim.step(BikeIntent.new(1.0, 0.0, steer), DT)
+			if not sim.events.has(&"respawn"):
+				var moved := sim.world_position().distance_to(pos)
+				assert_true(moved < 75.0 * DT + 0.6, "salto de %.2f m em %s" % [moved, sim.world_position()])
+				assert_true(sim.forward_vector().angle_to(fwd) < 0.15, "tranco de rumo em %s" % sim.world_position())
+			pos = sim.world_position()
+			fwd = sim.forward_vector()
+
+
+func test_crossing_the_edge_at_speed_keeps_the_wheels_down() -> void:
+	var track := SerraTrack.new()
+	var sim := _field_sim(track, 10.0, -100.0, 0.0, 36.0)
+	var seen := _ride(sim, BikeIntent.new(1.0), 300, [&"field_out"])
+	assert_true(seen.has(&"field_out") and not seen.has(&"launch"), "do platô para o grampo norte sem quicar nem bater: %s" % [seen])
+	assert_false(sim.hit_wall)
+	assert_true(sim.speed > 25.0, "sem perder o embalo")

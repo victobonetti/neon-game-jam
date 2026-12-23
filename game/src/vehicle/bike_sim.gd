@@ -34,6 +34,7 @@ var _wobble_time := 0.0
 enum Mode { TRACK, FIELD, AIR, FALLEN }
 const FALL_TIME := 1.3  ## s caindo no abismo antes de voltar para a pista
 const RESPAWN_GHOST := 1.6  ## s depois de voltar sem bater em ninguém nem levar golpe (pisca)
+const CROOKED := 1.0  ## rad: pousar na pista mais atravessado que isso desequilibra
 const HARD_LANDING := 8.0  ## m/s de queda: acima disso o pouso é duro
 var mode: int = Mode.TRACK
 var yaw := 0.0  ## no platô: rumo no mundo (0 = −z; positivo vira para +x)
@@ -121,10 +122,7 @@ func forward_vector() -> Vector3:
 		Mode.FIELD:
 			return yaw_vector(yaw)
 		Mode.AIR, Mode.FALLEN:
-			var flat := Vector3(air_vel.x, 0.0, air_vel.z)
-			if flat.length() > 0.5:
-				_last_forward = flat.normalized()
-			return _last_forward
+			return _last_forward  # no ar o nariz segue a trajetória aos poucos (`_step_air`)
 	var right := track.outward(s) * direction
 	return (track.tangent(s) * direction * cos(heading) + right * sin(heading)).normalized()
 
@@ -316,11 +314,12 @@ func _move(dt: float) -> void:
 		_enter_field()
 		return
 	if new_x > limit or (new_x < -limit and not inner_open):
-		new_x = signf(new_x) * limit
+		# Quem vinha rente à borda aberta e chega à mureta é levado para dentro, não teletransportado.
+		new_x = minf(-limit, maxf(new_x, x + 5.0 * dt)) if new_x < 0.0 else limit
 		hit_wall = true
 		lateral_velocity = -lateral_velocity * 0.3  # quica no muro
 		if absf(heading) < max_heading():
-			heading = 0.0  # de raspão: alinha com o muro. De bico, raspa e segue virando (ADR-72).
+			heading = move_toward(heading, 0.0, 7.0 * dt)  # de raspão: alinha com o muro. De bico, raspa e segue virando (ADR-72).
 		speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
 	x = new_x
 	_keep_head_inside()
@@ -388,7 +387,7 @@ func pose_ahead(ahead: float) -> Transform3D:
 
 ## No ar, a mureta da borda de dentro (boca da fenda, túnel) segura dos dois lados: quem saiu
 ## do platô não pousa na pista atravessando a rocha, e quem saiu da pista não cai no platô.
-func _air_guard() -> void:
+func _air_guard(dt: float) -> void:
 	var f := track.field
 	if f == null or air_pos.y > 2.6:
 		return
@@ -397,12 +396,13 @@ func _air_guard() -> void:
 		return
 	var out := track.outward(t.x)
 	var edge := -track.half_width
-	if _air_from_field and t.y > edge - SerraField.WALL_REACH:
-		air_pos -= out * (t.y - (edge - SerraField.WALL_REACH))
+	# A correção é gradual: quem já passou por cima da mureta segue o voo (ADR-90).
+	if _air_from_field and t.y > edge - SerraField.WALL_REACH and t.y < edge:
+		air_pos -= out * minf(t.y - (edge - SerraField.WALL_REACH), 6.0 * dt)
 		air_vel -= out * maxf(0.0, air_vel.dot(out)) * 1.3
 		hit_wall = true
-	elif not _air_from_field and t.y < edge + stats.wall_margin and t.y > edge - 6.0:
-		air_pos += out * (edge + stats.wall_margin - t.y)
+	elif not _air_from_field and t.y < edge + stats.wall_margin and t.y > edge - 1.5:
+		air_pos += out * minf(edge + stats.wall_margin - t.y, 6.0 * dt)
 		air_vel -= out * minf(0.0, air_vel.dot(out)) * 1.3
 		hit_wall = true
 
@@ -453,10 +453,6 @@ func _move_field(dt: float) -> void:
 		return
 	var h := f.height(np.x, np.z)
 	var vy := (h - field_pos.y) / dt
-	if speed > 6.0 and not hit_wall and not is_nan(_surface_vy) and (vy - _surface_vy) / dt < -stats.gravity * 1.15:
-		# Lombada que cai mais rápido que a gravidade: a moto descola sozinha.
-		_take_off(field_pos + delta, fwd)
-		return
 	var dh := h - field_pos.y
 	if not is_zero_approx(dh):
 		var factor := 1.0 if dh > 0.0 else stats.descent_bonus
@@ -466,25 +462,24 @@ func _move_field(dt: float) -> void:
 	_sync_track_coords(field_pos)
 
 
-## Sai do platô na borda de dentro e volta à pista. Entrar muito atravessado custa embalo.
+## Sai do platô na borda de dentro e volta à pista, no mesmo ponto e com o mesmo rumo (ADR-90).
 func _exit_field(t: Vector2, fwd: Vector3) -> void:
 	s = track.wrap_s(t.x)
-	x = clampf(t.y, -track.half_width + stats.wall_margin, track.half_width - stats.wall_margin)
+	x = clampf(t.y, -track.half_width, track.half_width - stats.wall_margin)
 	direction = 1 if fwd.dot(track.tangent(s)) >= 0.0 else -1
-	var raw := atan2(fwd.dot(track.outward(s) * direction), fwd.dot(track.tangent(s) * direction))
-	var limit := max_heading()
-	if absf(raw) > limit:
-		speed *= clampf(cos(absf(raw) - limit), 0.45, 1.0)
-		wobble = maxf(wobble, 0.2)
-	heading = clampf(raw, -limit, limit)
+	heading = atan2(fwd.dot(track.outward(s) * direction), fwd.dot(track.tangent(s) * direction))
 	mode = Mode.TRACK
 	events.append(&"field_out")
 
 
-## Decola com a subida que vinha (a crista da fenda dá o ângulo).
+## Decola com a subida que vinha (a crista da fenda dá o ângulo). Com embalo, o impulso é o que basta
+## para chegar à outra margem: o salto não depende mais de acertar a velocidade no olho (ADR-90).
 func _take_off(p: Vector3, fwd: Vector3) -> void:
 	air_pos = p
 	air_vel = fwd * speed + Vector3.UP * (0.0 if is_nan(_surface_vy) else maxf(_surface_vy, -2.0))
+	var gap := track.field.gap_ahead(p, fwd)
+	if speed >= SerraField.JUMP_SPEED and gap < 24.0:
+		air_vel.y = maxf(air_vel.y, minf(8.0, stats.gravity * (gap + 1.5) / speed * 0.5))
 	_last_forward = fwd
 	mode = Mode.AIR
 	air_time = 0.0
@@ -517,7 +512,8 @@ func _step_air(dt: float) -> void:
 	air_time += dt
 	air_vel.y -= stats.gravity * dt
 	air_pos += air_vel * dt
-	_air_guard()
+	_air_guard(dt)
+	_turn_nose(dt)
 	# No ar o guidão não muda a trajetória; a moto endireita.
 	steering = move_toward(steering, 0.0, 4.0 * dt)
 	lean = lerpf(lean, 0.0, 1.0 - exp(-3.0 * dt))
@@ -526,6 +522,21 @@ func _step_air(dt: float) -> void:
 	speed = Vector2(air_vel.x, air_vel.z).length()
 	_sync_track_coords(air_pos)
 	_check_landing()
+
+
+## O nariz gira para onde a moto voa, sem dar meia-volta quando ela quica numa parede.
+func _turn_nose(dt: float) -> void:
+	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
+	if flat.length() < 0.5 or flat.normalized().dot(_last_forward) < 0.1:
+		return
+	_last_forward = _last_forward.lerp(flat.normalized(), 1.0 - exp(-4.0 * dt)).normalized()
+
+
+## Velocidade no ar vira velocidade para a frente (mais a deriva em `side`) no pouso.
+func _land_speed(side: Vector3) -> void:
+	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
+	speed = maxf(0.0, flat.dot(_last_forward))
+	lateral_velocity = clampf((flat - _last_forward * speed).dot(side), -12.0, 12.0)
 
 
 func _check_landing() -> void:
@@ -572,9 +583,8 @@ func _check_landing() -> void:
 
 func _land_on_field(edge: bool) -> void:
 	var f := track.field
-	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
-	if flat.length() > 0.5:
-		yaw = vector_yaw(flat)
+	yaw = vector_yaw(_last_forward)
+	_land_speed(Vector3(-_last_forward.z, 0.0, _last_forward.x))
 	var n := f.normal(air_pos.x, air_pos.z)
 	field_pos = Vector3(air_pos.x, f.height(air_pos.x, air_pos.z), air_pos.z)
 	mode = Mode.FIELD
@@ -588,42 +598,46 @@ func _land_on_track(at_s: float, at_x: float, wall: bool) -> void:
 	var flat := Vector3(air_vel.x, 0.0, air_vel.z)
 	s = track.wrap_s(at_s)
 	x = clampf(at_x, -track.half_width + stats.wall_margin, track.half_width - stats.wall_margin)
-	direction = 1 if flat.dot(track.tangent(s)) >= 0.0 else -1
+	direction = 1 if _last_forward.dot(track.tangent(s)) >= 0.0 else -1
+	_land_speed(track.outward(s))
 	mode = Mode.TRACK
-	_land_impact(atan2(flat.dot(track.outward(s) * direction), flat.dot(track.tangent(s) * direction)), wall)
+	var drift := atan2(absf(flat.dot(track.outward(s))), absf(flat.dot(track.tangent(s)))) if flat.length() > 0.5 else 0.0
+	heading = atan2(_last_forward.dot(track.outward(s) * direction), _last_forward.dot(track.tangent(s) * direction))
+	_land_impact(drift, wall)
 
 
+## `raw_heading`: o quanto o voo ia atravessado à pista (rad).
 ## Pouso: reto e leve segue; torto, duro ou contra o muro desequilibra e custa embalo.
 func _land_impact(raw_heading: float, wall: bool, edge: bool = false, impact: float = NAN) -> void:
 	landing_impact = maxf(0.0, -air_vel.y) if is_nan(impact) else impact
-	speed = Vector2(air_vel.x, air_vel.z).length()
-	var limit := max_heading()
 	if wall:
 		hit_wall = true
 		heading = 0.0
 		events.append(&"crooked_land")
 		apply_impact(0.0, 0.8, 1.4, 0.35)
-	elif edge or absf(raw_heading) > limit * 1.4 + 0.15:
-		heading = clampf(raw_heading, -limit, limit)
+	elif edge or absf(raw_heading) > CROOKED:
 		events.append(&"crooked_land")
 		apply_impact(0.0, 0.7, 1.2, 0.55)
 	elif landing_impact > HARD_LANDING:
-		heading = clampf(raw_heading, -limit, limit)
 		events.append(&"hard_land")
 		apply_impact(0.0, 0.35, 0.4, 0.85)
 	else:
-		heading = clampf(raw_heading, -limit, limit)
 		events.append(&"land")
 		wobble = maxf(wobble, 0.12)
 	air_vel = Vector3.ZERO
 	air_time = 0.0
 
 
-## Caiu do mapa: some no abismo e, passado `FALL_TIME`, volta ao último ponto seguro da pista.
+## Caiu do mapa: some no abismo e, passado `FALL_TIME`, volta à pista.
 func _fall() -> void:
 	mode = Mode.FALLEN
 	fall_time = 0.0
 	fall_point = air_pos
+	if track.field != null:
+		# Volta no trecho de pista mais perto da queda, para o lado em que ia (ADR-90).
+		safe_s = track.project(air_pos).x
+		safe_x = 0.0
+		safe_dir = 1 if _last_forward.dot(track.tangent(safe_s)) >= 0.0 else -1
 	speed = 0.0
 	lean = 0.0
 	events.append(&"fall")

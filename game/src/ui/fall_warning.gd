@@ -69,7 +69,7 @@ func _near_gap() -> bool:
 	if d > 14.0:
 		return false
 	var toward := (f.center_z(p.x) - p.z) * sim.forward_vector().z > 0.0
-	return toward and sim.speed < 20.0
+	return toward and sim.speed < SerraField.JUMP_SPEED + 2.0
 
 
 func _draw() -> void:

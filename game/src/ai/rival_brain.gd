@@ -311,7 +311,7 @@ func _drive_field() -> void:
 		var gx := clampf(p.x, -me.track.half_width - 10.0, me.track.half_width + 10.0)
 		goal = Vector3(gx, 0.0, f.center_z(gx))
 	else:
-		# Um ponto da pista à frente que não seja atrás de mureta (túnel, boca da fenda).
+		# Um ponto da pista à frente que não seja atrás de mureta (boca da fenda).
 		var ahead := me.s + me.direction * 35.0
 		for k in 20:
 			if not f.guarded(me.track.wrap_s(ahead)):
