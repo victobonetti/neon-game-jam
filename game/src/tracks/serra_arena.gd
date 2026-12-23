@@ -6,7 +6,10 @@ extends Node3D
 ## - grampo NORTE: entra na montanha — galeria de aço vermelho, túnel de pedra em arco, lâmpadas;
 ## - reta da ENCOSTA: pinheiros nevados subindo o morro e as placas de gelo no asfalto;
 ## - grampo SUL: promontório aberto com a casa de controle, a biruta e os estandartes.
-## Ao fundo: picos nevados furando o mar de nuvens rosa e o sol baixo.
+## Ao fundo: picos nevados furando o mar de nuvens, o sol enorme e a cidade: torres acesas que
+## atravessam as nuvens e filas de carros voadores.
+## ADR-87: arquibancadas na barragem, vila de neon na encosta, ponte do relógio, casa de controle e
+## teleférico, com as peças do Coliseu (`StreetKit`).
 ## Tudo gerado em código a partir do SerraTrack, com a luz pintada nos vértices (ADR-15) e o
 ## tom pastel (ADR-35). Coordenadas da pista: `s` ao longo, `x` lateral (+ = fora), `y` altura.
 
@@ -16,14 +19,15 @@ const LAMP_SPACING := 9.0
 const GALLERY := 0.22  ## fração do grampo norte coberta pela galeria em cada ponta
 const CLOUD_Y := -48.0
 
-const SUN_DIR := Vector3(0.78, 0.3, -0.55)  ## para onde está o sol (normalizado no uso)
-const SUN := Color(1.0, 0.6, 0.4)
-const SKY := Color(0.36, 0.38, 0.6)
-const AMBIENT := Color(0.62, 0.57, 0.66)
-const TUNNEL_AMBIENT := Color(0.34, 0.31, 0.36)
+const SUN_DIR := Vector3(0.78, 0.3, -0.55)  ## de onde vem a luz do sol (normalizado no uso)
+const SUN_DISC := Vector3(0.52, 0.25, -0.82)  ## onde ele aparece no céu: no fim da reta da barragem
+const SUN := Color(1.0, 0.5, 0.3)
+const SKY := Color(0.3, 0.3, 0.56)
+const AMBIENT := Color(0.5, 0.45, 0.58)
+const TUNNEL_AMBIENT := Color(0.24, 0.21, 0.3)
 const LAMP := Color(1.0, 0.62, 0.3)
 
-const ASPHALT := Color(0.56, 0.55, 0.58)
+const ASPHALT := Color(0.42, 0.4, 0.44)
 const CONCRETE := Color(0.7, 0.68, 0.66)
 const CONCRETE_DARK := Color(0.5, 0.48, 0.5)
 const STEEL_RED := Color(0.86, 0.2, 0.14)
@@ -37,8 +41,8 @@ const FIELD_SNOW := Color(0.8, 0.78, 0.88)  ## neve do platô: um tom abaixo, pa
 const WATER := Color(0.3, 0.5, 0.6)
 const LINE := Color(0.95, 0.92, 0.8)
 ## Acabamento (ADR-83): pedra e concreto pálidos, rosados pelo fim de tarde.
-const LOOK := {"pale": 0.4, "lift": 0.24, "veil": Vector3(0.93, 0.87, 0.9), "grain": 0.2, "gain": 1.2}
-const LOOK_FAR := {"pale": 0.35, "lift": 0.26, "veil": Vector3(0.93, 0.8, 0.82), "grain": 0.1, "stains": 0.35, "gain": 1.1}
+const LOOK := {"pale": 0.24, "lift": 0.15, "veil": Vector3(0.74, 0.6, 0.76), "grain": 0.26, "gain": 1.15}
+const LOOK_FAR := {"pale": 0.2, "lift": 0.26, "veil": Vector3(0.7, 0.5, 0.66), "grain": 0.1, "stains": 0.35, "gain": 1.05}
 const KERB_RED := Color(0.85, 0.16, 0.14)
 
 var track: SerraTrack
@@ -49,6 +53,9 @@ var _far := SceneryBatch.new()
 var _glow := SceneryBatch.new()  ## lâmpadas e janelas: cor cheia, sem luz pintada
 var _banners := SceneryBatch.new()
 var _socks: Array[Node3D] = []
+var _kit: StreetKit
+var _houses: Array[Vector2] = []  ## (s, distância do parapeito) dos prédios da encosta
+var _cabins: Array = []  ## teleférico: [nó, de, até, fase]
 var _snow: CPUParticles3D
 var _wind := 0.0
 ## Quem a neve acompanha (a moto do jogador).
@@ -59,6 +66,12 @@ func build(p_track: RingTrack) -> void:
 	track = p_track as SerraTrack
 	weather = SerraWeather.new(track)
 	rng.seed = 2049
+	_kit = StreetKit.new(track, 2050)
+	_build_stands()
+	_build_village()
+	_build_overlook()
+	_build_neon_tunnel()
+	_build_city()
 	_build_edges()
 	_build_dam()
 	_build_field()
@@ -71,19 +84,15 @@ func build(p_track: RingTrack) -> void:
 	_build_floor()
 	_build_markings()
 	_commit()
+	_build_cable_car()
 	_build_windsocks()
 	_build_snow()
 
 
 ## Céu do pôr do sol, névoa rosada e o sol baixo (luz para as motos e pilotos).
 static func make_environment(parent: Node) -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.62, 0.7, 0.88)
-	sky_mat.sky_horizon_color = Color(0.99, 0.79, 0.72)
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_bottom_color = Color(0.85, 0.7, 0.75)
-	sky_mat.ground_horizon_color = Color(0.98, 0.8, 0.74)
-	sky_mat.sun_angle_max = 8.0
+	var sky_mat := SceneLook.sky({"top": Color(0.27, 0.24, 0.47), "middle": Color(0.62, 0.37, 0.55), "horizon": Color(1.0, 0.5, 0.4),
+			"ground": Color(0.6, 0.4, 0.55), "disc": Color(1.0, 0.42, 0.16), "disc_dir": SUN_DISC, "disc_size": 0.19, "cloud": Color(0.42, 0.29, 0.5), "clouds": 0.75})
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -91,18 +100,18 @@ static func make_environment(parent: Node) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.68, 0.78)
+	env.ambient_light_color = Color(0.68, 0.62, 0.78)
 	env.ambient_light_energy = 0.85
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.8, 0.79)
+	env.fog_light_color = Color(0.72, 0.5, 0.64)
 	env.fog_density = 0.0016
-	env.fog_sky_affect = 0.15
+	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = SUN.lerp(Color.WHITE, 0.6)  # luz das motos: mais branca, para a cor da equipe não virar rosa
+	sun.light_color = SUN.lerp(Color.WHITE, 0.5)  # luz das motos: mais branca, para a cor da equipe não virar rosa
 	sun.light_energy = 1.35
 	parent.add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, -SUN_DIR.normalized(), Vector3.UP)
@@ -125,6 +134,11 @@ func _process(_delta: float) -> void:
 		var droop := lerpf(1.25, 0.08, _wind) + sin(t * (3.0 + 6.0 * _wind)) * (0.05 + 0.08 * _wind)
 		var swing := sin(t * 1.7) * 0.3 * (1.0 - _wind)
 		sock.rotation = Vector3(0.0, swing, -droop)
+	for c: Array in _cabins:
+		var k := 0.5 - 0.5 * cos(t * 0.05 + float(c[3]) * PI)
+		var node: Node3D = c[0]
+		node.position = _cable_at(c[1], c[2], k)
+		node.rotation.x = sin(t * 0.9 + float(c[3])) * 0.04 + _wind * 0.12
 	if _snow != null:
 		_snow.gravity = Vector3(26.0 * _wind, -1.6, -3.0 * _wind)
 		if follow != null:
@@ -169,7 +183,9 @@ func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 			l += AMBIENT * 0.6
 	else:
 		var sun := maxf(0.0, n.dot(SUN_DIR.normalized()))
-		l = AMBIENT + SUN * (sun * 1.15) + SKY * (maxf(0.0, n.y) * 0.5)
+		l = AMBIENT + SUN * (sun * 1.0) + SKY * (maxf(0.0, n.y) * 0.45)
+	if _kit != null:
+		l += _kit.light_at(p, n) * 0.8
 	return Color(minf(base.r * l.r, 1.0), minf(base.g * l.g, 1.0), minf(base.b * l.b, 1.0), base.a)
 
 
@@ -190,6 +206,216 @@ func _box(s: float, x: float, y: float, size: Vector3, color: Color, target: Sce
 	var out := track.outward(s)
 	var fwd := track.tangent(s)
 	batch.box(_p(s, x, y), Basis(out * size.x * 0.5, Vector3.UP * size.y * 0.5, fwd * size.z * 0.5), color, lit)
+
+
+# --- Cyberpunk na serra (ADR-87) ----------------------------------------------------------------
+
+## Barragem: arquibancadas em balanço sobre o abismo, com vãos para se ver o sol, a ponte do relógio
+## (com o pé de dentro na boca da fenda, onde ninguém anda), postes e estandartes.
+func _build_stands() -> void:
+	var st := _starts()
+	var hw := track.half_width
+	var y := track.bank_height + 1.1
+	var k := 0
+	for span: Vector2 in [Vector2(6.0, 34.0), Vector2(46.0, 74.0), Vector2(97.0, 122.0), Vector2(134.0, 160.0)]:
+		_kit.stand(st[0] + span.x, st[0] + span.y, hw + 0.7, y + 0.6, 1.0, 6, k, y - 9.0)
+		k += 1
+	for s: float in [2.0, 40.0, 80.0, 91.0, 128.0, 165.0]:
+		_kit.lamp(st[0] + s, hw + 0.9, y, 7.0)
+	for spec: Array in [[36.5, true], [43.5, false], [125.0, false], [131.0, true]]:
+		_kit.banner_tower(st[0] + spec[0], hw + 1.6, y - 1.0, 12.5, 1.0, spec[1])
+	for z: float in [st[0] + track.straight * 0.5, st[2] + track.straight * 0.5 - 1.1]:
+		_kit.clock_bridge(z, -hw - 1.6, hw + 2.2, 9.4, -9.0, -6.0 if z < st[1] else y)
+	# Passarela de grade entre uma arquibancada e outra, com gente encostada.
+	for span: Vector2 in [Vector2(-2.0, 6.0), Vector2(34.0, 46.0), Vector2(74.0, 84.0), Vector2(87.0, 97.0), Vector2(122.0, 134.0), Vector2(160.0, 170.0)]:
+		_kit.ribbon(st[0] + span.x, st[0] + span.y, Vector2(hw + 0.6, y), Vector2(hw + 3.4, y), CONCRETE_DARK)
+		_kit.fence(st[0] + span.x, st[0] + span.y, hw + 0.7, y, 1.0, 1.1)
+		_kit.rail(st[0] + span.x, st[0] + span.y, hw + 3.3, y + 1.0, 0.05, StreetKit.IRON)
+		_kit.crowd_row(st[0] + span.x, st[0] + span.y, hw + 1.4, y, 1.0, 0.8, 0.6)
+	# Neon corrido na aba do parapeito, a linha que se segue de longe.
+	for seg in 34:
+		var s0 := st[0] + seg * 5.0
+		_kit.neon_line(_p(s0 + 0.3, hw - 0.06, y - 0.25), _p(s0 + 4.7, hw - 0.06, y - 0.25), StreetKit.NEON[1] if seg % 8 < 4 else StreetKit.NEON[0], 0.4 if seg % 2 else 0.0)
+
+
+## Encosta: uma vila de sobrados subindo o morro em dois terraços, calçadão com público, cano grosso,
+## telões e cordões de lanterna de um lado ao outro da rua.
+func _build_village() -> void:
+	var st := _starts()
+	var hw := track.half_width
+	var y := track.bank_height + 1.1
+	var s0 := st[2]
+	# Calçadão.
+	_kit.ribbon(s0 + 2.0, s0 + 168.0, Vector2(hw + 0.6, y), Vector2(hw + 5.4, y + 0.02), CONCRETE_DARK)
+	_kit.fence(s0 + 2.0, s0 + 168.0, hw + 0.7, y, 1.0, 1.2)
+	_kit.crowd_row(s0 + 2.0, s0 + 168.0, hw + 1.4, y, 1.0, 0.7, 0.7)
+	_kit.crowd_row(s0 + 2.0, s0 + 168.0, hw + 2.2, y, 1.0, 0.8, 0.4)
+	var s := s0 + 7.0
+	var k := 0
+	while s < s0 + 164.0:
+		var w := _kit.rng.randf_range(6.0, 8.5)
+		if absf(s - s0 - 84.0) > 6.5 and k % 5 != 3:
+			_kit.shop_block(s, hw + 5.4, y, 1.0, w, 2 + _kit.rng.randi() % 3, y - 1.0)
+			_houses.append(Vector2(s, 8.0))
+		elif k % 5 == 3:
+			# Um vão: escada de neve e telão num mastro.
+			var n := -track.outward(s)
+			_kit.screen(_p(s, hw + 9.0, y + 7.2), (n + track.tangent(s) * -0.45).normalized(), 7.0, 4.0, StreetKit.NEON[k % 4])
+			_kit.box(s, hw + 9.6, y + 2.6, Vector3(0.5, 5.4, 0.5), StreetKit.IRON_DARK)
+			_houses.append(Vector2(s, 8.0))
+		s += w + 0.8
+		k += 1
+	# Segundo terraço, mais alto e mais ralo.
+	s = s0 + 12.0
+	while s < s0 + 160.0:
+		_kit.shop_block(s, hw + 19.0, _slope_y(20.5), 1.0, _kit.rng.randf_range(6.0, 8.0), 2 + _kit.rng.randi() % 2, _slope_y(18.0) - 1.0)
+		_houses.append(Vector2(s, 21.0))
+		s += _kit.rng.randf_range(11.0, 19.0)
+	_kit.pipeline(s0 - 2.0, s0 + 172.0, hw + 15.5, _slope_y(15.5) + 1.6, 0.8, _slope_y(15.5) - 1.0)
+	for d: float in [12.0, 48.0, 120.0, 156.0]:
+		_kit.lamp(s0 + d, hw + 0.9, y, 7.0)
+	s = s0 + 4.0
+	while s < s0 + 160.0:
+		_kit.lantern_string(_p(s, hw + 1.0, y + 5.2), _p(s + 12.0, hw + 1.0, y + 5.2), 0.9, 1.9, 0.27, 0.8)
+		_kit.solid(s).pipe(_p(s, hw + 1.0, y), _p(s, hw + 1.0, y + 5.3), 0.05, StreetKit.IRON_DARK, true, 4)
+		s += 12.0
+
+
+## A encosta está livre em (s, d além do parapeito)? Falso em cima de uma casa ou do calçadão.
+func _free_slope(s: float, d: float) -> bool:
+	if track.section_at(s) == 2 and d < 7.0:
+		return false
+	for h in _houses:
+		if absf(s - h.x) < 6.5 and absf(d - h.y) < 7.0:
+			return false
+	return not (track.section_at(s) == 2 and absf(d - 15.5) < 2.0)
+
+
+## Grampo sul: mirante com a casa de controle da concept art, barracas e uma arquibancada virada para as nuvens.
+func _build_overlook() -> void:
+	var st := _starts()
+	var hw := track.half_width
+	var y := track.bank_height + 1.1
+	var s0 := st[3]
+	var arc := track.arc_length()
+	_kit.fence(s0 + 2.0, s0 + arc - 2.0, hw + 0.7, y, 1.0, 1.2)
+	_kit.crowd_row(s0 + 2.0, s0 + arc - 2.0, hw + 1.5, y, 1.0, 0.8, 0.6)
+	_kit.stand(s0 + 14.0, s0 + 36.0, hw + 2.4, y + 0.6, 1.0, 5, 1, y - 6.0)
+	_kit.control_house(s0 + 50.0, hw + 4.2, y + 0.4, 1.0, y - 5.0)
+	_kit.stand(s0 + 64.0, s0 + 86.0, hw + 2.4, y + 0.6, 1.0, 5, 0, y - 6.0)
+	for f: float in [0.055, 0.7, 0.78, 0.86, 0.94]:
+		_kit.shop_block(s0 + arc * f, hw + 4.4, y, 1.0, 6.5, 2 + int(f * 10.0) % 2, y - 6.0)
+	for f: float in [0.04, 0.3, 0.44, 0.66, 0.9]:
+		_kit.lamp(s0 + arc * f, hw + 1.0, y, 7.0)
+	for f: float in [0.3, 0.62]:
+		_kit.banner_tower(s0 + arc * f, hw + 3.4, y - 0.4, 12.0, 1.0, f < 0.5)
+
+
+## Grampo norte: linhas de neon acompanhando a curva, canos no teto e letreiros nas paredes e na boca.
+func _build_neon_tunnel() -> void:
+	var nr := _north_range()
+	var hw := track.half_width
+	var arc := track.arc_length()
+	var step := 3.0
+	var s := nr.x
+	var k := 0
+	while s < nr.y - step:
+		_kit.neon_line(_p(s + 0.15, hw + 0.45, 4.7), _p(s + step - 0.15, hw + 0.45, 4.7), StreetKit.NEON[1], 0.55 if k % 2 else 0.0)
+		_kit.neon_line(_p(s + 0.15, hw + 0.3, 5.4), _p(s + step - 0.15, hw + 0.3, 5.4), StreetKit.NEON[0], 0.0 if k % 2 else 0.55)
+		k += 1
+		s += step
+	# Costelas de aço na parede e quadros de força com luz.
+	s = nr.x + 4.5
+	k = 0
+	while s < nr.y - 2.0:
+		var b := _kit.solid(s)
+		b.beam(_p(s, hw + 0.35, 3.6), _p(s, hw + 0.35, ROOF_Y), 0.4, 0.4, track.tangent(s), STEEL_RED.darkened(0.1))
+		b.beam(_p(s, hw + 0.3, ROOF_Y - 1.4), _p(s, hw - 2.2, ROOF_Y - 0.1), 0.25, 0.25, track.tangent(s), STEEL_RED.darkened(0.2))
+		_kit.box(s + 2.2, hw + 0.45, 4.2, Vector3(0.4, 1.0, 0.8), StreetKit.WALLS[k % 5])
+		_kit.box(s + 2.2, hw + 0.22, 4.4, Vector3(0.06, 0.18, 0.4), StreetKit.NEON[k % 4], false)
+		s += LAMP_SPACING
+		k += 1
+	_kit.pipeline(nr.x + 1.0, nr.y - 1.0, hw - 2.8, ROOF_Y - 0.75, 0.4, ROOF_Y)
+	_kit.pipeline(nr.x + 1.0, nr.y - 1.0, hw - 3.9, ROOF_Y - 0.55, 0.22, ROOF_Y)
+	for f in 9:
+		var at := nr.x + arc * (f + 0.7) / 9.6
+		var i := _kit.pick_sign(false)
+		_kit.sign_board(_p(at, hw + 0.2, 6.2), -track.outward(at), i, 0.8)
+		if f % 2 == 0:  # pendurado do teto, de frente para quem vem dos dois lados
+			_kit.sign_board(_p(at + 4.0, -4.5 + f, ROOF_Y - 1.0), track.tangent(at + 4.0), _kit.pick_sign(false), 0.75, true)
+	for e: Array in [[nr.x, -1.0], [nr.y, 1.0]]:
+		var n := track.tangent(e[0]) * float(e[1])
+		_kit.sign_board(_p(e[0], 0.0, ROOF_Y + 2.6) + n * 1.2, n, 9 if e[1] < 0.0 else 13, 2.2)
+		_kit.screen(_p(e[0], hw - 3.0, ROOF_Y + 3.2) + n * 1.2, n, 6.5, 3.6, StreetKit.NEON[2])
+		_kit.screen(_p(e[0], -hw + 3.0, ROOF_Y + 3.2) + n * 1.2, n, 6.5, 3.6, StreetKit.NEON[3])
+		_kit.box(e[0], 0.0, ROOF_Y + 0.9, Vector3(hw * 2.0 + 2.0, 0.6, 1.6), STEEL_RED)
+
+
+## A cidade no vale: torres que furam as nuvens dos dois lados do sol, luzes de rua e trânsito no ar.
+func _build_city() -> void:
+	var sun := atan2(SUN_DISC.z, SUN_DISC.x)
+	for i in 64:
+		var a := TAU * i / 64.0 + _kit.rng.randf_range(-0.04, 0.04)
+		var off := absf(wrapf(a - sun, -PI, PI))
+		if off < 0.2 or absf(wrapf(a - PI, -PI, PI)) < 0.75:
+			continue  # o sol fica livre; atrás da encosta há só montanha
+		var r := _kit.rng.randf_range(300.0, 560.0)
+		var h := _kit.rng.randf_range(70.0, 170.0) * (0.75 if off < 0.5 else 1.0)
+		var w := _kit.rng.randf_range(18.0, 34.0)
+		_kit.tower(Vector3(cos(a) * r, CLOUD_Y - 8.0, sin(a) * r), Vector2(w, w * _kit.rng.randf_range(0.7, 1.1)), h, Color(0.86, 0.72, 0.86))
+	for i in 260:
+		var a := sun + _kit.rng.randf_range(-1.5, 1.5)
+		var r := _kit.rng.randf_range(260.0, 620.0)
+		_kit.halo(Vector3(cos(a) * r, CLOUD_Y + 3.0, sin(a) * r), _kit.rng.randf_range(3.0, 9.0), Color(1.0, 0.66, 0.3) if i % 5 else Color(0.4, 0.9, 1.0))
+	for lane: Array in [[Vector3(260, 34, 420), Vector3(300, 30, -520), 26], [Vector3(-420, 62, -330), Vector3(460, 54, -300), 22], [Vector3(190, 14, 520), Vector3(330, 20, -420), 20]]:
+		_kit.sky_lane(lane[0], lane[1], lane[2], 38.0)
+
+
+## Teleférico: cabo do alto da vila até a barragem, por cima do platô, com duas cabines acesas.
+func _build_cable_car() -> void:
+	var st := _starts()
+	var hw := track.half_width
+	var a := _p(st[2] + 125.0, hw + 15.0, 27.0)
+	var b := _p(st[0] + 45.0, hw + 9.0, 25.0)
+	var cable := SceneryBatch.new()
+	for q: Array in [[a, 11.0], [b, -4.0]]:
+		var top: Vector3 = q[0]
+		for k in 4:
+			var o := Vector3(0.9 if k % 2 else -0.9, 0, 0.9 if k < 2 else -0.9)
+			cable.beam(Vector3(top.x, q[1], top.z) + o * 1.6, top + o * 0.6, 0.25, 0.25, Vector3.FORWARD, STEEL_RED)
+		var y: float = q[1]
+		while y < top.y - 2.0:
+			cable.beam(Vector3(top.x - 1.2, y, top.z - 1.2), Vector3(top.x + 1.2, y + 2.6, top.z - 1.2), 0.12, 0.12, Vector3.FORWARD, STEEL_RED.darkened(0.2))
+			cable.beam(Vector3(top.x + 1.2, y, top.z + 1.2), Vector3(top.x - 1.2, y + 2.6, top.z + 1.2), 0.12, 0.12, Vector3.FORWARD, STEEL_RED.darkened(0.2))
+			y += 2.6
+		cable.box(top + Vector3.UP * 0.4, Basis.from_scale(Vector3(1.6, 0.35, 1.6)), STEEL_RED.darkened(0.3))
+	for dz: float in [-1.3, 1.3]:
+		for k in 12:
+			cable.pipe(_cable_at(a, b, k / 12.0) + Vector3(0, 0, dz), _cable_at(a, b, (k + 1) / 12.0) + Vector3(0, 0, dz), 0.05, Color(0.12, 0.1, 0.12), true, 3)
+	_add(cable.commit(shade, 0.0, true), SceneLook.scenery(LOOK), "Cable")
+	var cabin := SceneryBatch.new()
+	cabin.box(Vector3(0, -2.6, 0), Basis.from_scale(Vector3(1.5, 1.1, 1.0)), Color(0.75, 0.17, 0.14), true, false)
+	cabin.box(Vector3(0, -2.35, 0), Basis.from_scale(Vector3(1.53, 0.45, 1.03)), Color(1.0, 0.78, 0.45), false)
+	for x: float in [-1.5, -0.5, 0.5, 1.5]:
+		cabin.box(Vector3(x, -2.35, 0), Basis.from_scale(Vector3(0.05, 0.47, 1.05)), Color(0.3, 0.08, 0.07))
+	cabin.box(Vector3(0, -1.42, 0), Basis.from_scale(Vector3(1.6, 0.08, 1.1)), Color(0.9, 0.88, 0.95))
+	cabin.beam(Vector3(0, -1.4, 0), Vector3.ZERO, 0.12, 0.12, Vector3.FORWARD, Color(0.25, 0.22, 0.25))
+	cabin.box(Vector3(0, 0, 0), Basis.from_scale(Vector3(0.5, 0.12, 0.12)), Color(0.25, 0.22, 0.25))
+	cabin.box(Vector3(0, -3.75, 0), Basis.from_scale(Vector3(1.3, 0.05, 0.06)), StreetKit.NEON[1], false, false)
+	var mesh := cabin.commit(func(_p: Vector3, n: Vector3, c: Color) -> Color: return c * (0.75 + 0.3 * n.y))
+	for k in 2:
+		var node := MeshInstance3D.new()
+		node.name = "Cabin%d" % k
+		node.mesh = mesh
+		node.material_override = SceneLook.picture()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		var dz := Vector3(0, 0, 1.3 if k else -1.3)
+		_cabins.append([node, a + dz, b + dz, k * 1.0])
+
+
+func _cable_at(a: Vector3, b: Vector3, t: float) -> Vector3:
+	return a.lerp(b, t) - Vector3.UP * 5.0 * 4.0 * t * (1.0 - t)
 
 
 # --- Bordas da pista ---------------------------------------------------------------------------
@@ -338,7 +564,7 @@ func _build_gorge() -> void:
 		return
 	var r := track.radius - track.half_width
 	var n := 64
-	var cloud := Color(0.98, 0.78, 0.8)
+	var cloud := Color(0.72, 0.48, 0.64)
 	for i in n:
 		var x0 := lerpf(-r, r, float(i) / n)
 		var x1 := lerpf(-r, r, float(i + 1) / n)
@@ -423,14 +649,37 @@ func _build_mountain() -> void:
 	for k in 230:
 		var s := rng.randf_range(s0, s1)
 		var d := rng.randf_range(2.5, 60.0)
+		if not _free_slope(s, d):
+			continue
 		_pine(_p(s, hw + d, _slope_y(d) - 0.3), rng.randf_range(4.0, 9.0))
+	# Chalés com a luz acesa entre os pinheiros.
+	for k in 34:
+		var s := rng.randf_range(s0 + 6.0, s1 - 6.0)
+		var d := rng.randf_range(27.0, 62.0) if track.section_at(s) == 2 else rng.randf_range(14.0, 60.0)
+		_chalet(_p(s, hw + d, _slope_y(d)), -track.outward(s))
 	# Rochas soltas.
 	for k in 40:
 		var s := rng.randf_range(s0, s1)
 		var d := rng.randf_range(1.0, 40.0)
+		if not _free_slope(s, d):
+			continue
 		var p := _p(s, hw + d, _slope_y(d))
 		var r := rng.randf_range(0.8, 2.2)
 		_scenery.box(p, Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(r, r * 0.7, r)), ROCK)
+
+
+func _chalet(c: Vector3, n: Vector3) -> void:
+	var right := Vector3.UP.cross(n)
+	var wall := Color(0.45, 0.24, 0.18).darkened(rng.randf() * 0.25)
+	_scenery.box(c + Vector3.UP * 0.9, Basis(right * 2.2, Vector3.UP * 1.7, n * 1.7), wall)
+	for e: float in [-1.0, 1.0]:
+		var o := c + Vector3.UP * 2.5 + right * 2.6 * e
+		var top := c + Vector3.UP * 4.3
+		_scenery.quad(o - n * 2.1, o + n * 2.1, top + n * 2.1, top - n * 2.1, SNOW, true, Rect2(0, 0, 1, 1), (Vector3.UP * 2.6 + right * e * 1.8).normalized())
+		_scenery.quad(o + n * 1.72, c + Vector3.UP * 2.5 + n * 1.72, top + n * 1.72, top + n * 1.72, wall, true, Rect2(0, 0, 1, 1), n)
+		_glow.box(c + Vector3.UP * 1.3 + right * e * 1.1 + n * 1.72, Basis(right * 0.45, Vector3.UP * 0.5, n * 0.04), Color(1.0, 0.74, 0.38), false)
+	_kit.halo(c + Vector3.UP * 1.4 + n * 2.0, 6.0, Color(1.0, 0.62, 0.3) * 0.5)
+	_kit.add_light(c + Vector3.UP * 1.4 + n * 3.0, Color(1.1, 0.65, 0.3), 8.0)
 
 
 ## Pinheiro: tronco e três "saias" de quatro faces, a de cima polvilhada de neve.
@@ -530,11 +779,11 @@ func _build_promontory() -> void:
 	var n := 6
 	for i in n:
 		var s := lerpf(s0 + 8.0, s1 - 8.0, float(i) / (n - 1))
-		_banner(s, hw + 1.6, top + 7.5, 1.6, i % 2 == 0)
+		_banner(s, hw + 0.4, top + 7.5, 1.6, i % 2 == 0)
 	# Pinheiros no promontório.
 	for k in 26:
 		var s := rng.randf_range(s0, s1)
-		_pine(_p(s, hw + rng.randf_range(3.0, 8.5), top + 0.8), rng.randf_range(3.5, 6.5))
+		_pine(_p(s, hw + rng.randf_range(9.5, 12.5), top + 0.2), rng.randf_range(4.0, 7.5))
 
 
 func _banner(s: float, x: float, top_y: float, width: float, lion: bool) -> void:
@@ -553,19 +802,8 @@ func _banner(s: float, x: float, top_y: float, width: float, lion: bool) -> void
 # --- Iluminação: postes na barragem e lâmpadas no túnel ----------------------------------------
 
 func _build_lamps() -> void:
-	var st := _starts()
-	var hw := track.half_width
-	var top := track.bank_height
-	var s := st[0] + 10.0
-	while s < st[1] - 4.0:
-		var base := _p(s, hw + 0.3, top + 1.1)
-		var head := _p(s, hw - 1.2, top + 7.2)
-		_scenery.pipe(base, _p(s, hw + 0.3, top + 7.4), 0.12, CONCRETE_DARK)
-		_scenery.beam(_p(s, hw + 0.3, top + 7.4), head, 0.12, 0.12, Vector3.UP, CONCRETE_DARK)
-		_glow.box(head - Vector3.UP * 0.12, Basis.IDENTITY.scaled(Vector3(0.35, 0.1, 0.35)), Color(1.0, 0.82, 0.55), false)
-		s += 34.0
 	var nr := _north_range()
-	s = nr.x + LAMP_SPACING * 0.5
+	var s := nr.x + LAMP_SPACING * 0.5
 	while s < nr.y:
 		_box(s, 0.0, ROOF_Y - 0.12, Vector3(3.0, 0.16, 0.7), Color(1.0, 0.7, 0.38), _glow, false)
 		s += LAMP_SPACING
@@ -586,7 +824,7 @@ func _build_far() -> void:
 			var r1: float = radii[r + 1]
 			var mid := Vector2(cos((a0 + a1) * 0.5), sin((a0 + a1) * 0.5))
 			var warm := clampf(mid.dot(sun_flat) * 0.5 + 0.5, 0.0, 1.0)
-			var c := Color(0.95, 0.84, 0.9).lerp(Color(1.0, 0.72, 0.55), warm * (0.3 + 0.15 * r))
+			var c := Color(0.6, 0.44, 0.62).lerp(Color(1.0, 0.56, 0.45), warm * (0.3 + 0.15 * r))
 			c = c.darkened(rng.randf() * 0.05)
 			var y0 := CLOUD_Y + rng.randf_range(-1.0, 1.0)
 			_far.quad(Vector3(cos(a0) * r0, y0, sin(a0) * r0), Vector3(cos(a0) * r1, CLOUD_Y, sin(a0) * r1),
@@ -598,7 +836,7 @@ func _build_far() -> void:
 		var p := Vector3(cos(ang) * dist, CLOUD_Y + rng.randf_range(0.5, 4.0), sin(ang) * dist)
 		var sz := rng.randf_range(10.0, 40.0)
 		var warm := clampf(Vector2(cos(ang), sin(ang)).dot(sun_flat) * 0.5 + 0.5, 0.0, 1.0)
-		var c := Color(1.0, 0.93, 0.95).lerp(Color(1.0, 0.75, 0.6), warm * 0.6)
+		var c := Color(0.72, 0.53, 0.68).lerp(Color(1.0, 0.62, 0.5), warm * 0.6)
 		_far.box(p, Basis.from_euler(Vector3(0.0, rng.randf() * TAU, 0.0)).scaled(Vector3(sz, sz * 0.18, sz * 0.6)), c, false)
 	# Picos: cones de 7 lados com chapéu de neve; mais altos atrás da encosta (−x).
 	for k in 22:
@@ -676,9 +914,18 @@ func _build_floor() -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Floor"
 	node.mesh = mesh
-	node.material_override = SceneLook.road(Color(0.93, 0.76, 0.76), 0.4)
+	node.material_override = _road_material()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+
+
+func _road_material() -> ShaderMaterial:
+	var m := SceneLook.road(Color(0.72, 0.48, 0.58), 0.3)
+	var values := {"track_radius": track.radius, "track_half": track.straight * 0.5, "wall_out": track.half_width + 4.0,
+			"glow_height": 7.0, "glow_step": 4.2, "glow_neon": 0.28, "glow_power": 0.75, "wall_in": 0.0}
+	for key: String in values:
+		m.set_shader_parameter(key, values[key])
+	return m
 
 
 ## Faixas pintadas e as placas de gelo (bem visíveis: são uma regra do mapa).
@@ -690,22 +937,55 @@ func _build_markings() -> void:
 		s += 8.0
 	for x in [-track.half_width + 1.6, track.bank_start - 0.3]:
 		_ribbon(0.0, length, Vector2(x - 0.12, 0.025), Vector2(x + 0.12, 0.025), LINE.darkened(0.1))
+	_build_ice()
+
+
+## Placas de gelo: claras e com a beira branca, para se ver de longe, mas com rachaduras, neve soprada e o
+## reflexo das lanternas (ADR-87).
+func _build_ice() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in weather.ice_rects():
 		var n := maxi(1, int(r.size.x / 2.0))
+		var cuts: Array[float] = []
+		for i in n + 1:  # bordas irregulares
+			cuts.append(0.6 if i == 0 or i == n else rng.randf_range(0.0, 0.8))
 		for i in n:
-			var u0 := r.position.x + r.size.x * i / n
-			var u1 := r.position.x + r.size.x * (i + 1) / n
-			# Bordas irregulares: cada fatia com largura sorteada.
-			var shrink0 := rng.randf_range(0.0, 0.8) if i > 0 else 0.6
-			var shrink1 := rng.randf_range(0.0, 0.8) if i < n - 1 else 0.6
-			var y0 := r.position.y
-			_glow.quad(_p(u0, y0 + shrink0, 0.04), _p(u1, y0 + shrink1, 0.04), _p(u1, y0 + r.size.y - shrink1, 0.04),
-					_p(u0, y0 + r.size.y - shrink0, 0.04), ICE.darkened(rng.randf() * 0.1), false)
-		# Brilho: listras brancas na diagonal.
-		for k in 4:
-			var u := r.position.x + r.size.x * (k + 0.5) / 4.0
-			_glow.quad(_p(u - 0.6, r.position.y + 1.0, 0.05), _p(u + 0.4, r.position.y + 1.0, 0.05),
-					_p(u + 1.4, r.end.y - 1.0, 0.05), _p(u + 0.4, r.end.y - 1.0, 0.05), SNOW, false)
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var u := float(i + c.x) / n
+				var cut := cuts[i + c.x]
+				st.set_uv(Vector2(u, c.y))
+				st.add_vertex(_p(r.position.x + r.size.x * u, r.position.y + (cut if c.y == 0 else r.size.y - cut), 0.04))
+	var node := MeshInstance3D.new()
+	node.name = "Ice"
+	node.mesh = st.commit()
+	var m := _road_material()
+	m.shader = ShaderCache.from_code(ICE_SHADER)
+	node.material_override = m
+	add_child(node)
+
+
+const ICE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+#include "res://src/tracks/street_reflection.gdshaderinc"
+varying vec3 world_pos;
+void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float wide = texture(detail_tex, world_pos.xz * 0.045).r;
+	vec2 fine = texture(detail_tex, world_pos.xz * 0.16).rg;
+	float crack = 1.0 - smoothstep(0.0, 0.022, abs(fine.r - 0.5 + (wide - 0.5) * 0.5));
+	float snow = smoothstep(0.52, 0.7, wide * 0.6 + fine.g * 0.45);
+	float rim = 1.0 - smoothstep(0.0, 0.05, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y)));
+	vec3 v = normalize(CAMERA_POSITION_WORLD - world_pos);
+	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
+	vec3 c = mix(vec3(0.44, 0.64, 0.78), vec3(0.66, 0.84, 0.94), 0.2 + 0.7 * wide);
+	c = mix(c, vec3(0.62, 0.56, 0.78), graze * 0.5);
+	c = mix(c, vec3(0.93, 0.97, 1.0), max(crack * 0.55, max(snow * 0.6, rim * 0.8)));
+	ALBEDO = c * c + street_glow(world_pos, CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0), fine - 0.5) * 1.6;
+}
+"""
 
 
 # --- Biruta e neve -----------------------------------------------------------------------------
@@ -762,6 +1042,7 @@ func _build_snow() -> void:
 
 func _commit() -> void:
 	var lit := shade
+	_kit.commit(self, lit, LOOK, 0.9)
 	_add(_scenery.commit(lit, 0.0, true), SceneLook.scenery(LOOK), "Scenery")
 	_add(_far.commit(lit, 0.0, true), SceneLook.scenery(LOOK_FAR), "Far")
 	_add(_glow.commit(Callable()), SceneLook.picture(), "Glow")

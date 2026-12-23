@@ -803,7 +803,7 @@ func _commit() -> void:
 
 
 func _commit_crowd() -> void:
-	var person := _person_mesh()
+	var person := StreetKit.person_mesh()
 	var material := ShaderMaterial.new()
 	material.shader = CROWD_SHADER
 	for i in SECTORS:
@@ -831,17 +831,6 @@ func _commit_crowd() -> void:
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
-
-
-## Boneco do público: calça, casaco (cor da instância), cabeça e cabelo. ~36 triângulos.
-func _person_mesh() -> ArrayMesh:
-	var b := SceneryBatch.new()
-	# A parte vai no UV.x (0 casaco, 1 calça, 2 pele, 3 cabelo); a cor vem da instância.
-	b.box(Vector3(0, 0.43, 0), Basis(Vector3.RIGHT * 0.17, Vector3.UP * 0.43, Vector3.BACK * 0.12), Color.WHITE, false, true, Rect2(1, 0, 0, 0))
-	b.box(Vector3(0, 1.16, 0), Basis(Vector3.RIGHT * 0.23, Vector3.UP * 0.31, Vector3.BACK * 0.14), Color.WHITE, false, true, Rect2(0, 0, 0, 0))
-	b.box(Vector3(0, 1.58, 0), Basis(Vector3.RIGHT * 0.11, Vector3.UP * 0.12, Vector3.BACK * 0.11), Color.WHITE, false, true, Rect2(2, 0, 0, 0))
-	b.box(Vector3(0, 1.72, 0), Basis(Vector3.RIGHT * 0.12, Vector3.UP * 0.03, Vector3.BACK * 0.12), Color.WHITE, false, true, Rect2(3, 0, 0, 0))
-	return b.commit(Callable())
 
 
 func _add(mesh: ArrayMesh, material: Material, node_name: String) -> void:

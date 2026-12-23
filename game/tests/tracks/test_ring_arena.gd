@@ -31,8 +31,8 @@ func test_sign_atlas_fits_and_banners_have_a_pointed_tip() -> void:
 	for r: Rect2 in atlas.rects:
 		assert_true(r.position.x >= 0.0 and r.end.x <= 1.0 and r.end.y <= 1.0, "letreiro dentro do atlas")
 	var banner := ArenaTextures.banner_atlas().get_image()
-	assert_almost_eq(banner.get_pixel(1, 95).a, 0.0, 0.01, "canto de baixo transparente (ponta em V)")
-	assert_almost_eq(banner.get_pixel(24, 40).a, 1.0, 0.01, "miolo do estandarte opaco")
+	assert_almost_eq(banner.get_pixel(1, banner.get_height() - 1).a, 0.0, 0.01, "canto de baixo transparente (ponta em V)")
+	assert_almost_eq(banner.get_pixel(banner.get_width() / 4, banner.get_height() * 40 / 96).a, 1.0, 0.01, "miolo do estandarte opaco")
 
 
 func test_arena_builds_few_meshes_with_crowd() -> void:

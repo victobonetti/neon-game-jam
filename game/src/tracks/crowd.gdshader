@@ -16,6 +16,7 @@ void vertex() {
 	float hop = max(0.0, sin(TIME * (3.0 + h * 3.0) + h * 40.0));
 	float active = step(1.0 - excitement, fract(h * 7.31));
 	VERTEX.y += hop * hop * jump * active;
+	VERTEX.y += UV.y * active * 1.05 * smoothstep(0.15, 0.6, hop);  // braços para cima (ADR-87)
 	float part = UV.x;
 	float light = COLOR.a * 1.4;
 	vec3 skin = mix(vec3(0.62, 0.45, 0.33), vec3(0.45, 0.3, 0.22), fract(h * 3.7));
