@@ -111,6 +111,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [102](ADR-102-bastonete-se-refaz.md) | O bastonete quebrado se refaz em 10 s, com barra | Aceito |
 | [103](ADR-103-universo-torcido.md) | Universo Torcido: pista que se sobrepõe e vira a gravidade, 4º ato | Aceito |
 | [104](ADR-104-regras-da-sala.md) | Mapas e regras escolhidos na sala online | Aceito |
+| [105](ADR-105-ordem-dos-mapas.md) | Ordem dos mapas, round a round, na sala online | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

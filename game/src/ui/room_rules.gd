@@ -7,10 +7,18 @@ signal changed(rules: Dictionary)
 
 const GOLD := Color(1.0, 0.82, 0.32)
 const CELL := Vector2(138, 32)
+const SHORT := {"anel": "ANEL", "serra": "SERRA", "brejo": "BREJO", "torcido": "TORCIDO"}
+const STAGES := 5  ## etapas da caçada
 
 var rules := PvpRules.defaults()
 var editable := false
 var _tiles: Array[MapTile] = []
+var _order_row: Control
+var _order_button: Button
+var _chips: Array[Button] = []
+var _tip: Label
+var _cursor := 0  ## round que o próximo toque num mapa preenche
+var _hunt := false
 var _presets: Control
 var _preset_buttons := {}
 var _grid: GridContainer
@@ -30,6 +38,28 @@ func _init() -> void:
 		tile.pressed.connect(_toggle_map.bind(id))
 		_tiles.append(tile)
 		maps.add_child(tile)
+	_order_row = _row()
+	_order_button = _plain("", Vector2(CELL.x, 22))
+	_order_button.pressed.connect(_toggle_order)
+	_order_row.add_child(_order_button)
+	var list := HBoxContainer.new()
+	list.custom_minimum_size.x = CELL.x * 3.0 + 16.0
+	list.add_theme_constant_override("separation", 4)
+	_order_row.add_child(list)
+	_tip = _label("Os mapas acesos entram no sorteio.", 10, Color(TitleLogo.CREAM, 0.6))
+	_tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	list.add_child(_tip)
+	for i in PvpRules.ORDER_SIZE:
+		var chip := _plain("", Vector2(0, 22))
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.clip_text = true
+		chip.add_theme_font_size_override("font_size", 9)
+		chip.pressed.connect(func() -> void:
+			if editable:
+				_cursor = i
+				_refresh())
+		_chips.append(chip)
+		list.add_child(chip)
 	_presets = _row()
 	for name: String in PvpRules.PRESETS:
 		var b := _plain(name, Vector2(CELL.x, 20))
@@ -58,17 +88,40 @@ func _init() -> void:
 		_grid.add_child(b)
 
 
-func show_rules(p_rules: Dictionary, mode: StringName, p_editable: bool) -> void:
+## `can_order`: o servidor já sabe seguir uma ordem (ADR-105).
+func show_rules(p_rules: Dictionary, mode: StringName, p_editable: bool, can_order: bool = true) -> void:
 	rules = PvpRules.clean(p_rules)
 	editable = p_editable
+	_hunt = mode == PvpMatch.HUNT
+	_order_row.visible = can_order
+	if not can_order:
+		rules.order = []
 	_grid.visible = mode != PvpMatch.HUNT  # na caçada só os mapas mudam
 	_presets.visible = _grid.visible and editable
 	_refresh()
 
 
 func _refresh() -> void:
+	var order: Array = rules.order
+	var fixed := not order.is_empty()
+	var count := _rounds()
+	_cursor = clampi(_cursor, 0, count - 1)
+	_order_button.text = "ORDEM: ESCOLHIDA" if fixed else "ORDEM: SORTEADA"
+	_order_button.add_theme_color_override(&"font_color", GOLD if fixed else TitleLogo.CREAM)
+	_paint(_order_button, fixed)
+	_tip.visible = not fixed
+	for i in _chips.size():
+		_chips[i].visible = fixed and i < count
+		if not _chips[i].visible:
+			continue
+		var map: String = order[i % order.size()]
+		_chips[i].text = "%d %s" % [i + 1, SHORT[map]]
+		_paint(_chips[i], editable and i == _cursor)
+		_chips[i].add_theme_color_override(&"font_color", (MapTile.COLORS[map] as Color).lightened(0.25))
 	for tile in _tiles:
-		tile.set_pressed_no_signal((rules.maps as Array).has(tile.id))
+		var falls: Array = range(count).filter(func(i: int) -> bool: return fixed and order[i % order.size()] == tile.id).map(func(i: int) -> String: return str(i + 1))
+		tile.note = " · ".join(falls)
+		tile.set_pressed_no_signal(not falls.is_empty() if fixed else (rules.maps as Array).has(tile.id))
 		tile.disabled = not editable
 		tile.queue_redraw()
 	var preset := PvpRules.preset_of(rules)
@@ -84,7 +137,27 @@ func _refresh() -> void:
 		_paint(_cells[id][0], not usual)
 
 
+func _rounds() -> int:
+	return STAGES if _hunt else int(PvpRules.value(rules, &"rounds"))
+
+
+func _toggle_order() -> void:
+	var next := rules.duplicate()
+	next.order = PvpRules.first_order(rules) if (rules.order as Array).is_empty() else []
+	_cursor = 0
+	_change(next)
+
+
+## No sorteio, acende ou apaga o mapa. Na ordem escolhida, põe o mapa no round marcado e passa ao seguinte.
 func _toggle_map(id: String) -> void:
+	if not (rules.order as Array).is_empty():
+		var with_it := rules.duplicate()
+		var order := PvpRules.first_order({"maps": rules.order})  # completa a lista, se veio curta
+		order[_cursor] = id
+		with_it.order = order
+		_cursor = (_cursor + 1) % _rounds()
+		_change(with_it)
+		return
 	var some: Array = PvpRules.all_maps().filter(func(m: String) -> bool: return (rules.maps as Array).has(m) != (m == id))
 	if some.is_empty():
 		_refresh()  # sobra sempre ao menos um
