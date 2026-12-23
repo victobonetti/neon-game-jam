@@ -209,6 +209,10 @@ func test_slow_motion_is_shared() -> void:
 	for mode: StringName in [PvpMatch.DUEL, PvpMatch.ARENA, PvpMatch.HUNT]:
 		_fight(mode, 2)
 		_run(PvpRoom.COUNTDOWN + 2.0)
+		for run in room.game.runs:  # a carta sorteada no começo pode baratear ou recarregar a câmera lenta
+			run.stats.focus_drain_scale = 1.0
+			run.stats.focus_hit_refill = 0.0
+			run.taken.clear()
 		room.handle(0, {"m": "slow"}, now)
 		assert_true(peers[1].last("slow").is_empty(), "carga pela metade: ainda não")
 		room.focus.fill(1.0)

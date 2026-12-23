@@ -14,6 +14,11 @@ const EJECT := Vector3(0.05, 0.06, -0.12)  ## janela de ejeção, à direita
 const SIGHT_Y := 0.172  ## altura da linha de mira acima da origem (centro da janela)
 const SIGHT_WINDOW := Vector2(0.03, 0.024)  ## m: meia largura e meia altura da janela da mira
 
+const DRUM := Vector3(0.0, -0.04, -0.2)  ## centro do tambor
+const DRUM_PATH := Vector3(0.1, -0.34, 0.14)  ## por onde ele cai e volta, na mão direita
+const BOLT_KNOB := Vector3(0.06, 0.07, -0.05)  ## alavanca de armar
+
+var pull := 0.0  ## 0 a 1: ferrolho puxado com a mão (recarga, ADR-86)
 var heat := 0.0
 var reload := -1.0
 var _bolt: Node3D
@@ -133,13 +138,13 @@ func _process(delta: float) -> void:
 	_bolt_t = maxf(0.0, _bolt_t - real)
 	if _flash == null:
 		return
-	_bolt.position.z = 0.05 * _bolt_t / 0.06
+	_bolt.position.z = 0.05 * maxf(_bolt_t / 0.06, pull)
 	LowPoly.glow(_heat_mat, heat * heat)
 	if reload >= 0.0:
-		# O tambor cai e um novo sobe: some entre 30% e 55% da recarga.
-		var down := smoothstep(0.05, 0.3, reload) * (1.0 - smoothstep(0.55, 0.85, reload))
-		_drum.position = Vector3(0.0, -0.35 * down, 0.05 * down)
-		_drum.visible = down < 0.95
+		# O tambor cai e um novo sobe na mão direita (ADR-86).
+		var down := ReloadAnim.drum_drop(reload)
+		_drum.position = DRUM_PATH * down
+		_drum.visible = down < 0.97
 	else:
 		_drum.position = Vector3.ZERO
 		_drum.visible = true

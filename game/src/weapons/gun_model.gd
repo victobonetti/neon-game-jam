@@ -13,6 +13,7 @@ const GRIP_TILT := -0.26  ## rad: o cabo inclina com a base para trás
 const INK := Color(0.02, 0.015, 0.03)  ## contorno das armas
 const GRIP_HALF := 0.018  ## meia largura do cabo (onde a mão fecha)
 var accent := Color(0.3, 1.0, 0.9)
+var pull := 0.0  ## 0 a 1: ferrolho puxado com a mão (recarga, ADR-86)
 var _slide_back := 0.0
 var _slide: Node3D
 var _flash: MuzzleFlash
@@ -106,6 +107,23 @@ func set_mag(present: bool) -> void:
 		_mag.visible = present
 
 
+## Um pente novo, solto, para a mão que recarrega. Origem na base do cabo, Y subindo por ele.
+func spare_mag() -> Node3D:
+	var holder := Node3D.new()
+	var copy := _mag.duplicate() as Node3D
+	var tilt := Basis(Vector3.RIGHT, GRIP_TILT)
+	copy.transform = Transform3D(tilt, GRIP_CENTER + tilt * Vector3(0, -0.075, 0.0)).affine_inverse()
+	holder.add_child(copy)
+	# O corpo do pente, que dentro do cabo não se vê.
+	var steel := LowPoly.material(Color(0.4, 0.41, 0.46), 0.85)
+	var brass := LowPoly.material(Color(0.88, 0.63, 0.22), 0.85)
+	LowPoly.part(holder, LowPoly.box(Vector3(0, 0.06, 0.001), Vector3(0.022, 0.1, 0.038)), steel)
+	for i in 5:
+		LowPoly.part(holder, LowPoly.box(Vector3(0.0112, 0.03 + i * 0.015, 0.004), Vector3(0.001, 0.005, 0.005)), brass)
+	LowPoly.part(holder, LowPoly.lathe(Vector3(0, 0.114, 0.014), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0), Vector2(0, 0.0055), Vector2(0.018, 0.0055), Vector2(0.026, 0.002), Vector2(0.026, 0)]), 8), brass)
+	return holder
+
+
 ## Um pente vazio cai da pistola e some (recarga, ADR-48). `holder`: quem leva a pistola (a
 ## moto), para o pente cair junto com ela e não ficar para trás a 40 m/s.
 func drop_mag(holder: Node3D) -> void:
@@ -128,4 +146,4 @@ func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)
 	_slide_back = maxf(0.0, _slide_back - real * 9.0)
 	if _slide != null:
-		_slide.position = Vector3(0, 0, 0.035 * sin(_slide_back * PI * 0.5))
+		_slide.position = Vector3(0, 0, 0.035 * maxf(sin(_slide_back * PI * 0.5), pull))

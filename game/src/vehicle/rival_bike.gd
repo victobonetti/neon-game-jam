@@ -139,10 +139,14 @@ func _physics_process(delta: float) -> void:
 	var lance_pivot: Variant = model.get("lance_pivot")  # some junto com o corpo de quem já caiu
 	if (boosting or sword != null) and is_instance_valid(lance_pivot):
 		(lance_pivot as Node3D).visible = false
+	if brain.target != null and model.has_method("look_toward"):
+		model.call("look_toward", brain.target.world_position() + Vector3.UP * 1.3)
 	if _sword != null:
 		_sword.visible = not eliminated and not boosting
 		var b := sword.blade(rules)
 		_sword.call("pose", b[0], b[1])
+		if _sword.visible and model.has_method("hold"):
+			model.call("hold", _sword.transform)
 		_sword.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		_sword.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
 		_sword.set("scraping", sword.scraping and _sword.visible)
