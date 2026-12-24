@@ -108,6 +108,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"temperado", "tier": 1, "weapon": &"escudo", "name": "VIDRO TEMPERADO", "desc": "Segurar dano gasta metade da força. Um foguete já não zera", "mods": [["holo_soak", "*", 2.0]]},
 	{"id": &"muralha", "tier": 1, "weapon": &"escudo", "name": "MURALHA", "desc": "Protege também os lados (200°) e a batida pega 60 cm mais longe", "mods": [["holo_arc", "=", 200.0], ["bash_reach", "+", 0.6]]},
 	{"id": &"embalo", "tier": 1, "weapon": &"escudo", "name": "EMBALO", "desc": "Bater devolve metade da força e quase não freia", "mods": [["holo_refund", "+", 0.5], ["bash_keep", "=", 0.92]]},
+	{"id": &"disco_leve", "tier": 0, "weapon": &"escudo", "name": "DISCO AFIADO", "desc": "Arremesso: +30% de dano e voa 25% mais rápido", "mods": [["disc_rider", "*", 1.3], ["disc_bike", "*", 1.3], ["disc_speed", "*", 1.25]]},
+	{"id": &"tabela", "tier": 1, "weapon": &"escudo", "name": "TABELA", "desc": "O disco ricocheteia 3 vezes a mais e ganha 25% de dano a cada uma", "mods": [["disc_bounces", "+", 3], ["disc_gain", "+", 0.25], ["disc_range", "+", 90.0]]},
 	{"id": &"espelho", "tier": 2, "weapon": &"escudo", "name": "ESPELHO", "desc": "Com a força cheia, as balas voltam para quem atirou, sem gastar nada", "perk": true},
 	{"id": &"estilhaco", "tier": 2, "weapon": &"escudo", "name": "ESTILHAÇO", "desc": "Quando um golpe zera o escudo, ele estoura e fere todos a 10 m", "perk": true},
 	# --- Pistola ---

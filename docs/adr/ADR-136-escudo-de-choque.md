@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; comandos revistos pelo ADR-137 |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-35 (choque entre motos), ADR-73 (só a primária apara), ADR-76 (rede: versão 10) |
 
@@ -10,7 +10,7 @@
 O responsável pediu uma arma nova: um soco inglês que abre um escudo holográfico na frente da moto, segura quase todo o dano frontal e machuca na batida, desde que em alta velocidade. O risco era virar escudo aberto a luta inteira. Ele decidiu que a força cai com o tempo aberto **e** com o dano segurado, e que uma bazucada pode zerar.
 
 ## 2. Decisão
-Arma **primária**. Segurar o ataque (ou aparar) abre.
+Arma **primária**. Segurar o ataque (ou aparar) abre. *(ADR-137: aparar abre, atacar arremessa.)*
 
 **Uma reserva só**, em `ShieldState`:
 - aberto, acaba em 2,5 s; a força é cheia nos primeiros 0,6 s e depois cai junto;
@@ -32,5 +32,5 @@ Arma **primária**. Segurar o ataque (ou aparar) abre.
 
 ## 3. Consequências
 - A conta é a mesma na campanha e no servidor; o servidor manda a reserva certa a cada golpe segurado.
-- `PvpWire.VERSION` passou a 10: a arma nova não existe para as versões antigas. Quem não atualizar não entra no online.
+- `PvpWire.VERSION` passou a 10 (11 no ADR-137): a arma nova não existe para as versões antigas. Quem não atualizar não entra no online.
 - Os rivais da campanha ainda não usam o escudo.

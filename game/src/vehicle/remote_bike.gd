@@ -203,6 +203,8 @@ func show_shot(kind: int, _dir: Vector3) -> void:
 		BikeSample.Shot.NUKE:
 			Sfx.play_at(get_parent(), &"button", at, 0.0)
 			_held.kick(WeaponCatalog.NUKE)
+		BikeSample.Shot.SHIELD:
+			_held.kick(WeaponCatalog.SHIELD)
 		BikeSample.Shot.WAVE:
 			Sfx.play_at(get_parent(), &"zap", at, -4.0, 0.7)
 		BikeSample.Shot.GUN:

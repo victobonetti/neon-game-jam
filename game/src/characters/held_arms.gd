@@ -103,7 +103,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			gun.transform = aimed(aim, id, _kick[id])
 			gun.basis = gun.basis.scaled(size)
 			if id == WeaponCatalog.SHIELD and guard != null:
-				gun.set("lit", guard.reserve)
+				gun.set("lit", 0.0 if guard.away else guard.reserve)
 			model.call("hold", gun.transform, size.x, Vector3(-0.55, -0.8, 0.25))
 			if id == WeaponCatalog.SHOTGUN and shotgun.reload_left > 0.0:
 				_juggle(gun, shotgun.reload_progress(_rules_of.call(id)))

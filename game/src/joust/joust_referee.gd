@@ -12,6 +12,10 @@ signal boost_changed(index: int, on: bool)  ## ADR-48
 signal slid(a: int, b: int, precise: bool, world_point: Vector3)  ## a, derrapando, acertou b com a moto (ADR-120)
 signal bashed(a: int, b: int, power: float, world_point: Vector3)  ## a, de escudo aberto, bateu em b (ADR-136)
 signal shielded(index: int, owner: int, left: float, world_point: Vector3)  ## o escudo segurou um golpe; `left`: reserva que sobrou
+signal disc_thrown(owner: int, point: Vector3)  ## ADR-137
+signal disc_bounced(owner: int, point: Vector3)
+signal disc_hit(owner: int, target: int, force: float, world_point: Vector3)
+signal disc_caught(owner: int, point: Vector3)
 signal shield_perfect(index: int, owner: int, world_point: Vector3)  ## abriu em cima da hora: nada passou e nada gastou
 signal rammed(a: int, b: int, world_point: Vector3)  ## a, de boost, atropelou b
 signal rearmed(index: int, world_point: Vector3)
@@ -68,6 +72,12 @@ const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
 const CHASE_GAP := 0.9  ## s entre duas espetadas em quem vai no mesmo sentido
 const QUAKE_SPEED := 30.0  ## m/s: a onda no chão
 const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
+const DISC_HEIGHT := 1.1  ## m do chão: o disco corre rente à pista
+const DISC_RADIUS := 1.25  ## m do peito do rival que ele pega
+const DISC_AIM := 22.0  ## graus em que o arremesso de quem joga procura o rival
+const DISC_SEEK := 38.0  ## m: depois de um ricochete, procura outro rival até aqui
+const DISC_CATCH := 2.6
+const DISC_LIFE := 6.0  ## s: passou disso, reaparece na mão
 const BASH_FRONT := 1.2  ## m que o escudo de choque vai à frente da moto (ADR-136)
 const BASH_ARC := 170.0  ## graus à frente em que a batida pega
 const BASH_TIE := 0.06  ## escudo contra escudo: diferença menor que isso é empate
@@ -283,6 +293,8 @@ var quakes: Array[Dictionary] = []  ## ondas correndo pelo chão (ADR-115)
 ## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
 var rockets: Array[Dictionary] = []
 ## Explosões marcadas para daqui a pouco (FOGUETE DE CACHO, REAÇÃO EM CADEIA): {t, owner, point, power, radius}.
+## Escudos arremessados (ADR-137): {pos, vel, up, s, high, owner, force, left, bounces, back, hit, age}.
+var discs: Array[Dictionary] = []
 var _pending_blasts: Array[Dictionary] = []
 var last_blast_radius := 10.0  ## m da última explosão (o visual usa)
 var _fire_trails: FireTrails  ## chamas no chão (ADR-51); criado no primeiro uso
@@ -586,6 +598,7 @@ func step(delta: float) -> void:
 	_check_collisions(delta)
 	_step_bullets(delta)
 	_step_rockets(delta)
+	_step_discs(delta)
 	_step_nukes(delta)
 	_step_quakes(delta)
 	_step_jump_events()
@@ -1657,6 +1670,203 @@ static func slash_result(zone: int, shield_time: float, mult: float, rules: Jous
 # --- Bazuca (ADR-55) ----------------------------------------------------------------------------
 
 ## Dispara um foguete de `owner`. Lento (dá para ver e desviar) e explode no que tocar.
+## O escudo voa rente à pista, ricocheteia nos muros e nos rivais e volta para a mão (ADR-137).
+func throw_shield(owner: int, origin: Vector3, direction: Vector3, force: float) -> void:
+	var atk := fighters[owner]
+	if over or atk.down:
+		return
+	for d in discs:
+		if int(d.owner) == owner:
+			return
+	var own := atk.rules_for(WeaponCatalog.SHIELD, rules)
+	var track := atk.sim.track
+	var at := track.project(origin, atk.sim.s)
+	var up := track.surface_normal(at.x, clampf(at.y, -track.half_width, track.half_width))
+	var way := direction - up * direction.dot(up)
+	way = way.normalized() if way.length() > 0.05 else atk.sim.forward_vector()
+	if atk.aim_help:
+		var best := deg_to_rad(DISC_AIM)
+		for i in fighters.size():
+			var f := fighters[i]
+			if allied(i, owner) or f.down or f.sim.untouchable() or f.ghosted(clock) or chest_of(i).distance_to(origin) > own.disc_range:
+				continue
+			var to := _meet(i, origin, own.disc_speed) - origin
+			to -= up * to.dot(up)
+			var half := track.project(origin + to * 0.5, at.x)
+			if not track.twisted and track.field == null and absf(half.y) > track.half_width:
+				continue  # do outro lado do miolo: o disco bateria no muro
+			if to.length() > 1.0 and direction.angle_to(to) < best:
+				best = direction.angle_to(to)
+				way = to.normalized()
+	if atk.guard != null:
+		atk.guard.away = true
+		atk.guard.open = false
+	discs.append({"pos": origin, "vel": way * own.disc_speed, "up": up, "s": at.x, "owner": owner, "force": force, "left": own.disc_range,
+			"high": maxf(DISC_HEIGHT, (origin - track.to_world(at.x, at.y)).dot(up)), "bounces": own.disc_bounces, "back": false, "hit": [], "age": 0.0, "count": 0, "last": -1.0})
+	disc_thrown.emit(owner, origin)
+
+
+## Onde o peito de `i` vai estar quando algo a `speed` m/s sair de `from` ao encontro dele, seguindo a curva da pista.
+func _meet(i: int, from: Vector3, speed: float) -> Vector3:
+	var sim := fighters[i].sim
+	var now := chest_of(i)
+	var way := sim.forward_vector() * sim.speed
+	var along := way.dot(sim.track.tangent(sim.s))
+	var at := now
+	for k in 5:
+		var t := minf(from.distance_to(at) / speed, 1.6)
+		if sim.mode == BikeSim.Mode.AIR or sim.track.field != null:
+			at = now + way * t
+		else:
+			at = now + sim.track.to_world(sim.track.wrap_s(sim.s + along * t), sim.x) - sim.track.to_world(sim.s, sim.x)
+	return at
+
+
+func _step_discs(delta: float) -> void:
+	if discs.is_empty():
+		return
+	var alive: Array[Dictionary] = []
+	for d in discs:
+		var atk := fighters[int(d.owner)]
+		d.age = float(d.age) + delta
+		if over or atk.down or float(d.age) > DISC_LIFE:
+			_catch(d)
+			continue
+		var own := atk.rules_for(WeaponCatalog.SHIELD, rules)
+		var from: Vector3 = d.pos
+		var home := chest_of(int(d.owner))
+		if d.back:
+			var to_home := home - from
+			var pace := own.disc_speed + atk.sim.speed * 0.6
+			if to_home.length() < DISC_CATCH + pace * delta:
+				_catch(d)
+				continue
+			d.vel = to_home.normalized() * pace
+		var to: Vector3 = from + (d.vel as Vector3) * delta
+		to = _glide(d, to, delta)
+		d.left = float(d.left) - from.distance_to(to)
+		d.pos = to
+		for i in fighters.size():
+			var f := fighters[i]
+			if allied(i, d.owner) or f.down or f.sim.untouchable() or f.ghosted(clock) or (d.hit as Array).has(i):
+				continue
+			var center := f.sim.world_position() + f.sim.surface_up() * 0.95
+			var near := Geometry3D.get_closest_point_to_segment(center, from, to)
+			if near.distance_to(center) > DISC_RADIUS + f.body_reach + maxf(f.hull.x, 0.0) + atk.assist_shot_reach:
+				continue
+			(d.hit as Array).append(i)
+			d.last = d.age
+			var kept := _disc_strike(d, i, near)
+			if not d.back:
+				if kept:
+					_turn_back(d)
+				else:
+					_ricochet(d, near, f.sim.surface_up())
+			break
+		if not d.back and float(d.left) <= 0.0:
+			_turn_back(d)
+		alive.append(d)
+	discs = alive
+
+
+## Segue o relevo da pista e bate nos muros. No platô da Serra não há muro: segue até virar.
+func _glide(d: Dictionary, to: Vector3, delta: float) -> Vector3:
+	var track := fighters[int(d.owner)].sim.track
+	var at := track.project(to, d.s)
+	d.s = at.x
+	d.high = move_toward(float(d.high), DISC_HEIGHT, 6.0 * delta)
+	if track.field != null and at.y < -track.half_width:
+		d.up = Vector3.UP
+		to.y = maxf(to.y, track.field.height(to.x, to.z) + DISC_HEIGHT) if track.field.solid(to.x, to.z) else to.y
+		return to
+	var edge := track.half_width - 0.4
+	var out := track.outward(at.x)
+	var x := clampf(at.y, -edge if track.field == null else -INF, edge)
+	if x != at.y and not d.back:
+		var side := out * signf(at.y)
+		var vel: Vector3 = d.vel
+		if vel.dot(side) > 0.0:
+			d.vel = vel - side * 2.0 * vel.dot(side)
+			_ricochet(d, track.to_world(at.x, x) + track.surface_normal(at.x, x) * float(d.high), track.surface_normal(at.x, x))
+	var up := track.surface_normal(at.x, x)
+	d.up = up
+	if not d.back:  # deita o rumo no chão, sem perder velocidade
+		var v: Vector3 = d.vel
+		var flat := v - up * v.dot(up)
+		if flat.length() > 0.1:
+			d.vel = flat.normalized() * v.length()
+	return track.to_world(at.x, x) + up * float(d.high)
+
+
+## Gasta um ricochete e procura o próximo rival; sem mais nenhum, volta.
+func _ricochet(d: Dictionary, point: Vector3, up: Vector3) -> void:
+	d.count = int(d.count) + 1
+	disc_bounced.emit(int(d.owner), point)
+	if int(d.bounces) <= 0:
+		_turn_back(d)
+		return
+	d.bounces = int(d.bounces) - 1
+	var next := _nearest_rival(int(d.owner), point, DISC_SEEK, d.hit)
+	if next >= 0:
+		var speed := (d.vel as Vector3).length()
+		var to := _meet(next, point, speed) - point
+		to -= up * to.dot(up)
+		if to.length() > 0.5:
+			d.vel = to.normalized() * speed
+	elif not (d.hit as Array).is_empty():
+		_turn_back(d)  # já acertou e não há mais ninguém perto
+
+
+## Na volta pode pegar quem já levou, menos o que acabou de levar: seria dano dobrado de graça.
+func _turn_back(d: Dictionary) -> void:
+	d.back = true
+	d.force = float(d.force) * 0.5
+	d.hit = (d.hit as Array).slice(-1) if float(d.last) >= 0.0 and float(d.age) - float(d.last) < 0.5 else []
+
+
+## O disco pegou `i`. Verdadeiro se ele se defendeu: aí o disco volta na hora.
+func _disc_strike(d: Dictionary, i: int, point: Vector3) -> bool:
+	var owner := int(d.owner)
+	var def := fighters[i]
+	if def.immune(clock):
+		slash_parried.emit(owner, i, false, point)
+		return true
+	var own := fighters[owner].rules_for(WeaponCatalog.SHIELD, rules)
+	var aura := def.shield_now()
+	if aura > 0.0:
+		var perfect := aura <= rules.perfect_parry_window
+		if perfect:
+			_perfect_parry(i)
+			if def.counter_time > 0.0:
+				def.counter_until = clock + def.counter_time
+		_gain(i, float(rules.focus_gain_defend[EncounterResolver.Outcome.PERFECT_PARRY if perfect else EncounterResolver.Outcome.PARRIED]))
+		slash_parried.emit(owner, i, perfect, point)
+		return true
+	var kept := _blocked(i, owner, &"bullet") > 0.0
+	var force := float(d.force) * (1.0 + own.disc_gain * int(d.count))
+	var e := EncounterResolver.Effect.new()
+	e.outcome = EncounterResolver.Outcome.CHEST
+	e.rider_damage = own.disc_rider * force
+	e.bike_damage = own.disc_bike * force
+	e.push = 4.0 * force
+	e.wobble = 0.35 * minf(force, 1.2)
+	e.stagger = 0.45 * minf(force, 1.2)
+	e.speed_keep = lerpf(1.0, 0.8, minf(force, 1.0))
+	e.knockback = 0.25 * minf(force, 1.0)
+	_apply_effect(e, i, owner, &"bullet")
+	_skill_hit(owner)
+	_gain(owner, 0.1 * minf(force, 1.0))
+	disc_hit.emit(owner, i, force, point)
+	return kept
+
+
+func _catch(d: Dictionary) -> void:
+	var atk := fighters[int(d.owner)]
+	if atk.guard != null:
+		atk.guard.away = false
+	disc_caught.emit(int(d.owner), chest_of(int(d.owner)))
+
+
 func fire_rocket(owner: int, origin: Vector3, direction: Vector3) -> void:
 	if over or fighters[owner].down:
 		return

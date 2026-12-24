@@ -5,7 +5,8 @@ extends Control
 ##   torta a moto não perde força. Freio e lado = cavalo de pau; dali, jogar o dedo para cima completa a volta.
 ## - polegar direito, metade direita: gestos em qualquer lugar. Toque = estocada ou um tiro da
 ##   arma na mão; segurar = lança baixada ou fogo contínuo, e aí subir mira no capacete (losango dourado) e
-##   descer, na moto (ADR-31); deslizar para cima sem segurar = aparar.
+##   descer, na moto (ADR-31); deslizar para cima sem segurar = aparar. Com o escudo de choque, o dedo que
+##   deslizou e ficou na tela o mantém aberto (ADR-137).
 ## - coluna da direita: botões das armas (desenhados pela WeaponBar) e, no canto, o botão dourado da
 ##   skill (ADR-29; o anel mostra a energia).
 ## Toques no terço de cima ficam para os botões da interface. Aparece em tela de toque
@@ -55,6 +56,7 @@ var flipping := false:  ## a moto está completando a meia-volta (a sessão avis
 			_steer_origin.x = _steer_finger.x  # o dedo ficou de lado: o centro vem até ele, e a moto sai reta
 		flipping = on
 var weapon_count := 0  ## botões de arma na coluna da direita (a sessão atualiza)
+var guard_in_hand := false  ## escudo de choque na mão (a sessão atualiza)
 var clock := -1.0  ## relógio forçado (testes); −1 usa o relógio real
 var tap_pending := false  ## toque rápido do polegar direito ainda não lido
 var tap_position := Vector2.ZERO
@@ -148,9 +150,9 @@ func attack_held() -> bool:
 	return _gesture != -1 and not _swiped and _now() - _gesture_time >= HOLD_TIME
 
 
-## Aparada do deslize para cima, por um instante.
+## Aparada do deslize para cima, por um instante; com o escudo de choque, até o dedo sair.
 func shield_held() -> bool:
-	return _now() < _parry_until
+	return _now() < _parry_until or (guard_in_hand and _gesture != -1 and _swiped)
 
 
 ## Marca capacete (1) ou peito (0) tocando no rival na câmera lenta (ADR-56).
@@ -280,7 +282,7 @@ func _draw() -> void:
 func _draw_gesture(view: Vector2) -> void:
 	var now := _now()
 	if shield_held():
-		var k := (_parry_until - now) / PARRY_TIME
+		var k := maxf((_parry_until - now) / PARRY_TIME, 0.5 if guard_in_hand else 0.0)
 		var c := _gesture_pos if _gesture != -1 else Vector2(view.x * 0.72, view.y * 0.6)
 		_chevron(c + Vector2(0, -18.0 - 20.0 * (1.0 - k)), 16.0, Color(CYAN, 0.9 * k))
 	if _gesture != -1:

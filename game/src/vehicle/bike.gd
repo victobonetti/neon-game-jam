@@ -21,6 +21,7 @@ const CasingFx := preload("res://src/weapons/casing_fx.gd")
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3, damage: float)
 ## Foguete da bazuca (ADR-55): a sessão repassa ao árbitro. Mundo.
+signal shield_thrown(origin: Vector3, direction: Vector3, force: float)  ## ADR-137
 signal rocket_fired(origin: Vector3, direction: Vector3)
 ## Uma bala da metralhadora (ADR-72): dano menor por bala, muitas balas.
 ## `damage`: vezes o dano da bala (MOEDOR).
@@ -109,7 +110,8 @@ var _rocket_rack: Node3D  ## suporte de foguetes no tanque, com a reserva
 var _burner_light: OmniLight3D  ## clarão do pós-combustor, atrás (ADR-72)
 var sword := SwordState.new()
 var guard := ShieldState.new()  ## escudo de choque (ADR-136)
-var guard_held := false  ## ataque seguro com o escudo na mão
+var _throwing := 0.0  ## 1 ao soltar o disco, volta a 0
+var guard_held := false  ## botão de aparar seguro com o escudo na mão
 var swing_held := false  ## ataque seguro com arma de golpe: gira (ADR-106)
 var can_spin := true  ## falso com um servidor que ainda não conhece o giro
 var _turns := 0
@@ -363,8 +365,10 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
 		return false
 	if loadout.holding(WeaponCatalog.SHIELD):
-		# Atacar e aparar são o mesmo gesto: seguro, o escudo abre (ADR-136).
-		guard_held = (attack or intent.shield) and not _fallen and not boosting
+		# O botão de aparar abre o escudo (ADR-136); atacar o arremessa, uma vez por aperto (ADR-137).
+		guard_held = intent.shield and not _fallen and not boosting
+		if attack and not _trigger_was and not _fallen and not boosting:
+			_throw_shield()
 		_trigger_was = attack
 		return false
 	if WeaponCatalog.is_swung(loadout.active):
@@ -386,6 +390,22 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		return false
 	_trigger_was = false
 	return attack
+
+
+func _throw_shield() -> void:
+	var force := guard.launch(rules_of(WeaponCatalog.SHIELD))
+	var origin := global_transform * (KNUCKLE_OUT + Vector3(0.0, 0.1, -0.8)) if is_inside_tree() else sim.world_position() + sim.surface_up()
+	if force <= 0.0:
+		if is_inside_tree():
+			Sfx.play_at(self, &"crack", origin, -18.0, 1.6)
+		return
+	_throwing = 1.0
+	if is_inside_tree():
+		_arms.call("impulse", Vector3(-4.0, -5.0, 2.0))
+		motion.view_kick(Vector3(0.1, -0.7, -0.5))
+	# Sem mouse, sai para a frente: o alvo da pistola pode estar do outro lado da arena. O árbitro corrige para o rival.
+	var dir := (_aim_point(origin) - origin).normalized() if free_aim and camera != null and is_inside_tree() else sim.forward_vector()
+	shield_thrown.emit(origin, dir, force)
 
 
 func _step_guard(dt: float) -> void:
@@ -1514,12 +1534,13 @@ func _update_lance_sway(dt: float) -> void:
 		# Pós-combustor (ADR-72): as duas mãos no guidão; o fogo sai do escapamento, atrás.
 		pass
 	var fist := loadout.holding(WeaponCatalog.SHIELD)
-	_punch = lerpf(_punch, 1.0 if guard.open else 0.0, 1.0 - exp(-22.0 * dt))
+	_throwing = move_toward(_throwing, 0.0, dt * 3.0)
+	_punch = lerpf(_punch, 1.0 if guard.open or _throwing > 0.4 else 0.0, 1.0 - exp(-22.0 * dt))
 	if fist:
 		# O punho espera junto do guidão e soca para a frente ao abrir; na aparada, sobe.
 		var hold := KNUCKLE_HAND.lerp(KNUCKLE_OUT, _punch) + Vector3(0.0, 0.1, -0.06) * lance_state.parry_swing() + Vector3(0, 0, 0.09) * guard.flash
 		gun_want = Transform3D(Basis(Vector3.UP, lerpf(0.35, -0.05, _punch)) * Basis(Vector3.RIGHT, lerpf(-0.1, 0.12, _punch)), hold)
-	_knuckle.lit = guard.reserve
+	_knuckle.lit = 0.0 if guard.away else guard.reserve
 	_holo.show_state(guard if not _fallen else null, rules_of(WeaponCatalog.SHIELD), sim.speed, real_dt)
 	var blade := loadout.holding(WeaponCatalog.SWORD)
 	var swung := WeaponCatalog.is_swung(loadout.active)

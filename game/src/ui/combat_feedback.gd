@@ -68,6 +68,12 @@ func _ready() -> void:
 			referee.connect("slash_parried", _on_slash_parried)
 		if referee.has_signal("slid"):
 			referee.connect("slid", _on_slid)
+		if referee.has_signal("disc_hit"):
+			referee.connect("disc_hit", func(a: int, b: int, _k: float, _p: Vector3) -> void:
+				if a == 0:
+					_mark(b)
+				elif b == 0:
+					_mark(a))
 		if referee.has_signal("bashed"):
 			referee.connect("bashed", func(a: int, b: int, power: float, _p: Vector3) -> void:
 				if a == 0:

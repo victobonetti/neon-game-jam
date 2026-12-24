@@ -48,7 +48,7 @@ const DATA := {
 		"desc": "Só um botão. O círculo mostra onde: aperte, e a maior explosão do jogo cai do céu e fura a couraça. Mais bombas nas caixas."},
 	## No fim: a rede manda o índice da arma.
 	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
-		"desc": "Segure e bata com a moto: rápido, dói muito. Enfraquece aberto. Abrir em cima da hora é a defesa perfeita."},
+		"desc": "Clique: arremessa, ricocheteia e volta. Aparar: abre na frente e enfraquece; bata com a moto em alta velocidade."},
 }
 
 

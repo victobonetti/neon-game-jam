@@ -6,7 +6,7 @@ extends Control
 ## Sinal → melhorias que o usam. Melhoria nova entra numa destas listas (há teste).
 const GLYPHS := {
 	&"golpe": [&"serrilhada", &"pregos", &"plasma", &"fio_nada", &"canhao", &"corte_duplo", &"cavalaria", &"primeiro_sangue", &"contragolpe"],
-	&"mira": [&"tiro_testa", &"quebra_elmo", &"tungstenio", &"estrangulador", &"teleguiado", &"bomba_viva", &"ponto_fraco"],
+	&"mira": [&"tiro_testa", &"quebra_elmo", &"tungstenio", &"estrangulador", &"disco_leve", &"teleguiado", &"bomba_viva", &"ponto_fraco"],
 	&"balas": [&"pente", &"tambor", &"cinto", &"chumbo_grosso", &"quatro_canos", &"ultima_bala", &"tiro_duplo", &"calibre", &"polvora", &"atravessa"],
 	&"recarga": [&"recarga", &"saque", &"maos", &"malabarista", &"carregador", &"troca_rapida", &"descartavel", &"eco", &"segunda_dose"],
 	&"alcance": [&"ponta_ima", &"lamina_longa", &"abismo", &"onda", &"jato_largo", &"onda_larga"],
@@ -21,7 +21,7 @@ const GLYPHS := {
 	&"espinhos": [&"espinhos", &"perfurante", &"fenda", &"chifres"],
 	&"impacto": [&"coice_mula", &"homerun", &"tungtung", &"braco", &"titanio", &"ariete", &"embalo"],
 	&"vazio": [&"fome", &"horizonte", &"colapso"],
-	&"ricochete": [&"ricochete", &"disparo_ar"],
+	&"ricochete": [&"ricochete", &"tabela", &"disparo_ar"],
 	&"ima": [&"ima"],
 	&"caixa": [&"porta_foguetes", &"paiol", &"intendente", &"pilhagem"],
 	&"pacto": [&"pacto"],

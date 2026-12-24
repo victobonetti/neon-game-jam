@@ -129,6 +129,13 @@ func test_right_thumb_gestures() -> void:
 	assert_false(bool(touch.call("take_tap")), "nem estoca")
 	touch.set("clock", 10.6 + TouchControls.PARRY_TIME + 0.05)
 	assert_false(bool(touch.call("shield_held")), "a aparada dura um instante")
+	touch.set("guard_in_hand", true)
+	_touch(touch, 5, at, true)
+	_drag(touch, 5, at + Vector2(4, -TouchControls.SWIPE_UP - 6))
+	touch.set("clock", 13.0)
+	assert_true(bool(touch.call("shield_held")), "escudo de choque: aberto com o dedo na tela (ADR-137)")
+	_touch(touch, 5, at + Vector2(4, -40), false)
+	assert_false(bool(touch.call("shield_held")), "soltou, fechou")
 	touch.free()
 
 

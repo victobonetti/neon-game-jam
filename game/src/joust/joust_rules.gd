@@ -281,6 +281,12 @@ extends Resource
 @export var bash_reach: float = WeaponStats.TABLE.escudo.bash_reach
 @export var bash_keep: float = WeaponStats.TABLE.escudo.bash_keep
 @export var bash_push: float = WeaponStats.TABLE.escudo.bash_push
+@export var disc_rider: float = WeaponStats.TABLE.escudo.disc_rider
+@export var disc_bike: float = WeaponStats.TABLE.escudo.disc_bike
+@export var disc_speed: float = WeaponStats.TABLE.escudo.disc_speed
+@export var disc_range: float = WeaponStats.TABLE.escudo.disc_range
+@export var disc_gain: float = WeaponStats.TABLE.escudo.disc_gain
+@export var disc_bounces: int = WeaponStats.TABLE.escudo.disc_bounces
 
 
 ## Quanto da força a bala da pistola e da metralhadora ainda tem a `distance` m (ADR-109).
