@@ -13,7 +13,6 @@ const FOE_AHEAD := 120.0  ## m à frente em que o rival aparece
 const FOE_BEHIND := 18.0  ## m para trás: já passou, volta à frente
 const GATE_GAP := 48.0  ## m entre portões
 const GATE_HALF := 2.6  ## m de meia-largura
-const THRUST_GRACE := 0.6  ## s entre a estocada e o golpe que ela dá
 const GREEN := Color(0.45, 1.0, 0.6)
 const RED := Color(0.95, 0.12, 0.18)
 
@@ -24,7 +23,6 @@ var _was_fast := false
 var _heading_from := 1
 var _held := WeaponCatalog.LANCE
 var _rockets := 0
-var _thrust_at := -10.0
 var _foe_wait := 0.0
 var _gates: Array[Dictionary] = []  ## {node, s, x}
 var _gate_side := 1.0
@@ -217,8 +215,6 @@ func _watch(delta: float) -> void:
 	if rockets > _rockets:
 		course.report(&"crate")
 	_rockets = rockets
-	if (bike.get("lance_state") as LanceState).thrust_time >= 0.0:
-		_thrust_at = referee.get("clock")
 
 
 func _saw_strike(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:
@@ -229,18 +225,10 @@ func _saw_strike(attacker: int, defender: int, result: EncounterResolver.Result,
 		return
 	var step := course.step()
 	if how == EncounterResolver.Outcome.SHAFT:
-		if step.on in [&"lance_hit", &"helmet_hit", &"thrust_hit"]:
+		if step.on == &"lance_hit":
 			panel.say("Pegou com o cabo. É a PONTA que machuca: passe um pouco mais longe dele.")
 		return
-	if step.on == &"helmet_hit" and how != EncounterResolver.Outcome.CRIT:
-		panel.say("Acertou, mas não no capacete. Mire mais alto.")
-	elif step.on == &"thrust_hit" and float(referee.get("clock")) - _thrust_at > THRUST_GRACE:
-		panel.say("Esse foi com a lança parada. Tente com um toque rápido.")
 	course.report(&"lance_hit")
-	if how == EncounterResolver.Outcome.CRIT:
-		course.report(&"helmet_hit")
-	if float(referee.get("clock")) - _thrust_at <= THRUST_GRACE:
-		course.report(&"thrust_hit")
 
 
 # --- O rival -------------------------------------------------------------------------------------
@@ -324,7 +312,7 @@ func _train_foe(brain: RivalBrain) -> void:
 	brain.read_chance = 0.1 if foe_kind == &"duelo" else 0.0
 	brain.feint_chance = 0.0
 	brain.line_error = 0.15 if foe_kind == &"duelo" else 0.0
-	brain.cruise_ratio = 0.7 if foe_kind == &"duelo" else (0.2 if course.step().on == &"thrust_hit" else 0.45)
+	brain.cruise_ratio = 0.7 if foe_kind == &"duelo" else 0.45
 	brain.gun.owned = foe_kind == &"tiro"
 	if foe_kind == &"duelo":
 		var f: Object = referee.get("fighters")[1]
