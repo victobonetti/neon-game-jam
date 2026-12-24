@@ -13,7 +13,7 @@ Pedido do responsável pelo projeto: espada e bastão mais rápidos, por alcanç
 | Arma | Papel | Antes → agora |
 |---|---|---|
 | Espada | Rápida | Ciclo do golpe 1,02 → 0,75 s; volta do giro 0,5 → 0,4 s |
-| Bastão | Rápido e pesado | Ciclo 1,28 → 0,92 s; volta 0,65 → 0,5 s |
+| Bastão | Rápido e pesado | Ciclo 1,28 → 0,89 s; volta 0,65 → 0,5 s |
 | Machado | Amplo e seguro de acertar | Raio 4 → 3,7 m; capacete 64 → 56, peito 44 → 38, moto 40 → 34; volta 0,8 → 0,85 s; bônus de velocidade 35 → 30% |
 | Bastonete | O mais longo | Estocada 5,25 → 5,95 m, com folga de contato 15 cm maior para quem joga |
 
@@ -47,5 +47,6 @@ Tiro: dano em 10 s de perseguição entre 8 e 60 m, com erro humano de mira.
 
 ## 4. Consequências
 - Girando, o machado ainda acerta 98% das passadas de frente, contra 91 a 94% das outras: perde em dano, não em segurança.
+- Os rivais de espada usam os números da espada: o preparo deles cai de 0,16 para 0,13 s, um pouco menos de tempo para aparar.
 - A simulação não mede gente fugindo nem erro de rede: falta jogar.
 - O servidor decide o dano online: vale depois do deploy manual no Render.
