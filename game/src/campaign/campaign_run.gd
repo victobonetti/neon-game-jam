@@ -89,10 +89,10 @@ const RIVALS := {
 	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
-	&"blindado": {"health": 300.0, "dmg": 1.0, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+	&"blindado": {"health": 350.0, "dmg": 1.1, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	## Sem lança: nunca apara. Os números do machado e do salto estão em `robot_boss.gd`.
-	&"antipoda": {"health": 250.0, "dmg": 1.0, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 0.75, "sword": 0.9,
+	&"antipoda": {"health": 290.0, "dmg": 1.0, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},

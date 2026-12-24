@@ -55,10 +55,6 @@ func _ready() -> void:
 	bike.set("outside_palette", PLAYER_PALETTES[client.slots[0] % PLAYER_PALETTES.size()])
 	_place_bike()
 	bike.set("perks", run.perks())
-	if MobileMode.active():
-		# No toque só a mira ajuda (ADR-77); quem decide o acerto é o servidor, igual para os dois.
-		rules.lance_assist *= MobileAssist.LANCE_ASSIST
-		rules.player_gun_spread *= MobileAssist.GUN_SPREAD
 	bike.call("build_weapon_rules", run.weapon_mods)
 	bike.call("refill_ammo")
 	bike.set("can_spin", client.can_spin)

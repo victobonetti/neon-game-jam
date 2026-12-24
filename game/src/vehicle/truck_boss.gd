@@ -29,7 +29,7 @@ var _overdrive := false
 const AIM_TIME := 0.9
 const LOCK_TIME := 0.3
 const BURST_TIME := 0.85  ## ADR-72: 1,1 → 0,85
-const COOL_TIME := 3.4  ## ADR-72: 2,6 → 3,4
+const COOL_TIME := 2.6  ## ADR-72: 2,6 → 3,4; ADR-131: 2,6
 const SHOT_EVERY := 0.09
 const SPREAD := 2.2  ## graus
 const RANGE := Vector2(10.0, 110.0)
@@ -38,7 +38,7 @@ const RANGE := Vector2(10.0, 110.0)
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	super(track, truck_stats(stats), target, p_rules, start_s, start_x, direction, palette, seed_value)
-	bullet_damage = 0.09  ## a rajada da torre não muda com a pistola (ADR-119, ADR-124)
+	bullet_damage = 0.14  ## a rajada da torre não muda com a pistola (ADR-119, ADR-124)
 	brain = TruckBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
 	lance_state.holstered = true
@@ -87,7 +87,7 @@ func overdrive() -> void:
 	var b := brain as TruckBrain
 	b.furious = true
 	b.chase_chance = 0.85
-	b.ram_chance = 0.32
+	b.ram_chance = 0.45
 	b.broadside_chance = 0.42
 	sim.stats.max_speed *= 1.06
 	model.call("set_overdrive", true)

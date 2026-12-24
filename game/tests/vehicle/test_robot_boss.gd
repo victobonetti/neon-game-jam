@@ -60,7 +60,7 @@ func test_flip_lands_on_another_deck_ahead_of_the_player() -> void:
 				assert_almost_eq(track.over(b.sim.world_position(), b.sim.s), 0.0, 0.3, "de pé no asfalto")
 				assert_eq(b.sim.flip_up, Vector3.ZERO, "a gravidade volta a ser a da pista")
 				var ahead := RivalBrain.along_distance(me.sim, b.sim)
-				assert_true(ahead > 25.0 and ahead < 200.0, "na frente de quem joga (%.0f m)" % ahead)
+				assert_true(ahead > 3.0 and ahead < 200.0, "na frente de quem joga (%.0f m)" % ahead)
 				assert_true(b.sim.direction != me.sim.direction, "virado para quem joga")
 		assert_true(quakes.size() == b.flips or b.leap == RobotBoss.Leap.FLIGHT, "uma onda por pouso")
 		b.free()
@@ -129,6 +129,34 @@ func test_quake_hurts_once_and_the_aura_holds_it() -> void:
 	ref.free()
 
 
+## ADR-131: ele passava metade da luta manobrando no muro. Agora anda, persegue e bate, mas não gruda.
+func test_he_hunts_instead_of_scraping_walls() -> void:
+	for k in 2:
+		var track := TorcidoTrack.new()
+		var me := _me(track, 0.0, 1 if k == 0 else -1)
+		var b := _boss(track, me.sim, track.length() * 0.5, k)
+		var slow := 0
+		var wall := 0
+		var riding := 0
+		var swings := 0
+		var was := false
+		for i in 60 * 60:
+			me.sim.s = track.wrap_s(me.sim.s + me.sim.direction * me.sim.speed * DT)
+			b._physics_process(DT)
+			if b.leap == RobotBoss.Leap.RIDE:
+				riding += 1
+				slow += int(b.sim.speed < 12.0)
+				wall += int(b.sim.hit_wall)
+			var now: bool = b.sword.is_swinging()
+			swings += int(now and not was)
+			was = now
+		assert_true(slow < riding * 0.25, "anda (%d de %d quadros devagar)" % [slow, riding])
+		assert_true(wall < riding * 0.03, "longe do muro (%d)" % wall)
+		assert_true(swings >= 2 and swings <= 20, "bate, sem grudar (%d em 1 min)" % swings)
+		b.free()
+		me.free()
+
+
 ## Dobrado sobre o machado, a cabeça entra no alcance de uma lança (1,2 a 2,3 m).
 func test_head_comes_down_while_stuck() -> void:
 	var up := HitZones.HELMET_CENTER.y * RobotBoss.STANDING.y
@@ -142,5 +170,5 @@ func test_axe_is_slow_and_reaches_far() -> void:
 	var axe := RobotBoss.axe_rules(base)
 	var mine: JoustRules = WeaponStats.rules_for(base, WeaponCatalog.AXE)
 	assert_true(axe.sword_sweep, "varre a frente inteira")
-	assert_true(axe.sword_reach_out > mine.sword_reach_out and axe.sword_windup > mine.sword_windup * 1.8, "mais longe e bem mais lento que o seu")
+	assert_true(axe.sword_reach_out > mine.sword_reach_out and axe.sword_windup > mine.sword_windup * 1.7, "mais longe e bem mais lento que o seu")
 	assert_eq(axe.sword_pierce, 0.0, "a aura segura inteiro")

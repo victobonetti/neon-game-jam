@@ -335,7 +335,6 @@ func _physics_process(_delta: float) -> void:
 	var p: BikeSim = bike.get("sim")
 	var aim: Variant = null
 	var strength := 0.0
-	var auto_lance := false
 	if next != null:
 		var other: BikeSim = next.get("sim")
 		var d: float = JoustReferee.approach(p, other)
@@ -346,13 +345,6 @@ func _physics_process(_delta: float) -> void:
 			strength = rules.magnet_decision if rules.in_decision(d, p.speed + other.speed) else rules.magnet_warning
 			if bool(referee.get("slow_active")):
 				strength = rules.magnet_focus
-			elif MobileMode.active():
-				# Celular (ADR-56): mira automática forte desde a aproximação.
-				strength = maxf(strength, rules.magnet_decision)
-			if MobileMode.active() and rules.in_decision(d, p.speed + other.speed):
-				# Reta final no celular (ADR-58): ímã máximo e a lança baixa sozinha.
-				strength = maxf(strength, rules.magnet_focus)
-				auto_lance = true
 	_mark_target_by_touch(next)
 	# Celular: a câmera vira um pouco sozinha para o rival que vem de frente (ADR-56).
 	bike.set("look_hint", referee.call("chest_of", fighters_index_of(next)) if aim != null and MobileMode.active() else null)
@@ -366,7 +358,6 @@ func _physics_process(_delta: float) -> void:
 	bike.set("nuke_target", drop)
 	bike.set("aim_lateral", aim)
 	_mark_soft_target()
-	bike.set("auto_lance", auto_lance)
 	bike.set("aim_strength", strength)
 	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") and slow_speeds_lance else 1.0)
 	bike.set("helmet_line", referee.get("player_helmet_line"))
