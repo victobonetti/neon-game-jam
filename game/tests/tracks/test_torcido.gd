@@ -165,3 +165,28 @@ func test_nuke_circle_lies_on_the_road() -> void:
 		var p := NukeState.around(t, c, TAU * k / 12.0, 20.0)
 		assert_true(absf(t.over(p, t.project(p).x)) < 0.3, "encostado no asfalto")
 		assert_true(p.distance_to(c) < 21.0, "dentro do raio")
+
+
+## Playtest: na borda, o puxão lateral prendia a moto no muro e o atrito vencia o acelerador até a curva acabar.
+func test_edge_never_holds_the_bike() -> void:
+	var track := TorcidoTrack.new()
+	for case: Array in [["reto", 1.0, 0.0], ["forçando a borda", 1.0, 1.0], ["acelerador pela metade", 0.5, 0.0]]:
+		var worst := INF
+		var where := ""
+		for way: int in [1, -1]:
+			for side: int in [1, -1]:
+				for start in range(0, int(track.length()), 30):
+					var b := BikeSim.new(BikeStats.new(), track)
+					b.direction = way
+					b.x = side * track.half_width
+					b.s = start
+					b.speed = 2.0
+					var gone := 0.0
+					for i in 360:
+						var before := b.s
+						b.step(BikeIntent.new(case[1], 0.0, float(case[2]) * side * b.direction), 1.0 / 60.0)
+						gone += wrapf(b.s - before, -50.0, 50.0)
+					if absf(gone) < worst:
+						worst = absf(gone)
+						where = "%s, s=%d, sentido %d, lado %d" % [track.zone_at(start), start, way, side]
+		assert_true(worst > 60.0, "%s: em 6 s saindo devagar andou só %.0f m (%s)" % [case[0], worst, where])
