@@ -134,6 +134,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [125](ADR-125-direcao-fluida.md) | Direção fluida, sensibilidade e arrancada mais lenta | Aceito |
 | [126](ADR-126-executavel-que-se-atualiza.md) | Executável do Windows que se atualiza sozinho | Aceito |
 | [127](ADR-127-versao-automatica.md) | Versão que sobe sozinha a cada publicação | Aceito |
+| [128](ADR-128-deploy-do-render-pelo-ci.md) | Servidor online atualizado pelo CI, com o Deploy Hook do Render | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

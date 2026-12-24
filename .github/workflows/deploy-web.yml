@@ -173,6 +173,34 @@ jobs:
           smoke --mode=cacada --players=3
           docker logs pvp
 
+  # ADR-128: o Render não fica sabendo dos commits; quem avisa é o CI, com a imagem já testada.
+  render:
+    name: Atualizar o servidor no Render
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [export, server]
+    runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Pedir o deploy
+        run: |
+          set -euo pipefail
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Falta o segredo RENDER_DEPLOY_HOOK: o servidor online não foi atualizado (docs/guias/servidor-pvp.md)."
+            exit 0
+          fi
+          # Um deploy reinicia o servidor e derruba quem está jogando: só quando ele muda. Rodado à mão, sempre.
+          if [ "$GITHUB_EVENT_NAME" = push ] && git diff --quiet HEAD^1 HEAD -- game server.Dockerfile server.Dockerfile.dockerignore ':(exclude)game/tests'; then
+            echo "Nada do servidor mudou."
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 60 -o /dev/null -X POST "$HOOK"
+          echo "Deploy pedido ao Render."
+
   deploy:
     name: Publicar no GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
