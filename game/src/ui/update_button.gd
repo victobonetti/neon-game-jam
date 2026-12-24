@@ -1,6 +1,6 @@
 class_name UpdateButton
 extends Button
-## No canto do menu, ao lado da engrenagem: como vai a atualização (ADR-126). Só dá para clicar com ela pronta.
+## No canto do menu, ao lado da engrenagem: como vai a atualização (ADR-126). Dá para clicar com ela pronta ou se falhou.
 
 
 func _ready() -> void:
@@ -27,6 +27,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(Updater.one) and Updater.one.is_inside_tree():
+		Updater.one.poll()
 	text = Updater.one.text() if is_instance_valid(Updater.one) else ""
 	visible = text != ""
 	disabled = visible and Updater.one.state < Updater.State.READY_TO_GO

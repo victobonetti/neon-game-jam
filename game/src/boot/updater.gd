@@ -12,9 +12,10 @@ const FILE := DIR + "/ready.bin"
 const ZIP := DIR + "/download.zip"
 const LAST := DIR + "/last.json"
 const EXECUTABLE := 493  ## 755 em octal: no Linux o arquivo novo precisa poder rodar
-const AGAIN := 600.0  ## s entre duas perguntas ao site
+const AGAIN := 60.0  ## s entre duas perguntas ao site, com o menu aberto
+const GOOD_NEWS := 5.0  ## s mostrando que a versão está em dia
 
-enum State { IDLE, CHECKING, DOWNLOADING, UNPACKING, READY_TO_GO, BLOCKED }
+enum State { IDLE, CHECKING, DOWNLOADING, UNPACKING, READY_TO_GO, BLOCKED, FAILED }
 
 static var one: Updater
 
@@ -22,6 +23,8 @@ var state := State.IDLE
 var found := {}  ## {build, version, file, sha256}
 var _http: HTTPRequest
 var _checked := -INF
+var _quiet := false  ## pergunta de rotina: só fala se achar versão nova
+var _fine_until := -INF
 var _worker: Thread
 
 
@@ -71,17 +74,34 @@ static func newer(manifest: Variant, mine: int, on: String) -> Dictionary:
 	return {"build": number, "version": str(manifest.get("version", "")), "file": file, "sha256": sha}
 
 
+static func _now() -> float:
+	return Time.get_ticks_msec() * 0.001
+
+
+## O menu chama a cada quadro: com ele parado, a pergunta se repete a cada `AGAIN`.
+func poll() -> void:
+	_check()
+
+
 func _check() -> void:
-	var now := Time.get_ticks_msec() * 0.001
-	if state != State.IDLE or now - _checked < AGAIN:
+	if not state in [State.IDLE, State.FAILED] or _now() - _checked < AGAIN:
 		return
-	_checked = now
+	_quiet = state == State.IDLE and _checked > -INF
+	_checked = _now()
 	DirAccess.make_dir_recursive_absolute(DIR)
 	state = State.CHECKING
-	var body: PackedByteArray = await _fetch(source(), "")
-	found = newer(JSON.parse_string(body.get_string_from_utf8()), build(), platform())
+	found = {}
+	# O horário no endereço evita a resposta guardada: o site a repete por até 10 min.
+	var body: PackedByteArray = await _fetch("%s?t=%d" % [source(), int(Time.get_unix_time_from_system())], "")
+	var manifest: Variant = JSON.parse_string(body.get_string_from_utf8()) if not body.is_empty() else null
+	if not manifest is Dictionary:
+		state = State.IDLE if _quiet else State.FAILED
+		return
+	found = newer(manifest, build(), platform())
 	if found.is_empty():
 		state = State.IDLE
+		if not _quiet:
+			_fine_until = _now() + GOOD_NEWS
 		return
 	if int(_read(READY).get("build", 0)) == int(found.build) and FileAccess.file_exists(FILE):
 		state = State.READY_TO_GO  # já baixada em outra vez
@@ -99,7 +119,7 @@ func _check() -> void:
 	DirAccess.remove_absolute(ZIP)
 	if fine:
 		_write(READY, found)
-	state = State.READY_TO_GO if fine else State.IDLE
+	state = State.READY_TO_GO if fine else State.FAILED
 
 
 func _fetch(url: String, to_file: String) -> PackedByteArray:
@@ -150,19 +170,28 @@ func progress() -> float:
 
 func text() -> String:
 	match state:
+		State.IDLE:
+			return "VERSÃO EM DIA" if _now() < _fine_until else ""
+		State.CHECKING:
+			return "" if _quiet else "PROCURANDO ATUALIZAÇÃO"
 		State.DOWNLOADING:
 			return "BAIXANDO ATUALIZAÇÃO  %d%%" % int(progress() * 100.0)
 		State.UNPACKING:
 			return "PREPARANDO ATUALIZAÇÃO"
 		State.READY_TO_GO:
-			return "ATUALIZAR E REINICIAR"
+			return "ATUALIZAR PARA %s E REINICIAR" % found.get("version", "")
 		State.BLOCKED:
 			return "SEM PERMISSÃO NESTA PASTA: BAIXAR DO SITE"
+		State.FAILED:
+			return "SEM RESPOSTA DO SITE: TENTAR DE NOVO" if found.is_empty() else "A ATUALIZAÇÃO FALHOU: TENTAR DE NOVO"
 	return ""
 
 
 func press() -> void:
-	if state == State.BLOCKED:
+	if state == State.FAILED:
+		_checked = -INF
+		_check()
+	elif state == State.BLOCKED:
 		OS.shell_open(URL.get_base_dir() + "/JustaDeNeon.zip")
 	elif state == State.READY_TO_GO and not apply(get_tree()):
 		state = State.BLOCKED

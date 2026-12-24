@@ -135,6 +135,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [126](ADR-126-executavel-que-se-atualiza.md) | Executável do Windows que se atualiza sozinho | Aceito |
 | [127](ADR-127-versao-automatica.md) | Versão que sobe sozinha a cada publicação | Aceito |
 | [128](ADR-128-deploy-do-render-pelo-ci.md) | Servidor online atualizado pelo CI, com o Deploy Hook do Render | Aceito |
+| [129](ADR-129-aviso-de-atualizacao.md) | Atualização do .exe: procura a cada minuto no menu e diz quando falha | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
