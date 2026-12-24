@@ -37,7 +37,6 @@ var gas := 0.0  ## 1 sempre, menos freando: a moto acelera sozinha (ADR-56)
 var brake := 0.0
 var steer := 0.0
 var aim := 0.0  ## −1 moto, 0 peito, +1 capacete
-var steer_enabled := true  ## desligado quando a direção vem da inclinação
 var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
 var slow_min := 1.0  ## carga mínima para o botão acender
 var skill := SkillCatalog.TEMPO  ## desenho e cor do botão (ADR-97)
@@ -179,7 +178,7 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 			if touch.position.y < view.y * ZONE_TOP:
 				return
 			if touch.position.x < view.x * 0.5:
-				if steer_enabled and _steer_touch == -1:
+				if _steer_touch == -1:
 					_steer_touch = touch.index
 					_steer_origin = touch.position
 					_steer_finger = touch.position
@@ -226,9 +225,6 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not steer_enabled and _steer_touch != -1:
-		_steer_touch = -1
-		_update()
 	if visible:
 		queue_redraw()
 
@@ -248,8 +244,7 @@ func _draw() -> void:
 	_draw_gesture(view)
 	if slow_available:
 		_draw_slow(view)
-	if steer_enabled:
-		_draw_wheel(view)
+	_draw_wheel(view)
 
 
 func _draw_brake(view: Vector2) -> void:

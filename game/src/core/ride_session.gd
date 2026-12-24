@@ -5,7 +5,6 @@ extends Node3D
 const RingArena := preload("res://src/tracks/ring_arena.gd")
 const Bike := preload("res://src/vehicle/bike.gd")
 const PlayerInput := preload("res://src/controls/player_input.gd")
-const TiltReader := preload("res://src/controls/tilt_reader.gd")
 const TouchControls := preload("res://src/controls/touch_controls.gd")
 const RideHud := preload("res://src/ui/ride_hud.gd")
 const BIKE_STATS := preload("res://src/vehicle/bike_stats_default.tres")
@@ -15,7 +14,6 @@ var bike_stats_override: BikeStats  ## moto do jogador com as melhorias (ADR-73)
 var arena: Node3D
 var bike: Node3D
 var controller: Node
-var tilt: Node
 var ui: CanvasLayer
 var hud: Control
 
@@ -31,15 +29,13 @@ func _ready() -> void:
 		add_child(arena)
 		arena.call("build", track)
 
-	tilt = TiltReader.new()
-	add_child(tilt)
+	ScreenLock.start()
 	ui = CanvasLayer.new()
 	add_child(ui)
 	var touch := TouchControls.new()
 	ui.add_child(touch)
 	controller = PlayerInput.new()
 	controller.touch_controls = touch
-	controller.tilt_reader = tilt
 	add_child(controller)
 
 	bike = Bike.new()
@@ -49,7 +45,6 @@ func _ready() -> void:
 
 	hud = RideHud.new()
 	hud.bike = bike
-	hud.tilt_reader = tilt
 	ui.add_child(hud)
 
 

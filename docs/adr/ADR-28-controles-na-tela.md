@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (revisado pelo ADR-56: a moto acelera sozinha; o polegar direito luta por gestos) |
+| **Status** | Aceito (revisado pelo ADR-56: a moto acelera sozinha; o polegar direito luta por gestos; e pelo ADR-121: a inclinação saiu do jogo) |
 | **Data** | 2026-12-19 |
 | **Revisa** | ADR-18 (direção pela rotação do aparelho como padrão) |
 | **Relacionados** | ADR-17, ADR-19, ADR-27 |
