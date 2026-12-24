@@ -266,7 +266,7 @@ func impulse(kick: Vector3) -> void:
 ## knock (0 a 1), look (Vector2: giro, arfagem do olhar), lance (Transform3D: onde a moto quer a
 ## lança), gun (Transform3D: onde quer a pistola), elbow (Vector3: para onde o cotovelo esquerdo aponta), thrust (0 a 1), parry (0 a 1), lowered (0 a 1),
 ## ads (0 a 1), trigger (0 a 1), right (Transform3D), right_blend, right_grip (0 a 1): mão direita fora do
-## guidão, na recarga.
+## guidão, na recarga; bars (Transform3D): quanto o guidão virou.
 func animate(dt: float, p: Dictionary) -> void:
 	_t += dt
 	var ratio: float = p.get("ratio", 0.0)
@@ -298,6 +298,7 @@ func animate(dt: float, p: Dictionary) -> void:
 	var chest := Transform3D(Basis.IDENTITY, PELVIS + off + shake) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) \
 			* Transform3D(Basis.IDENTITY, -PELVIS)
 	# Mão esquerda: onde a arma pede (ou no guidão, no boost).
+	var bars: Transform3D = p.get("bars", Transform3D.IDENTITY)
 	var left_target: Transform3D
 	match mode:
 		Mode.LANCE:
@@ -306,7 +307,7 @@ func animate(dt: float, p: Dictionary) -> void:
 			# `left`: a mão largou a arma (malabarismo da escopeta, ADR-91).
 			left_target = p.left if p.has("left") else (p.get("gun", gun_xf) as Transform3D) * gun_hand_frame()
 		_:
-			left_target = bar_frame(false)
+			left_target = bars * bar_frame(false)
 	# Alcance: se a mão vai longe demais, o tronco se joga atrás dela.
 	var shoulder_l := chest * SHOULDER_L
 	var reach := (UPPER_LEN + FORE_LEN) * 0.96
@@ -345,7 +346,7 @@ func animate(dt: float, p: Dictionary) -> void:
 	# Mão direita: gira o acelerador; no freio, indicador e médio vão à alavanca.
 	var throttle: float = p.get("throttle", 0.0)
 	var brake: float = p.get("brake", 0.0)
-	var right_target := bar_frame(true, -0.45 * throttle + sin(_t * 2.1) * 0.03)
+	var right_target := bars * bar_frame(true, -0.45 * throttle + sin(_t * 2.1) * 0.03)
 	right_target.origin += Vector3(0.0, 0.004 + absf(_off.velocity.y) * 0.04, 0.0)
 	# Mão direita fora do guidão (recarga da bazuca, ADR-72): `right` é onde ela vai, `right_blend`
 	# quanto já saiu do punho.

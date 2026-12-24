@@ -64,15 +64,16 @@ static func caliper(parent: Node3D, center: Vector3, side: float, angle: float, 
 
 
 ## Garfo dianteiro: bengala cromada em cima, cartucho grosso embaixo, mesas e tampas.
-static func fork(parent: Node3D, axle: Vector3, top: Vector3, chrome: Material, leg: Material, dark: Material) -> void:
+static func fork(parent: Node3D, axle: Vector3, top: Vector3, chrome: Material, leg: Material, dark: Material, lower: Node3D = null) -> void:
+	lower = lower if lower != null else parent  # o cartucho desliza com a roda (ADR-112)
 	for side: float in [-1.0, 1.0]:
 		var a := Vector3(side * 0.105, axle.y, axle.z)
 		var b := Vector3(side * 0.12, top.y, top.z)
 		var dir := (b - a).normalized()
 		var n := a.distance_to(b)
-		LowPoly.part(parent, LowPoly.lathe(a - dir * 0.03, dir, PackedVector2Array([Vector2(0, 0), Vector2(0, 0.024), Vector2(0.02, 0.033), Vector2(0.05, 0.034), Vector2(0.06, 0.029), Vector2(n * 0.5, 0.029), Vector2(n * 0.5 + 0.006, 0.034), Vector2(n * 0.5 + 0.03, 0.034), Vector2(n * 0.5 + 0.034, 0.025)]), 16), leg)
+		LowPoly.part(lower, LowPoly.lathe(a - dir * 0.03, dir, PackedVector2Array([Vector2(0, 0), Vector2(0, 0.024), Vector2(0.02, 0.033), Vector2(0.05, 0.034), Vector2(0.06, 0.029), Vector2(n * 0.5, 0.029), Vector2(n * 0.5 + 0.006, 0.034), Vector2(n * 0.5 + 0.03, 0.034), Vector2(n * 0.5 + 0.034, 0.025)]), 16), leg)
 		LowPoly.part(parent, LowPoly.lathe(a + dir * n * 0.45, dir, PackedVector2Array([Vector2(0, 0.022), Vector2(n * 0.57, 0.022), Vector2(n * 0.575, 0.026), Vector2(n * 0.6, 0.026), Vector2(n * 0.605, 0.014), Vector2(n * 0.62, 0.012), Vector2(n * 0.62, 0)]), 16), chrome)
-		LowPoly.part(parent, LowPoly.bolt(a + Vector3(side * 0.03, 0.0, 0), Vector3(side, 0, 0), 0.02, 0.014), chrome)
+		LowPoly.part(lower, LowPoly.bolt(a + Vector3(side * 0.03, 0.0, 0), Vector3(side, 0, 0), 0.02, 0.014), chrome)
 	for t: float in [0.74, 0.95]:
 		var c := axle.lerp(top, t)
 		LowPoly.part(parent, LowPoly.box(Vector3(0, c.y, c.z), Vector3(0.3, 0.03, 0.07)), dark)
@@ -120,16 +121,16 @@ static func engine(parent: Node3D, steel: Material, dark: Material, gold: Materi
 	LowPoly.part(parent, LowPoly.box(Vector3(0, 0.52, -0.02) + tilt * Vector3(0, 0.2, 0), Vector3(0.28, 0.05, 0.21), tilt), gold)
 
 
-## Balança, corrente com coroa, amortecedor com mola e pedaleiras.
-static func rear(parent: Node3D, axle: Vector3, steel: Material, dark: Material, spring: Material, rubber: Material) -> void:
+## Balança e corrente com coroa (em `arm`, que se mexe), amortecedor com mola e pedaleiras.
+static func rear(parent: Node3D, arm: Node3D, axle: Vector3, steel: Material, dark: Material, spring: Material, rubber: Material) -> void:
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(parent, LowPoly.plate(PackedVector2Array([Vector2(0.22, 0.36), Vector2(0.3, 0.33), Vector2(axle.z + 0.05, axle.y - 0.034), Vector2(axle.z + 0.075, axle.y), Vector2(axle.z + 0.05, axle.y + 0.036), Vector2(0.44, 0.44), Vector2(0.24, 0.48)]), 0.036, 0.008,
+		LowPoly.part(arm, LowPoly.plate(PackedVector2Array([Vector2(0.22, 0.36), Vector2(0.3, 0.33), Vector2(axle.z + 0.05, axle.y - 0.034), Vector2(axle.z + 0.075, axle.y), Vector2(axle.z + 0.05, axle.y + 0.036), Vector2(0.44, 0.44), Vector2(0.24, 0.48)]), 0.036, 0.008,
 				Transform3D(LowPoly.SIDE, Vector3(side * 0.125, 0, 0))), steel)
-		LowPoly.part(parent, LowPoly.plate(PackedVector2Array([Vector2(0.4, 0.375), Vector2(0.55, 0.352), Vector2(0.54, 0.378), Vector2(0.42, 0.415)]), 0.04, 0.003, Transform3D(LowPoly.SIDE, Vector3(side * 0.125, 0, 0))), dark)
-		LowPoly.part(parent, LowPoly.bolt(axle + Vector3(side * 0.144, 0, 0), Vector3(side, 0, 0), 0.024, 0.014), dark)
+		LowPoly.part(arm, LowPoly.plate(PackedVector2Array([Vector2(0.4, 0.375), Vector2(0.55, 0.352), Vector2(0.54, 0.378), Vector2(0.42, 0.415)]), 0.04, 0.003, Transform3D(LowPoly.SIDE, Vector3(side * 0.125, 0, 0))), dark)
+		LowPoly.part(arm, LowPoly.bolt(axle + Vector3(side * 0.144, 0, 0), Vector3(side, 0, 0), 0.024, 0.014), dark)
 		LowPoly.part(parent, LowPoly.lathe(Vector3(side * 0.15, 0.48, 0.17), Vector3(side, 0, 0), PackedVector2Array([Vector2(0, 0.013), Vector2(0.018, 0.013), Vector2(0.02, 0.018), Vector2(0.036, 0.018), Vector2(0.038, 0.015), Vector2(0.05, 0.015), Vector2(0.052, 0.018), Vector2(0.08, 0.018), Vector2(0.084, 0)]), 10), rubber)
 	# Corrente do lado esquerdo: dois lances e a coroa.
-	LowPoly.part(parent, LowPoly.lathe(axle + Vector3(-0.098, 0, 0), Vector3.LEFT, PackedVector2Array([Vector2(-0.004, 0.05), Vector2(-0.004, 0.098), Vector2(0.004, 0.098), Vector2(0.004, 0.05), Vector2(-0.004, 0.05)]), 20), steel)
+	LowPoly.part(arm, LowPoly.lathe(axle + Vector3(-0.098, 0, 0), Vector3.LEFT, PackedVector2Array([Vector2(-0.004, 0.05), Vector2(-0.004, 0.098), Vector2(0.004, 0.098), Vector2(0.004, 0.05), Vector2(-0.004, 0.05)]), 20), steel)
 	for s: float in [-1.0, 1.0]:
 		var a := axle + Vector3(-0.098, s * 0.096, 0.0)
 		var b := Vector3(-0.098, 0.42 + s * 0.042, 0.2)
@@ -137,7 +138,7 @@ static func rear(parent: Node3D, axle: Vector3, steel: Material, dark: Material,
 		for i in n:
 			var t := (i + 0.5) / n
 			var dir := (b - a).normalized()
-			LowPoly.part(parent, LowPoly.box(a.lerp(b, t) + Vector3(0, -0.01 * sin(t * PI), 0), Vector3(0.012 if i % 2 == 0 else 0.018, 0.014, a.distance_to(b) / n * 0.92), Basis.looking_at(dir, Vector3.UP)), dark if i % 2 == 0 else steel)
+			LowPoly.part(arm, LowPoly.box(a.lerp(b, t) + Vector3(0, -0.01 * sin(t * PI), 0), Vector3(0.012 if i % 2 == 0 else 0.018, 0.014, a.distance_to(b) / n * 0.92), Basis.looking_at(dir, Vector3.UP)), dark if i % 2 == 0 else steel)
 	# Amortecedor central.
 	var low := Vector3(0, 0.44, 0.36)
 	var high := Vector3(0, 0.76, 0.24)

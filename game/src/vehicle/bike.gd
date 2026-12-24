@@ -122,6 +122,8 @@ var _ads := 0.0  ## 0 a 1: quanto a pistola já veio para o centro
 var boosting := false
 var _boost_fx := 0.0
 var _throttle := 0.0
+var ride := BikeMotion.new()  ## suspensão e guidão, só visual (ADR-112)
+var _rev := 0.0
 var _reload_events := 0  ## quantos eventos da recarga já tocaram (pente sai, entra, ferrolho)
 const TORCH_HAND := Vector3(-0.2, 1.12, -0.55)
 ## Guarda da espada e do bastão ao aparar (ADR-73): mão à frente do peito, arma cruzada para cima.
@@ -1165,8 +1167,10 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	if _cockpit != null:
 		_cockpit.call("set_meters", rider_ratio, bike_ratio)
 	_health = rider_ratio
+	ride.wear = smoothstep(0.4, 0.9, 1.0 - bike_ratio)
 	if _outside != null and not _outside.thrown:
 		_outside.model.call("set_damage", 1.0 - rider_ratio, 0.0)
+		_outside.model.call("wear_out", 1.0 - bike_ratio)
 	_smoke.emitting = bike_ratio < 0.7
 	_sparks.emitting = bike_ratio < 0.4
 
@@ -1252,7 +1256,10 @@ func _update_camera_fx(dt: float) -> void:
 	head *= 1.0 - smoothstep(0.0, 1.0, _ads)
 	var eye := Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + head
 	camera.position = _eye(eye) + jitter * (1.0 + _chase)
-	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)
+	# A suspensão chega à cabeça bem mais fraca que à moto: é para sentir, não para enjoar (ADR-112).
+	var soft := (1.0 - _chase) * (1.0 - _ads)
+	camera.position.y -= (ride.front + ride.rear) * 0.2 * soft
+	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5 + (ride.pitch + ride.lift) * 0.15 * soft)
 	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick * Basis.from_euler(motion.view_rotation() * (1.0 - 0.6 * _chase))
 
 
@@ -1452,7 +1459,15 @@ func _update_lance_sway(dt: float) -> void:
 	else:
 		gun_want = (_held_want if _swapping else gun_want) * motion.pose(pivot, 1.0 - smoothstep(0.0, ShotgunAnim.TOSS, toss) * (1.0 - smoothstep(ShotgunAnim.BACK, 1.0, toss)))
 	_arms.set("mode", mode)
+	var air := sim.mode == BikeSim.Mode.AIR
+	ride.step(dt, {"speed": sim.speed, "accel": accel, "yaw_rate": -yaw_rate, "lean": sim.lean, "slide": sim.slide, "air": air,
+			"fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0, "boost": boosting})
+	# O giro sobe com o acelerador e cai a cada marcha.
+	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
+	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
+	_cockpit.call("set_dials", ratio, _rev)
 	var pose := {
+		"bars": _cockpit.call("move", ride),
 		"yaw_rate": yaw_rate, "accel": accel, "ratio": ratio, "throttle": _throttle, "brake": _brake,
 		"lean": _visual_lean, "knock": _knock, "look": look, "lance": lance_want, "gun": gun_want,
 		"thrust": clampf(lance_state.thrust / maxf(rules_of(WeaponCatalog.LANCE).thrust_reach, 0.01), 0.0, 1.0),

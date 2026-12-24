@@ -47,6 +47,9 @@ static func truck_stats(stats: BikeStats) -> BikeStats:
 	var fast: BikeStats = stats.duplicate()
 	# Pesado: não gira no lugar nem dá cavalo de pau (ADR-74).
 	fast.pivot_turn = 0.0
+	fast.turn_rate_slow = 1.45  # o freio e as curvas novas (ADR-113) não são dele
+	fast.turn_rate_fast = 0.38
+	fast.brake_deceleration = 38.0
 	fast.drift_turn_slow = 3.4
 	fast.drift_turn_fast = 0.9
 	fast.max_speed *= 1.15  # ADR-72: 1,3 → 1,15 (ainda mais rápido que você)
