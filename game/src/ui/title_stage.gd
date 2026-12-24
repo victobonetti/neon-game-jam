@@ -18,12 +18,14 @@ const FOV := 40.0
 
 ## A pose, à moda de espadachim cansado: pernas abertas, peso numa só, tronco torcido, cabeça baixa de
 ## lado, e a lança solta atrás do quadril, a 45° para o chão.
-const POSE := {"hips": Vector3(0.05, 0.25, 0.07), "spine": Vector3(-0.05, -0.15, -0.06), "chest": Vector3(-0.1, -0.2, -0.08),
-		"shift": Vector3(0.06, -0.03, 0.0), "look": Vector2(-0.5, -0.3), "feet": [Vector3(-0.36, 0.0, 0.45), Vector3(0.24, 0.0, 0.1)]}
+const POSE := {"hips": Vector3(0.0, 0.16, 0.06), "spine": Vector3(0.0, -0.1, -0.05), "chest": Vector3(-0.04, -0.12, -0.06),
+		"shift": Vector3(0.05, -0.035, -0.06), "look": Vector2(-0.45, -0.22), "feet": [Vector3(-0.32, 0.0, 0.4), Vector3(0.24, 0.0, 0.16)]}
 const RIDER_TURN := 0.4
 const RIDER_AT := Vector3(-0.7, 0.0, -0.95)  ## à frente da moto, no espaço dela
 const LANCE_END := 1.02  ## m: a de corrida tem 4,5 e a 45° entraria no asfalto
-const HAND := Vector3(-0.34, 1.02, 0.285)  ## punho da lança, no espaço do piloto
+const HAND := Vector3(-0.33, 0.98, 0.42)  ## punho da lança, no espaço do piloto
+const GRIP_ROLL := 5.85  ## rad em volta do cabo: a mão vem pelo lado em que o punho dobra menos (ADR-111)
+const GRIP_SLANT := -0.5  ## rad: o cabo atravessa a palma na diagonal, como quem carrega uma vara
 
 var view_x := 0.73  ## onde o par fica na largura da tela (o painel cobre a esquerda)
 var shown := false
@@ -83,13 +85,20 @@ func _place_pair(track: BrejoTrack) -> void:
 func _lance_pose() -> Transform3D:
 	var side := Vector3(-0.97, 0.0, 0.25).rotated(Vector3.UP, -RIDER_TURN)
 	var toward := (side + Vector3.DOWN).normalized()
-	return Transform3D(Basis.looking_at(toward, Vector3.UP).rotated(toward, -PI * 0.5), HAND)
+	return Transform3D(Basis.looking_at(toward, Vector3.UP).rotated(toward, GRIP_ROLL), HAND)
+
+
+## O punho esquerdo segurando o cabo.
+func _grip() -> Transform3D:
+	var hand := RiderArms.lance_hand_frame()
+	var turn := Basis(hand.basis.y, GRIP_SLANT)
+	return _lance_pose() * Transform3D(turn * hand.basis, turn * hand.origin)
 
 
 func _pose() -> void:
 	var p := POSE.duplicate()
 	p.t = _t
-	p.left = _lance_pose() * RiderArms.lance_hand_frame()
+	p.left = _grip()
 	_lance.transform = _lance_pose()
 	_body.stand(p)
 
