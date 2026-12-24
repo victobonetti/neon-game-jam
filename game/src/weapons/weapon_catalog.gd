@@ -2,7 +2,7 @@ class_name WeaponCatalog
 extends RefCounted
 ## Catálogo das armas (ADR-54; categorias no ADR-72, revistas no ADR-73). Cada arma tem uma
 ## CATEGORIA, e cada categoria é um coldre (`Loadout`): PRIMÁRIA (bastonete medieval, bastão
-## tung tung, espada de luz, machado do vazio), SECUNDÁRIA (pistola, escopeta, chamas) e PESADA (metralhadora, bazuca, nuke).
+## tung tung, espada de luz, machado do vazio, escudo de choque), SECUNDÁRIA (pistola, escopeta, chamas) e PESADA (metralhadora, bazuca, nuke).
 ## O bastonete é a primária padrão: outra primária entra no lugar dele. Os números das armas
 ## ficam em `WeaponStats`. Arma nova = uma entrada aqui, outra lá + o que ela faz em `bike.gd`.
 
@@ -13,6 +13,7 @@ const BAZOOKA := &"bazuca"
 const SWORD := &"espada"
 const BAT := &"bastao"
 const AXE := &"machado"  ## Machado do Vazio (ADR-89)
+const SHIELD := &"escudo"  ## Escudo de choque (ADR-136)
 const MACHINE_GUN := &"metralhadora"
 const SHOTGUN := &"escopeta"  ## ADR-91
 const NUKE := &"nuke"  ## ADR-92
@@ -45,12 +46,15 @@ const DATA := {
 		"desc": "Explosão que joga todo mundo longe; dois em cheio derrubam. Aparar: mira. Foguetes só nas caixas da pista."},
 	&"nuke": {"name": "NUKE", "short": "NUKE", "slot": &"pesada", "color": Color(1.0, 0.9, 0.2),
 		"desc": "Só um botão. O círculo mostra onde: aperte, e a maior explosão do jogo cai do céu e fura a couraça. Mais bombas nas caixas."},
+	## No fim: a rede manda o índice da arma.
+	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
+		"desc": "Segure e bata com a moto: rápido, dói muito. Enfraquece aberto. Abrir em cima da hora é a defesa perfeita."},
 }
 
 
-## Primária de golpe (`SwordState`): bastão, espada e machado. O bastonete é estocada.
+## Primária de golpe (`SwordState`): bastão, espada e machado. O bastonete é estocada e o escudo abre.
 static func is_swung(id: StringName) -> bool:
-	return slot_of(id) == PHYSICAL and id != LANCE
+	return slot_of(id) == PHYSICAL and id != LANCE and id != SHIELD
 
 
 ## Carrega sozinha na mão, sem raspar no chão (ADR-72, ADR-89).

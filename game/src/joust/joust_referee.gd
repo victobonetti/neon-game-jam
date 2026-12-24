@@ -10,6 +10,9 @@ signal struck(attacker: int, defender: int, result: EncounterResolver.Result, wo
 signal collided(a: int, b: int, world_point: Vector3)
 signal boost_changed(index: int, on: bool)  ## ADR-48
 signal slid(a: int, b: int, precise: bool, world_point: Vector3)  ## a, derrapando, acertou b com a moto (ADR-120)
+signal bashed(a: int, b: int, power: float, world_point: Vector3)  ## a, de escudo aberto, bateu em b (ADR-136)
+signal shielded(index: int, owner: int, left: float, world_point: Vector3)  ## o escudo segurou um golpe; `left`: reserva que sobrou
+signal shield_perfect(index: int, owner: int, world_point: Vector3)  ## abriu em cima da hora: nada passou e nada gastou
 signal rammed(a: int, b: int, world_point: Vector3)  ## a, de boost, atropelou b
 signal rearmed(index: int, world_point: Vector3)
 signal eliminated(index: int)
@@ -65,6 +68,10 @@ const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
 const CHASE_GAP := 0.9  ## s entre duas espetadas em quem vai no mesmo sentido
 const QUAKE_SPEED := 30.0  ## m/s: a onda no chão
 const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
+const BASH_FRONT := 1.2  ## m que o escudo de choque vai à frente da moto (ADR-136)
+const BASH_ARC := 170.0  ## graus à frente em que a batida pega
+const BASH_TIE := 0.06  ## escudo contra escudo: diferença menor que isso é empate
+const BLOCKS: Array[StringName] = [&"melee", &"bullet", &"blast", &"collision"]  ## o escudo não segura fogo nem queda
 const COLLISION_COOLDOWN := 1.0  ## s entre dois choques do mesmo par
 
 
@@ -74,6 +81,7 @@ class Fighter:
 	var sim: BikeSim
 	var lance: LanceState
 	var sword: SwordState  ## null para quem não tem espada (ADR-63)
+	var guard: ShieldState  ## null para quem não tem escudo (ADR-136)
 	## Veículos maiores (ADR-68): as zonas de acerto (HitZones) crescem por `hit_scale`, o choque
 	## pega `body_reach` m mais longe, `crusher` passa por cima e `bullet_damage` escala as balas.
 	var hit_scale := Vector3.ONE
@@ -189,6 +197,10 @@ class Fighter:
 			return 0.0001
 		return maxf(0.0001, t - parry_bonus - assist_parry) if parry_bonus + assist_parry > 0.0 else t
 
+	## Força do escudo aberto agora (ADR-136); 0 = fechado, ou de guarda aberta pelo PULSO.
+	func holo(clock: float, base: JoustRules) -> float:
+		return guard.strength(rules_for(WeaponCatalog.SHIELD, base)) if guard != null and guard.open and not down and not opened(clock) else 0.0
+
 	func boosted(clock: float) -> bool:
 		return clock < boost_until
 
@@ -225,6 +237,7 @@ class Fighter:
 		sim = p_node.get("sim")
 		lance = p_node.get("lance_state")
 		sword = p_node.get("sword")
+		guard = p_node.get("guard")
 		var hs: Variant = p_node.get("hit_scale")
 		if hs is Vector3:
 			hit_scale = hs
@@ -742,6 +755,11 @@ func _step_bullets(delta: float) -> void:
 		if def.immune(clock):
 			shot_parried.emit(b.owner, best_i, false, point)  # imortal no boost: a bala resvala
 			continue
+		if def.has_perk(&"espelho") and _blocked(best_i, b.owner, &"bullet") > 0.0 and def.holo(clock, rules) >= 1.0 and not fighters[b.owner].down:
+			def.guard.flash = 1.0
+			shot_parried.emit(b.owner, best_i, true, point)
+			alive.append(_send_back(b, best_i, point))
+			continue
 		var shield_time := def.shield_now()
 		var atk := fighters[b.owner]
 		var weapon: StringName = b.get("weapon", &"")  # devolvida: nenhuma arma
@@ -1054,6 +1072,11 @@ func _check_collisions(delta: float) -> void:
 			var slide_b := can_slide_hit(b) and not fa.crusher and not ram_a and not fa.immune(clock) and not fb.slid_into.has(a)
 			if slide_a != slide_b:
 				reach += rules.slide_reach  # atravessada, a moto fecha mais pista
+			var bash_a := _can_bash(a, b)
+			var bash_b := _can_bash(b, a)
+			if bash_a or bash_b:  # o escudo vai na frente da moto e é mais largo que ela
+				reach += maxf(fa.rules_for(WeaponCatalog.SHIELD, rules).bash_reach if bash_a else 0.0, fb.rules_for(WeaponCatalog.SHIELD, rules).bash_reach if bash_b else 0.0)
+				long_reach += BASH_FRONT
 			var touching := absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach
 			if fa.hull != Vector2.ZERO or fb.hull != Vector2.ZERO:
 				touching = hull_touches(fa, fb) if fa.hull != Vector2.ZERO else hull_touches(fb, fa)
@@ -1064,6 +1087,10 @@ func _check_collisions(delta: float) -> void:
 					continue
 				_collision_cooldown[key] = COLLISION_COOLDOWN
 				var point := (fa.sim.world_position() + fb.sim.world_position()) * 0.5 + fa.sim.world_up() * 0.8
+				if bash_a or bash_b:
+					_bash_pair(a, b, bash_a, bash_b, point)
+					if fa.crusher == fb.crusher:
+						continue
 				if fa.crusher != fb.crusher:
 					_crush(a if fa.crusher else b, b if fa.crusher else a, point)
 					continue
@@ -1079,6 +1106,125 @@ func _check_collisions(delta: float) -> void:
 				_apply_effect(result.defender, b, a)
 				collided.emit(a, b, point)
 				_hit_stop()
+
+
+## `a` está de escudo aberto, tem `b` pela frente e vai para cima dele?
+func _can_bash(a: int, b: int) -> bool:
+	var atk := fighters[a]
+	var def := fighters[b]
+	if atk.holo(clock, rules) <= 0.0 or atk.immune(clock) or def.immune(clock):
+		return false
+	var ahead := atk.sim.forward_vector()
+	return ShieldState.faces(atk.sim.pose(), def.sim.world_position(), BASH_ARC) \
+			and (ahead * atk.sim.speed - def.sim.forward_vector() * def.sim.speed).dot(ahead) > 3.0
+
+
+## Escudo contra escudo: vence velocidade × força, e o do outro zera. Quase igual: os dois zeram e as motos
+## só se repelem.
+func _bash_pair(a: int, b: int, bash_a: bool, bash_b: bool, point: Vector3) -> void:
+	if not (bash_a and bash_b):
+		_bash(a if bash_a else b, b if bash_a else a, 1.0, point)
+		return
+	var pa := fighters[a].sim.speed * fighters[a].holo(clock, rules)
+	var pb := fighters[b].sim.speed * fighters[b].holo(clock, rules)
+	if absf(pa - pb) < BASH_TIE * maxf(pa, pb):
+		fighters[a].guard.drain()
+		fighters[b].guard.drain()
+		var bounce := EncounterResolver.collision(1.0, 1.0, rules)
+		for e: EncounterResolver.Effect in [bounce.attacker, bounce.defender]:
+			e.bike_damage = 0.0
+		_apply_effect(bounce.attacker, a, b)
+		_apply_effect(bounce.defender, b, a)
+		shielded.emit(a, b, 0.0, point)
+		shielded.emit(b, a, 0.0, point)
+		collided.emit(a, b, point)
+		_hit_stop()
+		return
+	var winner := a if pa > pb else b
+	var loser := b if pa > pb else a
+	fighters[loser].guard.drain()
+	shielded.emit(loser, winner, 0.0, point)
+	_bash(winner, loser, 1.0 - 0.5 * minf(pa, pb) / maxf(pa, pb), point)
+
+
+## A batida de escudo (ADR-136): só quem leva sofre, conforme a velocidade de quem bate e a força do escudo.
+func _bash(a: int, b: int, scale: float, point: Vector3) -> void:
+	var atk := fighters[a]
+	var def := fighters[b]
+	var own := atk.rules_for(WeaponCatalog.SHIELD, rules)
+	var force := atk.holo(clock, rules)
+	var power := ShieldState.pace(atk.sim.speed, own) * force * scale
+	var soft := minf(power, 1.0)
+	var e := EncounterResolver.Effect.new()
+	e.outcome = EncounterResolver.Outcome.COLLISION
+	e.rider_damage = own.bash_rider * power
+	e.bike_damage = own.bash_bike * power
+	e.push = lerpf(3.0, own.bash_push, soft)
+	e.wobble = lerpf(0.12, 0.6, soft)
+	e.stagger = lerpf(0.15, 1.1, soft)
+	e.speed_keep = lerpf(0.9, 0.45, soft)
+	e.knockback = 0.5 * soft
+	var ratio := atk.sim.speed / atk.sim.stats.max_speed
+	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.4 + atk.sim.forward_vector() * atk.sim.speed * 0.5 * soft + def.sim.world_up() * 4.0
+	_apply_effect(e, b, a, &"melee", WeaponCatalog.SHIELD)
+	if soft > 0.4 and not def.crusher and EncounterResolver.unseat_impact(e.knockback, ratio, maxf(0.0, def.rider) / def.max_rider, rules) * def.assist_unseat * def.unseat_scale >= rules.unseat_threshold:
+		def.unseated = true
+	var away := signf(atk.sim.x - def.sim.x)
+	atk.sim.apply_impact((away if away != 0.0 else 1.0) * 1.5 * soft, 0.05, 0.0, lerpf(1.0, own.bash_keep, soft))
+	atk.guard.reserve = minf(1.0, atk.guard.reserve + own.holo_refund)
+	if soft > 0.2:
+		_skill_hit(a)
+	_gain(a, 0.2 * soft)
+	bashed.emit(a, b, power, point)
+	_hit_stop()
+
+
+## Parte do dano (0 a 1) que o escudo de `index` segura. `from`: de onde veio, se não foi de `owner`.
+func _blocked(index: int, owner: int, kind: StringName, by: StringName = &"", from: Vector3 = Vector3.INF) -> float:
+	var me := fighters[index]
+	if owner < 0 or owner == index or not BLOCKS.has(kind) or by == WeaponCatalog.NUKE or by == WeaponCatalog.SHIELD:
+		return 0.0
+	var force := me.holo(clock, rules)
+	if force <= 0.0:
+		return 0.0
+	var own := me.rules_for(WeaponCatalog.SHIELD, rules)
+	var atk := fighters[owner]
+	if not ShieldState.faces(me.sim.pose(), from if from.is_finite() else atk.sim.world_position(), own.holo_arc):
+		return 0.0
+	var part := 1.0 if _in_time(me) else own.holo_block * force
+	if kind == &"collision" and atk.crusher:
+		return minf(part, ShieldState.CRUSH_BLOCK)
+	if kind == &"melee" and atk.melee_id() == WeaponCatalog.AXE:
+		part *= 1.0 - atk.rules_for(WeaponCatalog.AXE, rules).sword_pierce  # o vazio atravessa (ADR-89)
+	return part
+
+
+## O escudo acabou de abrir? A mesma janela da aparada perfeita, com as melhorias dela.
+func _in_time(f: Fighter) -> bool:
+	return f.guard.open_for <= rules.perfect_parry_window + f.parry_bonus + f.assist_parry
+
+
+## O escudo segurou `amount` de dano: gasta a reserva e avisa.
+func _soak(index: int, owner: int, amount: float, kind: StringName) -> void:
+	var me := fighters[index]
+	var own := me.rules_for(WeaponCatalog.SHIELD, rules)
+	var at := me.sim.world_position() + me.sim.forward_vector() * 1.6 + me.sim.surface_up()
+	if _in_time(me) and not fighters[owner].crusher:
+		me.guard.flash = 1.0
+		_perfect_parry(index)
+		if me.counter_time > 0.0:
+			me.counter_until = clock + me.counter_time
+		_gain(index, float(rules.focus_gain_defend[EncounterResolver.Outcome.PERFECT_PARRY]) * (0.5 if kind == &"bullet" else 1.0))
+		if kind == &"melee":
+			_thorns(index, owner)
+		shield_perfect.emit(index, owner, at)
+		return
+	var cost := amount / own.holo_soak * (ShieldState.BLAST_COST if kind == &"blast" else 1.0)
+	if kind == &"collision" and fighters[owner].crusher:
+		cost = 1.0
+	if me.guard.spend(cost) and me.has_perk(&"estilhaco"):
+		_pending_blasts.append({"t": 0.05, "owner": index, "point": at, "power": 0.9, "radius": 10.0})
+	shielded.emit(index, owner, snappedf(me.guard.reserve, 0.01), at)
 
 
 ## O casco virado com o corpo pega o outro? Atravessado na pista ele fecha bem mais que a própria largura.
@@ -1127,12 +1273,13 @@ func _crush(a: int, b: int, point: Vector3) -> void:
 	e.stagger = 0.9  # ADR-72: 1,4 → 0,9
 	e.speed_keep = 0.5
 	e.knockback = 1.0
+	var held := _blocked(b, a, &"collision") > 0.0
 	if def.immune(clock):
 		_hurt(b, a, e.rider_damage * 0.5, e.bike_damage * 0.5, &"collision")
 	else:
 		_apply_effect(e, b, a)
 		# Só derruba quem já está no fim: o atropelo dói, mas não acaba a luta de uma vez.
-		if maxf(0.0, def.rider) / def.max_rider < 0.3:
+		if not held and maxf(0.0, def.rider) / def.max_rider < 0.3:
 			def.unseated = true
 	def.fall_push = def.sim.forward_vector() * def.sim.speed * 0.3 + atk.sim.forward_vector() * atk.sim.speed * 0.6 + def.sim.world_up() * 6.0
 	if atk.node.has_method("run_over"):
@@ -1270,7 +1417,7 @@ func _extinguish(index: int) -> void:
 ## Todo dano passa por aqui (ADR-73): multiplicadores de quem bate, de quem leva e do tipo
 ## (&"melee", &"bullet", &"fire", &"blast", &"collision", &"fall"), e as melhorias que reagem a
 ## causar dano. `owner` −1 = ninguém (queda, pouso).
-func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName, by: StringName = &"") -> void:
+func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName, by: StringName = &"", from: Vector3 = Vector3.INF) -> void:
 	var me := fighters[index]
 	if me.ghosted(clock):
 		return
@@ -1288,6 +1435,11 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 		rider_mult = atk.rider_dmg_out
 	var r := rider_damage * mult * rider_mult
 	var m := machine_damage * mult
+	var held := _blocked(index, owner, kind, by, from)
+	if held > 0.0 and r + m > 0.0:
+		_soak(index, owner, (r + m) * held, kind)
+		r *= 1.0 - held
+		m *= 1.0 - held
 	me.rider -= r
 	me.machine -= m
 	if atk != null and owner != index and r + m > 0.0:
@@ -1698,7 +1850,9 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 		if i == direct:
 			k = own.blast_direct
 		k = maxf(k, 0.15)
-		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast", weapon)
+		var from := point if i != direct else fighters[owner].sim.world_position()
+		var held := _blocked(i, owner, &"blast", weapon, from)
+		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast", weapon, from)
 		# Para longe do ponto e para cima. O lado conta menos (a moto não sai da pista voando).
 		var away := center - point
 		var up := f.sim.world_up()
@@ -1711,6 +1865,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 			var side := f.sim.track.outward(f.sim.s)
 			push -= side * push.dot(side) * 0.65
 		push += up * own.blast_lift * clampf(k, 0.5, 1.0) * sqrt(power)
+		push *= 1.0 - held
 		f.sim.blast(push)
 		f.fall_push = push * 1.4 + f.sim.forward_vector() * f.sim.speed * 0.5 + up * 5.0
 		blasted.emit(owner, i, k, point)
@@ -1797,8 +1952,14 @@ func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int,
 	var other := fighters[other_index]
 	if me.immune(clock):
 		return  # imortal no boost (ADR-48)
-	_hurt(me_index, other_index, e.rider_damage, e.bike_damage,
-			&"collision" if e.outcome == EncounterResolver.Outcome.COLLISION else kind, by)
+	if e.outcome == EncounterResolver.Outcome.COLLISION and by != WeaponCatalog.SHIELD:
+		kind = &"collision"
+	var held := _blocked(me_index, other_index, kind, by)
+	_hurt(me_index, other_index, e.rider_damage, e.bike_damage, kind, by)
+	if held > 0.0:  # o tranco também fica no escudo (ADR-136)
+		for field: StringName in [&"rider_damage", &"bike_damage", &"push", &"wobble", &"stagger", &"knockback"]:
+			e.set(field, float(e.get(field)) * (1.0 - held))
+		e.speed_keep = lerpf(e.speed_keep, 1.0, held)
 	var away := signf(me.sim.x - other.sim.x)
 	if away == 0.0:
 		away = 1.0 if me_index < other_index else -1.0

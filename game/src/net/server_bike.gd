@@ -15,6 +15,7 @@ var rules: JoustRules
 var run: PvpRun
 var lance_state := LanceState.new()
 var sword := SwordState.new()
+var guard := ShieldState.new()  ## ADR-136
 var gun := GunState.new()
 var machine_gun := MachineGunState.new()
 var bazooka := BazookaState.new()
@@ -210,7 +211,7 @@ func _step_weapons(dt: float) -> void:
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
 	var lance := weapon == WeaponCatalog.LANCE
 	lance_state.holstered = not lance
-	lance_state.step(p.attack and lance and not boosting, p.shield and primary and not boosting and not sword.is_swinging(), dt, rules_of(WeaponCatalog.LANCE))
+	lance_state.step(p.attack and lance and not boosting, p.shield and primary and weapon != WeaponCatalog.SHIELD and not boosting and not sword.is_swinging(), dt, rules_of(WeaponCatalog.LANCE))
 	lance_state.free_aim = p.free_aim
 	lance_state.free_dir = LanceState.clamp_reach(p.free_dir, rules)
 	lance_state.assist_yaw = p.assist_yaw
@@ -222,6 +223,7 @@ func _step_weapons(dt: float) -> void:
 	sword.step(dt, own, holding, grounded and not alone, sim.speed, p.attack)
 	if alone and holding and sword.phase == SwordState.Phase.IDLE:
 		sword.charge = minf(1.0, sword.charge + dt / own.sword_charge_time)
+	guard.step(dt, rules_of(WeaponCatalog.SHIELD), p.attack and weapon == WeaponCatalog.SHIELD and not boosting)
 	gun.drawn = weapon == WeaponCatalog.GUN
 	gun.step(dt, rules_of(WeaponCatalog.GUN))
 	var mg := rules_of(WeaponCatalog.MACHINE_GUN)

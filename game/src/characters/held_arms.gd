@@ -15,6 +15,7 @@ const AIM := {
 	WeaponCatalog.GUN: [0.55, Vector3(0.02, -0.02, 0.0)],
 	WeaponCatalog.SHOTGUN: [0.44, Vector3(-0.02, -0.1, 0.0)],
 	WeaponCatalog.MACHINE_GUN: [0.36, Vector3(-0.1, -0.2, 0.0)],
+	WeaponCatalog.SHIELD: [0.5, Vector3(0.04, -0.06, 0.0)],
 	WeaponCatalog.BAZOOKA: [0.34, Vector3(-0.08, 0.0, 0.0)],
 }
 const NUKE_HAND := Vector3(-0.16, 1.2, -0.5)
@@ -25,6 +26,9 @@ var _kick := {}  ## arma → coice que falta (0 a 1)
 var swords := {}  ## arma → modelo
 var heavies := {}
 var _rules_of: Callable
+var guard: ShieldState  ## de quem segura: abre o painel (ADR-136)
+var pace := 0.0  ## m/s da moto
+var holo: HoloShield
 
 
 func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cloth: Color) -> void:
@@ -42,7 +46,7 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 		host.add_child(blade)
 		swords[id] = blade
 	var body: Node3D = model.get("_rider_body")
-	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.SHOTGUN, WeaponCatalog.NUKE]:
+	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.SHOTGUN, WeaponCatalog.NUKE, WeaponCatalog.SHIELD]:
 		if not weapons.has(id):
 			continue
 		var gun: Node3D
@@ -54,6 +58,10 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 			WeaponCatalog.SHOTGUN:
 				gun = ShotgunModel.new()
 				gun.set("cloth", cloth)
+			WeaponCatalog.SHIELD:
+				gun = KnuckleModel.new()
+				holo = HoloShield.new()
+				host.add_child(holo)
 			_:
 				gun = NukeBoxModel.new()
 		gun.scale = Vector3.ONE * (1.0 if id == WeaponCatalog.BAZOOKA else 1.25)
@@ -80,6 +88,10 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE, SwordState.Phase.SPIN])
 		blade.set("scraping", sword.scraping)
+	if holo != null:
+		holo.show_state(guard if weapon == WeaponCatalog.SHIELD and not boosting else null, _rules_of.call(WeaponCatalog.SHIELD), pace, _host.get_process_delta_time())
+		if holo.visible:
+			aim = Vector3(0.0, 0.05, -1.0)  # soca para a frente
 	for id: StringName in heavies:
 		if not is_instance_valid(heavies[id]):
 			continue
@@ -90,6 +102,8 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			_kick[id] = move_toward(_kick.get(id, 0.0), 0.0, _host.get_process_delta_time() * 5.0)
 			gun.transform = aimed(aim, id, _kick[id])
 			gun.basis = gun.basis.scaled(size)
+			if id == WeaponCatalog.SHIELD and guard != null:
+				gun.set("lit", guard.reserve)
 			model.call("hold", gun.transform, size.x, Vector3(-0.55, -0.8, 0.25))
 			if id == WeaponCatalog.SHOTGUN and shotgun.reload_left > 0.0:
 				_juggle(gun, shotgun.reload_progress(_rules_of.call(id)))
@@ -138,5 +152,7 @@ func muzzle(id: StringName) -> Variant:
 
 
 func hide() -> void:
+	if holo != null:
+		holo.visible = false
 	for blade: Node3D in swords.values():
 		blade.visible = false

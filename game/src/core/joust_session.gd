@@ -27,7 +27,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres. Arena livre: todas.
-var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]  ## arena: arsenal completo (ADR-61, ADR-72)
+var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.SHIELD, WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]  ## arena: arsenal completo (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -130,6 +130,9 @@ func _ready() -> void:
 	referee.connect("boost_changed", _on_boost_changed)
 	referee.connect("rammed", _on_rammed)
 	referee.connect("slid", _on_slid)
+	referee.connect("bashed", _on_bashed)
+	referee.connect("shielded", _on_shielded)
+	referee.connect("shield_perfect", func(i: int, o: int, p: Vector3) -> void: _on_slash_parried(o, i, true, p))
 	referee.connect("slashed", _on_slashed)
 	referee.connect("slash_parried", _on_slash_parried)
 	referee.connect("bullet_cut", _on_bullet_cut)
@@ -565,6 +568,34 @@ func _on_slid(a: int, _b: int, precise: bool, point: Vector3) -> void:
 func _on_rammed(_a: int, _b: int, point: Vector3) -> void:
 	ImpactFx.light_flash(self, point, Color(1.0, 0.7, 0.25), 5.0, 9.0, 0.15)
 	Sfx.play_at(self, &"crit", point, -2.0, 0.8)
+
+
+## Batida de escudo (ADR-136): do tranco surdo ao estouro, conforme a força.
+func _on_bashed(a: int, b: int, power: float, point: Vector3) -> void:
+	var k := clampf(power, 0.0, 1.0)
+	var glow := WeaponCatalog.color_of(WeaponCatalog.SHIELD).lerp(ImpactFx.CRIT_GOLD, k * 0.6)
+	Sfx.play_at(self, &"crunch", point, lerpf(-9.0, 1.0, k), lerpf(1.2, 0.75, k))
+	Sfx.play_at(self, &"zap", point, lerpf(-12.0, -3.0, k), 0.7)
+	ImpactFx.streaks(self, point, glow, int(lerpf(14.0, 90.0, k)), lerpf(7.0, 20.0, k), 0.45)
+	ImpactFx.light_flash(self, point, glow, lerpf(2.0, 9.0, k), lerpf(4.0, 11.0, k), 0.2)
+	ImpactFx.star(self, point, glow, lerpf(0.3, 1.3, k))
+	if k > 0.35:
+		_shock(point, glow, lerpf(1.2, 3.0, k))
+		var victim: Node3D = referee.get("fighters")[b].get("node")
+		ImpactFx.blood(self, point, (victim.global_position - point).normalized(), k * 0.8, victim.global_position.y)
+	if a == 0:
+		bike.call("feel_strike", lerpf(0.03, 0.17, k))
+
+
+## O escudo segurou: faíscas frias; zerou, estilhaça.
+func _on_shielded(_index: int, _owner: int, left: float, point: Vector3) -> void:
+	var glow := WeaponCatalog.color_of(WeaponCatalog.SHIELD)
+	Sfx.play_at(self, &"ricochet", point, -8.0, 0.8)
+	ImpactFx.streaks(self, point, glow, 14, 9.0, 0.25)
+	if left <= 0.0:
+		Sfx.play_at(self, &"crack", point, 0.0, 0.7)
+		ImpactFx.burst(self, point, glow, 40, 9.0, 0.05, 0.6, 1.5)
+		ImpactFx.light_flash(self, point, glow, 6.0, 8.0, 0.2)
 
 
 ## LEDs do painel: o rival vivo mais perto, se estiver fora da visão (cor = postura dele).

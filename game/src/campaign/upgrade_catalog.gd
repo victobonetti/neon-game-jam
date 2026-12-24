@@ -19,6 +19,9 @@ const PRISMATIC := 2
 const TIER_NAMES := ["PRATA", "OURO", "PRISMÁTICA"]
 const TIER_COLORS := [Color(0.78, 0.84, 0.92), Color(1.0, 0.8, 0.3), Color(0.95, 0.55, 1.0)]
 
+## Melhoram só a aura de aparar: quem está de escudo não tem aura (ADR-136).
+const AURA_ONLY: Array[StringName] = [&"recarga", &"aura_longa", &"reflexo_total"]
+
 const ALL: Array[Dictionary] = [
 	# --- Piloto e moto: PRATA ---
 	{"id": &"couraca", "tier": 0, "name": "COURAÇA", "desc": "+25 de vida máxima do piloto", "stats": [["max_rider", "+", 25.0]]},
@@ -98,6 +101,15 @@ const ALL: Array[Dictionary] = [
 	{"id": &"horizonte", "tier": 1, "weapon": &"machado", "name": "HORIZONTE DE EVENTOS", "desc": "Com o machado na mão, ele engole balas: 20% da carga cada", "perk": true},
 	{"id": &"eco", "tier": 2, "weapon": &"machado", "name": "ECO DO VAZIO", "desc": "Todo golpe se repete sozinho 0,6 s depois, com 60% do dano (30% girando)", "perk": true},
 	{"id": &"colapso", "tier": 2, "weapon": &"machado", "name": "COLAPSO", "desc": "Golpe com carga cheia implode: fere 18 e puxa todos a 9 m", "perk": true},
+	# --- Escudo de choque (ADR-136) ---
+	{"id": &"luz_densa", "tier": 0, "weapon": &"escudo", "name": "LUZ DENSA", "desc": "O escudo dura 1 s a mais aberto", "mods": [["holo_time", "+", 1.0]]},
+	{"id": &"celula_fria", "tier": 0, "weapon": &"escudo", "name": "CÉLULA FRIA", "desc": "A força volta em metade do tempo", "mods": [["holo_regen", "*", 0.5]]},
+	{"id": &"ariete", "tier": 0, "weapon": &"escudo", "name": "ARÍETE", "desc": "+25% de dano da batida", "mods": [["bash_rider", "*", 1.25], ["bash_bike", "*", 1.25]]},
+	{"id": &"temperado", "tier": 1, "weapon": &"escudo", "name": "VIDRO TEMPERADO", "desc": "Segurar dano gasta metade da força. Um foguete já não zera", "mods": [["holo_soak", "*", 2.0]]},
+	{"id": &"muralha", "tier": 1, "weapon": &"escudo", "name": "MURALHA", "desc": "Protege também os lados (200°) e a batida pega 60 cm mais longe", "mods": [["holo_arc", "=", 200.0], ["bash_reach", "+", 0.6]]},
+	{"id": &"embalo", "tier": 1, "weapon": &"escudo", "name": "EMBALO", "desc": "Bater devolve metade da força e quase não freia", "mods": [["holo_refund", "+", 0.5], ["bash_keep", "=", 0.92]]},
+	{"id": &"espelho", "tier": 2, "weapon": &"escudo", "name": "ESPELHO", "desc": "Com a força cheia, as balas voltam para quem atirou, sem gastar nada", "perk": true},
+	{"id": &"estilhaco", "tier": 2, "weapon": &"escudo", "name": "ESTILHAÇO", "desc": "Quando um golpe zera o escudo, ele estoura e fere todos a 10 m", "perk": true},
 	# --- Pistola ---
 	{"id": &"pente", "tier": 0, "weapon": &"pistola", "name": "PENTE ESTENDIDO", "desc": "+4 balas no pente", "mods": [["gun_ammo", "+", 4]]},
 	{"id": &"saque", "tier": 0, "weapon": &"pistola", "name": "MÃO LEVE", "desc": "Recarrega 45% mais rápido", "mods": [["gun_reload", "*", 0.55]]},
@@ -187,6 +199,8 @@ static func is_for_weapon(u: Dictionary) -> bool:
 
 ## Vale com estas armas nos coldres e esta skill?
 static func fits(u: Dictionary, weapons: Array, skill: StringName = SkillCatalog.TEMPO) -> bool:
+	if AURA_ONLY.has(u.id) and weapons.has(WeaponCatalog.SHIELD):
+		return false
 	if u.has("skill"):
 		return u.skill == &"" or u.skill == skill
 	if u.has("weapon"):

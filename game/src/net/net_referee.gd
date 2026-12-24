@@ -36,7 +36,7 @@ func _hit_stop() -> void:
 	pass
 
 
-func _hurt(_index: int, _owner: int, _rider: float, _machine: float, _kind: StringName, _by: StringName = &"") -> void:
+func _hurt(_index: int, _owner: int, _rider: float, _machine: float, _kind: StringName, _by: StringName = &"", _from: Vector3 = Vector3.INF) -> void:
 	pass  # a vida chega pronta do servidor
 
 
@@ -178,6 +178,18 @@ func _apply_event(e: Array) -> void:
 			bullet_cut.emit(int(e[1]), PvpWire.vector(e[2]))
 		&"collided":
 			collided.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
+		&"bashed":
+			var basher := fighters[int(e[1])]
+			if basher.guard != null:
+				basher.guard.reserve = minf(1.0, basher.guard.reserve + basher.rules_for(WeaponCatalog.SHIELD, rules).holo_refund)
+			bashed.emit(int(e[1]), int(e[2]), float(e[3]), PvpWire.vector(e[4]))
+		&"shielded":
+			var kept := fighters[int(e[1])].guard
+			if kept != null:  # a reserva de verdade é a do servidor
+				kept.spend(maxf(0.0, kept.reserve - float(e[3])))
+			shielded.emit(int(e[1]), int(e[2]), float(e[3]), PvpWire.vector(e[4]))
+		&"shield_perfect":
+			shield_perfect.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
 		&"rammed":
 			rammed.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
 		&"slid":

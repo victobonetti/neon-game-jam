@@ -266,6 +266,22 @@ extends Resource
 @export var sword_rest_angle: float = WeaponStats.TABLE.espada.sword_rest_angle
 @export var sword_sweep: bool = WeaponStats.TABLE.espada.sword_sweep
 
+@export_group("Escudo de choque (ADR-136)")
+@export var holo_time: float = WeaponStats.TABLE.escudo.holo_time
+@export var holo_peak: float = WeaponStats.TABLE.escudo.holo_peak
+@export var holo_regen: float = WeaponStats.TABLE.escudo.holo_regen
+@export var holo_soak: float = WeaponStats.TABLE.escudo.holo_soak
+@export var holo_block: float = WeaponStats.TABLE.escudo.holo_block
+@export var holo_arc: float = WeaponStats.TABLE.escudo.holo_arc
+@export var holo_refund: float = WeaponStats.TABLE.escudo.holo_refund
+@export var bash_rider: float = WeaponStats.TABLE.escudo.bash_rider
+@export var bash_bike: float = WeaponStats.TABLE.escudo.bash_bike
+@export var bash_speed: float = WeaponStats.TABLE.escudo.bash_speed
+@export var bash_curve: float = WeaponStats.TABLE.escudo.bash_curve
+@export var bash_reach: float = WeaponStats.TABLE.escudo.bash_reach
+@export var bash_keep: float = WeaponStats.TABLE.escudo.bash_keep
+@export var bash_push: float = WeaponStats.TABLE.escudo.bash_push
+
 
 ## Quanto da força a bala da pistola e da metralhadora ainda tem a `distance` m (ADR-109).
 func bullet_keep(distance: float) -> float:

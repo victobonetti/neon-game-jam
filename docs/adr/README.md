@@ -142,6 +142,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [133](ADR-133-teclas-configuraveis.md) | Teclas e botões do mouse à escolha do jogador | Aceito |
 | [134](ADR-134-dados-guardados-no-aparelho.md) | Corrida e histórico guardados no aparelho | Aceito |
 | [135](ADR-135-recarga-parada.md) | Pistola e escopeta completam o pente depois de 2 s sem atirar | Aceito |
+| [136](ADR-136-escudo-de-choque.md) | Escudo de choque: força que cai com tempo e dano, batida pela velocidade | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

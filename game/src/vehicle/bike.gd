@@ -86,8 +86,14 @@ var nuke := NukeState.new()  ## ADR-92
 var nuke_target: Variant = null  ## sem o mouse preso: onde o rival vai estar (mundo), dado pela sessão
 var _nuke_pivot: Node3D
 var _nuke_box: NukeBoxModel
+var _knuckle_pivot: Node3D
+var _knuckle: KnuckleModel
+var _holo: HoloShield
+var _punch := 0.0  ## 0 a 1: o punho do escudo esticado
 var _press := -1.0  ## s desde o tapa no botão; < 0 = parada
 const PRESS_AT := 0.12  ## s até a mão bater no botão
+const KNUCKLE_HAND := Vector3(-0.27, 1.16, -0.5)
+const KNUCKLE_OUT := Vector3(-0.25, 1.27, -0.7)
 const NUKE_HAND := Vector3(-0.12, 1.13, -0.46)
 ## Espada de neon (ADR-63): raspa à esquerda carregando, clique corta.
 var machine_gun := MachineGunState.new()
@@ -102,6 +108,8 @@ var _loose_rocket: Node3D  ## foguete na mão direita durante a recarga da bazuc
 var _rocket_rack: Node3D  ## suporte de foguetes no tanque, com a reserva
 var _burner_light: OmniLight3D  ## clarão do pós-combustor, atrás (ADR-72)
 var sword := SwordState.new()
+var guard := ShieldState.new()  ## escudo de choque (ADR-136)
+var guard_held := false  ## ataque seguro com o escudo na mão
 var swing_held := false  ## ataque seguro com arma de golpe: gira (ADR-106)
 var can_spin := true  ## falso com um servidor que ainda não conhece o giro
 var _turns := 0
@@ -260,12 +268,13 @@ func _physics_process(delta: float) -> void:
 		var aims := gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.BAZOOKA) \
 				or (loadout.holding(WeaponCatalog.SHOTGUN) and shotgun.reload_left <= 0.0)
 		aiming = aims and intent.shield and not boosting and not _fallen
-		if not loadout.holding_primary() or sword.is_swinging():
+		if not loadout.holding_primary() or sword.is_swinging() or loadout.holding(WeaponCatalog.SHIELD):
 			shield = false  # só a primária apara (ADR-73), e não no meio do golpe; com tiro, aparar vira mirar (ADR-48)
 		bazooka.step(lance_dt, rules_of(WeaponCatalog.BAZOOKA), loadout.holding(WeaponCatalog.BAZOOKA) and not boosting and not _fallen)
 		_step_shotgun(lance_dt)
 		_step_nuke(lance_dt)
 		_step_sword(lance_dt)
+		_step_guard(lance_dt)
 		_step_machine_gun(lance_dt, intent.attack and not boosting and not _fallen)
 		gun.step(lance_dt, rules_of(WeaponCatalog.GUN))
 		if gun.drawn:
@@ -310,6 +319,7 @@ func _physics_process(delta: float) -> void:
 func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 	flame_wanted = false
 	swing_held = false
+	guard_held = false
 	if not _fallen and not boosting:
 		var changed := false
 		if intent.select_pos >= 0 and intent.select_pos < loadout.order().size():
@@ -352,6 +362,11 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 			Sfx.play_at(self, &"crack", global_position + Vector3.UP * 1.2, -18.0, 1.7)  # clique em seco
 		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
 		return false
+	if loadout.holding(WeaponCatalog.SHIELD):
+		# Atacar e aparar são o mesmo gesto: seguro, o escudo abre (ADR-136).
+		guard_held = (attack or intent.shield) and not _fallen and not boosting
+		_trigger_was = attack
+		return false
 	if WeaponCatalog.is_swung(loadout.active):
 		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um toque, um golpe; seguro, gira até cansar (ADR-106, ADR-124).
 		# Pedir para aparar solta o giro.
@@ -371,6 +386,23 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		return false
 	_trigger_was = false
 	return attack
+
+
+func _step_guard(dt: float) -> void:
+	var was := guard.open
+	guard.step(dt, rules_of(WeaponCatalog.SHIELD), guard_held)
+	if not is_inside_tree():
+		return
+	var at := global_position + Vector3.UP * 1.2
+	if guard.opened_now:
+		Sfx.play_at(self, &"void_on", at, -9.0, 1.9)
+		Sfx.play_at(self, &"hum", at, -14.0, 1.5)
+		_arms.call("impulse", Vector3(-3.0, 1.0, -1.0))
+		motion.view_kick(Vector3(0.2, 0.0, 0.0))
+	elif guard.dry:
+		Sfx.play_at(self, &"crack", at, -18.0, 1.6)
+	elif was and not guard.open and guard.reserve <= 0.0:
+		Sfx.play_at(self, &"zap", at, -8.0, 0.55)  # acabou
 
 
 func _step_sword(dt: float) -> void:
@@ -411,6 +443,7 @@ func set_weapons(weapons: Array) -> void:
 func refill_ammo() -> void:
 	gun.tops_up = true
 	shotgun.tops_up = true
+	guard.refill()
 	gun.ammo = rules_of(WeaponCatalog.GUN).gun_ammo
 	machine_gun.refill(rules_of(WeaponCatalog.MACHINE_GUN))
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
@@ -1123,6 +1156,17 @@ func _build_view_model() -> void:
 	_inside.add_child(_nuke_pivot)
 	_nuke_box = NukeBoxModel.new()
 	_nuke_pivot.add_child(_nuke_box)
+	# Escudo de choque (ADR-136): a soqueira na mão e o painel na frente da moto.
+	_knuckle_pivot = Node3D.new()
+	_knuckle_pivot.name = "KnucklePivot"
+	_knuckle_pivot.position = KNUCKLE_HAND
+	_knuckle_pivot.visible = false
+	_inside.add_child(_knuckle_pivot)
+	_knuckle = KnuckleModel.new()
+	_knuckle_pivot.add_child(_knuckle)
+	_holo = HoloShield.new()
+	_holo.clear_view = 1.0
+	_inside.add_child(_holo)
 	# Foguete solto da recarga, na mão direita, e o suporte com a reserva no tanque (ADR-72).
 	_loose_rocket = Node3D.new()
 	_loose_rocket.visible = false
@@ -1333,7 +1377,7 @@ func _watch_fall(jitter: Vector3) -> void:
 ## Arma → nó que a leva.
 func _pivots() -> Dictionary:
 	return {WeaponCatalog.LANCE: _lance_pivot, WeaponCatalog.GUN: _gun_pivot, WeaponCatalog.MACHINE_GUN: _mg_pivot,
-			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SHOTGUN: _sg_pivot, WeaponCatalog.NUKE: _nuke_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot, WeaponCatalog.AXE: _sword_pivot}
+			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SHOTGUN: _sg_pivot, WeaponCatalog.NUKE: _nuke_pivot, WeaponCatalog.SHIELD: _knuckle_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot, WeaponCatalog.AXE: _sword_pivot}
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -1469,6 +1513,14 @@ func _update_lance_sway(dt: float) -> void:
 	if torch:
 		# Pós-combustor (ADR-72): as duas mãos no guidão; o fogo sai do escapamento, atrás.
 		pass
+	var fist := loadout.holding(WeaponCatalog.SHIELD)
+	_punch = lerpf(_punch, 1.0 if guard.open else 0.0, 1.0 - exp(-22.0 * dt))
+	if fist:
+		# O punho espera junto do guidão e soca para a frente ao abrir; na aparada, sobe.
+		var hold := KNUCKLE_HAND.lerp(KNUCKLE_OUT, _punch) + Vector3(0.0, 0.1, -0.06) * lance_state.parry_swing() + Vector3(0, 0, 0.09) * guard.flash
+		gun_want = Transform3D(Basis(Vector3.UP, lerpf(0.35, -0.05, _punch)) * Basis(Vector3.RIGHT, lerpf(-0.1, 0.12, _punch)), hold)
+	_knuckle.lit = guard.reserve
+	_holo.show_state(guard if not _fallen else null, rules_of(WeaponCatalog.SHIELD), sim.speed, real_dt)
 	var blade := loadout.holding(WeaponCatalog.SWORD)
 	var swung := WeaponCatalog.is_swung(loadout.active)
 	if swung:
@@ -1483,7 +1535,7 @@ func _update_lance_sway(dt: float) -> void:
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting or torch:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn or tube or mg or swung or sg or button:
+	elif gun.drawn or tube or mg or swung or sg or button or fist:
 		mode = RiderArmsModel.Mode.GUN
 	# Peso, coice e troca de arma por cima da pose (ADR-86).
 	var key: StringName = &"guidao" if mode == RiderArmsModel.Mode.BARS else loadout.active
