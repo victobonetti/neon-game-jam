@@ -16,7 +16,12 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 
 
 func _ready() -> void:
+	if Updater.apply_waiting(get_tree()):  # ADR-126
+		return
+	Updater.start(get_tree())
 	var version: String = ProjectSettings.get_setting("application/config/version", "dev")
+	if Updater.build() > 0:
+		version += ".%d" % Updater.build()
 	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
 	_campaign_button.pressed.connect(_choose_skill.bind(_start_run, true))
 	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
@@ -43,6 +48,8 @@ func _ready() -> void:
 ## No canto de cima, a engrenagem. Sem aceleração no navegador, avisa ali mesmo (ADR-107).
 func _add_corner() -> void:
 	add_child(GearButton.make(_open_settings))
+	if Updater.can_update():
+		add_child(UpdateButton.new())
 	if not RenderQuality.is_software(RenderQuality.gpu_name()):
 		return
 	var warn := MenuPage.label("SEM ACELERAÇÃO DE VÍDEO: VEJA A ENGRENAGEM", 9, TitleFrame.PANEL)

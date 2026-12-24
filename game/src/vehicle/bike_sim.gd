@@ -25,6 +25,7 @@ var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
 var nimble := false  ## pilotagem nova (ADR-120): só quem joga; os bots ficam com a de antes
+var agility := 1.0  ## SENSIBILIDADE da direção (ADR-125): multiplica o ritmo do guidão e a curva
 var flipping := false  ## completando a meia-volta sozinha (ADR-122)
 var _flip_side := 1.0
 var _flip_total := 0.0
@@ -211,7 +212,9 @@ static func vector_yaw(v: Vector3) -> float:
 ## Quanto o corpo aparece virado além do rumo (rad, + = nariz para a direita): a traseira sai na derrapada
 ## (ADR-122). Só para o desenho; sai do que já viaja no online, então todos veem igual.
 func drift_yaw() -> float:
-	return clampf(steering * 1.4, -1.0, 1.0) * smoothstep(0.0, 1.0, slide) * smoothstep(3.0, 9.0, speed) * stats.drift_nose
+	var sliding := smoothstep(0.0, 1.0, slide)
+	var carve := steering * stats.carve_nose * (1.0 - sliding)  # na curva comum o nariz entra um pouco antes (ADR-125)
+	return (clampf(steering * 1.4, -1.0, 1.0) * sliding * stats.drift_nose + carve) * smoothstep(3.0, 9.0, speed)
 
 
 ## Um toque no acelerador no meio da derrapada completa a meia-volta (ADR-122, ideia da Véspera).
@@ -321,7 +324,7 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 	_turn_bars(input, ratio, dt)
 
 	var turn_cap := minf(maxf(speed, stats.min_turn_speed) * tan(stats.max_steer_angle) / stats.wheelbase,
-			lerpf(stats.turn_rate_slow, stats.turn_rate_fast, pow(ratio, 0.52)))
+			lerpf(stats.turn_rate_slow, stats.flow_turn_fast * agility if nimble else stats.turn_rate_fast, pow(ratio, 0.52)))
 	turn_cap = _with_slide(pivot_cap(turn_cap), drift)
 	if absf(steering) > 0.02:
 		heading += steer_curve(steering) * turn_cap * dt
@@ -332,7 +335,8 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 	elif absf(heading) < max_heading():
 		# Perto do rumo da pista, solto, a moto se alinha sozinha (como antes). Mais virada que
 		# isso, fica para onde o piloto deixou: a direção é livre (ADR-72).
-		heading *= exp(-lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio) * dt)
+		var back := lerpf(stats.flow_return.x, stats.flow_return.y, ratio) if nimble else lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio)
+		heading *= exp(-back * dt)
 	_wrap_heading()
 
 	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
@@ -342,6 +346,8 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 
 func _lean_rate(input: float, ratio: float, holding: bool) -> float:
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
+	if nimble:
+		rate = maxf(rate, stats.flow_lean)
 	return maxf(rate, stats.counter_lean) if countering(input) else rate
 
 
@@ -357,6 +363,13 @@ func _wrap_heading() -> void:
 ## outro lado, é sempre rápido: o que se segura é a entrada da curva, não a correção.
 func _turn_bars(input: float, ratio: float, dt: float) -> void:
 	var entering := absf(input) > 0.01 and input * steering >= 0.0
+	if nimble:
+		var pace := lerpf(stats.flow_response.x, stats.flow_response.y, ratio) if entering else stats.flow_release
+		if countering(input):
+			pace = stats.flow_counter
+		steering = lerpf(steering, input, 1.0 - exp(-pace * agility * dt))
+		steering = move_toward(steering, input, 0.4 * dt)  # chega ao fim, em vez de só se aproximar
+		return
 	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if entering else stats.steer_release
 	if countering(input):
 		response = maxf(response, stats.counter_response)
@@ -370,7 +383,8 @@ func countering(input: float) -> bool:
 
 ## Quanto da curva o guidão pede: pouco no começo do curso, tudo no fim (ADR-84).
 func steer_curve(value: float) -> float:
-	return value * lerpf(stats.steer_soft, 1.0, absf(value))
+	var soft := lerpf(stats.flow_soft.x, stats.flow_soft.y, clampf(speed / stats.max_speed, 0.0, 1.0)) if nimble else stats.steer_soft
+	return value * lerpf(soft, 1.0, absf(value))
 
 
 ## O cavalo de pau entra junto com a derrapada, em vez de trocar a curva de uma vez (ADR-84).
@@ -387,7 +401,7 @@ func max_lean_at(v: float) -> float:
 ## Devagar, só a direção já gira a moto (ADR-74): `pivot_turn` até `pivot_full_speed`, sumindo aos
 ## poucos até `pivot_end_speed`. `cap` = a curva normal (rad/s).
 func pivot_cap(cap: float) -> float:
-	var k := 1.0 - smoothstep(stats.pivot_full_speed, stats.pivot_end_speed, speed)
+	var k := 1.0 - smoothstep(stats.pivot_full_speed, stats.flow_pivot_end if nimble else stats.pivot_end_speed, speed)
 	return maxf(cap, lerpf(cap, stats.pivot_turn, k))
 
 
@@ -419,7 +433,7 @@ func drift_rate(intent: BikeIntent, ratio: float) -> float:
 
 ## Quanto o piloto pode apontar para os lados agora: menos em alta (deriva lateral contida).
 func max_heading() -> float:
-	return lerpf(stats.max_heading_slow, stats.max_heading_fast, clampf(speed / stats.max_speed, 0.0, 1.0))
+	return lerpf(stats.max_heading_slow, stats.flow_heading_fast if nimble else stats.max_heading_fast, clampf(speed / stats.max_speed, 0.0, 1.0))
 
 
 func _move(dt: float) -> void:

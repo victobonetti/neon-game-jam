@@ -76,8 +76,11 @@ func test_only_the_gorge_mouth_is_guarded() -> void:
 func test_steering_is_free_on_the_snow() -> void:
 	var track := SerraTrack.new()
 	var sim := _field_sim(track, 0.0, 60.0, 0.0, 15.0)
-	_ride(sim, BikeIntent.new(0.4, 0.0, 1.0), 240)
-	assert_true(absf(wrapf(sim.yaw, -PI, PI)) > 1.5, "virou mais de 90° sem limite de rumo (%.2f)" % sim.yaw)
+	var most := 0.0
+	for i in 8:
+		_ride(sim, BikeIntent.new(0.4, 0.0, 1.0), 30)
+		most = maxf(most, absf(wrapf(sim.yaw, -PI, PI)))
+	assert_true(most > 1.5, "virou mais de 90° sem limite de rumo (%.2f)" % most)
 	var fast := _field_sim(track, 0.0, 110.0, 0.0, 55.0)
 	_ride(fast, BikeIntent.new(1.0), 120)
 	assert_true(fast.speed < 50.0, "a neve segura quem entra rápido (%.1f m/s)" % fast.speed)

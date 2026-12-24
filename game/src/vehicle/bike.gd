@@ -193,7 +193,7 @@ const CAMERA_PITCH := -0.1
 const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o tanque
 const LANCE_SWAY_STIFFNESS := 90.0
 const LANCE_SWAY_DAMPING := 11.0
-const VISUAL_LEAN_RATE := 6.0  ## 1/s: suavização extra só no visual (legado: visual_lean)
+const VISUAL_LEAN_RATE := 18.0  ## 1/s: suavização só no visual; lenta, o corpo atrasava do comando (ADR-125: era 6)
 const LEAN_FOLLOW := Vector2(0.12, 0.06)  ## fração da inclinação da moto que a câmera acompanha, por dentro e por fora (ADR-120)
 const HEAD_SWAY := 0.3  ## e quanto do balanço da cabeça chega a ela
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
@@ -207,6 +207,7 @@ const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a
 const CHASE_PIVOT := Vector3(0.0, 1.35, 0.0)  ## a câmera de fora gira em volta daqui
 ## Por cima do ombro (ADR-122, da Véspera): mais perto e baixa, com a moto à esquerda da tela.
 const SHOULDER_OFFSET := Vector3(0.82, 0.59, 2.42)
+const SHOULDER_SWING := 0.32  ## m: na curva a câmera abre para fora e deixa a moto entrar (ADR-125)
 const SHOULDER_FOV := Vector2(69.0, 82.0)
 const SHOULDER_ROOM := 0.55  ## m até o muro: menos que isso, a câmera passa para o outro ombro
 const CHASE_RATE := 5.0  ## 1/s da troca de visão
@@ -297,6 +298,7 @@ func _physics_process(delta: float) -> void:
 		_line_help(intent)
 	_update_nitro()
 	sim.nimble = true
+	sim.agility = ViewMode.agility()
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
@@ -354,7 +356,7 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
 		return false
 	if WeaponCatalog.is_swung(loadout.active):
-		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um toque, um golpe; seguro, gira sem parar (ADR-106).
+		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um toque, um golpe; seguro, gira até cansar (ADR-106, ADR-124).
 		# Pedir para aparar solta o giro.
 		swing_held = attack and not intent.shield and not _fallen and not boosting
 		if swing_held and sword.swing() and is_inside_tree():
@@ -981,7 +983,7 @@ func _update_arm(dt: float) -> void:
 			_shoulder_hold = 0.45
 		elif _shoulder_hold <= 0.0 and right > 1.2:
 			_shoulder = 1.0
-	goal.x *= _shoulder
+	goal.x = goal.x * _shoulder - sim.steering * SHOULDER_SWING * smoothstep(5.0, 20.0, sim.speed)
 	_arm = goal if dt <= 0.0 else _arm.lerp(goal, 1.0 - exp(-9.0 * real))
 
 

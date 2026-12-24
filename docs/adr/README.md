@@ -131,6 +131,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [122](ADR-122-camera-de-ombro-e-derrapagem.md) | Câmera de ombro e derrapagem com a traseira solta | Aceito (padrão pelo ADR-123) |
 | [123](ADR-123-padroes-novos-e-menu-de-quatro-modos.md) | Pilotagem e câmera novas como padrão, menu de quatro modos e submenus alinhados | Aceito |
 | [124](ADR-124-equilibrio-das-armas-e-zona-que-fecha.md) | Equilíbrio das armas, giro que cansa e zona que fecha no lugar da morte súbita | Aceito |
+| [125](ADR-125-direcao-fluida.md) | Direção fluida, sensibilidade e arrancada mais lenta | Aceito |
+| [126](ADR-126-executavel-que-se-atualiza.md) | Executável do Windows que se atualiza sozinho | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

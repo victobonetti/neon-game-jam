@@ -9,11 +9,13 @@ on:
     paths:
       - "game/**"
       - "server.Dockerfile*"
+      - "tools/desktop/**"
       - ".github/workflows/deploy-web.yml"
   pull_request:
     paths:
       - "game/**"
       - "server.Dockerfile*"
+      - "tools/desktop/**"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
@@ -44,9 +46,9 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_FLAVOR }}-web
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_FLAVOR }}-web-windows
 
-      - name: Baixar Godot e templates web
+      - name: Baixar Godot e templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
@@ -57,7 +59,7 @@ jobs:
           unzip -q /tmp/godot.zip -d ~/godot
           mv ~/godot/Godot_v${TAG}_linux.x86_64 ~/godot/godot
           chmod +x ~/godot/godot
-          # O pacote completo de templates tem ~1 GB; só os templates web são extraídos.
+          # O pacote completo de templates tem ~1 GB; só os da web e o do Windows são extraídos.
           curl -fsSL -o /tmp/templates.tpz "${BASE}/Godot_v${TAG}_export_templates.tpz"
           DEST=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_FLAVOR}
           mkdir -p "$DEST"
@@ -65,6 +67,7 @@ jobs:
             "templates/version.txt" \
             "templates/web_nothreads_release.zip" \
             "templates/web_nothreads_debug.zip" \
+            "templates/windows_release_x86_64.exe" \
             -d "$DEST"
           rm /tmp/godot.zip /tmp/templates.tpz
 
@@ -83,10 +86,60 @@ jobs:
           test -f build/web/index.html
           touch build/web/.nojekyll
 
+      # ADR-126: o .exe vai junto com o site, e o jogo instalado se atualiza a partir dele.
+      - name: Exportar (Windows)
+        run: |
+          set -euo pipefail
+          tools/desktop/export.sh ~/godot/godot ${{ github.run_number }} build/web/desktop
+          tools/desktop/export.sh ~/godot/godot 1 build/old
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          retention-days: 3
+          path: |
+            build/web/desktop
+            build/old
+
       - name: Publicar artefato do Pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
+
+  update:
+    name: Testar a atualização no Windows
+    needs: export
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+
+      # Uma versão antiga, instalada, tem de virar a nova sozinha: baixa na primeira vez e troca na segunda.
+      - name: Atualizar uma versão antiga
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $want = (Get-Content web/desktop/latest.json | ConvertFrom-Json)
+          $data = "$env:APPDATA/Godot/app_userdata/Justa de Neon/update"
+          Expand-Archive old/JustaDeNeon.zip game
+          $exe = "$PWD/game/JustaDeNeon.exe"
+          $env:NEON_UPDATE_URL = "http://127.0.0.1:8099/latest.json"
+          $site = Start-Process python -ArgumentList "-m","http.server","8099","--bind","127.0.0.1" -WorkingDirectory web/desktop -PassThru
+          function Wait-For($what, [scriptblock]$ok) {
+            foreach ($i in 1..60) { if (& $ok) { Write-Host "ok: $what"; return }; Start-Sleep 1 }
+            Get-ChildItem $data, game -ErrorAction SilentlyContinue | Out-Host
+            throw "não aconteceu: $what"
+          }
+          $first = Start-Process $exe -ArgumentList "--headless" -PassThru
+          Wait-For "baixou" { Test-Path "$data/ready.json" }
+          Stop-Process $first
+          Start-Sleep 2
+          Start-Process $exe -ArgumentList "--headless"
+          Wait-For "abriu a versão nova" { (Test-Path "$data/last.json") -and (Get-Content "$data/last.json" | ConvertFrom-Json).build -eq $want.build }
+          if ((Get-FileHash $exe).Hash -ne $want.windows.sha256) { throw "o executável não é o publicado" }
+          Get-Process JustaDeNeon -ErrorAction SilentlyContinue | Stop-Process
+          Stop-Process $site
 
   server:
     name: Testar a imagem do servidor
@@ -117,7 +170,7 @@ jobs:
   deploy:
     name: Publicar no GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: export
+    needs: [export, update]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
