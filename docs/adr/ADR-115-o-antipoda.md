@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (pilotagem e números revistos pelo ADR-131) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-103 (o chefe do 4º ato estava em aberto), ADR-89 (cores do Machado do Vazio) |
 

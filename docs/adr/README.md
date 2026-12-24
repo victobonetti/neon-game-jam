@@ -137,6 +137,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [128](ADR-128-deploy-do-render-pelo-ci.md) | Servidor online atualizado pelo CI, com o Deploy Hook do Render | Aceito |
 | [129](ADR-129-aviso-de-atualizacao.md) | Atualização do .exe: procura a cada minuto no menu e diz quando falha | Aceito |
 | [130](ADR-130-direcional-no-celular.md) | Celular: polegar esquerdo acelera, freia e vira; fim da aceleração automática | Aceito |
+| [131](ADR-131-antipoda-que-caca-e-blindado-mais-forte.md) | O Antípoda persegue e bate; o Blindado fica mais forte | Aceito |
+| [132](ADR-132-mira-do-celular-igual-a-do-pc.md) | Mira do celular igual à do PC | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números revistos pelo ADR-131) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-68 (modelo e pilotagem do Blindado), ADR-72 (meia-volta e atropelo dele), ADR-85 (detalhe) |
 

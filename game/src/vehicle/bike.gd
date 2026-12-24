@@ -158,7 +158,6 @@ var aim_target_lean := 0.0  ## inclinação do rival de frente (rad)
 var aim_choice := 0.0  ## altura pedida pelo piloto (−1 moto, 0 peito, +1 capacete)
 var look := Vector2.ZERO  ## olhar do piloto em relação à moto (ADR-34): x = guinada (+ esquerda), y = arfagem (+ cima)
 var free_aim := false  ## modo mouse ativo neste tick
-var auto_lance := false  ## celular (ADR-58): a lança baixa sozinha na reta final, dada pela sessão
 var _soft_id := -1
 var _soft_chest := Vector3.ZERO
 var _soft_seen := Vector2.INF  ## onde o alvo estava no passo anterior (guinada e arfagem)
@@ -257,8 +256,6 @@ func _physics_process(delta: float) -> void:
 			attack = false  # sem armas no boost (ADR-48)
 			shield = false
 		attack = weapon_input(intent, attack)
-		if auto_lance and loadout.holding(WeaponCatalog.LANCE) and not shield and not boosting:
-			attack = true  # baixa sozinha; aparar ainda manda (ADR-58)
 		# Mirar (F): pistola, metralhadora e bazuca (ADR-72).
 		var aims := gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.BAZOOKA) \
 				or (loadout.holding(WeaponCatalog.SHOTGUN) and shotgun.reload_left <= 0.0)

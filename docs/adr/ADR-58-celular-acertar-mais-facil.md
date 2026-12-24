@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (substituído pelo ADR-132) |
 | **Data** | 2026-12-21 |
 | **Relacionados** | ADR-27 (zonas de acerto), ADR-31 (ímã da lança), ADR-46 (pistola), ADR-55 (bazuca), ADR-56 (modo celular), ADR-57 (ajuda do celular) |
 

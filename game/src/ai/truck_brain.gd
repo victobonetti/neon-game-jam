@@ -18,11 +18,11 @@ const BROADSIDE_SLIP := 1.25  ## rad
 const BROADSIDE_SPEED := 17.0
 const WINDUP_TIME := 0.9
 const LUNGE_SPEED := 19.0  ## m/s de lado
-const STUN_TIME := 1.8
+const STUN_TIME := 1.5
 const CHASE_LIMIT := 11.0  ## s: não alcançou, desiste
 const CLOSE_IN := 11.0  ## m/s: quanto ele se deixa ficar ao fechar em diagonal
 const CHASE_LEAD := 7.0  ## m à sua frente, para você o ver antes de ele vir
-const CHASE_TOP := 62.0  ## m/s
+const CHASE_TOP := 72.0  ## m/s
 const WALL_ROOM := 1.6  ## m do muro ao meio do caminhão quando ele encosta
 const EXPOSED := {Move.BROADSIDE: 1.25, Move.STUN: 1.5}  ## × no dano que ele leva
 
@@ -30,9 +30,9 @@ var move := Move.RIDE
 var move_time := 0.0
 var side := 1.0  ## lado da pista (±x) da manobra
 var furious := false
-var ram_chance := 0.28
+var ram_chance := 0.42
 var broadside_chance := 0.32
-var chase_chance := 0.6
+var chase_chance := 0.8
 var landed := false  ## o golpe de lado pegou alguém
 var bashes := 0  ## batidas no muro (testes)
 var _slip_speed := 0.0
@@ -210,7 +210,7 @@ func _spin(dt: float) -> void:
 	_drive(0.0)
 	var facing := me.slip * _turned
 	if facing >= 0.0 and move_time < 2.0:
-		me.speed = move_toward(me.speed, 3.0, 40.0 * dt)
+		me.speed = move_toward(me.speed, 3.0, 52.0 * dt)
 		# Gira tanto quanto perde embalo: chega a 90° quase parado.
 		var want := lerpf(PI * 0.55, 0.4, clampf(me.speed / 40.0, 0.0, 1.0))
 		_slip_speed = move_toward(_slip_speed, _turned * clampf((want - facing) * 6.0, 1.2, 4.2), 16.0 * dt)
@@ -224,7 +224,7 @@ func _spin(dt: float) -> void:
 	_side_speed = move_toward(_side_speed, 0.0, 20.0 * dt)
 	me.lateral_velocity = _side_speed
 	_intent.throttle = 1.0
-	me.speed = minf(me.stats.max_speed, me.speed + 16.0 * dt)
+	me.speed = minf(me.stats.max_speed, me.speed + 24.0 * dt)
 	_slip_speed = move_toward(_slip_speed, _turned * clampf(-facing * 3.6, 0.3, 4.6), 22.0 * dt)
 	me.slip = minf(0.0, facing + absf(_slip_speed) * dt) * _turned
 	if absf(me.slip) < 0.05 or move_time > 4.0:
@@ -262,7 +262,7 @@ func _chase(dt: float) -> void:
 				_sway_wait = rng.randf_range(2.2, 3.4)
 		else:
 			_go(target.x + side * 3.0, 7.0, dt)
-		me.speed = move_toward(me.speed, minf(CHASE_TOP, target.speed + 24.0), 18.0 * dt)
+		me.speed = move_toward(me.speed, minf(CHASE_TOP, target.speed + 34.0), 26.0 * dt)
 		return
 	_go(target.x + side * 4.9, 9.0, dt)
 	_pace(ahead + CHASE_LEAD, dt)

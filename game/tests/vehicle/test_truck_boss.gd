@@ -164,12 +164,11 @@ func test_bullet_damage_scales_with_the_shooter() -> void:
 	me.free()
 
 
-## ADR-72: o Blindado estava forte demais. Menos vida, menos dano, atropelo mais fraco e mais
-## tempo para sair da frente.
-func test_truck_is_toned_down() -> void:
+## ADR-131: mais forte que no ADR-72, sem voltar ao que era antes dele (atropelo 18 e 24), e sempre com aviso.
+func test_truck_hits_harder_but_still_warns() -> void:
 	var p: Dictionary = CampaignRun.RIVALS[&"blindado"]
-	assert_true(float(p.health) <= 300.0 and float(p.dmg) <= 1.0, "vida e dano menores")
+	assert_true(float(p.health) > 300.0 and float(p.dmg) > 1.0, "mais vida e dano")
 	var rules := JoustRules.new()
-	assert_true(rules.crush_rider <= 12.0 and rules.crush_bike <= 16.0, "atropelo dói menos")
+	assert_true(rules.crush_rider < 18.0 and rules.crush_bike < 24.0, "o atropelo não volta ao exagero")
 	assert_true(TruckBoss.LOCK_DISTANCE >= 40.0, "trava a mira mais cedo: dá para desviar")
 	assert_true(TruckBoss.COOL_TIME > TruckBoss.BURST_TIME * 3.0, "rajadas curtas, pausas longas")
