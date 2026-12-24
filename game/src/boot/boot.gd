@@ -82,7 +82,7 @@ func _add_video_buttons() -> void:
 	add_child(row)
 	if RenderQuality.is_software(RenderQuality.gpu_name()):
 		var warn := Label.new()
-		warn.text = "SEM ACELERAÇÃO: abra VÍDEO"
+		warn.text = "SEM ACELERAÇÃO: abra CONFIGURAÇÕES"
 		warn.add_theme_font_size_override("font_size", 9)
 		warn.add_theme_color_override("font_color", TitleFrame.PANEL)
 		warn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -90,8 +90,8 @@ func _add_video_buttons() -> void:
 		warn.offset_right = -12.0
 		warn.offset_top = 34.0
 		add_child(warn)
-	for item: Array in [["TELA CHEIA", VideoPanel.toggle_full], ["VÍDEO", func() -> void: VideoPanel.open(self)]]:
-		if item[0] == "TELA CHEIA" and not VideoPanel.can_fill():
+	for item: Array in [["TELA CHEIA", SettingsPanel.toggle_full], ["CONFIGURAÇÕES", func() -> void: SettingsPanel.open(self)]]:
+		if item[0] == "TELA CHEIA" and not SettingsPanel.can_fill():
 			continue
 		var b := Button.new()
 		b.text = item[0]

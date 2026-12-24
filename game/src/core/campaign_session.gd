@@ -14,6 +14,11 @@ const BOSS_PALETTES := {
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
 const QuakeFx := preload("res://src/fx/quake_fx.gd")
+const TRUCK_TIPS := {
+	TruckBrain.Move.BROADSIDE: ["ELE FECHOU A PISTA!", "Passe pela ponta e bata no flanco."],
+	TruckBrain.Move.WINDUP: ["ELE VAI TE ESPREMER!", "Freie: ele passa direto e bate no muro."],
+	TruckBrain.Move.STUN: ["ELE FICOU ZONZO!", "Bata agora."],
+}
 const STUCK_DAMAGE := 1.6  ## × no Antípoda preso no chão depois do salto
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
 const END_DELAY := 2.2  ## s (tempo real) para ver a queda antes da tela de fim
@@ -24,6 +29,8 @@ var boss_id: StringName = &""
 var boss_phase := 1
 var _boss_leap := 0
 var _told_stuck := false
+var _truck_move := 0
+var _told_truck := {}
 var _boss_stun_until := -1.0
 var _feedback: Node
 
@@ -144,6 +151,24 @@ func _watch_antipoda(boss: Object, clock: float) -> void:
 			overlay.call("banner", "ELE ESTÁ PRESO!", "A cabeça desceu: bata agora.")
 
 
+## Atravessado ou zonzo, o Blindado leva mais (ADR-116). Cada manobra é explicada na primeira vez.
+func _watch_truck(boss: Object, clock: float) -> void:
+	var truck: Node3D = boss.get("node")
+	var open: float = truck.call("exposed")
+	if open > 1.0 and not (boss.call("opened", clock) and float(boss.get("open_mult")) > open):
+		boss.set("open_mult", open)
+		boss.set("open_until", clock + 0.1)
+	var move: int = (truck.get("brain") as TruckBrain).move
+	if move == _truck_move:
+		return
+	_truck_move = move
+	var tip: Array = TRUCK_TIPS.get(move, [])
+	if tip.is_empty() or _told_truck.has(move) or absf(RivalBrain.along_distance(bike.get("sim"), truck.get("sim"))) > 100.0:
+		return
+	_told_truck[move] = true
+	overlay.call("banner", tip[0], tip[1])
+
+
 ## Uma melhoria agiu (ADR-73): aviso curto e som.
 func _on_perk_fired(id: StringName, point: Vector3) -> void:
 	overlay.call("banner", UpgradeCatalog.find(id).name + "!")
@@ -173,6 +198,8 @@ func _physics_process(delta: float) -> void:
 		boss.set("dmg_in", armor * (2.5 if clock <= _boss_stun_until else 1.0))
 	elif boss_id == &"antipoda":
 		_watch_antipoda(boss, clock)
+	elif boss_id == &"blindado":
+		_watch_truck(boss, clock)
 	var left := minf(float(boss.get("rider")) / float(boss.get("max_rider")), float(boss.get("machine")) / float(boss.get("max_machine")))
 	if boss_phase == 1 and left <= 0.5:
 		_boss_phase_two(boss)

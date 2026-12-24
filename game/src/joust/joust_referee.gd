@@ -77,6 +77,7 @@ class Fighter:
 	## pega `body_reach` m mais longe, `crusher` passa por cima e `bullet_damage` escala as balas.
 	var hit_scale := Vector3.ONE
 	var body_reach := 0.0
+	var hull := Vector2.ZERO  ## meia largura e meio comprimento do casco que gira com o corpo (ADR-116); zero = moto
 	var crusher := false
 	var bullet_damage := 1.0
 	var team: Color
@@ -221,6 +222,7 @@ class Fighter:
 		if hs is Vector3:
 			hit_scale = hs
 		body_reach = float(p_node.get("body_reach")) if p_node.get("body_reach") != null else 0.0
+		hull = p_node.get("hull") if p_node.get("hull") is Vector2 else Vector2.ZERO
 		crusher = bool(p_node.get("crusher")) if p_node.get("crusher") != null else false
 		bullet_damage = float(p_node.get("bullet_damage")) if p_node.get("bullet_damage") != null else 1.0
 
@@ -1006,7 +1008,10 @@ func _check_collisions(delta: float) -> void:
 			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
 			if fa.sim.flip_up != Vector3.ZERO or fb.sim.flip_up != Vector3.ZERO:
 				continue  # está no ar, entre dois andares (ADR-115)
-			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach:
+			var touching := absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach
+			if fa.hull != Vector2.ZERO or fb.hull != Vector2.ZERO:
+				touching = hull_touches(fa, fb) if fa.hull != Vector2.ZERO else hull_touches(fb, fa)
+			if touching:
 				if fa.ghosted(clock) or fb.ghosted(clock):
 					_haunt(a, b)
 					_haunt(b, a)
@@ -1025,6 +1030,12 @@ func _check_collisions(delta: float) -> void:
 				_apply_effect(result.defender, b, a)
 				collided.emit(a, b, point)
 				_hit_stop()
+
+
+## O casco virado com o corpo pega o outro? Atravessado na pista ele fecha bem mais que a própria largura.
+static func hull_touches(big: Fighter, other: Fighter) -> bool:
+	var at := big.sim.pose().affine_inverse() * other.sim.world_position()
+	return absf(at.y) < 2.5 and absf(at.x) < big.hull.x + maxf(0.55, other.hull.x) and absf(at.z) < big.hull.y + maxf(0.85, other.hull.y)
 
 
 ## Choque de quem está de boost (ADR-48): só quem leva sofre, e sofre muito, no piloto e na moto.

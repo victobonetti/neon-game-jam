@@ -335,21 +335,24 @@ func _draw_outside_panel() -> void:
 	if f.get("down"):
 		return
 	var view := get_viewport_rect().size
-	var font := ThemeDB.fallback_font
 	const W := 116.0
-	var origin := Vector2(view.x * 0.5 + 28.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
-	draw_rect(Rect2(origin - Vector2(38, 5), Vector2(W + 44, 38)), Color(0.02, 0.02, 0.06, 0.55))
-	var rows := [["PILOTO", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
-			["MOTO", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)],
-			["SKILL", float(referee.get("energy")), SkillCatalog.color_of(f.get("skill"))]]
-	if not bool(referee.get("skills_allowed")):
-		rows.pop_back()
+	var origin := Vector2(view.x * 0.5 + 46.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
+	var with_skill := bool(referee.get("skills_allowed"))
+	draw_rect(Rect2(origin - Vector2(16, 5), Vector2(W + 22, 38 if with_skill else 27)), Color(0.02, 0.02, 0.06, 0.55))
+	var rows := [[&"vida", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],
+			[&"moto", float(f.get("machine")) / float(f.get("max_machine")), Color(1.0, 0.55, 0.3)]]
+	if with_skill:
+		rows.append([&"", float(referee.get("energy")), SkillCatalog.color_of(f.get("skill"))])
 	for i in rows.size():
-		var at := origin + Vector2(0, i * 10.0)
+		var at := origin + Vector2(0, i * 11.0)
 		var ratio := clampf(rows[i][1], 0.0, 1.0)
-		draw_string(font, at + Vector2(-34, 6), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, 32, 8, Color(0.93, 0.92, 0.88, 0.9))
+		var ink: Color = RED if i < 2 and ratio < 0.3 else rows[i][2]
+		if rows[i][0] == &"":
+			SkillIcon.paint(self, f.get("skill"), at + Vector2(-9, 3), 4.5, ink)
+		else:
+			UpgradeIcon.paint(self, rows[i][0], at + Vector2(-9, 3), 4.5, ink)
 		draw_rect(Rect2(at, Vector2(W, 6)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(at, Vector2(W * ratio, 6)), RED if i < 2 and ratio < 0.3 else rows[i][2])
+		draw_rect(Rect2(at, Vector2(W * ratio, 6)), ink)
 	var leds: Array = camera_owner.get("rival_leds")
 	for side: int in [0, 1]:
 		if leds[side]:

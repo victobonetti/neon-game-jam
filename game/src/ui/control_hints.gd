@@ -1,5 +1,5 @@
 extends Control
-## Legenda dos comandos no PC e no gamepad (ADR-32). No celular os botões já estão na tela, então
+## Legenda dos comandos no PC e no gamepad (ADR-32); desliga nas configurações (ADR-117). No celular os botões já estão na tela, então
 ## a legenda some ao primeiro toque. Fica clara no começo da batalha e depois esmaece; a tecla da
 ## skill acende dourada quando dá para usar e pulsa quando o capacete está na mira.
 
@@ -78,7 +78,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta / maxf(Engine.time_scale, 0.01)
-	visible = not _touched
+	visible = ViewMode.hints and not _touched
 	_until_draw -= delta / maxf(Engine.time_scale, 0.01)
 	if visible and _until_draw <= 0.0:
 		_until_draw = 0.1  # é texto: dez vezes por segundo bastam (ADR-99)

@@ -91,7 +91,10 @@ func test_truck_model_has_turret_spikes_and_rider_api() -> void:
 		assert_true(t.has_method(m), "interface do rival: %s" % m)
 	t.call("aim_turret", Vector3(1, 0, 0))
 	assert_almost_eq((t.get("turret") as Node3D).rotation.y, -PI / 2, 0.01, "torre gira para a direita")
+	t.call("set_damage", 0.4, 0.1)
+	assert_eq((t.get("plates") as Array).size(), 3, "as chapas caem conforme ele apanha (ADR-116)")
 	t.call("set_damage", 0.8, 0.8)
+	assert_eq((t.get("plates") as Array).size(), 0, "no fim, nenhuma")
 	t.free()
 
 
@@ -116,7 +119,10 @@ func test_sahur_skin_and_bat() -> void:
 ## ADR-83: a lataria do Blindado fecha para fora (antes dava para ver por dentro dela).
 func test_truck_hull_faces_point_outward() -> void:
 	var t: Node3D = TruckModel.new()
-	var verts: PackedVector3Array = (t.call("_hull") as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var arrays := (t.call("_hull") as ArrayMesh).surface_get_arrays(0)
+	var verts := PackedVector3Array()
+	for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+		verts.append((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
 	var inside := Vector3(0.0, 0.9, 0.0)
 	for i in range(0, verts.size(), 3):
 		var n := (verts[i + 2] - verts[i]).cross(verts[i + 1] - verts[i])

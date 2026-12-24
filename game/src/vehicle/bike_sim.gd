@@ -50,6 +50,7 @@ var air_vel := Vector3.ZERO
 var air_time := 0.0
 var fall_time := 0.0
 var flip_up := Vector3.ZERO  ## virando a própria gravidade (o Antípoda, ADR-115): o "para cima" dele no salto; zero = não está
+var slip := 0.0  ## rad: o corpo atravessado em relação ao rumo, + = nariz para a direita (o Blindado derrapando, ADR-116)
 var ghost := 0.0  ## s de imunidade depois de voltar da queda
 var landing_impact := 0.0  ## m/s verticais no último pouso
 var respawn := true  ## falso: caída fica caída (moto de piloto já eliminado)
@@ -403,7 +404,10 @@ func wobble_angle() -> float:
 ## `lean_override`: inclinação a usar no lugar da simulada (o visual suaviza a dele).
 func pose(lean_override: float = NAN) -> Transform3D:
 	var forward := visual_forward()
-	var look := Basis.looking_at(forward, surface_up())
+	var up := surface_up()
+	if slip != 0.0:
+		forward = forward.rotated(up, -slip)
+	var look := Basis.looking_at(forward, up)
 	var roll := (lean if is_nan(lean_override) else lean_override) + wobble_angle()
 	return Transform3D(look.rotated(forward, roll), world_position())
 

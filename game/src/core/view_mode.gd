@@ -1,25 +1,36 @@
 class_name ViewMode
 extends RefCounted
 ## Primeira ou terceira pessoa (ADR-95). Vale para todos os modos, troca a qualquer hora (V, clique no
-## analógico direito ou o botão VISÃO) e fica guardada no aparelho.
+## analógico direito ou o painel de configurações) e fica guardada no aparelho. Aqui também fica a escolha
+## de mostrar ou não a legenda dos comandos (ADR-117).
 
 const SETTINGS_PATH := "user://settings.cfg"
 
-static var third := _load()
+static var third: bool = _load("third", false)
+static var hints: bool = _load("hints", true)  ## legenda dos comandos durante a luta
 
 
 static func toggle() -> void:
 	third = not third
+	_save("third", third)
+
+
+static func toggle_hints() -> void:
+	hints = not hints
+	_save("hints", hints)
+
+
+static func _save(key: String, value: bool) -> void:
 	var config := ConfigFile.new()
 	config.load(SETTINGS_PATH)
-	config.set_value("view", "third", third)
+	config.set_value("view", key, value)
 	config.save(SETTINGS_PATH)
+
+
+static func _load(key: String, or_else: bool) -> bool:
+	var config := ConfigFile.new()
+	return bool(config.get_value("view", key, or_else)) if config.load(SETTINGS_PATH) == OK else or_else
 
 
 static func label() -> String:
 	return "VISÃO: 3ª PESSOA" if third else "VISÃO: 1ª PESSOA"
-
-
-static func _load() -> bool:
-	var config := ConfigFile.new()
-	return config.load(SETTINGS_PATH) == OK and bool(config.get_value("view", "third", false))

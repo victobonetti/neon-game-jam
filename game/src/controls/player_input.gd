@@ -36,7 +36,7 @@ func _input(event: InputEvent) -> void:
 	if _captured_at < 0.0:
 		_captured_at = now
 	if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
-		# Esc primeiro solta o mouse; só um segundo Esc volta ao menu.
+		# Esc primeiro solta o mouse; só um segundo Esc abre as configurações.
 		release_mouse()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:

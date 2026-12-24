@@ -29,7 +29,7 @@ func _process(delta: float) -> void:
 	var fighters: Array = referee.get("fighters")
 	for i in fighters.size():
 		var sim: BikeSim = fighters[i].get("sim")
-		if fighters[i].get("down") or sim.slide < 0.25 or sim.mode != BikeSim.Mode.TRACK:
+		if fighters[i].get("down") or fighters[i].get("crusher") or sim.slide < 0.25 or sim.mode != BikeSim.Mode.TRACK:
 			continue
 		var back := -sim.forward_vector()
 		var wheel := sim.world_position() + back * REAR + sim.surface_up() * 0.15
