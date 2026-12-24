@@ -326,9 +326,12 @@ func _draw() -> void:
 	_draw_total()
 
 
+var show_total := true  ## no tutorial (ADR-114) o alto da tela é da lição
+
+
 ## Total que você causou na batalha, no alto da tela; pulsa a cada dano novo.
 func _draw_total() -> void:
-	if dealt_total < 1.0:
+	if dealt_total < 1.0 or not show_total:
 		return
 	var font := ThemeDB.fallback_font
 	var view := get_viewport_rect().size
