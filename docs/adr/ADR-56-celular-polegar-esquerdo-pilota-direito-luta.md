@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (aceleração automática, botão de freio e dedo da mira revistos pelo ADR-130) |
 | **Data** | 2026-12-21 |
 | **Relacionados** | ADR-28 (controles na tela, revisado aqui), ADR-29 (câmera lenta), ADR-31 (mira da lança), ADR-34 (modo mouse), ADR-43 (aparar), ADR-46/54/55 (armas), ADR-53 (aviso de tiro) |
 

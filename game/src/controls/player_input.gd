@@ -1,6 +1,6 @@
 extends Node
 ## Controlador do jogador (ADR-12): junta teclado/gamepad, e controles na tela
-## num BikeIntent. No celular a direção (e a altura da lança, ADR-31) vem do polegar esquerdo (ADR-28).
+## num BikeIntent. No celular pilotar vem do polegar esquerdo e lutar, do direito (ADR-130).
 
 @export var touch_controls: Control
 
@@ -104,9 +104,9 @@ func get_intent() -> BikeIntent:
 	var aim := Input.get_axis(&"aim_down", &"aim_up")
 	var mobile := touch_controls != null and MobileMode.active()
 	if touch_controls != null:
+		touch_controls.call("_update")  # o que depende de tempo: segurar, o toque no gás
 		brake = maxf(brake, float(touch_controls.get("brake")))
 		if mobile:
-			# A moto acelera sozinha no celular; o freio pequeno corta (ADR-56).
 			throttle = maxf(throttle, float(touch_controls.get("gas")))
 		if absf(steer) < 0.01:
 			steer = float(touch_controls.get("steer"))
