@@ -10,7 +10,18 @@ const MachineGunModel := preload("res://src/weapons/machine_gun_model.gd")
 const BazookaModel := preload("res://src/weapons/bazooka_model.gd")
 const GunModel := preload("res://src/weapons/gun_model.gd")
 
+## O braço de cada arma de tiro (ADR-110): quanto estica a partir do ombro e quanto a mão sai da linha dele.
+const AIM := {
+	WeaponCatalog.GUN: [0.55, Vector3(0.02, -0.02, 0.0)],
+	WeaponCatalog.SHOTGUN: [0.44, Vector3(-0.02, -0.1, 0.0)],
+	WeaponCatalog.MACHINE_GUN: [0.36, Vector3(-0.1, -0.2, 0.0)],
+	WeaponCatalog.BAZOOKA: [0.34, Vector3(-0.08, 0.0, 0.0)],
+}
+const NUKE_HAND := Vector3(-0.16, 1.2, -0.5)
+
 var model: Node3D  ## RivalModel
+var _host: Node3D
+var _kick := {}  ## arma → coice que falta (0 a 1)
 var swords := {}  ## arma → modelo
 var heavies := {}
 var _rules_of: Callable
@@ -18,6 +29,7 @@ var _rules_of: Callable
 
 func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cloth: Color) -> void:
 	model = p_model
+	_host = host
 	_rules_of = rules_of
 	for id: StringName in [WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE]:
 		if not weapons.has(id):
@@ -45,7 +57,6 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 			_:
 				gun = NukeBoxModel.new()
 		gun.scale = Vector3.ONE * (1.0 if id == WeaponCatalog.BAZOOKA else 1.25)
-		gun.position = LanceState.HAND + (Vector3(0.05, 0.25, 0.0) if id == WeaponCatalog.BAZOOKA else Vector3.ZERO)
 		gun.visible = false
 		body.add_child(gun)
 		heavies[id] = gun
@@ -65,7 +76,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			continue
 		var at := sword.blade(_rules_of.call(id))
 		blade.call("pose", at[0], at[1])
-		model.call("hold", blade.transform)
+		model.call("hold", blade.transform, 1.0, SwordState.elbow(_rules_of.call(id)))
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE, SwordState.Phase.SPIN])
 		blade.set("scraping", sword.scraping)
@@ -75,12 +86,26 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 		var gun: Node3D = heavies[id]
 		gun.visible = weapon == id and not boosting
 		if gun.visible and aim.length() > 0.1:
-			gun.basis = Basis.looking_at(aim, Vector3.UP).scaled(gun.scale)
-			if id == WeaponCatalog.SHOTGUN:
-				gun.position = LanceState.HAND
-			model.call("hold", gun.transform, gun.scale.x)
+			var size := gun.scale
+			_kick[id] = move_toward(_kick.get(id, 0.0), 0.0, _host.get_process_delta_time() * 5.0)
+			gun.transform = aimed(aim, id, _kick[id])
+			gun.basis = gun.basis.scaled(size)
+			model.call("hold", gun.transform, size.x, Vector3(-0.55, -0.8, 0.25))
 			if id == WeaponCatalog.SHOTGUN and shotgun.reload_left > 0.0:
 				_juggle(gun, shotgun.reload_progress(_rules_of.call(id)))
+
+
+## A arma no fim do braço que aponta para `aim`, com o coice subindo pelo ombro.
+static func aimed(aim: Vector3, id: StringName, kick := 0.0) -> Transform3D:
+	var dir := aim.normalized()
+	if id == WeaponCatalog.NUKE:
+		return Transform3D(Basis(Vector3.RIGHT, 0.35), NUKE_HAND)
+	var arm: Array = AIM.get(id, AIM[WeaponCatalog.GUN])
+	var side := dir.cross(Vector3.UP)
+	var up := kick * kick
+	if side.length() > 0.01:
+		dir = dir.rotated(side.normalized(), 0.22 * up)
+	return Transform3D(Basis.looking_at(dir, Vector3.UP if side.length() > 0.01 else Vector3.BACK), RiderBody.aim_hand(dir, float(arm[0]) - 0.08 * up, arm[1]))
 
 
 ## O malabarismo visto de fora: a escopeta voa por cima da cabeça dele, girando.
@@ -98,6 +123,7 @@ func kick(id: StringName) -> void:
 		model.call("gun_kick")
 	elif heavies.has(id) and is_instance_valid(heavies[id]):
 		(heavies[id] as Node).call("kick")
+		_kick[id] = 0.35 if id == WeaponCatalog.MACHINE_GUN else 1.0
 		model.call("kick_body", 0.35 if id == WeaponCatalog.MACHINE_GUN else 2.5)
 
 

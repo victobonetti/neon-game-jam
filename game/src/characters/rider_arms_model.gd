@@ -78,6 +78,15 @@ static func gun_hand_frame() -> Transform3D:
 	return grip_frame(GunModel.GRIP_CENTER, up, Vector3.LEFT, GunModel.GRIP_HALF)
 
 
+## A mão de quem aponta a arma (ADR-110): `hand` é o lugar dela apontando para a frente; olhando para o
+## lado, ela anda em volta do ombro com o braço, em vez de só a arma girar no mesmo ponto.
+static func aim_hand(hand: Vector3, aim: Basis) -> Vector3:
+	var dir := -aim.z
+	var yaw := clampf(atan2(-dir.x, -dir.z), -0.6, 1.5)
+	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -0.5, 0.6)
+	return SHOULDER_L + Basis.from_euler(Vector3(pitch * 0.6, yaw * 0.8, 0.0)) * (hand - SHOULDER_L)
+
+
 ## Mão num punho do guidão, palma para baixo, dorso para cima e para trás.
 static func bar_frame(right: bool, twist: float = 0.0) -> Transform3D:
 	var a := RIGHT_GRIP_START if right else LEFT_GRIP_END
@@ -255,7 +264,7 @@ func impulse(kick: Vector3) -> void:
 ## Um quadro do corpo. `p` (todos opcionais):
 ## yaw_rate (rad/s), accel (m/s²), ratio (velocidade 0 a 1), throttle, brake, lean (rad),
 ## knock (0 a 1), look (Vector2: giro, arfagem do olhar), lance (Transform3D: onde a moto quer a
-## lança), gun (Transform3D: onde quer a pistola), thrust (0 a 1), parry (0 a 1), lowered (0 a 1),
+## lança), gun (Transform3D: onde quer a pistola), elbow (Vector3: para onde o cotovelo esquerdo aponta), thrust (0 a 1), parry (0 a 1), lowered (0 a 1),
 ## ads (0 a 1), trigger (0 a 1), right (Transform3D), right_blend, right_grip (0 a 1): mão direita fora do
 ## guidão, na recarga.
 func animate(dt: float, p: Dictionary) -> void:
@@ -311,6 +320,8 @@ func animate(dt: float, p: Dictionary) -> void:
 	var chest_basis := chest.basis
 	# Braço esquerdo: cotovelo para fora e para baixo; mirando, aponta para o chão.
 	var pole_l := chest_basis * (Vector3(-0.45, -0.85, 0.15).lerp(Vector3(0.1, -1.0, 0.2), ads) if gun_mode else Vector3(-0.8, -0.5, 0.3)).normalized()
+	if p.has("elbow"):
+		pole_l = chest_basis * (p.elbow as Vector3).normalized()
 	var wrist_l := _arm_l.solve(shoulder_l, left_target.origin, pole_l)
 	var hand_l := Transform3D(left_target.basis, wrist_l)
 	_hand_l.transform = hand_l

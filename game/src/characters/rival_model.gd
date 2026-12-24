@@ -33,7 +33,7 @@ const LIVERY_SUN := preload("res://src/vehicle/livery/side_sun.png")
 const LIVERY_BOLT := preload("res://src/vehicle/livery/side_bolt.png")
 const LIVERY_MOON := preload("res://src/vehicle/livery/side_moon.png")
 const LIVERY_FLAME := preload("res://src/vehicle/livery/side_flame.png")
-const CROWN_AT := Vector3(0, 1.84, -0.13)
+const CROWN_AT := Vector3(0, 1.81, -0.167)
 const SPIN_MAX := 26.0  ## rad/s: acima disso os raios pareceriam parados na tela
 
 var _wheels: Array = []  ## as duas rodas: giram com o quanto a moto andou
@@ -60,6 +60,9 @@ var _torch: Node3D
 var rider_pivot: Node3D  ## no quadril
 var _rider_body: RiderBody  ## o corpo com esqueleto (ADR-86); as armas de mão são filhas dele
 var _look_at: Variant = null  ## ponto do mundo que o piloto acompanha com a cabeça
+var _elbow := RiderBody.ELBOW
+var _gun_dir := Vector3.FORWARD
+var _gun_kick := 0.0
 var _hold: Variant = null  ## punho da arma pedido por quem a segura (espada, bastão, metralhadora)
 var _last_heading := NAN
 var _speed := 0.0
@@ -238,7 +241,14 @@ func show_gun(drawn: bool, dir: Vector3) -> void:
 	_gun_pivot.visible = drawn and not _fallen
 	lance_pivot.visible = not drawn
 	if drawn and dir.length() > 0.01:
-		_gun_pivot.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
+		# O braço inteiro aponta (ADR-110): a mão gira em volta do ombro, a arma não roda sozinha.
+		_gun_dir = dir.normalized()
+		_aim_gun()
+
+
+func _aim_gun() -> void:
+	var pose := HeldArms.aimed(_gun_dir, WeaponCatalog.GUN, _gun_kick)
+	_gun_pivot.transform = pose
 
 
 ## Lança-chamas na mão no lugar da lança (ADR-54); `firing` acende a labareda do bico.
@@ -261,6 +271,7 @@ func torch_nozzle() -> Vector3:
 func gun_kick() -> void:
 	if _gun != null:
 		_gun.call("kick")
+	_gun_kick = 1.0
 	kick_body(1.0)
 
 
@@ -276,8 +287,9 @@ func look_toward(point: Variant) -> void:
 
 
 ## A mão esquerda segura a arma que está em `weapon` (espaço da moto). Vale por um quadro.
-func hold(weapon: Transform3D, size: float = 1.0) -> void:
+func hold(weapon: Transform3D, size: float = 1.0, elbow: Vector3 = RiderBody.ELBOW) -> void:
 	_hold = _grip_on(weapon, size)
+	_elbow = elbow
 
 
 static func _grip_on(weapon: Transform3D, size: float) -> Transform3D:
@@ -366,9 +378,12 @@ func _measure(delta: float) -> void:
 ## O corpo montado: para onde a mão vai e para onde ele olha.
 func _ride(delta: float) -> void:
 	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate}
+	_gun_kick = move_toward(_gun_kick, 0.0, delta * 5.0)
 	if _hold is Transform3D:
 		p.grip = _hold
+		p.elbow = _elbow
 	elif _gun_pivot.visible:
+		_aim_gun()
 		p.grip = _grip_on(_gun_pivot.transform, _gun.scale.x)
 	elif lance_pivot.visible:
 		p.grip = lance_pivot.transform * RiderArms.lance_hand_frame()

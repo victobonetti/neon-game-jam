@@ -127,6 +127,7 @@ const TORCH_HAND := Vector3(-0.2, 1.12, -0.55)
 ## Guarda da espada e do bastão ao aparar (ADR-73): mão à frente do peito, arma cruzada para cima.
 const GUARD_HAND := Vector3(-0.42, 1.12, -0.62)
 const GUARD_DIR := Vector3(0.62, 0.7, -0.35)
+const SWING_VIEW := Vector3(-0.42, 1.24, -0.62)  ## para onde a mão do golpe puxa na primeira pessoa
 const BAZOOKA_HAND := Vector3(-0.36, 1.04, -0.46)  ## tubo no ombro, à esquerda do olho (ADR-55)  ## mão com o lança-chamas (ADR-54)
 const BAZOOKA_SCALE := 0.72
 ## Recarga da bazuca (ADR-72): tubo em pé na frente do peito, boca para cima; a mão direita pega
@@ -1322,7 +1323,7 @@ func _update_lance_sway(dt: float) -> void:
 		var ads_basis := camera.basis.orthonormalized()
 		var ads_origin := eye + ads_basis * Vector3(0.0, -GunModel.SIGHT_Y, -ADS_DISTANCE)
 		var k := smoothstep(0.0, 1.0, _ads)
-		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.GUN_HAND.lerp(ads_origin, k))
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.aim_hand(RiderArmsModel.GUN_HAND, _gun_aim_basis).lerp(ads_origin, k))
 		var rp := _reload_step()
 		if rp >= 0.0:
 			gun_want = gun_want * ReloadAnim.pistol_pose(rp)
@@ -1344,7 +1345,7 @@ func _update_lance_sway(dt: float) -> void:
 		var ads_origin := camera.position + ads_basis * Vector3(0.0, -MachineGunModel.SIGHT_Y, -0.36)
 		var k := smoothstep(0.0, 1.0, _ads)
 		var rp := machine_gun.reload_progress(rules_of(WeaponCatalog.MACHINE_GUN)) if machine_gun.reload_left > 0.0 else -1.0
-		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), hand.lerp(ads_origin, k))
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.aim_hand(hand, _gun_aim_basis).lerp(ads_origin, k))
 		if rp >= 0.0:
 			gun_want = gun_want * ReloadAnim.mg_pose(rp)
 			right_hand = ReloadAnim.mg_hand(rp, _mg_pivot.transform if _mg_pivot.visible else gun_want)
@@ -1364,7 +1365,7 @@ func _update_lance_sway(dt: float) -> void:
 		var ads_origin := camera.position + ads_basis * (-scope + Vector3(0.0, -0.075, -0.3))
 		var k := smoothstep(0.0, 1.0, _ads)
 		var shoulder := Transform3D(_gun_aim_basis.slerp(ads_basis, k) * Basis(Vector3.RIGHT, 0.45 * kick),
-				BAZOOKA_HAND.lerp(ads_origin, k) + Vector3(0, 0.03 * kick, 0.2 * kick))
+				RiderArmsModel.aim_hand(BAZOOKA_HAND, _gun_aim_basis).lerp(ads_origin, k) + Vector3(0, 0.03 * kick, 0.2 * kick))
 		# Recarga (ADR-72): o tubo vem em pé para a frente do peito, a mão direita traz o foguete.
 		var p := bazooka.reload_progress(rules_of(WeaponCatalog.BAZOOKA))
 		var dip := smoothstep(0.0, 0.18, p) * (1.0 - smoothstep(0.84, 1.0, p)) if p > 0.0 else 0.0
@@ -1384,7 +1385,7 @@ func _update_lance_sway(dt: float) -> void:
 		var ads_basis := camera.basis.orthonormalized()
 		var ads_origin := camera.position + ads_basis * Vector3(0.0, -ShotgunModel.SIGHT_Y - 0.012, -0.42)
 		var k := smoothstep(0.0, 1.0, _ads)
-		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), hand.lerp(ads_origin, k))
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.aim_hand(hand, _gun_aim_basis).lerp(ads_origin, k))
 		if shotgun.reload_left > 0.0:
 			toss = shotgun.reload_progress(rules_of(WeaponCatalog.SHOTGUN))
 			right_hand = ShotgunAnim.at(toss, gun_want)
@@ -1411,7 +1412,9 @@ func _update_lance_sway(dt: float) -> void:
 		var b := sword.blade(melee_rules())
 		# Aparando (ADR-73): a arma sobe num tapa e fica atravessada na frente do corpo.
 		var guard := lance_state.parry_swing()
-		var hand: Vector3 = (b[0] as Vector3).lerp(GUARD_HAND, guard)
+		# Do olho do piloto a roda do braço quase toda fica fora da tela: aqui ela anda mais à frente (ADR-110).
+		var near: Vector3 = b[0] if melee_rules().sword_sweep else (b[0] as Vector3).lerp(SWING_VIEW, 0.45 * _steady)
+		var hand := near.lerp(GUARD_HAND, guard)
 		var dir: Vector3 = (b[1] as Vector3).slerp(GUARD_DIR.normalized(), guard)
 		gun_want = Transform3D(_axe.call("grip_basis", dir) if loadout.holding(WeaponCatalog.AXE) else SwordModel.basis_for(dir), hand)
 	var mode := RiderArmsModel.Mode.LANCE
@@ -1458,6 +1461,8 @@ func _update_lance_sway(dt: float) -> void:
 		"right": right_hand.get("xf", Transform3D.IDENTITY), "right_blend": right_hand.get("blend", 0.0),
 		"right_grip": right_hand.get("grip", 0.0),
 	}
+	if swung:
+		pose.elbow = SwordState.elbow(melee_rules())
 	if right_hand.has("left"):
 		pose.left = right_hand.left
 		pose.left_grip = right_hand.left_grip

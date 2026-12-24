@@ -24,6 +24,11 @@ func _triangles(n: Node) -> int:
 	return c
 
 
+## Só as peças da moto e do chefe, sem a escultura do piloto: cada uma tem a sua conta de triângulos.
+func _parts(m: Node3D) -> int:
+	return _triangles(m) - _triangles((m.get("_rider_body") as RiderBody).skin)
+
+
 func _model(style: StringName) -> Node3D:
 	var m: Node3D = RivalModel.new()
 	m.set("style", style)
@@ -35,9 +40,9 @@ func test_bosses_have_their_own_parts() -> void:
 	var plain := _model(&"")
 	var ram := _model(&"ariete")
 	var queen := _model(&"rainha")
-	var base := _triangles(plain)
-	assert_true(_triangles(ram) > base + 500, "Aríete: chifres, cabeça de aríete, placas, fornalha")
-	assert_true(_triangles(queen) > base, "Rainha: coroa, capa, asas")
+	var base := _parts(plain)
+	assert_true(_parts(ram) > base + 500, "Aríete: chifres, cabeça de aríete, placas, fornalha")
+	assert_true(_parts(queen) > base, "Rainha: coroa, capa, asas")
 	assert_true(ram.scale.x > 1.05, "o Aríete é maior")
 	assert_true(queen.get("_crown") != null, "coroa de neon")
 	assert_true(queen.get("_cape") is Cape, "capa de pano")

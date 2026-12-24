@@ -20,7 +20,10 @@ enum Phase { IDLE, WINDUP, ACTIVE, RECOVER, SPIN }
 
 ## Mão esquerda raspando (repouso) e no alto do golpe.
 const HAND_REST := Vector3(-0.45, 0.85, -0.4)
-const HAND_SWING := Vector3(-0.6, 1.3, -0.35)
+## No golpe o braço inteiro roda em volta do ombro, e a mão vai junto com a lâmina (ADR-110).
+const SHOULDER := Vector3(-0.35, 1.29, -0.12)
+const ARM := 0.45  ## m do centro da roda até a mão
+const ARM_LEAN := 0.35
 ## Ângulo da lâmina no plano vertical da esquerda: 0 = para baixo, 90 = para trás,
 ## 180 = para cima, 270 = para a frente.
 const ANGLE_REST := 288.0  ## raspando: para a frente e para baixo, a ponta no chão
@@ -252,16 +255,16 @@ func blade(rules: JoustRules) -> Array:
 			var k := _ease(time / maxf(rules.sword_windup, 0.001))
 			a = lerpf(rest, ANGLE_TOP, k)
 			lean = lerpf(LEAN_REST, LEAN_SWING, k)
-			hand = HAND_REST.lerp(HAND_SWING, k)
+			hand = HAND_REST.lerp(hand_at(a), smoothstep(0.0, 0.6, k))
 		Phase.ACTIVE:
 			var k := active_ratio(rules)
 			a = lerpf(ANGLE_TOP, ANGLE_END, k * k * (3.0 - 2.0 * k))
 			lean = LEAN_SWING
-			hand = HAND_SWING
+			hand = hand_at(a + 26.0 * sin(PI * k))  # a mão puxa, a lâmina vem atrás e estala no fim
 		Phase.SPIN:
 			a = ANGLE_END + 360.0 * turn
 			lean = LEAN_SWING
-			hand = HAND_SWING
+			hand = hand_at(a + 16.0 * sin(TAU * turn))
 		Phase.RECOVER:
 			var k := _ease(time / maxf(rules.sword_recover + _extra_recover, 0.001))
 			if is_nan(_from):
@@ -269,7 +272,7 @@ func blade(rules: JoustRules) -> Array:
 			else:  # segue a volta até o próximo repouso
 				a = lerpf(_from, rest + 360.0 * ceilf((_from - rest) / 360.0), k)
 			lean = lerpf(LEAN_SWING, LEAN_REST, k)
-			hand = HAND_SWING.lerp(HAND_REST, k)
+			hand = hand_at(a).lerp(HAND_REST, smoothstep(0.25, 1.0, k))
 	return [hand, _above_ground(hand, dir_at(a, lean), rules.sword_length)]
 
 
@@ -323,6 +326,16 @@ static func sweep_dir(yaw_deg: float, pitch_deg: float) -> Vector3:
 static func dir_at(deg: float, lean: float) -> Vector3:
 	var r := deg_to_rad(deg)
 	return Vector3(-lean, -cos(r), sin(r)).normalized()
+
+
+## A mão no golpe vertical, com o braço apontado para o ângulo `deg`.
+static func hand_at(deg: float) -> Vector3:
+	return SHOULDER + dir_at(deg, ARM_LEAN) * ARM
+
+
+## Para onde aponta o cotovelo: para fora no golpe vertical, para baixo na varrida. Nunca na linha do braço.
+static func elbow(rules: JoustRules) -> Vector3:
+	return Vector3(-0.4, -0.9, 0.2) if rules.sword_sweep else Vector3(-1.0, -0.12, 0.2)
 
 
 ## A ponta nunca afunda no chão: no máximo encosta (é ali que ela raspa).
