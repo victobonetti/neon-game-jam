@@ -162,7 +162,7 @@ func test_steering_is_smooth_at_speed() -> void:
 	assert_true(sim.steering < 0.4, "guidão leva tempo para chegar ao fim (%.2f em 0,1 s)" % sim.steering)
 	assert_true(sim.lean < deg_to_rad(10.0), "inclinação cresce aos poucos (%.1f° em 0,1 s)" % rad_to_deg(sim.lean))
 	_run(sim, BikeIntent.new(1.0, 0.0, 1.0), 2.0)
-	assert_true(sim.heading < 0.8, "na máxima o rumo muda devagar, mesmo livre (%.2f rad em 2 s)" % sim.heading)
+	assert_true(sim.heading < 1.0, "na máxima o rumo muda devagar, mesmo livre (%.2f rad em 2 s)" % sim.heading)
 
 
 func test_turns_tighter_when_slow() -> void:
@@ -256,7 +256,7 @@ func _turn_back(speed: float, brake: float, throttle: float) -> Array:
 func test_slow_bike_turns_back_with_steering_alone() -> void:
 	for speed: float in [5.0, 10.0, 15.0]:
 		var r := _turn_back(speed, 0.0, 0.25)
-		assert_true(r[0] > 1.1 and r[0] < 1.9, "a %d m/s volta em %.2f s" % [speed, r[0]])
+		assert_true(r[0] > 0.9 and r[0] < 1.6, "a %d m/s volta em %.2f s" % [speed, r[0]])
 		assert_true(r[1] < 14.0 and not r[2], "sem usar a pista toda (%.1f m)" % r[1])
 
 
@@ -265,7 +265,7 @@ func test_brake_turn_keeps_rolling_and_regrips() -> void:
 	for speed: float in [15.0, 25.0, 40.0]:
 		var r := _turn_back(speed, 1.0, 0.0)
 		var sim: BikeSim = r[3]
-		assert_true(r[0] > 0.9 and r[0] < 1.6 and not r[2], "a %d m/s volta em %.2f s sem muro" % [speed, r[0]])
+		assert_true(r[0] > 0.75 and r[0] < 1.35 and not r[2], "a %d m/s volta em %.2f s sem muro" % [speed, r[0]])
 		assert_true(sim.speed >= sim.stats.slide_speed - 1.0, "sai andando (%.1f m/s)" % sim.speed)
 		assert_true(sim.slide > 0.9, "derrapando")
 		var v := sim.speed
@@ -317,7 +317,7 @@ func test_turn_builds_up_gradually() -> void:
 		sim.speed = speed
 		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.1)
 		var first := sim.heading
-		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.4)
+		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.3)
 		var before := sim.heading
 		_run(sim, BikeIntent.new(0.4, 0.0, 1.0), 0.1)
 		assert_true(first < (sim.heading - before) * 0.35, "a %d m/s o 1º décimo vira %.3f, depois %.3f rad" % [speed, first, sim.heading - before])

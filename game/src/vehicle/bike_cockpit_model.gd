@@ -32,6 +32,8 @@ var _leds := Vector2.ZERO  ## (esquerda, direita) ligados
 var _time := 0.0
 var _glass: ShaderMaterial
 var _burner := 0.0
+var _steer: Node3D  ## mesa, guidão, garfo e cabos: viram com a direção (ADR-112)
+var _needles: Array[Node3D] = []  ## velocidade e giro
 
 
 ## Vidro dos retrovisores (ADR-72): escuro; com o pós-combustor aceso, mostra o fogo que vai
@@ -69,11 +71,14 @@ func _ready() -> void:
 	var steel := LowPoly.material(STEEL, 0.9)
 	var steel_dark := LowPoly.material(STEEL_DARK, 0.6)
 	var gold := LowPoly.material(GOLD, 0.8)
+	_steer = Node3D.new()
+	add_child(_steer)
 	_tank(red, rubber, steel, gold)
 	_fairing(red, red_dark, stripe, rubber, steel)
 	_cockpit(steel, steel_dark, rubber, gold)
 	_bars(rubber, steel, steel_dark, gold)
 	_mirrors(red, rubber, steel_dark)
+	LowPoly.fuse(_steer, [], INK)
 	LowPoly.fuse(self, [], INK, {"livery": 2, "livery_tex": LIVERY, "emblem": GOLD, "team": RED, "pale": STRIPE})
 
 
@@ -135,7 +140,7 @@ func _cockpit(steel: Material, steel_dark: Material, rubber: Material, gold: Mat
 		LowPoly.part(self, LowPoly.box(center + tilt * Vector3(side * 0.1345, 0, 0.024), Vector3(0.009, 0.1, 0.014), tilt), steel_dark)
 		for y: float in [-1.0, 1.0]:
 			LowPoly.part(self, LowPoly.bolt(center + tilt * Vector3(side * 0.1335, y * 0.0455, 0.031), tilt.z, 0.0042, 0.003), gold)
-		_gauge(center + tilt * Vector3(side * 0.182, -0.004, 0.0), tilt, 0.034, 0.9 if side < 0.0 else -0.5, steel, rubber)
+		_gauge(center + tilt * Vector3(side * 0.182, -0.004, 0.0), tilt, 0.034, steel, rubber)
 	LowPoly.part(self, LowPoly.box(center + tilt * Vector3(0, 0.056, 0.03), Vector3(0.29, 0.006, 0.05), tilt * Basis(Vector3.RIGHT, 0.25)), rubber)
 	# Face do painel (ADR-27): barra âmbar = piloto, barra ciano = moto; LEDs vermelhos nas
 	# bordas acendem quando o rival está fora da visão daquele lado. Sem texto.
@@ -151,18 +156,18 @@ func _cockpit(steel: Material, steel_dark: Material, rubber: Material, gold: Mat
 	_led_left = _led(-1.0)
 	_led_right = _led(1.0)
 	# Mesa superior usinada, porca da direção, tampas do garfo com regulagem dourada e a chave.
-	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.175, -0.02), Vector2(-0.16, 0.036), Vector2(-0.1, 0.04), Vector2(-0.05, 0.02), Vector2(0.05, 0.02), Vector2(0.1, 0.04), Vector2(0.16, 0.036), Vector2(0.175, -0.02), Vector2(0.12, -0.05), Vector2(0.04, -0.062), Vector2(-0.04, -0.062), Vector2(-0.12, -0.05)]), 0.03, 0.006,
+	LowPoly.part(_steer, LowPoly.plate(PackedVector2Array([Vector2(-0.175, -0.02), Vector2(-0.16, 0.036), Vector2(-0.1, 0.04), Vector2(-0.05, 0.02), Vector2(0.05, 0.02), Vector2(0.1, 0.04), Vector2(0.16, 0.036), Vector2(0.175, -0.02), Vector2(0.12, -0.05), Vector2(0.04, -0.062), Vector2(-0.04, -0.062), Vector2(-0.12, -0.05)]), 0.03, 0.006,
 			Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 0.975, -0.64))), steel_dark)
-	LowPoly.part(self, LowPoly.bolt(Vector3(0, 0.99, -0.655), Vector3.UP, 0.022, 0.012), steel)
-	LowPoly.part(self, LowPoly.lathe(Vector3(0, 0.99, -0.612), Vector3.UP, PackedVector2Array([Vector2(0, 0.013), Vector2(0.006, 0.013), Vector2(0.007, 0.0)]), 14), steel)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 1.006, -0.612), Vector3(0.004, 0.022, 0.02)), rubber)
+	LowPoly.part(_steer, LowPoly.bolt(Vector3(0, 0.99, -0.655), Vector3.UP, 0.022, 0.012), steel)
+	LowPoly.part(_steer, LowPoly.lathe(Vector3(0, 0.99, -0.612), Vector3.UP, PackedVector2Array([Vector2(0, 0.013), Vector2(0.006, 0.013), Vector2(0.007, 0.0)]), 14), steel)
+	LowPoly.part(_steer, LowPoly.box(Vector3(0, 1.006, -0.612), Vector3(0.004, 0.022, 0.02)), rubber)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.frustum(Vector3(side * 0.13, 1.0, -0.64), Vector3(side * 0.13, 0.62, -0.84), 0.03, 0.03, 12), steel)
-		LowPoly.part(self, LowPoly.lathe(Vector3(side * 0.13, 0.99, -0.64), Vector3.UP, PackedVector2Array([Vector2(0, 0.031), Vector2(0.008, 0.031), Vector2(0.011, 0.028), Vector2(0.011, 0.018), Vector2(0.022, 0.016), Vector2(0.024, 0.013), Vector2(0.024, 0.006), Vector2(0.03, 0.005), Vector2(0.03, 0)]), 16), gold)
+		LowPoly.part(_steer, LowPoly.frustum(Vector3(side * 0.13, 1.0, -0.64), Vector3(side * 0.13, 0.62, -0.84), 0.03, 0.03, 12), steel)
+		LowPoly.part(_steer, LowPoly.lathe(Vector3(side * 0.13, 0.99, -0.64), Vector3.UP, PackedVector2Array([Vector2(0, 0.031), Vector2(0.008, 0.031), Vector2(0.011, 0.028), Vector2(0.011, 0.018), Vector2(0.022, 0.016), Vector2(0.024, 0.013), Vector2(0.024, 0.006), Vector2(0.03, 0.005), Vector2(0.03, 0)]), 16), gold)
 
 
 ## Mostrador de ponteiro: aro cromado, fundo preto, riscos e o ponteiro vermelho aceso.
-func _gauge(at: Vector3, tilt: Basis, r: float, angle: float, steel: Material, rubber: Material) -> void:
+func _gauge(at: Vector3, tilt: Basis, r: float, steel: Material, rubber: Material) -> void:
 	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(-0.03, 0), Vector2(-0.03, r * 0.8), Vector2(0.004, r * 0.96)]), 18), rubber)
 	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(0.002, r * 0.98), Vector2(0.008, r), Vector2(0.012, r * 0.95), Vector2(0.011, r * 0.88), Vector2(0.005, r * 0.86)]), 24), steel)
 	LowPoly.part(self, LowPoly.lathe(at, tilt.z, PackedVector2Array([Vector2(0.005, r * 0.88), Vector2(0.005, 0)]), 20), LowPoly.material(Color(0.012, 0.012, 0.016)))
@@ -170,8 +175,12 @@ func _gauge(at: Vector3, tilt: Basis, r: float, angle: float, steel: Material, r
 	for k in 9:
 		var spin := tilt * Basis(Vector3.BACK, lerpf(2.2, -2.2, k / 8.0))
 		LowPoly.part(self, LowPoly.box(at + spin * Vector3(0, r * 0.72, 0.006), Vector3(0.0018, 0.006 if k % 2 else 0.009, 0.001), spin), mark)
-	var hand := tilt * Basis(Vector3.BACK, angle)
-	LowPoly.part(self, LowPoly.box(at + hand * Vector3(0, r * 0.3, 0.0075), Vector3(0.0022, r * 0.75, 0.0014), hand), LowPoly.material(Color(1.0, 0.2, 0.12), 0.0, 2.0))
+	var hand := Node3D.new()
+	hand.transform = Transform3D(tilt, at)
+	hand.set_meta(&"tilt", tilt)
+	add_child(hand)
+	_needles.append(hand)
+	LowPoly.part(hand, LowPoly.box(Vector3(0, r * 0.3, 0.0075), Vector3(0.0022, r * 0.75, 0.0014)), LowPoly.material(Color(1.0, 0.2, 0.12), 0.0, 2.0))
 	LowPoly.part(self, LowPoly.bolt(at + tilt.z * 0.006, tilt.z, 0.004, 0.003), steel)
 
 
@@ -181,34 +190,34 @@ func _bars(rubber: Material, steel: Material, steel_dark: Material, gold: Materi
 		var bar_end := Vector3(side * 0.3, 0.955, -0.58)
 		var grip_end := Vector3(side * 0.42, 0.945, -0.555)
 		var dir := (grip_end - bar_end).normalized()
-		LowPoly.part(self, LowPoly.lathe(clamp_point, bar_end - clamp_point, PackedVector2Array([Vector2(0.0, 0.026), Vector2(0.024, 0.026), Vector2(0.028, 0.0155), Vector2(0.19, 0.0155)]), 14), steel_dark)
+		LowPoly.part(_steer, LowPoly.lathe(clamp_point, bar_end - clamp_point, PackedVector2Array([Vector2(0.0, 0.026), Vector2(0.024, 0.026), Vector2(0.028, 0.0155), Vector2(0.19, 0.0155)]), 14), steel_dark)
 		# Punho de borracha com sulcos, flange e contrapeso.
 		var grip := PackedVector2Array([Vector2(-0.006, 0.018), Vector2(-0.006, 0.028), Vector2(0.0, 0.028), Vector2(0.002, 0.021)])
 		for k in 8:
 			var z := 0.008 + k * 0.0135
 			grip.append_array([Vector2(z, 0.0213), Vector2(z + 0.0085, 0.0213), Vector2(z + 0.01, 0.0192), Vector2(z + 0.012, 0.0192)])
 		grip.append(Vector2(0.1235, 0.0225))
-		LowPoly.part(self, LowPoly.lathe(bar_end, dir, grip, 14), rubber)
-		LowPoly.part(self, LowPoly.lathe(grip_end, dir, PackedVector2Array([Vector2(0, 0.0195), Vector2(0.004, 0.021), Vector2(0.018, 0.0205), Vector2(0.024, 0.015), Vector2(0.024, 0.006), Vector2(0.02, 0.0)]), 16), steel)
+		LowPoly.part(_steer, LowPoly.lathe(bar_end, dir, grip, 14), rubber)
+		LowPoly.part(_steer, LowPoly.lathe(grip_end, dir, PackedVector2Array([Vector2(0, 0.0195), Vector2(0.004, 0.021), Vector2(0.018, 0.0205), Vector2(0.024, 0.015), Vector2(0.024, 0.006), Vector2(0.02, 0.0)]), 16), steel)
 		# Manete em curva com o parafuso do pivô, bomba e reservatório de tampa parafusada.
 		var pivot := bar_end + Vector3(-side * 0.012, 0.008, -0.034)
 		var reach := grip_end + Vector3(-side * 0.004, 0.006, -0.05)
-		LowPoly.part(self, LowPoly.tube(PackedVector3Array([pivot, pivot.lerp(reach, 0.3) + Vector3(0, 0, -0.012), pivot.lerp(reach, 0.75) + Vector3(0, 0, -0.004), reach]),
+		LowPoly.part(_steer, LowPoly.tube(PackedVector3Array([pivot, pivot.lerp(reach, 0.3) + Vector3(0, 0, -0.012), pivot.lerp(reach, 0.75) + Vector3(0, 0, -0.004), reach]),
 				PackedVector2Array([Vector2(0.01, 0.006), Vector2(0.0085, 0.005), Vector2(0.0075, 0.0045), Vector2(0.008, 0.006)]), 8), steel)
-		LowPoly.part(self, LowPoly.bolt(pivot + Vector3(0, 0.005, 0), Vector3.UP, 0.007, 0.004), gold)
-		LowPoly.part(self, LowPoly.box(bar_end + Vector3(-side * 0.03, 0.004, -0.018), Vector3(0.05, 0.028, 0.04), Basis(Vector3.UP, side * -0.2)), steel_dark)
+		LowPoly.part(_steer, LowPoly.bolt(pivot + Vector3(0, 0.005, 0), Vector3.UP, 0.007, 0.004), gold)
+		LowPoly.part(_steer, LowPoly.box(bar_end + Vector3(-side * 0.03, 0.004, -0.018), Vector3(0.05, 0.028, 0.04), Basis(Vector3.UP, side * -0.2)), steel_dark)
 		var pot := bar_end + Vector3(-side * 0.045, 0.022, -0.03)
-		LowPoly.part(self, LowPoly.lathe(pot, Vector3.UP, PackedVector2Array([Vector2(-0.008, 0.014), Vector2(0, 0.018), Vector2(0.026, 0.0185), Vector2(0.027, 0.0215), Vector2(0.034, 0.0215), Vector2(0.036, 0.019), Vector2(0.036, 0)]), 16), steel_dark)
+		LowPoly.part(_steer, LowPoly.lathe(pot, Vector3.UP, PackedVector2Array([Vector2(-0.008, 0.014), Vector2(0, 0.018), Vector2(0.026, 0.0185), Vector2(0.027, 0.0215), Vector2(0.034, 0.0215), Vector2(0.036, 0.019), Vector2(0.036, 0)]), 16), steel_dark)
 		for k in 3:
 			var a := TAU * k / 3.0
-			LowPoly.part(self, LowPoly.bolt(pot + Vector3(cos(a) * 0.0145, 0.036, sin(a) * 0.0145), Vector3.UP, 0.0028, 0.002), steel)
+			LowPoly.part(_steer, LowPoly.bolt(pot + Vector3(cos(a) * 0.0145, 0.036, sin(a) * 0.0145), Vector3.UP, 0.0028, 0.002), steel)
 		# Punho de comandos com botões e os cabos que somem por baixo do painel.
-		LowPoly.part(self, LowPoly.box(bar_end + dir * -0.017, Vector3(0.026, 0.042, 0.044), Basis(Vector3.UP, side * -0.2)), rubber)
-		LowPoly.part(self, LowPoly.box(bar_end + dir * -0.017 + Vector3(0, 0.022, 0.008), Vector3(0.012, 0.005, 0.012)), LowPoly.material(Color(0.8, 0.1, 0.08) if side > 0.0 else Color(0.85, 0.65, 0.15)))
+		LowPoly.part(_steer, LowPoly.box(bar_end + dir * -0.017, Vector3(0.026, 0.042, 0.044), Basis(Vector3.UP, side * -0.2)), rubber)
+		LowPoly.part(_steer, LowPoly.box(bar_end + dir * -0.017 + Vector3(0, 0.022, 0.008), Vector3(0.012, 0.005, 0.012)), LowPoly.material(Color(0.8, 0.1, 0.08) if side > 0.0 else Color(0.85, 0.65, 0.15)))
 		var cable := LowPoly.material(Color(0.04, 0.04, 0.05), 0.0, 0.0, LowPoly.Finish.RUBBER)
 		for k in 2:
 			var from := bar_end + Vector3(-side * (0.03 + k * 0.02), 0.012 - k * 0.012, -0.034)
-			LowPoly.part(self, LowPoly.tube(PackedVector3Array([from, from + Vector3(-side * 0.02, 0.035 - 0.02 * k, -0.05), Vector3(side * (0.15 - k * 0.03), 1.0 - k * 0.02, -0.73), Vector3(side * 0.1, 0.93, -0.76)]),
+			LowPoly.part(_steer, LowPoly.tube(PackedVector3Array([from, from + Vector3(-side * 0.02, 0.035 - 0.02 * k, -0.05), Vector3(side * (0.15 - k * 0.03), 1.0 - k * 0.02, -0.73), Vector3(side * 0.1, 0.93, -0.76)]),
 					PackedVector2Array([Vector2.ONE * 0.0045, Vector2.ONE * 0.005, Vector2.ONE * 0.005, Vector2.ONE * 0.005]), 6), cable)
 
 
@@ -229,6 +238,22 @@ func _mirrors(red: Material, rubber: Material, steel_dark: Material) -> void:
 		LowPoly.part(self, LowPoly.plate(shell, 0.034, 0.011, Transform3D(basis, at)), red)
 		LowPoly.part(self, LowPoly.box(at + basis * Vector3(0, 0, 0.0165), Vector3(0.108, 0.05, 0.004), basis), rubber)
 		LowPoly.part(self, LowPoly.box(at + basis * Vector3(0, 0, 0.0185), Vector3(0.1, 0.043, 0.003), basis), _mirror_glass())
+
+
+## Suspensão e direção (ADR-112), mais contidas que na moto vista de fora: aqui é a cabeça do piloto que está
+## no meio. Devolve quanto os punhos saíram do lugar.
+func move(ride: BikeMotion) -> Transform3D:
+	transform = ride.body(0.55)
+	var axis := Vector3(0, 0.885, 0.466)
+	_steer.transform = LimbIk.about(Vector3(0, 0.975, -0.64), Basis(axis, clampf(ride.steer, -0.3, 0.3)))
+	return transform * _steer.transform
+
+
+## Ponteiros: `speed` e `rev` de 0 a 1.
+func set_dials(speed: float, rev: float) -> void:
+	for i in _needles.size():
+		var at := clampf([speed, rev][i], 0.0, 1.05)
+		_needles[i].basis = (_needles[i].get_meta(&"tilt") as Basis) * Basis(Vector3.BACK, lerpf(2.2, -2.2, at))
 
 
 ## Vida (0 a 1): barras esvaziam da direita para a esquerda; abaixo de 25% piscam.

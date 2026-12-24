@@ -118,6 +118,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [109](ADR-109-couraca-pela-arma.md) | Couraça pela arma na mão, tiros que perdem força e bazuca abaixo da nuke | Aceito |
 | [110](ADR-110-pose-akira-e-braco-na-arma.md) | Pose inspirada em Akira, pano sem gomos e braço que vai com a arma | Aceito |
 | [111](ADR-111-piloto-em-pe.md) | Piloto de fato em pé na tela de início | Aceito |
+| [112](ADR-112-moto-viva.md) | A moto e o piloto se mexem: suspensão, guidão, postura | Aceito |
+| [113](ADR-113-freio-e-curva-de-fabrica.md) | O freio e as curvas dos PNEUS MACIOS viram padrão | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

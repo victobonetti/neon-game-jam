@@ -21,6 +21,7 @@ func setup(p_bike: Node3D, palette: Dictionary) -> void:
 	bike = p_bike
 	model = RivalModel.new()
 	model.set("palette", palette)
+	model.set("sim", bike.get("sim"))
 	add_child(model)
 	_boost_aura = ShieldAura.new()
 	_boost_aura.set("tint", Color(1.0, 0.7, 0.2))

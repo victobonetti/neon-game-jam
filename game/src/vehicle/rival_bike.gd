@@ -81,6 +81,7 @@ func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRu
 	model = BotStub.new() if server_side else _make_model()
 	if not palette.is_empty():
 		model.set("palette", palette)
+	model.set("sim", sim)
 	add_child(model)
 	_apply_transform()
 
