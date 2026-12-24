@@ -10,6 +10,7 @@ const ARENAS := {
 	&"serra": "res://src/tracks/serra_arena.gd",
 	&"brejo": "res://src/tracks/brejo_arena.gd",
 	&"torcido": "res://src/tracks/torcido_arena.gd",
+	&"treino": "res://src/tracks/treino_arena.gd",
 }
 ## Das folhas para o tronco: cada um já encontra carregado aquilo de que depende.
 const SCRIPTS: Array[String] = [

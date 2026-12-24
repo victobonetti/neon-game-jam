@@ -8,6 +8,7 @@ extends Control
 const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 
 @onready var _version_label: Label = %VersionLabel
+@onready var _tutorial_button: Button = %TutorialButton
 @onready var _joust_button: Button = %JoustButton
 @onready var _campaign_button: Button = %CampaignButton
 @onready var _sandbox_button: Button = %SandboxButton
@@ -29,6 +30,7 @@ func _ready() -> void:
 		MatchLoader.go(get_tree(), "res://src/core/campaign_session.tscn", CampaignRun.map_of(CampaignRun.current.level))))
 	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
 	_pvp_button.pressed.connect(_open_pvp)
+	_tutorial_button.pressed.connect(func() -> void: MatchLoader.go(get_tree(), "res://src/core/tutorial_session.tscn", &"treino"))  # ADR-114
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
 	_code_button.pressed.connect(func() -> void: _try_code(_code_edit.text))
@@ -36,9 +38,13 @@ func _ready() -> void:
 	TouchTextField.attach(_code_edit)  # no celular (ADR-88)
 	(%KeyHint as Label).visible = not MobileMode.active()
 	_add_video_buttons()
-	for b: Button in [_campaign_button, _pvp_button, _joust_button, _sandbox_button]:
+	for b: Button in [_tutorial_button, _campaign_button, _pvp_button, _joust_button, _sandbox_button]:
 		_dress(b)
-	_campaign_button.grab_focus()
+	if TutorialCourse.is_done():
+		_campaign_button.grab_focus()
+	else:
+		_tutorial_button.text = "TUTORIAL: CONTINUE" if TutorialCourse.saved_step() > 0 else "TUTORIAL: COMECE AQUI"
+		_tutorial_button.grab_focus()
 	resized.connect(_fit)
 	_fit()
 	_stage.ready_to_show.connect(func() -> void:
