@@ -1242,6 +1242,8 @@ func _update_camera_fx(dt: float) -> void:
 		if camera.top_level and is_instance_valid(_watch):  # assistindo a outro jogador, a câmera já não é daqui
 			_watch_fall(jitter)
 		return
+	# Mirando, o olho fica atrás da mira: o balanço do corpo não o tira de lá (ADR-108).
+	head *= 1.0 - smoothstep(0.0, 1.0, _ads)
 	var eye := Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + head
 	camera.position = _eye(eye) + jitter * (1.0 + _chase)
 	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5)

@@ -57,6 +57,14 @@ func test_fixed_levels_get_lighter() -> void:
 		assert_true(VideoPanel.NOTES.has(i), "o painel explica cada nível")
 
 
+## Sem nada guardado, o jogo abre em BAIXA; o painel sobe (ADR-108).
+func test_starts_low() -> void:
+	if not FileAccess.file_exists(RenderQuality.PREF):
+		assert_eq(RenderQuality.level, RenderQuality.Level.LOW)
+	var code := FileAccess.get_file_as_string("res://src/fx/render_quality.gd")
+	assert_true(code.contains('_pref("nivel", Level.LOW)'), "o padrão é BAIXA")
+
+
 func test_minimum_hides_extras_and_brings_them_back() -> void:
 	var before := RenderQuality.level
 	var session := SessionStub.new()

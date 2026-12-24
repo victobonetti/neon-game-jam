@@ -31,6 +31,9 @@ var wobble: float = 0.0  ## rad de balanço que decai (somado à inclinação)
 var _wobble_time := 0.0
 
 const SIDE_PULL := 0.18  ## s: m/s de deriva por m/s² de puxão lateral na fita torcida (ADR-103)
+const SIDE_EASE := 3.0  ## m: perto da borda o puxão lateral some, para não prender a moto nela (ADR-108)
+const CLIMB_KEEP := Vector2(6.0, 18.0)  ## m/s: a subida segura menos quem está devagar, e não para ninguém
+const SCRAPE_KEEP := Vector2(4.0, 14.0)  ## m/s: o mesmo para raspar no muro
 const DROP := 7.0  ## m abaixo da fita: caiu dela
 
 ## Fora da pista (ADR-52, revisado pelo ADR-62): solta no platô da Serra, no ar ou caída do mapa.
@@ -331,8 +334,11 @@ func _move(dt: float) -> void:
 		# O que sobra da gravidade do mundo (ADR-103): segura na subida, empurra na descida e, na
 		# parede, leva devagar para o lado de baixo.
 		var pull := track.pull_at(s)
-		speed = maxf(0.0, speed + pull.x * direction * cos(heading) * smoothstep(0.0, 6.0, speed) * dt)
-		new_x += pull.y * SIDE_PULL * smoothstep(0.0, 6.0, speed) * dt
+		var along := pull.x * direction * cos(heading)
+		var held := smoothstep(CLIMB_KEEP.x, CLIMB_KEEP.y, speed) if along < 0.0 else smoothstep(0.0, 6.0, speed)
+		speed = maxf(0.0, speed + along * held * dt)
+		var room := track.half_width - stats.wall_margin - x * signf(pull.y)
+		new_x += pull.y * SIDE_PULL * smoothstep(0.0, 6.0, speed) * smoothstep(0.0, SIDE_EASE, room) * dt
 	var limit := track.half_width - stats.wall_margin
 	var inner_open := track.field != null and not track.field.guarded(s)
 	if inner_open and new_x < -track.half_width:
@@ -347,7 +353,7 @@ func _move(dt: float) -> void:
 		lateral_velocity = -lateral_velocity * 0.3  # quica no muro
 		if absf(heading) < max_heading():
 			heading = move_toward(heading, 0.0, 7.0 * dt)  # de raspão: alinha com o muro. De bico, raspa e segue virando (ADR-72).
-		speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
+		speed = maxf(0.0, speed - _scrape() * dt)
 	x = new_x
 	_keep_head_inside()
 	# Parede inclinada: subir custa energia; descer devolve com bônus (ADR-16, ADR-21).
@@ -355,6 +361,11 @@ func _move(dt: float) -> void:
 	if not is_zero_approx(dh):
 		var factor := 1.0 if dh > 0.0 else stats.descent_bonus
 		speed = sqrt(maxf(0.0, speed * speed - 2.0 * stats.gravity * dh * factor))
+
+
+## m/s²: quanto o muro freia. Devagar, quase nada: o atrito nunca vence o acelerador (ADR-108).
+func _scrape() -> float:
+	return stats.wall_scrape_deceleration * smoothstep(SCRAPE_KEEP.x, SCRAPE_KEEP.y, speed)
 
 
 ## Inclinada contra o muro, a cabeça do piloto passaria através dele (playtest 2026-12-19).
@@ -471,7 +482,7 @@ func _move_field(dt: float) -> void:
 			var out := track.outward(t.x)
 			np = field_pos + delta - out * maxf(0.0, delta.dot(out))
 			hit_wall = true
-			speed = maxf(0.0, speed - stats.wall_scrape_deceleration * dt)
+			speed = maxf(0.0, speed - _scrape() * dt)
 		elif t.y >= -track.half_width:
 			_exit_field(t, fwd)
 			return

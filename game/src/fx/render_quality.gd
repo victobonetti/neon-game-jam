@@ -35,7 +35,7 @@ const TICKS_LIGHT := 60
 const PREF := "user://qualidade.cfg"
 
 static var step := -1  ## fica entre as lutas: não reaprende a cada uma
-static var level: int = _pref("nivel", Level.AUTO)
+static var level: int = _pref("nivel", Level.LOW)  ## começa em BAIXA (ADR-108); quem joga sobe no painel VÍDEO
 static var show_fps: bool = _pref("fps", false)
 static var locked := false  ## parada no degrau atual (fotos e testes)
 

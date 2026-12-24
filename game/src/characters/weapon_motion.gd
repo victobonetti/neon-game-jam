@@ -36,7 +36,7 @@ func step(dt: float, look: Vector2, yaw_rate: float, accel: float, ratio: float,
 	_swap += dt
 	var turn := (look - _last_look) / dt
 	_last_look = look
-	var calm := lerpf(1.0, 0.22, ads)
+	var calm := lerpf(1.0, 0.05, ads)  # numa curva longa a mola não volta ao zero: mirando, quase nada (ADR-108)
 	_lag.step(Vector3(clampf(-turn.y * 0.035, -0.12, 0.12), clampf(-turn.x * 0.035 - yaw_rate * 0.03, -0.16, 0.16),
 			clampf(turn.x * 0.03 + yaw_rate * 0.05, -0.16, 0.16)) * calm, dt)
 	_drift.step(Vector3(clampf(turn.x * 0.006 + yaw_rate * 0.008, -0.03, 0.03), clampf(-turn.y * 0.005, -0.02, 0.02),
