@@ -37,6 +37,16 @@ godot --headless --path game res://src/net/pvp_server.tscn
 E, em `game/project.godot`, `pvp/server_url="ws://localhost:9080"` enquanto testa (não envie essa troca).
 No navegador, basta `?servidor=ws://localhost:9080` no link do jogo servido por `http`.
 
+## Atualização automática no Render (ADR-128)
+
+O CI pede o deploy depois dos testes, a cada merge na `main` que mude o servidor. Configurar uma vez:
+
+1. No Render, em **Settings → Deploy → Deploy Hook**, copie o endereço (ou gere outro com **Regenerate hook**).
+2. No GitHub, em **Settings → Secrets and variables → Actions**, crie o segredo `RENDER_DEPLOY_HOOK` com ele.
+3. Em **Actions → Deploy Web → Run workflow**, rode na `main` para testar.
+
+O endereço é uma senha: não vai em commit, issue nem conversa. Se vazar, gere outro e troque o segredo.
+
 ## Conferir se está de pé
 
 ```bash
