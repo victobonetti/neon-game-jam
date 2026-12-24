@@ -1305,14 +1305,16 @@ func _step_swords() -> void:
 				slash_parried.emit(a, d, false, point)
 				continue
 			var shield_time := def.shield_now()
-			var result := slash_result(zone, shield_time, atk.sword.damage_mult(own), own)
+			var power := atk.sword.damage_mult(own) * (1.0 + impact_bonus(a, d))
+			var result := slash_result(zone, shield_time, power, own)
+			result.defender.push *= 1.0 + impact_bonus(a, d)
 			var outcome := result.defender.outcome
 			if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
 				var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
 				atk.sword.parry(own)
 				_apply_effect(result.attacker, a, d)
 				if own.sword_pierce > 0.0 and not perfect:  # o vazio atravessa a aura (ADR-89)
-					var bite := slash_result(zone, 0.0, atk.sword.damage_mult(own) * own.sword_pierce, own).defender
+					var bite := slash_result(zone, 0.0, power * own.sword_pierce, own).defender
 					_hurt(d, a, bite.rider_damage, bite.bike_damage, &"melee")
 				_thorns(d, a)
 				if perfect:
@@ -1328,6 +1330,18 @@ func _step_swords() -> void:
 			_gain(a, float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
 			slashed.emit(a, d, result, point)
 			_hit_stop()
+
+
+## m/s com que as duas motos se encontram: de frente as velocidades somam; correndo juntas, sobra a diferença.
+static func closing_speed(a: BikeSim, b: BikeSim) -> float:
+	return (a.forward_vector() * a.speed - b.forward_vector() * b.speed).length()
+
+
+## Fração a mais no golpe de `a` em `d` pela velocidade do choque (ADR-118). O bastonete tem a conta dele.
+func impact_bonus(a: int, d: int) -> float:
+	var atk := fighters[a]
+	var own := atk.rules_for(atk.melee_id(), rules)
+	return own.sword_impact_bonus * rules.impact_part(closing_speed(atk.sim, fighters[d].sim)) * (1.0 if atk.aim_help else rules.impact_rival_share)
 
 
 ## Melhorias da espada e do bastão num golpe que pegou (ADR-73).

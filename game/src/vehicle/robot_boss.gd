@@ -78,6 +78,7 @@ static func axe_rules(base: JoustRules) -> JoustRules:
 	r.sword_chest_rider = 34.0
 	r.sword_chest_machine = 14.0
 	r.sword_bike_machine = 36.0
+	r.sword_impact_bonus = 0.0  # os números dele já são os de um choque em corrida
 	r.sword_push = 8.0
 	r.sword_pierce = 0.0
 	return r

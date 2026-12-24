@@ -265,7 +265,15 @@ func _on_slashed(owner: int, target: int, result: EncounterResolver.Result, _poi
 			text = "NA CABEÇA!"
 		EncounterResolver.Outcome.BIKE:
 			text = "CORTE NA MOTO"
-	_add_label(target, text, Color(0.4, 1.0, 0.95), 17 if owner == 0 else 15)
+	# Rápido o bastante para contar (ADR-118): mostra quanto o choque somou.
+	var extra := roundi(float(referee.call("impact_bonus", owner, target)) * 100.0) if referee.has_method("impact_bonus") else 0
+	if extra >= 5:
+		if owner == 0:  # quem você acertou já passou para trás: vai no centro, com o dano
+			_floaters.append({"text": "VELOCIDADE +%d%%" % extra, "color": GOLD, "size": 14,
+				"t": 0.0, "life": 1.3, "screen": true, "anchor": Vector2(0.5, 0.34), "jitter": Vector2(0, 34), "node": null, "still": true})
+		else:
+			text += "  VELOCIDADE +%d%%" % extra
+	_add_label(target, text, GOLD if extra >= 20 else Color(0.4, 1.0, 0.95), 17 if owner == 0 else 15)
 
 
 func _on_slash_parried(owner: int, target: int, perfect: bool, _point: Vector3) -> void:

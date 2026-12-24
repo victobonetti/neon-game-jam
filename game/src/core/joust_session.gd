@@ -675,13 +675,14 @@ func _on_slashed(attacker: int, defender: int, result: EncounterResolver.Result,
 	Sfx.play_at(self, &"sever", point, 0.0 if crit else -3.0, 0.9 if crit else 1.0)
 	if crit:
 		Sfx.play_at(self, &"crit", point, -4.0)
-	ImpactFx.streaks(self, point, glow, 50, 14.0, 0.45)
+	var fast: float = referee.call("impact_bonus", attacker, defender) / 0.4  # 0 a 1: o choque rápido estoura mais
+	ImpactFx.streaks(self, point, glow, int(50.0 + 40.0 * fast), 14.0 + 8.0 * fast, 0.45)
 	ImpactFx.burst(self, point, ImpactFx.CRIT_GOLD if crit else glow, 36, 8.0, 0.04, 0.6, 1.5)
 	ImpactFx.light_flash(self, point, glow, 8.0, 9.0, 0.2)
 	_contact_fx(attacker, defender, result, point)
 	if attacker == 0:
 		# O machado pesa: o tranco do acerto é o dobro (ADR-94).
-		bike.call("feel_strike", 0.17 if glow != SWORD_GLOW else 0.08)
+		bike.call("feel_strike", (0.17 if glow != SWORD_GLOW else 0.08) * (1.0 + 0.8 * fast))
 	if glow != SWORD_GLOW:
 		_shock(point, glow, 2.6)
 		Sfx.play_at(self, &"crunch", point, -4.0, 0.7)
