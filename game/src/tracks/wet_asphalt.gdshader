@@ -21,6 +21,8 @@ uniform float facade_bottom = 12.8;
 uniform float facade_top = 29.0;
 uniform float reflection = 0.1;  // ADR-83: quase seco (0.35 desenhava os painéis do teto no chão)
 
+global uniform bool lite;  // qualidade baixa (ADR-107): sem reflexos nem textura fina
+
 varying vec3 world_pos;
 
 void vertex() {
@@ -113,6 +115,8 @@ void fragment() {
 
 	vec3 lit = base * COLOR.rgb * 2.0;
 
+	vec3 col = lit;
+	if (!lite) {
 	// Reflexo.
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	vec3 v = normalize(world_pos - cam);
@@ -129,7 +133,8 @@ void fragment() {
 	float puddle = smoothstep(0.2, 0.8, texture(noise_tex, world_pos.xz * 0.009 + vec2(0.3, 0.7)).r);
 	float wet = mix(0.15, 1.0, puddle) * (1.0 - bank * 0.6) * (1.0 - paint * 0.5);
 	float fres = mix(0.05, 0.6, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
-	vec3 col = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
+	col = lit * (1.0 - 0.15 * puddle) + refl * fres * wet * reflection;
+	}
 	// Pastel (ADR-35, mesmos números de ArenaLight.pastel): menos saturação, véu lilás claro.
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(lum), 0.45);

@@ -30,7 +30,7 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.anchor_left = 1.0
 	buttons.anchor_right = 1.0
-	buttons.offset_left = -460.0
+	buttons.offset_left = -520.0
 	buttons.offset_right = -6.0
 	buttons.offset_top = 6.0
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -43,6 +43,7 @@ func _ready() -> void:
 	buttons.add_child(_calibrate_button)
 	_invert_button = _button("INVERTER", func() -> void: tilt_reader.call("toggle_invert"))
 	buttons.add_child(_invert_button)
+	buttons.add_child(_button("VÍDEO", func() -> void: VideoPanel.open(self, not menu_action.is_valid())))  # no online o jogo não para
 	buttons.add_child(_button("MENU", func() -> void:
 		if menu_action.is_valid():
 			menu_action.call()

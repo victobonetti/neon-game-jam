@@ -10,6 +10,8 @@ uniform vec3 moon : source_color = vec3(1.0, 0.12, 0.2);
 uniform vec3 dark : source_color = vec3(0.05, 0.03, 0.09);
 uniform float half_width = 10.0;
 
+global uniform bool lite;  // qualidade baixa (ADR-107): sem reflexos nem textura fina
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -35,12 +37,15 @@ void fragment() {
 
 	// Reflexo da água.
 	vec3 v = normalize(world_pos - CAMERA_POSITION_WORLD);
+	float far = clamp(length(world_pos - CAMERA_POSITION_WORLD) / 90.0, 0.0, 1.0);
+	float wet = smoothstep(0.35, 0.65, wide.b * 0.6 + wide.g * 0.5);
+	if (lite) {
+		col = mix(col, moon * 0.17 + dark * 0.5, 0.4 * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 3.0));
+	} else {
 	vec2 ripple = texture(detail_tex, UV * 0.12).rg - 0.5;
 	vec3 r = reflect(v, normalize(n + 0.09 * vec3(ripple.x, ripple.y, -ripple.x)));
 	float graze = pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 3.0);
-	float wet = smoothstep(0.35, 0.65, wide.b * 0.6 + wide.g * 0.5);
 	float ang = atan(r.z, r.x);
-	float far = clamp(length(world_pos - CAMERA_POSITION_WORLD) / 90.0, 0.0, 1.0);
 	vec3 sky = mix(dark * 1.4, moon * 0.17 + dark * 0.5, exp(-abs(r.y) * 3.0));
 	vec4 lamps = texture(detail_tex, vec2(ang * 1.3, r.y * 0.35 + UV.x * 0.004));
 	float streak = smoothstep(0.56, 0.75, lamps.g) * (0.35 + lamps.r);
@@ -48,6 +53,7 @@ void fragment() {
 	sky += neon * streak * 0.6;
 	sky += moon * pow(max(dot(r, normalize(moon_dir)), 0.0), 40.0) * 1.6;
 	col = mix(col, sky, clamp(graze * (0.35 + 0.6 * wet), 0.0, 0.85));
+	}
 
 	// Beira acesa: a linha, o clarão que ela joga no asfalto e as setas onde a gravidade vira.
 	float edge = half_width - ax;

@@ -222,7 +222,8 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, EYE_HEIGHT, EYE_FORWARD)
 	camera.near = 0.05
-	camera.far = MOBILE_FAR if MobileMode.active() else 900.0  # celular vê menos longe (ADR-56)
+	camera.far = RenderQuality.far()  # celular e qualidade baixa veem menos longe (ADR-56, ADR-107)
+	camera.add_to_group(RenderQuality.EYES)
 	camera.fov = FOV_MIN
 	add_child(camera)
 	camera.make_current()

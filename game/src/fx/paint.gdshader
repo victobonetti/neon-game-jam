@@ -24,6 +24,8 @@ uniform vec4 emblem : source_color = vec4(0.88, 0.7, 0.25, 1.0);
 uniform vec4 team : source_color = vec4(0.05, 0.22, 0.9, 1.0);
 uniform vec4 pale : source_color = vec4(0.88, 0.85, 0.76, 1.0);
 
+global uniform bool lite;  // qualidade baixa (ADR-107): sem reflexos nem textura fina
+
 varying vec3 obj;
 varying vec3 onrm;
 varying vec4 mat;  // matéria, metal, aspereza, pintura
@@ -52,10 +54,37 @@ vec4 livery_at(vec3 p, vec3 n) {
 	return texture(livery_tex, top) * smoothstep(0.1, 0.3, n.y);
 }
 
+// O mesmo desenho sem as texturas finas, o relevo e a hachura: cor, pintura de equipe, cromado e traço.
+void plain(vec3 n, vec3 wr, float ndv, float near, out vec3 col, out float m, out float r) {
+	col = tone.rgb;
+	m = mat.y;
+	r = mat.z;
+	if (mat.w > 0.5 && livery > 0) {
+		vec4 paint = livery_at(obj, n);
+		col = mix(mix(col, team.rgb, paint.b), pale.rgb, paint.a);
+		col = mix(mix(col, emblem.rgb, paint.g), vec3(0.012, 0.01, 0.018), paint.r);
+	}
+	float band = mix(0.5, 1.5, smoothstep(-0.05, 0.02, wr.y)) * mix(1.0, 0.6, smoothstep(0.05, 0.12, wr.y) - smoothstep(0.3, 0.75, wr.y));
+	col *= mix(1.0, band, m * clamp((0.75 - r) * 2.2, 0.0, 1.0) * 0.85);
+	col *= mix(1.0, 0.25, smoothstep(0.24, 0.1, ndv) * near);
+}
+
 void fragment() {
 	int k = int(mat.x + 0.5);
 	float near = 1.0 - smoothstep(6.0, 16.0, -VERTEX.z);
 	vec3 n = normalize(onrm);
+	if (lite) {
+		vec3 c;
+		float mm;
+		float rr;
+		plain(n, normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz), clamp(dot(NORMAL, VIEW), 0.0, 1.0), near, c, mm, rr);
+		ALBEDO = clamp(mix(c, vec3(0.8, 0.3, 0.12), heat_tint), 0.0, 1.0) * tone.a;
+		METALLIC = mm * 0.9;
+		ROUGHNESS = rr;
+		SPECULAR = 0.5;
+		AO = mix(0.6, 1.0, tone.a);
+		EMISSION = vec3(1.0, 0.35, 0.1) * heat;
+	} else {
 	vec3 an = abs(n);
 	// Eixo do lado para onde a face olha: um plano só por ponto.
 	vec2 at = an.y > max(an.x, an.z) ? obj.xz : (an.x > an.z ? obj.zy : obj.xy);
@@ -169,6 +198,7 @@ void fragment() {
 	SPECULAR = 0.5;
 	AO = mix(0.6, 1.0, ao);
 	EMISSION = shine * ao + vec3(1.0, 0.35, 0.1) * heat;
+	}
 }
 
 #include "res://src/fx/manga_light.gdshaderinc"

@@ -12,6 +12,8 @@ uniform float lift = 0.12;  // quanto vai na direção do véu
 uniform vec3 veil = vec3(0.6, 0.6, 0.7);
 uniform float gain = 1.0;
 
+global uniform bool lite;  // qualidade baixa (ADR-107): sem reflexos nem textura fina
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -24,14 +26,14 @@ void fragment() {
 	vec3 an = abs(world_normal);
 	bool flat_face = an.y > max(an.x, an.z);
 	vec2 at = flat_face ? world_pos.xz : (an.x > an.z ? world_pos.zy : world_pos.xy);
-	float fine = texture(detail_tex, at * 0.55).r;
+	float fine = lite ? 0.5 : texture(detail_tex, at * 0.55).r;
 	float wide = texture(detail_tex, at * 0.07).g;
 	float k = 1.0 + (fine - 0.5) * grain + (wide - 0.5) * stains;
-	if (!flat_face) {
+	if (!flat_face && !lite) {
 		// Escorridos: a mesma textura esticada na vertical.
 		k += (texture(detail_tex, at * vec2(0.45, 0.035)).b - 0.5) * 0.3;
 	}
-	if (UV2.x > 0.0) {
+	if (UV2.x > 0.0 && !lite) {
 		vec2 edge = min(UV, 1.0 - UV) * UV2;
 		float d = min(edge.x, edge.y);
 		float w = max(fwidth(d), 0.002);

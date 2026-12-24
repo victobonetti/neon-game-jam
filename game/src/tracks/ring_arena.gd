@@ -53,7 +53,7 @@ var _halos := SceneryBatch.new()
 var _shops := SceneryBatch.new()
 var _windows := SceneryBatch.new()
 var _clock := SceneryBatch.new()
-var _thin_crowd := MobileMode.active()
+var _thin_crowd := RenderQuality.thin()
 var _people := 0
 var _crowd: Array = []  # por setor: [Array de Transform3D, Array de Color]
 var _sign_atlas: Dictionary

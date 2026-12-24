@@ -26,9 +26,11 @@ void fragment() {
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world_pos);
 	float graze = pow(1.0 - clamp(to_eye.y, 0.0, 1.0), 5.0);
 	col = mix(col, sky, graze * shine * (0.6 + 0.8 * (wide.b - 0.3)));
+	if (!lite) {
 	// Reflexo das lâmpadas e do neon (ADR-87): a rampa de concreto, mais seca, quase não reflete.
 	float dry = smoothstep(4.0, 6.5, UV.y);
 	vec2 ripple = texture(detail_tex, world_pos.xz * 0.13).rg - 0.5;
 	col += street_glow(world_pos, CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0), ripple) * (0.35 + wide.b) * (1.0 - 0.75 * dry);
+	}
 	ALBEDO = col;
 }
