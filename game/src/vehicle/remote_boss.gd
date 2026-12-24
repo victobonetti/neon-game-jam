@@ -9,6 +9,8 @@ const TruckBoss := preload("res://src/vehicle/truck_boss.gd")
 var hit_scale := Vector3.ONE
 var body_reach := 0.0
 var crusher := false
+var hull := Vector2.ZERO
+var _slip := 0.0  ## o corpo atravessado que veio na última foto
 var profile: StringName
 var title := ""
 var is_boss := false
@@ -24,11 +26,17 @@ func setup_boss(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: Jo
 	if profile == &"sahur":
 		arms.weapons.append(WeaponCatalog.BAT)
 	if profile == &"blindado":
-		hit_scale = Vector3(3.6, 1.4, 2.7)
+		hit_scale = TruckBoss.HIT_SCALE
 		body_reach = 0.9
+		hull = TruckBoss.HULL
 		crusher = true
 		stats = TruckBoss.truck_stats(stats)
 	setup_remote(track, stats, target, p_rules, arms, data.at, palette)
+	if profile == &"blindado":
+		var fx := TruckBoss.TruckFx.new()
+		fx.sim = sim
+		add_child(fx)
+		fx.slammed.connect(func(side: float, power: float) -> void: model.call("thump", side, power))
 
 
 func _make_model() -> Node3D:
@@ -36,21 +44,27 @@ func _make_model() -> Node3D:
 
 
 func receive_boss(data: Dictionary, clock: float, target: BikeSim, target_down: bool) -> void:
+	var turned := (data.sample as BikeSample).direction != sim.direction
 	receive(data.sample, clock)
 	gun_aim = 0.0 if target_down else float(data.aim)
 	gun_locked = data.locked
 	gun_miss = data.miss
 	brain.target = target
+	if profile == &"blindado":
+		_slip = (data.sample as BikeSample).yaw
+		if turned:
+			sim.slip = _slip  # meia-volta: o rumo pulou, o corpo não
 
 
 func _physics_process(delta: float) -> void:
+	if profile == &"blindado":
+		sim.slip = lerp_angle(sim.slip, _slip, 1.0 - exp(-18.0 * delta))
 	super(delta)
 	if eliminated:
 		gun_aim = 0.0
 		return
 	if profile == &"blindado":
 		lance_state.holstered = true
-		model.set("speed", sim.speed)
 	if gun_aim > 0.0 and brain.target != null:
 		var chest := brain.target.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
 		gun_aim_from = model.call("muzzle_world") if profile == &"blindado" else global_transform * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))

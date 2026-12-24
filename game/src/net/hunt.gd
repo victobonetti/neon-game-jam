@@ -145,6 +145,9 @@ func step(dt: float) -> void:
 			if sword.is_swinging() and not b.was_swinging:
 				b.swings = (b.swings + 1) & 255
 			b.was_swinging = sword.is_swinging()
+		if b.profile == &"blindado" and float(b.node.call("exposed")) > 1.0:
+			b.fighter.set("open_mult", b.node.call("exposed"))
+			b.fighter.set("open_until", room.t + 0.1)
 		if b.boss and not b.fighter.get("down"):
 			_tricks(b)
 
@@ -275,6 +278,8 @@ func _sample(b: Bot) -> BikeSample:
 	var sword: SwordState = b.node.get("sword")
 	p.capture_sim(sim)
 	p.hit_wall = b.hit_wall
+	if b.profile == &"blindado":
+		p.yaw = sim.slip  # na pista o rumo do platô está livre: leva o corpo atravessado (ADR-116)
 	p.t = room.t
 	p.events = b.events
 	p.swings = b.swings

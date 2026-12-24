@@ -68,7 +68,7 @@ func _make_arena() -> Node3D:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
-		get_tree().change_scene_to_file("res://src/boot/boot.tscn")
+		hud.call("open_settings")  # sair fica lá dentro: um Esc não joga a corrida fora (ADR-117)
 
 
 func _build_environment() -> void:

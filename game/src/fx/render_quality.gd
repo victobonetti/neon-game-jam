@@ -5,7 +5,7 @@ extends Node
 ## A suavização nunca desliga: sem ela os degraus baixos voltariam a parecer PS1.
 ## A interface não muda: continua na resolução da tela.
 ##
-## Quem joga também pode fixar um nível (ADR-107, painel VÍDEO): aí ela não se ajusta mais sozinha. BAIXA e
+## Quem joga também pode fixar um nível (ADR-107, painel de configurações): aí ela não se ajusta mais sozinha. BAIXA e
 ## MÍNIMA ligam o modo leve dos shaders (`lite`): sem reflexos no asfalto nem textura fina.
 
 enum Level { AUTO, HIGH, MEDIUM, LOW, MINIMUM }
@@ -35,7 +35,7 @@ const TICKS_LIGHT := 60
 const PREF := "user://qualidade.cfg"
 
 static var step := -1  ## fica entre as lutas: não reaprende a cada uma
-static var level: int = _pref("nivel", Level.LOW)  ## começa em BAIXA (ADR-108); quem joga sobe no painel VÍDEO
+static var level: int = _pref("nivel", Level.LOW)  ## começa em BAIXA (ADR-108); quem joga sobe no painel de configurações
 static var show_fps: bool = _pref("fps", false)
 static var locked := false  ## parada no degrau atual (fotos e testes)
 

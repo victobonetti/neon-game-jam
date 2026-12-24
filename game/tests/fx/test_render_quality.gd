@@ -54,7 +54,7 @@ func test_fixed_levels_get_lighter() -> void:
 	RenderQuality.level = before
 	assert_eq(RenderQuality.LEVEL_NAMES.size(), RenderQuality.Level.size())
 	for i in RenderQuality.Level.size():
-		assert_true(VideoPanel.NOTES.has(i), "o painel explica cada nível")
+		assert_true(SettingsPanel.NOTES.has(i), "o painel explica cada nível")
 
 
 ## Sem nada guardado, o jogo abre em BAIXA; o painel sobe (ADR-108).

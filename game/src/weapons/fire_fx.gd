@@ -182,13 +182,14 @@ class FireGauge extends Control:
 			var flick := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.04)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(9, -6), c + Vector2(0, 5) * flick]), Color(1.0, 0.6, 0.2, 0.95))
 			draw_string(ThemeDB.fallback_font, c + Vector2(14, 3), "QUEIMANDO ATRÁS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.75, 0.4))
-		var w := 90.0 * (1.4 if in_hand else 1.0)
-		var r := Rect2(view.x * 0.5 - w * 0.5, view.y - 20.0, w, 6.0 if in_hand else 4.0)
+		if not in_hand:
+			return  # guardada, o tanque aparece no ícone dela (ADR-117)
+		var w := 126.0
+		var r := Rect2(view.x * 0.5 - w * 0.5, view.y - 20.0, w, 6.0)
 		draw_rect(r.grow(1.0), Color(0, 0, 0, 0.6))
 		var low := fuel < rules.fire_min_fuel
 		var col := Color(0.45, 0.3, 0.25) if low else (Color(1.0, 0.85, 0.4) if fighters[0].get("flaming") else Color(1.0, 0.45, 0.1))
 		draw_rect(Rect2(r.position, Vector2(w * fuel, r.size.y)), col)
-		draw_string(ThemeDB.fallback_font, Vector2(r.position.x - 44.0, r.end.y), "FOGO", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.6, 0.3, 0.9))
 
 	## Mira do lança-chamas (ADR-60): dois colchetes em chama que mostram a largura do jato.
 	## Soltando fogo, se abrem e tremulam; com alguém no jato, ficam brancos e uma chama acende
