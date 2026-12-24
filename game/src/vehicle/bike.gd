@@ -194,7 +194,8 @@ const EYE_FORWARD := 0.05  ## m: cabeça um pouco à frente do assento, sobre o 
 const LANCE_SWAY_STIFFNESS := 90.0
 const LANCE_SWAY_DAMPING := 11.0
 const VISUAL_LEAN_RATE := 6.0  ## 1/s: suavização extra só no visual (legado: visual_lean)
-const CAMERA_LEAN_FOLLOW := 0.65  ## fração da inclinação da moto que a câmera acompanha (ADR-24 R-05, R-07)
+const LEAN_FOLLOW := Vector2(0.12, 0.06)  ## fração da inclinação da moto que a câmera acompanha, por dentro e por fora (ADR-120)
+const HEAD_SWAY := 0.3  ## e quanto do balanço da cabeça chega a ela
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
 const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cada lado
 const LOOK_PITCH_UP := deg_to_rad(50.0)
@@ -204,14 +205,10 @@ const HINT_YAW_SHARE := 0.6  ## fração do ângulo até o rival que a câmera g
 const HINT_YAW_LIMIT := deg_to_rad(22.0)
 const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
 const CHASE_PIVOT := Vector3(0.0, 1.35, 0.0)  ## a câmera de fora gira em volta daqui
-const CHASE_OFFSET := Vector3(0.0, 1.2, 3.3)  ## acima da cabeça: a mira fica livre
 ## Por cima do ombro (ADR-122, da Véspera): mais perto e baixa, com a moto à esquerda da tela.
 const SHOULDER_OFFSET := Vector3(0.82, 0.59, 2.42)
 const SHOULDER_FOV := Vector2(69.0, 82.0)
 const SHOULDER_ROOM := 0.55  ## m até o muro: menos que isso, a câmera passa para o outro ombro
-const STEADY_LEAN := Vector2(0.12, 0.06)  ## câmera firme (ADR-120): a mesma fração, por dentro e por fora
-const STEADY_SWAY := 0.3  ## e quanto sobra do balanço da cabeça
-const CHASE_LEAN_FOLLOW := 0.25  ## de fora a moto é que inclina, não a tela
 const CHASE_RATE := 5.0  ## 1/s da troca de visão
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
@@ -299,7 +296,7 @@ func _physics_process(delta: float) -> void:
 					sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
 		_line_help(intent)
 	_update_nitro()
-	sim.nimble = ViewMode.nimble
+	sim.nimble = true
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
@@ -956,10 +953,9 @@ func _update_view(dt: float) -> void:
 		_outside.visible = _chase > 0.25
 
 
-var _arm := CHASE_OFFSET
+var _arm := SHOULDER_OFFSET
 var _shoulder := 1.0
 var _shoulder_hold := 0.0
-var _behind := 0.0  ## 0 = no ombro, 1 = atrás no centro
 
 
 func _orbit() -> Basis:
@@ -969,9 +965,9 @@ func _orbit() -> Basis:
 ## Leva o braço da câmera para o ombro livre: rente ao muro, troca de lado.
 func _update_arm(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
-	var goal := CHASE_OFFSET if ViewMode.centered else SHOULDER_OFFSET
+	var goal := SHOULDER_OFFSET
 	_shoulder_hold = maxf(0.0, _shoulder_hold - real)
-	if ViewMode.centered or sim.mode != BikeSim.Mode.TRACK:
+	if sim.mode != BikeSim.Mode.TRACK:
 		_shoulder = 1.0
 	else:
 		var out := sim.track.outward(sim.s)
@@ -986,9 +982,7 @@ func _update_arm(dt: float) -> void:
 		elif _shoulder_hold <= 0.0 and right > 1.2:
 			_shoulder = 1.0
 	goal.x *= _shoulder
-	var k := 1.0 if dt <= 0.0 else 1.0 - exp(-9.0 * real)
-	_arm = _arm.lerp(goal, k)
-	_behind = lerpf(_behind, 1.0 if ViewMode.centered else 0.0, k)
+	_arm = goal if dt <= 0.0 else _arm.lerp(goal, 1.0 - exp(-9.0 * real))
 
 
 ## A câmera está fora da moto?
@@ -1001,7 +995,7 @@ func _eye(at: Vector3) -> Vector3:
 	if _chase <= 0.0:
 		return at
 	var back := CHASE_PIVOT + _orbit() * _arm
-	if sim.mode == BikeSim.Mode.TRACK and not ViewMode.centered:
+	if sim.mode == BikeSim.Mode.TRACK:
 		# Entre os dois muros, sempre: apertada, ela encosta na moto e sobe um pouco.
 		var out := (basis * Basis(Vector3.BACK, _camera_roll)).inverse() * sim.track.outward(sim.s)
 		var limit := sim.track.half_width - 0.35
@@ -1034,15 +1028,15 @@ func _apply_transform() -> void:
 	if _fallen:
 		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
 	if camera != null and _head == null and _watch == null:
-		# A câmera acompanha 80% da inclinação da moto (R-07) e metade da da parede (R-05).
+		# A câmera quase não acompanha a inclinação da moto (ADR-120), e acompanha metade da da parede (R-05).
 		# Na fita torcida (ADR-103) a câmera vai inteira com o asfalto: ele é o chão.
 		var bank_roll := sim.world_up().signed_angle_to(up, forward)
-		var follow := lerpf(STEADY_LEAN.x, STEADY_LEAN.y, _chase) if ViewMode.steady else lerpf(CAMERA_LEAN_FOLLOW, CHASE_LEAN_FOLLOW, _chase)
+		var follow := lerpf(LEAN_FOLLOW.x, LEAN_FOLLOW.y, _chase)
 		var roll := lean * (1.0 - follow) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
 		camera.position = _eye(Vector3(0.0, EYE_HEIGHT, EYE_FORWARD))
-		var lens := Vector2(FOV_MIN, FOV_MAX).lerp(SHOULDER_FOV, _chase * (1.0 - _behind))
+		var lens := Vector2(FOV_MIN, FOV_MAX).lerp(SHOULDER_FOV, _chase)
 		var fov := lerpf(lens.x, lens.y, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2)) + _fov_punch + _boost_fx * 14.0
 		camera.fov = lerpf(fov, rules.ads_fov if rules != null else fov, _ads)
 
@@ -1307,15 +1301,14 @@ func _update_camera_fx(dt: float) -> void:
 		return
 	# Mirando, o olho fica atrás da mira: o balanço do corpo não o tira de lá (ADR-108).
 	head *= 1.0 - smoothstep(0.0, 1.0, _ads)
-	var sway := STEADY_SWAY if ViewMode.steady else 1.0
-	head *= sway
+	head *= HEAD_SWAY
 	var eye := Vector3(0.0, EYE_HEIGHT - _fall * 1.0 + _knock * 0.08, EYE_FORWARD + _knock * 0.3) + head
 	camera.position = _eye(eye) + jitter * (1.0 + _chase)
 	# A suspensão chega à cabeça bem mais fraca que à moto: é para sentir, não para enjoar (ADR-112).
 	var soft := (1.0 - _chase) * (1.0 - _ads)
 	camera.position.y -= (ride.front + ride.rear) * 0.2 * soft
 	var kick := Basis(Vector3.RIGHT, _knock * 0.35 + _fall * 0.5 + jitter.y * 0.5 + (ride.pitch + ride.lift) * 0.15 * soft)
-	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick * Basis.from_euler(motion.view_rotation() * (1.0 - 0.6 * _chase) * sway)
+	camera.basis = Basis(Vector3.BACK, _camera_roll + _fall * 1.3 + jitter.x * 0.4) * look_basis() * kick * Basis.from_euler(motion.view_rotation() * (1.0 - 0.6 * _chase) * HEAD_SWAY)
 
 
 ## A câmera de fora depois da queda: segue o corpo de longe, sem girar com a moto.

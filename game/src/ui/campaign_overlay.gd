@@ -73,6 +73,8 @@ func _cover(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if SettingsPanel.is_open(get_tree()):
+		return  # no online ele abre por cima das cartas (ADR-123)
 	if _choosing and _panel != null and get_viewport().gui_get_focus_owner() == null:
 		for way: StringName in [&"ui_left", &"ui_right", &"ui_down", &"ui_up"]:
 			if event.is_action_pressed(way):  # setas ou controle: a primeira aponta uma carta

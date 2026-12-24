@@ -3,7 +3,7 @@ extends Button
 ## Um mapa para escolher (ADR-104): o traçado da pista de verdade, visto de cima e um pouco de lado, e
 ## o nome. Aceso = entra no sorteio da partida.
 
-const SIZE := Vector2(138, 62)
+const SIZE := Vector2(122, 58)
 const COLORS := {"anel": Color(0.31, 1.0, 0.88), "serra": Color(1.0, 0.72, 0.36), "brejo": Color(0.45, 0.62, 1.0), "torcido": Color(1.0, 0.2, 0.28)}
 
 static var _plans := {}  ## id → pontos de 0 a 1

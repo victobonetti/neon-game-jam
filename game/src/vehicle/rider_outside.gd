@@ -48,7 +48,7 @@ func follow(aim: Vector3) -> void:
 	if loadout.order() != _weapons:
 		_arm()
 	var sim: BikeSim = bike.get("sim")
-	var drift := sim.drift_yaw() if ViewMode.nimble else 0.0
+	var drift := sim.drift_yaw()
 	transform = drifted(drift, float(bike.get("_visual_lean")) + sim.wobble_angle())
 	var lance: LanceState = bike.get("lance_state")
 	model.call("show_lance", lance, bike.call("rules_of", WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)

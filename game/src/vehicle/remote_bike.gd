@@ -139,7 +139,7 @@ func _physics_process(delta: float) -> void:
 ## A derrapada dos outros aparece igual à sua (ADR-122).
 func _apply_transform() -> void:
 	super()
-	_drift = sim.drift_yaw() if ViewMode.nimble and not eliminated else 0.0
+	_drift = sim.drift_yaw() if not eliminated else 0.0
 	global_transform = global_transform * RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle())
 
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (menu com dois modos pelo ADR-45) |
+| **Status** | Substituído pelo ADR-123 (a arena saiu do menu) |
 | **Data** | 2026-12-20 |
 | **Revisa** | ADR-09 (cena de entrada com botões de teste por marco) |
 | **Relacionados** | ADR-16, ADR-29 |

@@ -6,7 +6,7 @@ extends VBoxContainer
 signal changed(rules: Dictionary)
 
 const GOLD := Color(1.0, 0.82, 0.32)
-const CELL := Vector2(138, 32)
+const CELL := Vector2(122, 30)
 const SHORT := {"anel": "ANEL", "serra": "SERRA", "brejo": "BREJO", "torcido": "TORCIDO"}
 const STAGES := 5  ## etapas da caçada
 
@@ -31,7 +31,7 @@ static func saved() -> Dictionary:
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 5)
 	var maps := _row()
 	for id: String in PvpRules.all_maps():
 		var tile := MapTile.new(id)
@@ -70,7 +70,7 @@ func _init() -> void:
 	_grid.columns = 4
 	_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_grid.add_theme_constant_override("h_separation", 8)
-	_grid.add_theme_constant_override("v_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 4)
 	add_child(_grid)
 	for id: StringName in PvpRules.OPTIONS:
 		var b := _plain("", CELL)

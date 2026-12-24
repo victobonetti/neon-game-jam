@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (itens do menu revisados pelo ADR-123) |
 | **Data** | 2026-12-23 |
 | **Revisa** | ADR-09 (cena de entrada provisória) |
 | **Relacionados** | ADR-75 (aquecimento), ADR-83 (qualidade), ADR-87 (O Brejo), ADR-88 (campo de texto) |

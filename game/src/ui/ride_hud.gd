@@ -27,7 +27,7 @@ func _ready() -> void:
 
 ## Visão, legenda, direção, vídeo e a saída. No online o jogo não para, e sair pede confirmação.
 func open_settings() -> void:
-	if get_tree().get_first_node_in_group(&"settings_panel") != null:
+	if SettingsPanel.is_open(get_tree()):
 		return
 	var online := menu_action.is_valid()
 	SettingsPanel.open(self, not online, menu_action if online else func() -> void:

@@ -125,12 +125,13 @@ func show_cards() -> void:
 	out.custom_minimum_size = Vector2(70, 18)
 	out.add_theme_font_size_override("font_size", 9)
 	_panel.add_child(out)
-	out.position = Vector2(get_viewport_rect().size.x - 82.0, 8.0)
+	out.position = Vector2(get_viewport_rect().size.x - (122.0 if MobileMode.active() else 112.0), 8.0)  # ao lado da engrenagem
 
 
 func _open_panel(title: String, subtitle: String, color: Color, size: int = 28) -> VBoxContainer:
 	var box := super(title, subtitle, color, size)
 	(_panel as ColorRect).color.a = 0.9 if not in_fight else 0.72
+	_panel.add_child(GearButton.make(open_settings))
 	return box
 
 
@@ -280,7 +281,21 @@ func rival_left(who: String) -> void:
 			again.text = "SEM RIVAL"
 
 
-## Esc no meio da luta: pergunta antes de entregar a partida. A luta não para.
+## As configurações também entre os rounds (ADR-123): cartas, espera e resultado.
+func open_settings() -> void:
+	if not SettingsPanel.is_open(get_tree()):
+		SettingsPanel.open(self, false, _confirm_leave if _clock_label != null else Callable())
+
+
+## Fecha a pergunta de sair, se ela está na tela.
+func cancel_leave() -> bool:
+	if not _asked_leave:
+		return false
+	close_panel()
+	return true
+
+
+## Sair no meio da luta: pergunta antes de entregar a partida. A luta não para.
 func ask_leave() -> void:
 	if _asked_leave:
 		close_panel()

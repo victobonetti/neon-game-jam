@@ -1,10 +1,10 @@
 class_name SettingsPanel
 extends Control
-## CONFIGURAÇÕES (ADR-107, ADR-117): visão, legenda dos comandos, pilotagem, câmera, qualidade, tela cheia,
+## CONFIGURAÇÕES (ADR-107, ADR-117): visão, legenda dos comandos, qualidade, tela cheia,
 ## contador de quadros e, no meio da luta, a saída. Tudo vale na hora e fica guardado no aparelho.
 
 const RED := Color(1.0, 0.337, 0.239)
-const WIDE := 214.0
+const WIDE := 253.0
 const NOTES := {
 	RenderQuality.Level.AUTO: "O jogo baixa a imagem sozinho quando os quadros caem.",
 	RenderQuality.Level.HIGH: "Imagem cheia. Para placa de vídeo dedicada.",
@@ -19,8 +19,6 @@ var _fps: Button
 var _note: Label
 var _view: Button
 var _hints: Button
-var _nimble: Button
-var _steady: Button
 var _leave := Callable()
 var _was_paused := false
 var _pauses := false
@@ -39,43 +37,39 @@ static func open(on: Node, pauses: bool = false, leave: Callable = Callable()) -
 	return panel
 
 
+static func is_open(tree: SceneTree) -> bool:
+	return tree != null and tree.get_first_node_in_group(&"settings_panel") != null
+
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	add_to_group(&"settings_panel")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var online := _leave.is_valid() and not _pauses
 	_was_paused = is_inside_tree() and get_tree().paused
 	if _pauses:
 		get_tree().paused = true
-	var back := ColorRect.new()
-	back.color = Color(0.02, 0.015, 0.02, 0.82)
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	center.add_child(box)
-	box.add_child(_label("CONFIGURAÇÕES", 22, RED))
+	var page := MenuPage.new("CONFIGURAÇÕES", "Vale na hora e fica guardado neste aparelho." if not online else "A luta não para enquanto você mexe aqui.", queue_free,
+			Color(TitleFrame.PANEL, 0.8 if online else 0.94))
+	add_child(page)
+	var box := page.body
 	_heading(box, "JOGO")
 	var play := _grid(box)
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
-	_nimble = _switch(play, ViewMode.toggle_nimble)
-	_steady = _switch(play, ViewMode.toggle_steady)
 	_heading(box, "VÍDEO")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
 	for i in RenderQuality.LEVEL_NAMES.size():
-		var b := _button(RenderQuality.LEVEL_NAMES[i], 82.0)
+		var b := _button(RenderQuality.LEVEL_NAMES[i], 97.0)
 		b.pressed.connect(func() -> void:
 			RenderQuality.set_level(get_tree(), i)
 			_refresh())
 		_levels.append(b)
 		row.add_child(b)
-	_note = _label("", 11, TitleLogo.CREAM)
+	_note = MenuPage.label("", 11, TitleLogo.CREAM)
 	box.add_child(_note)
 	var more := _grid(box)
 	_full = _switch(more, toggle_full)
@@ -85,26 +79,20 @@ func _ready() -> void:
 		get_tree().call_group(&"render_quality", "refresh"))
 	var gpu := RenderQuality.gpu_name()
 	if RenderQuality.is_software(gpu):
-		var warn := _label("Seu navegador está desenhando sem o vídeo do computador, e por isso fica lento.\nLigue \"usar aceleração gráfica\" nas configurações dele e abra de novo.", 11, RED)
+		var warn := MenuPage.label("Seu navegador está desenhando sem o vídeo do computador, e por isso fica lento.\nLigue \"usar aceleração gráfica\" nas configurações dele e abra de novo.", 11, RED)
 		box.add_child(warn)
 	elif gpu != "":
-		var name_label := _label(gpu.left(90), 8, Color(TitleLogo.CREAM, 0.45))
+		var name_label := MenuPage.label(gpu.left(90), 8, Color(TitleLogo.CREAM, 0.45))
 		box.add_child(name_label)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 6)
-	box.add_child(foot)
-	var close := _button("VOLTAR AO JOGO" if _leave.is_valid() else "FECHAR", WIDE)
-	close.pressed.connect(queue_free)
-	foot.add_child(close)
+	page.back.text = "VOLTAR AO JOGO" if _leave.is_valid() else "VOLTAR"
+	page.back.custom_minimum_size.x = 160.0 if _leave.is_valid() else 100.0
 	if _leave.is_valid():
-		var out := _button("SAIR DA PARTIDA", WIDE)
-		out.pressed.connect(func() -> void:
+		page.foot.add_child(MenuPage.button("SAIR DA PARTIDA", 160.0, func() -> void:
 			queue_free()
-			_leave.call())
-		foot.add_child(out)
+			_leave.call()))
 	_refresh()
 	if is_inside_tree():
-		close.grab_focus()
+		page.back.grab_focus()
 
 
 func _exit_tree() -> void:
@@ -125,12 +113,10 @@ func _input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	for i in _levels.size():
-		_paint(_levels[i], i == RenderQuality.level)
+		MenuPage.paint(_levels[i], i == RenderQuality.level)
 	_note.text = NOTES[RenderQuality.level]
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
-	_nimble.text = "PILOTAGEM: %s" % ("NOVA" if ViewMode.nimble else "CLÁSSICA")
-	_steady.text = "CÂMERA: %s" % ("FIRME" if ViewMode.steady else "INCLINA COM A MOTO")
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 
 
@@ -139,7 +125,7 @@ static func _yes(on: bool) -> String:
 
 
 func _heading(box: Control, text: String) -> void:
-	box.add_child(_label(text, 10, Color(TitleLogo.CREAM, 0.7)))
+	box.add_child(MenuPage.label(text, 10, Color(TitleLogo.CREAM, 0.7)))
 
 
 func _grid(box: Control) -> GridContainer:
@@ -173,31 +159,5 @@ static func toggle_full() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
-func _label(text: String, font: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
 func _button(text: String, width: float) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(width, 26)
-	b.add_theme_font_size_override("font_size", 11)
-	_paint(b, false)
-	return b
-
-
-func _paint(b: Button, on: bool) -> void:
-	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
-		var s := StyleBoxFlat.new()
-		s.bg_color = RED if on else Color(0.07, 0.06, 0.07)
-		s.set_border_width_all(1)
-		s.border_color = TitleLogo.CREAM if state == &"focus" or state == &"hover" else (RED if on else Color(0.3, 0.25, 0.25))
-		if state == &"focus":
-			s.draw_center = false
-		b.add_theme_stylebox_override(state, s)
-	for c: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
-		b.add_theme_color_override(c, TitleFrame.PANEL if on else TitleLogo.CREAM)
+	return MenuPage.button(text, width, func() -> void: pass)

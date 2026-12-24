@@ -15,3 +15,5 @@ Legado equivalente: `painel.gd`, `cabine.gd`.
 - `weapon_bar.gd`: barra de armas no canto de baixo à direita: lança e coldres, arma na mão acesa, munição e tanque (ADR-54).
 - `fall_warning.gd`: aviso de queda do mapa ("QUEDA!", dano na moto, barra até a volta, estática e clarão de volta) e o alerta "FENDA!" antes de cair devagar (ADR-62).
 - `title_stage.gd`, `title_frame.gd`, `title_logo.gd`, `title_mono.gdshader`: tela de início (ADR-96): o piloto e a moto em 3D, a moldura com a barra do menu, o nome do jogo e as duas tintas.
+- `menu_page.gd`: a moldura de todo submenu, com título, conteúdo e VOLTAR no mesmo lugar (ADR-123).
+- `title_backdrop.gd`: o fundo da tela de início em outras telas; `pvp_lobby.gd` usa (ADR-123).

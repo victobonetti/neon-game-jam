@@ -164,6 +164,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
+	if event is InputEventScreenTouch and event.is_pressed() and SettingsPanel.is_open(get_tree()):
+		return  # no online o painel abre com a luta correndo: tocar nele não é golpe (ADR-123)
 	visible = true
 	MobileMode.note_touch(true)
 	_handle(event, get_viewport_rect().size)

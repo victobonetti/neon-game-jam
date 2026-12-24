@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito, em teste: pode voltar atrás (seção 3) |
+| **Status** | Aceito; virou padrão e as opções antigas saíram (ADR-123): a seção 3 não vale mais |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-95 (terceira pessoa), ADR-74 e ADR-82 (cavalo de pau), ADR-120 (pilotagem nova) |
 

@@ -2,12 +2,32 @@ extends "res://tests/test_case.gd"
 ## Tela de início (ADR-96).
 
 
-func test_menu_keeps_every_mode() -> void:
+## ADR-123: quatro modos, nesta ordem, e nada mais.
+func test_menu_has_the_four_modes() -> void:
 	var boot: Node = (load("res://src/boot/boot.tscn") as PackedScene).instantiate()
-	for id: String in ["%CampaignButton", "%PvpButton", "%JoustButton", "%SandboxButton", "%CodeButton"]:
-		assert_true(boot.get_node_or_null(id) is Button, id)
-	assert_true(boot.get_node_or_null("%CodeEdit") is LineEdit, "código da luta")
+	var names := boot.get_node("Menu").get_children().map(func(n: Node) -> String: return (n as Button).text)
+	assert_eq(names, ["ONLINE", "ROGUELIKE", "TUTORIAL", "SANDBOX"])
 	boot.free()
+
+
+## O código da luta mora na escolha da skill do roguelike.
+func test_fight_code_is_read_with_the_skill() -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var before := SkillCatalog.chosen
+	var done := []
+	var screen := SkillSelect.open(root, func() -> void: done.append(true), true)
+	if screen.get_child_count() == 0:
+		screen._ready()
+	screen._edit.text = "nada disso"
+	screen._choose(SkillCatalog.TEMPO)
+	assert_eq(done.size(), 0, "código errado não começa a corrida")
+	screen._edit.text = "%s-0008" % CampaignRun.CODES[3]
+	screen._choose(SkillCatalog.TEMPO)
+	assert_eq(done.size(), 1)
+	assert_eq(int(screen.code.level), 3)
+	assert_eq(int(screen.code.seed), 8)
+	SkillCatalog.choose(before)
+	screen.free()
 
 
 func test_logo_letters_are_valid_polygons() -> void:

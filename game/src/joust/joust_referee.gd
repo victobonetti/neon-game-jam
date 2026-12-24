@@ -1000,10 +1000,10 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 
 
 ## Quem joga e está derrapando bate com a moto atravessada (ADR-120). Só no começo da derrapagem: ficar
-## girando no lugar não vale. No online vale para todos; no solo, só com a pilotagem nova.
+## girando no lugar não vale. Os bots não têm.
 func can_slide_hit(index: int) -> bool:
 	var f := fighters[index]
-	return f.aim_help and (_online or ViewMode.nimble) and f.slide_for > 0.0 and f.slide_for <= rules.slide_hit_time \
+	return f.aim_help and f.slide_for > 0.0 and f.slide_for <= rules.slide_hit_time \
 			and f.sim.speed >= rules.slide_hit_speed and f.sim.stagger <= 0.0 and f.hull == Vector2.ZERO and not f.boosted(clock)
 
 
