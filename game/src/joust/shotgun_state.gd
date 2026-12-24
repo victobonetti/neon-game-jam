@@ -3,6 +3,8 @@ extends RefCounted
 ## Escopeta remendada (ADR-91): dois cartuchos, quase sem espera entre um e outro, e a recarga que
 ## começa sozinha quando esvazia. Puro, como `GunState`; os chumbos vivem no árbitro.
 
+var tops_up := false  ## completa os cartuchos parada (ADR-135); ligado nas armas de quem joga
+var idle := 0.0  ## s na mão desde o último tiro
 var ammo := 2
 var cooldown := 0.0
 var reload_left := 0.0
@@ -13,13 +15,16 @@ func refill(rules: JoustRules) -> void:
 	ammo = rules.sg_ammo
 	cooldown = 0.0
 	reload_left = 0.0
+	idle = 0.0
 	air_ready = false
 
 
 func fire(rules: JoustRules) -> bool:
-	if ammo <= 0 or cooldown > 0.0 or reload_left > 0.0:
+	if ammo <= 0 or cooldown > 0.0:
 		return false
 	ammo -= 1
+	idle = 0.0
+	reload_left = 0.0  # ainda havia cartucho: o tiro cancela a recarga
 	cooldown = rules.sg_cooldown
 	if ammo <= 0:
 		reload_left = rules.sg_reload
@@ -31,6 +36,11 @@ func fire(rules: JoustRules) -> bool:
 func step(dt: float, rules: JoustRules, in_hand: bool) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
 	if reload_left <= 0.0:
+		idle = idle + dt if in_hand and tops_up and ammo < rules.sg_ammo else 0.0
+		if idle >= GunState.IDLE_RELOAD:
+			idle = 0.0
+			reload_left = rules.sg_reload
+			air_ready = false  # DISPARO NO AR é de quem esvaziou
 		return
 	if not in_hand:
 		reload_left = rules.sg_reload

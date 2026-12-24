@@ -53,6 +53,7 @@ func _build_arms() -> void:
 	_held = HeldArms.new(self, model, run.weapons, rules_of, _cloth)
 	if run.weapons.has(WeaponCatalog.SHOTGUN):
 		_shotgun.refill(rules_of(WeaponCatalog.SHOTGUN))
+		_shotgun.tops_up = true
 
 
 ## Foto nova do rival. `clock`: agora, no relógio da luta.

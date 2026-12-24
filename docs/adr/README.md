@@ -141,6 +141,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [132](ADR-132-mira-do-celular-igual-a-do-pc.md) | Mira do celular igual à do PC | Aceito |
 | [133](ADR-133-teclas-configuraveis.md) | Teclas e botões do mouse à escolha do jogador | Aceito |
 | [134](ADR-134-dados-guardados-no-aparelho.md) | Corrida e histórico guardados no aparelho | Aceito |
+| [135](ADR-135-recarga-parada.md) | Pistola e escopeta completam o pente depois de 2 s sem atirar | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -55,6 +55,8 @@ func setup(track: RingTrack, stats: BikeStats, p_rules: JoustRules, p_run: PvpRu
 		_rules[id] = WeaponStats.rules_for(rules, id, run.weapon_mods(id))
 	weapon = run.weapons[0]
 	gun.owned = true
+	gun.tops_up = true
+	shotgun.tops_up = true
 	gun.ammo = rules_of(WeaponCatalog.GUN).gun_ammo
 	machine_gun.refill(rules_of(WeaponCatalog.MACHINE_GUN))
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
