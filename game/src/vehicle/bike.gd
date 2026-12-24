@@ -205,6 +205,10 @@ const HINT_YAW_LIMIT := deg_to_rad(22.0)
 const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
 const CHASE_PIVOT := Vector3(0.0, 1.35, 0.0)  ## a câmera de fora gira em volta daqui
 const CHASE_OFFSET := Vector3(0.0, 1.2, 3.3)  ## acima da cabeça: a mira fica livre
+## Por cima do ombro (ADR-122, da Véspera): mais perto e baixa, com a moto à esquerda da tela.
+const SHOULDER_OFFSET := Vector3(0.82, 0.59, 2.42)
+const SHOULDER_FOV := Vector2(69.0, 82.0)
+const SHOULDER_ROOM := 0.55  ## m até o muro: menos que isso, a câmera passa para o outro ombro
 const STEADY_LEAN := Vector2(0.12, 0.06)  ## câmera firme (ADR-120): a mesma fração, por dentro e por fora
 const STEADY_SWAY := 0.3  ## e quanto sobra do balanço da cabeça
 const CHASE_LEAN_FOLLOW := 0.25  ## de fora a moto é que inclina, não a tela
@@ -940,6 +944,8 @@ func _update_view(dt: float) -> void:
 		return
 	var want := 1.0 if ViewMode.third and not aiming else 0.0
 	_chase = want if dt <= 0.0 else move_toward(_chase, want, CHASE_RATE * dt / maxf(Engine.time_scale, 0.05))
+	if _chase > 0.0:
+		_update_arm(dt)
 	if _chase > 0.0 and _outside == null and is_inside_tree():
 		_outside = RiderOutside.new()
 		add_child(_outside)
@@ -948,6 +954,41 @@ func _update_view(dt: float) -> void:
 	_inside.visible = _chase < 0.5
 	if _outside != null:
 		_outside.visible = _chase > 0.25
+
+
+var _arm := CHASE_OFFSET
+var _shoulder := 1.0
+var _shoulder_hold := 0.0
+var _behind := 0.0  ## 0 = no ombro, 1 = atrás no centro
+
+
+func _orbit() -> Basis:
+	return Basis.from_euler(Vector3(look.y * 0.55, look.x, 0.0))
+
+
+## Leva o braço da câmera para o ombro livre: rente ao muro, troca de lado.
+func _update_arm(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.05)
+	var goal := CHASE_OFFSET if ViewMode.centered else SHOULDER_OFFSET
+	_shoulder_hold = maxf(0.0, _shoulder_hold - real)
+	if ViewMode.centered or sim.mode != BikeSim.Mode.TRACK:
+		_shoulder = 1.0
+	else:
+		var out := sim.track.outward(sim.s)
+		var orbit := Basis.looking_at(sim.visual_forward(), sim.surface_up()) * _orbit()
+		var middle := sim.x + (orbit.z * goal.z).dot(out)
+		var side := orbit.x.dot(out) * goal.x
+		var right := sim.track.half_width - absf(middle + side)
+		var left := sim.track.half_width - absf(middle - side)
+		if minf(right, left) < SHOULDER_ROOM and absf(left - right) > 0.15:
+			_shoulder = -1.0 if left > right else 1.0
+			_shoulder_hold = 0.45
+		elif _shoulder_hold <= 0.0 and right > 1.2:
+			_shoulder = 1.0
+	goal.x *= _shoulder
+	var k := 1.0 if dt <= 0.0 else 1.0 - exp(-9.0 * real)
+	_arm = _arm.lerp(goal, k)
+	_behind = lerpf(_behind, 1.0 if ViewMode.centered else 0.0, k)
 
 
 ## A câmera está fora da moto?
@@ -959,7 +1000,14 @@ func seen_from_outside() -> bool:
 func _eye(at: Vector3) -> Vector3:
 	if _chase <= 0.0:
 		return at
-	var back := CHASE_PIVOT + Basis.from_euler(Vector3(look.y * 0.55, look.x, 0.0)) * CHASE_OFFSET
+	var back := CHASE_PIVOT + _orbit() * _arm
+	if sim.mode == BikeSim.Mode.TRACK and not ViewMode.centered:
+		# Entre os dois muros, sempre: apertada, ela encosta na moto e sobe um pouco.
+		var out := (basis * Basis(Vector3.BACK, _camera_roll)).inverse() * sim.track.outward(sim.s)
+		var limit := sim.track.half_width - 0.35
+		var across := sim.x + out.dot(back)
+		var over := across - clampf(across, -limit, limit)
+		back += Vector3.UP * minf(0.9, absf(over) * 0.6) - out * over
 	back.y = maxf(back.y, 0.6)
 	return at.lerp(Basis(Vector3.BACK, _camera_roll) * back, smoothstep(0.0, 1.0, _chase))
 
@@ -994,7 +1042,8 @@ func _apply_transform() -> void:
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
 		camera.position = _eye(Vector3(0.0, EYE_HEIGHT, EYE_FORWARD))
-		var fov := lerpf(FOV_MIN, FOV_MAX, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2)) + _fov_punch + _boost_fx * 14.0
+		var lens := Vector2(FOV_MIN, FOV_MAX).lerp(SHOULDER_FOV, _chase * (1.0 - _behind))
+		var fov := lerpf(lens.x, lens.y, clampf(sim.speed / sim.stats.max_speed, 0.0, 1.2)) + _fov_punch + _boost_fx * 14.0
 		camera.fov = lerpf(fov, rules.ads_fov if rules != null else fov, _ads)
 
 

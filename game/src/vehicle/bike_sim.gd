@@ -25,6 +25,14 @@ var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
 var nimble := false  ## pilotagem nova (ADR-120): só quem joga, e só se quiser (`ViewMode.nimble`)
+var flipping := false  ## completando a meia-volta sozinha (ADR-122)
+var _flip_side := 1.0
+var _flip_total := 0.0
+var _flip_t := 0.0
+var _flip_rest := 0.0  ## s depois dela sem começar outra, para dar tempo de soltar os botões
+var _drift_from := 0.0  ## m/s ao começar a derrapar
+var _drift_turned := 0.0  ## rad já virados nesta derrapada
+var _gas_was := false
 var loose := 0.0  ## pneu solto depois da derrapada: 1 = acelera pouco, 0 = tração inteira (ADR-82)
 var _slide_turned := 0.0  ## rad girados na derrapada atual
 var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
@@ -129,9 +137,11 @@ func step(intent: BikeIntent, dt: float) -> void:
 			_move_field(dt)
 			return
 		Mode.AIR:
+			flipping = false
 			_step_air(dt)
 			return
 		Mode.FALLEN:
+			flipping = false
 			_step_fallen(dt)
 			return
 	safe_s = s
@@ -198,10 +208,71 @@ static func vector_yaw(v: Vector3) -> float:
 	return atan2(v.x, -v.z)
 
 
+## Quanto o corpo aparece virado além do rumo (rad, + = nariz para a direita): a traseira sai na derrapada
+## (ADR-122). Só para o desenho; sai do que já viaja no online, então todos veem igual.
+func drift_yaw() -> float:
+	return clampf(steering * 1.4, -1.0, 1.0) * smoothstep(0.0, 1.0, slide) * smoothstep(3.0, 9.0, speed) * stats.drift_nose
+
+
+## Um toque no acelerador no meio da derrapada completa a meia-volta (ADR-122, ideia da Véspera).
+## Virar para o outro lado cancela. Devolve verdadeiro enquanto ela conduz a moto.
+func _step_flip(intent: BikeIntent, dt: float, free: bool) -> bool:
+	var pressed := intent.throttle > 0.25 and not _gas_was
+	_gas_was = intent.throttle > 0.25
+	_flip_rest = maxf(0.0, _flip_rest - dt)
+	if not nimble:
+		flipping = false
+		return false
+	if not flipping:
+		if not pressed or slide < 0.3 or intent.brake < 0.2 or absf(intent.steer) < 0.25 or stagger > 0.0 or _drift_turned > PI * 0.9:
+			return false
+		flipping = true
+		_flip_side = signf(intent.steer)
+		_flip_total = PI - _drift_turned
+		_flip_t = 0.0
+	if stagger > 0.0 or intent.steer * _flip_side < -0.25:
+		flipping = false
+		return false
+	var before := smoothstep(0.0, 1.0, _flip_t)
+	_flip_t = minf(1.0, _flip_t + dt / stats.flip_time)
+	var after := smoothstep(0.0, 1.0, _flip_t)
+	speed = maxf(minf(speed, stats.slide_speed), speed * exp(-0.65 * dt))
+	steering = move_toward(steering, _flip_side, stats.steer_release * dt)
+	# A traseira volta para trás da moto no fim do giro: ela sai reta.
+	slide = minf(move_toward(slide, 1.0, dt * stats.slide_rate), smoothstep(0.0, 0.9, _flip_total * (1.0 - after)))
+	loose = 1.0
+	if free:
+		yaw = wrapf(yaw + _flip_side * _flip_total * (after - before), -PI, PI)
+	else:
+		heading += _flip_side * _flip_total * (after - before)
+		_wrap_heading()
+	lean = lerpf(lean, _flip_side * slide * stats.slide_lean, 1.0 - exp(-stats.lean_rate_slow * dt))
+	if _flip_t >= 1.0:
+		flipping = false
+		steering = 0.0
+		_flip_rest = 0.3
+	return true
+
+
+## Quanto a moto anda no chão: atravessada na pista e derrapando, o pneu patina (ADR-122).
+func ground_speed() -> float:
+	if not nimble:
+		return speed
+	var across := sin(heading)
+	return speed * (1.0 - stats.drift_scrub * slide * across * across)
+
+
 func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
+	if _step_flip(intent, dt, free):
+		return
+	if _flip_rest > 0.0 and intent.brake > 0.0:
+		intent = BikeIntent.new(intent.throttle)  # ainda com freio e direção na mão: sai reto, não gira de novo
 	var ratio := clampf(speed / stats.max_speed, 0.0, 1.0)
 	var accel := 0.0
 	var drift := drift_rate(intent, ratio)
+	if nimble and slide <= 0.05:
+		_drift_from = speed
+		_drift_turned = 0.0
 	_update_slide(drift, dt)
 	if intent.throttle > 0.0 and speed < stats.max_speed:
 		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio) * lerpf(1.0, stats.regrip_accel, loose)
@@ -213,7 +284,8 @@ func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 	if boost_speed > 0.0:
 		accel = maxf(accel, 0.0)  # no boost não freia nem perde embalo
 	# Derrapando, o freio só vai até `slide_speed`: a moto gira andando, não para atravessada.
-	var least := minf(speed, stats.slide_speed) if drift > 0.0 and intent.brake > 0.0 else 0.0
+	var floor_speed := maxf(stats.slide_speed, _drift_from * stats.drift_keep * stats.slide_speed) if nimble else stats.slide_speed
+	var least := minf(speed, floor_speed) if drift > 0.0 and intent.brake > 0.0 else 0.0
 	speed = maxf(least, speed + accel * dt)
 	if boost_speed > 0.0 and speed < boost_speed:
 		speed = minf(boost_speed, speed + boost_accel * dt)
@@ -235,6 +307,7 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 	var cap := minf(maxf(speed, 3.0) * tan(stats.max_steer_angle) / stats.wheelbase, lerpf(SerraField.TURN_SLOW, SerraField.TURN_FAST, ratio))
 	cap = _with_slide(pivot_cap(cap), drift_rate(intent, ratio))
 	yaw = wrapf(yaw + steer_curve(steering) * cap * dt, -PI, PI)
+	_drift_turned += absf(steer_curve(steering) * cap * dt)
 	var target := steering * max_lean_at(speed)
 	var rate := _lean_rate(input, ratio, holding)
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
@@ -252,6 +325,7 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 	turn_cap = _with_slide(pivot_cap(turn_cap), drift)
 	if absf(steering) > 0.02:
 		heading += steer_curve(steering) * turn_cap * dt
+		_drift_turned += absf(steer_curve(steering) * turn_cap * dt)
 	elif _align_left > 0.0:
 		# Acabou de inverter o sentido e soltou a direção: a moto termina de alinhar (ADR-74).
 		heading *= exp(-stats.align_rate * dt)
@@ -259,11 +333,7 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 		# Perto do rumo da pista, solto, a moto se alinha sozinha (como antes). Mais virada que
 		# isso, fica para onde o piloto deixou: a direção é livre (ADR-72).
 		heading *= exp(-lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio) * dt)
-	if absf(heading) > PI * 0.5:
-		# Passou da perpendicular: agora anda no outro sentido da pista. Mesma direção no mundo.
-		direction = -direction
-		heading = wrapf(heading - signf(heading) * PI, -PI, PI)
-		_align_left = stats.align_time
+	_wrap_heading()
 
 	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
 	var rate := _lean_rate(input, ratio, holding)
@@ -273,6 +343,14 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 func _lean_rate(input: float, ratio: float, holding: bool) -> float:
 	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
 	return maxf(rate, stats.counter_lean) if countering(input) else rate
+
+
+func _wrap_heading() -> void:
+	if absf(heading) > PI * 0.5:
+		# Passou da perpendicular: agora anda no outro sentido da pista. Mesma direção no mundo.
+		direction = -direction
+		heading = wrapf(heading - signf(heading) * PI, -PI, PI)
+		_align_left = stats.align_time
 
 
 ## O guidão anda até o pedido, sem pulo (ADR-84). Voltar ao meio, para soltar ou para corrigir para o
@@ -336,7 +414,7 @@ func drift_rate(intent: BikeIntent, ratio: float) -> float:
 	var amount := clampf(intent.brake, 0.0, 1.0) * clampf(absf(intent.steer), 0.0, 1.0)
 	if amount < 0.2:
 		return 0.0
-	return amount * lerpf(stats.drift_turn_slow, stats.drift_turn_fast, ratio)
+	return amount * lerpf(stats.drift_turn_slow, stats.drift_turn_fast, ratio) * (stats.drift_ease if nimble else 1.0)
 
 
 ## Quanto o piloto pode apontar para os lados agora: menos em alta (deriva lateral contida).
@@ -346,8 +424,8 @@ func max_heading() -> float:
 
 func _move(dt: float) -> void:
 	var old_height := track.height(x)
-	s = track.wrap_s(s + direction * speed * cos(heading) * dt)
-	var new_x := x + direction * speed * sin(heading) * dt + lateral_velocity * dt
+	s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt)
+	var new_x := x + direction * ground_speed() * sin(heading) * dt + lateral_velocity * dt
 	lateral_velocity *= exp(-3.0 * dt)
 	_wobble_time += dt
 	wobble *= exp(-2.5 * dt)

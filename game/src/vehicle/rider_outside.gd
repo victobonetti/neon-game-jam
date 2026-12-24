@@ -48,12 +48,33 @@ func follow(aim: Vector3) -> void:
 	if loadout.order() != _weapons:
 		_arm()
 	var sim: BikeSim = bike.get("sim")
+	var drift := sim.drift_yaw() if ViewMode.nimble else 0.0
+	transform = drifted(drift, float(bike.get("_visual_lean")) + sim.wobble_angle())
 	var lance: LanceState = bike.get("lance_state")
 	model.call("show_lance", lance, bike.call("rules_of", WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
+	aim_lance(model, basis)
 	var hand := bike.global_transform * LanceState.HAND
 	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), global_basis.inverse() * (aim - hand))
 	model.call("look_toward", aim)
 	_boost_aura.call("set_active", bike.get("boosting"))
+
+
+## Traseira para fora (ADR-122): o corpo gira em volta do chão, não do eixo já deitado, e perto da roda da
+## frente: é a de trás que escapa.
+static func drifted(angle: float, lean: float) -> Transform3D:
+	if absf(angle) < 0.001:
+		return Transform3D.IDENTITY
+	var tilt := Basis(Vector3.FORWARD, lean)
+	var turn := tilt.inverse() * Basis(Vector3.UP, -angle) * tilt
+	var pivot := Vector3(0.0, 0.0, -0.4)
+	return Transform3D(turn, pivot - turn * pivot)
+
+
+## A lança continua apontando para onde ela fere, não para onde a moto virou.
+static func aim_lance(on: Node3D, body: Basis) -> void:
+	var lance: Node3D = on.get("lance_pivot")
+	if lance != null:
+		lance.basis = body.inverse() * lance.basis
 
 
 ## O piloto é arrancado da moto. Devolve o corpo voando.
