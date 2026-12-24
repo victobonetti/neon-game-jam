@@ -174,6 +174,10 @@ func _draw_state(id: StringName, rect: Rect2, font: Font, fs: int, color: Color,
 			var sw: SwordState = bike.get("sword")
 			var full := sw.charge >= 1.0
 			_bar(rect, sw.charge, Color(color.lerp(Color.WHITE, 0.4 if full else 0.0), color.a * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02) if full else 1.0)))
+		WeaponCatalog.SHIELD:
+			# A reserva do escudo (ADR-136); sem o mínimo para abrir, vermelha.
+			var kept: ShieldState = bike.get("guard")
+			_bar(rect, kept.reserve, color if kept.reserve >= ShieldState.MIN_OPEN else Color(1.0, 0.35, 0.3))
 		WeaponCatalog.LANCE:
 			# Quebrado, a barra enche até ele se refazer (ADR-102), mesmo com outra arma na mão.
 			if (bike.get("lance_state") as LanceState).broken and referee != null and referee.has_method("lance_regen_part"):

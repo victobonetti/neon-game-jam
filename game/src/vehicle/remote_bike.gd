@@ -18,6 +18,7 @@ var _probe: BikeSim
 var _events: Array[StringName] = []
 var _rules := {}
 var _held: HeldArms
+var guard := ShieldState.new()  ## ADR-136: a reserva que vale é a do servidor, que avisa a cada golpe
 var _shotgun := ShotgunState.new()  ## só para o malabarismo da recarga aparecer (ADR-91)
 var _cloth := Color(0.12, 0.3, 0.85)
 
@@ -149,7 +150,7 @@ func _step_arms(delta: float) -> void:
 	var lance := weapon == WeaponCatalog.LANCE
 	var primary := WeaponCatalog.slot_of(weapon) == WeaponCatalog.PHYSICAL
 	lance_state.holstered = not lance
-	lance_state.step(p.attack and lance and not boosting, p.shield and primary and not boosting, delta, rules_of(WeaponCatalog.LANCE))
+	lance_state.step(p.attack and lance and not boosting, p.shield and primary and weapon != WeaponCatalog.SHIELD and not boosting, delta, rules_of(WeaponCatalog.LANCE))
 	lance_state.free_aim = p.free_aim
 	lance_state.free_dir = LanceState.clamp_reach(p.free_dir, rules)
 	lance_state.assist_yaw = p.assist_yaw
@@ -160,12 +161,17 @@ func _step_arms(delta: float) -> void:
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
 	var own := rules_of(melee_id())
 	sword.step(delta, own, blade_out, grounded and not WeaponCatalog.self_charging(weapon), sim.speed, p.attack)
+	guard.step(delta, rules_of(WeaponCatalog.SHIELD), p.attack and weapon == WeaponCatalog.SHIELD and not boosting)
+	if guard.opened_now and is_inside_tree():
+		Sfx.play_at(get_parent(), &"void_on", global_position + Vector3.UP, -4.0, 1.9)
 	model.call("show_lance", lance_state, rules_of(WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
 	if _drift != 0.0:
 		RiderOutside.aim_lance(model, RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle()).basis)
 	if run.weapons.has(WeaponCatalog.SHOTGUN):
 		_shotgun.step(delta, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN)
 	model.call("look_toward", global_position + p.aim_dir * 40.0 if p.aim_dir.length() > 0.1 else null)
+	_held.guard = guard
+	_held.pace = sim.speed
 	_held.show(weapon, sword, _shotgun, boosting, global_transform.basis.inverse() * p.aim_dir)
 
 

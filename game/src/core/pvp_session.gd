@@ -294,7 +294,7 @@ func make_sample(clock: float) -> BikeSample:
 	p.throttle = bike.get("_throttle")
 	p.brake = bike.get("_brake")
 	p.steer = _steer()
-	p.attack = lance.attack_held or bool(bike.get("swing_held"))
+	p.attack = lance.attack_held or bool(bike.get("swing_held")) or bool(bike.get("guard_held"))
 	p.shield = lance.shielding
 	p.flame = bike.get("flame_wanted")
 	p.free_aim = lance.free_aim

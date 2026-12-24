@@ -32,6 +32,13 @@ static func paint(on: CanvasItem, id: StringName, c: Vector2, w: float, ink: Col
 				moon.append(c + (Vector2(0.55, -0.02) + Vector2(cos(a) * 0.4, sin(a) * 0.17)) * r)
 			on.draw_colored_polygon(moon, ink)
 			_poly(on, c, r, [0.44, -0.24, 0.66, -0.24, 0.66, 0.2, 0.44, 0.2], ink)
+		WeaponCatalog.SHIELD:  # punho e o painel curvo na frente
+			_poly(on, c, r, [-0.95, -0.2, -0.3, -0.26, -0.16, -0.12, -0.16, 0.16, -0.3, 0.28, -0.95, 0.2], ink)
+			for y: float in [-0.12, 0.02, 0.16]:
+				_line(on, c, r, [-0.42, y, -0.16, y], dark, 0.05)
+			_poly(on, c, r, [0.3, -0.46, 0.55, -0.36, 0.82, -0.12, 0.82, 0.12, 0.55, 0.36, 0.3, 0.46, 0.5, 0.12, 0.5, -0.12], ink)
+			for y: float in [-0.2, 0.0, 0.2]:
+				_line(on, c, r, [-0.04, y * 0.6, 0.34, y], ink, 0.05)
 		WeaponCatalog.GUN:
 			_poly(on, c, r, [-0.6, -0.36, 0.72, -0.36, 0.72, -0.08, -0.6, -0.08], ink)
 			_poly(on, c, r, [-0.6, -0.12, -0.12, -0.12, -0.26, 0.46, -0.66, 0.46], ink)

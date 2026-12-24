@@ -169,6 +169,24 @@ const TABLE := {
 		"blast_push": 16.0,  ## m/s para longe da explosão
 		"blast_lift": 11.0,  ## m/s para cima
 	},
+	## ESCUDO DE CHOQUE (ADR-136): força = quanto resta da reserva. Ela segura o dano da frente e multiplica
+	## a batida, que cresce com a velocidade de quem bate.
+	&"escudo": {
+		"holo_time": 2.5,  ## s aberto até acabar
+		"holo_peak": 0.24,  ## parte da reserva em que a força ainda é cheia (0,6 s)
+		"holo_regen": 3.0,  ## s fechado, do zero ao cheio
+		"holo_soak": 120.0,  ## dano segurado que gasta a reserva inteira
+		"holo_block": 0.95,  ## do dano da frente, com a força cheia
+		"holo_arc": 120.0,  ## graus de proteção à frente
+		"holo_refund": 0.0,  ## parte da reserva que uma batida devolve
+		"bash_rider": 42.0,  ## no piloto, à velocidade máxima
+		"bash_bike": 36.0,
+		"bash_speed": 58.0,  ## m/s em que a batida é inteira
+		"bash_curve": 2.6,  ## 80 km/h fazem 3; 130, 12; 170, 25; 209, 42
+		"bash_reach": 0.8,  ## m a mais para os lados
+		"bash_keep": 0.7,  ## velocidade que sobra a quem bate
+		"bash_push": 13.0,  ## m/s: o rival é jogado para o lado
+	},
 	## NUKE (ADR-92): a mesma explosão da bazuca, com números próprios, que cai do céu.
 	&"nuke": {
 		"nuke_delay": 1.7,  ## s do botão até o chão
@@ -243,6 +261,18 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 				out.append(_line("FURA AURA", "%d%%" % roundi(r.sword_pierce * 100.0), r.sword_pierce))
 			else:  # um ou outro: a carta tem seis linhas
 				out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
+		&"escudo":
+			var ram: float = r.bash_rider * r.melee_scale
+			out.append(_line("DANO", "até %s" % num(ram), ram))
+			out.append(_line("NA MOTO", "até %s" % num(r.bash_bike * r.melee_scale), r.bash_bike * r.melee_scale))
+			out.append(_line("SEGURA", "%d%%" % roundi(r.holo_block * 100.0), r.holo_block))
+			out.append(_line("DURA", "%s s" % num(r.holo_time), r.holo_time))
+			out.append(_line("RECARGA", "%s s" % num(r.holo_regen), r.holo_regen, -1))
+			out.append(_line("AGUENTA", num(r.holo_soak), r.holo_soak))
+			out.append(_line("LEQUE", "%s°" % num(r.holo_arc), r.holo_arc))
+			out.append(_line("ALCANCE", "+%s m" % num(r.bash_reach), r.bash_reach))
+			if r.holo_refund > 0.0:
+				out.append(_line("DEVOLVE", "%d%%" % roundi(r.holo_refund * 100.0), r.holo_refund))
 		&"pistola":
 			out.append(_line("DANO", num(r.gun_damage_rider), r.gun_damage_rider))
 			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))

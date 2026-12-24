@@ -33,7 +33,7 @@ func setup(p_bike: Node3D, palette: Dictionary) -> void:
 
 func _arm() -> void:
 	if arms != null:
-		for node: Variant in arms.swords.values() + arms.heavies.values():
+		for node: Variant in arms.swords.values() + arms.heavies.values() + [arms.holo]:
 			if is_instance_valid(node):
 				(node as Node).queue_free()
 	_weapons = (bike.get("loadout") as Loadout).order().duplicate()
@@ -54,6 +54,8 @@ func follow(aim: Vector3) -> void:
 	model.call("show_lance", lance, bike.call("rules_of", WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
 	aim_lance(model, basis)
 	var hand := bike.global_transform * LanceState.HAND
+	arms.guard = bike.get("guard")
+	arms.pace = sim.speed
 	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), global_basis.inverse() * (aim - hand))
 	model.call("look_toward", aim)
 	_boost_aura.call("set_active", bike.get("boosting"))

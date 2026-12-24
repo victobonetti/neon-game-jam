@@ -68,6 +68,21 @@ func _ready() -> void:
 			referee.connect("slash_parried", _on_slash_parried)
 		if referee.has_signal("slid"):
 			referee.connect("slid", _on_slid)
+		if referee.has_signal("bashed"):
+			referee.connect("bashed", func(a: int, b: int, power: float, _p: Vector3) -> void:
+				if a == 0:
+					_mark(b)
+					_add_label(b, "NA CARA!" if power > 0.75 else ("BATIDA!" if power > 0.25 else "FRACO: ACELERE"), GOLD if power > 0.75 else CYAN, 18 if power > 0.75 else 14)
+				elif b == 0:
+					_mark(a)
+					_add_label(0, "BATIDA DE ESCUDO!", RED, 16))
+			referee.connect("shield_perfect", func(i: int, o: int, _p: Vector3) -> void:
+				if i == 0:
+					_mark(o)
+					_add_label(0, "DEFESA PERFEITA!", CYAN, 18))
+			referee.connect("shielded", func(i: int, _o: int, left: float, _p: Vector3) -> void:
+				if i == 0 and left <= 0.0:
+					_add_label(0, "ESCUDO ZERADO!", RED, 16))
 		if referee.has_signal("rammed"):
 			referee.connect("rammed", func(a: int, b: int, _p: Vector3) -> void:
 				if a == 0:

@@ -18,6 +18,7 @@ const MODELS := {
 	&"bastao": {"path": "res://src/weapons/bat_model.gd", "set": {"length": 1.7}, "yaw": 0.35, "roll": 0.42},
 	&"espada": {"path": "res://src/weapons/sword_model.gd", "set": {"length": 1.25}, "yaw": 0.35, "roll": 0.42},
 	&"machado": {"path": "res://src/weapons/void_axe_model.gd", "set": {"lit": 0.02}, "yaw": 0.25, "roll": 0.34, "twist": 1.35, "zoom": 0.72, "box": AABB(Vector3(-0.1, -0.1, -3.2), Vector3(1.0, 0.2, 1.7))},
+	&"escudo": {"path": "res://src/weapons/knuckle_model.gd", "set": {"demo": true}, "yaw": 0.75, "roll": 0.05},
 	&"pistola": {"path": "res://src/weapons/gun_model.gd", "yaw": 0.4, "roll": 0.12, "zoom": 0.86},
 	&"escopeta": {"path": "res://src/weapons/shotgun_model.gd", "yaw": 0.4, "roll": 0.16},
 	&"rastro": {"path": "res://src/weapons/torch_model.gd", "yaw": 0.4, "roll": 0.12, "zoom": 0.9},
