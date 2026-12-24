@@ -57,7 +57,7 @@ const HIT_STOP_MS := 60
 const END_SLOW_MS := 1600
 const PREDICT_STEP := 0.05  ## s entre amostras da previsão do golpe
 const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
-const CHASE_GAP := 1.4  ## s entre duas espetadas em quem vai no mesmo sentido
+const CHASE_GAP := 0.9  ## s entre duas espetadas em quem vai no mesmo sentido
 const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
 const COLLISION_COOLDOWN := 1.0  ## s entre dois choques do mesmo par
 
@@ -702,7 +702,7 @@ func _step_bullets(delta: float) -> void:
 			if _stopped.has(volley):
 				continue  # a lâmina ou a aura já parou este tiro: vale para todos os chumbos
 			_stopped[volley] = true  # retirado abaixo se o chumbo acertar
-		if def.sword != null and def.sword.is_active() and (def.sim.pose().affine_inverse() * point).x < 0.1:
+		if def.sword != null and def.sword.is_guarding(def.rules_for(def.melee_id(), rules)) and (def.sim.pose().affine_inverse() * point).x < 0.1:
 			var bat := def.melee_id() == WeaponCatalog.BAT
 			if not bat:
 				bullet_cut.emit(best_i, point)  # a lâmina cortou a bala no ar (ADR-63)
@@ -846,9 +846,19 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 			var shield_time := def.shield_now()
 			var result := EncounterResolver.strike(hit[0], not atk.lance.is_tip_sample(index, rules), ratio,
 					shield_time, own)
+			_spare_lance(atk, result.attacker)
 			pending.append({"a": a, "d": d, "result": result, "ratio": ratio,
 					"point": def_pose * (prev[index].lerp(local[index], hit[2]) * def.hit_scale)})
 			return
+
+
+## O bastonete de quem joga aguenta golpes no peito antes de quebrar (ADR-106): aqui só trinca.
+func _spare_lance(atk: Fighter, e: EncounterResolver.Effect) -> void:
+	if not atk.aim_help or not e.lance_breaks or e.outcome != EncounterResolver.Outcome.CHEST:
+		return
+	if atk.lance.cracks + 1 < rules.lance_chest_hits:
+		atk.lance.cracks += 1
+		e.lance_breaks = false
 
 
 ## Leva pontos do espaço da moto atacante para o espaço da defensora.
@@ -1245,16 +1255,15 @@ func _step_swords() -> void:
 		var inv := atk.sim.pose().affine_inverse()
 		for d in fighters.size():
 			var def := fighters[d]
-			if allied(d, a) or def.down or def.sim.untouchable() or atk.sword.struck.has(d):
+			if allied(d, a) or def.down or def.sim.untouchable() or not atk.sword.can_cut(d):
 				continue
 			var local := inv * def.sim.world_position()
 			if not SwordState.in_reach(local, own, atk.assist_reach + def.body_reach):
 				continue
-			var ratio := atk.sword.active_ratio(own)
-			if not SwordState.swept(local, ratio, own):
+			if not atk.sword.reaches(local, own):
 				continue
-			atk.sword.struck.append(d)
-			var zone := SwordState.zone_at(local, ratio, own)
+			atk.sword.mark_cut(d, own)
+			var zone := atk.sword.zone_now(local, own)
 			var height := 1.55 if zone == HitZones.Zone.HELMET else (1.2 if zone == HitZones.Zone.CHEST else 0.7)
 			var point := def.sim.world_position() + def.sim.surface_up() * height
 			if def.immune(clock):
@@ -1668,7 +1677,9 @@ func lance_regen_left(index: int) -> float:
 
 
 func _lance_regen(f: Fighter) -> float:
-	return rules.lance_regen_spare if f.has_perk(&"descartavel") else rules.lance_regen
+	if f.has_perk(&"descartavel"):
+		return rules.lance_regen_spare
+	return rules.lance_regen if f.aim_help else rules.lance_regen_rival
 
 
 ## Lança quebrada: se refaz sozinha com o tempo; passar rente ao escudeiro (muro externo) dá uma na hora.

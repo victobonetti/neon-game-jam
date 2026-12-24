@@ -16,7 +16,7 @@ const TABLE := {
 		"arm_multiplier": 0.5,  ## raspão no braço
 		"bike_hit_multiplier": 0.6,  ## golpe na moto (lança cansada: segurar direto não compensa)
 		"wheel_multiplier": 0.35,  ## golpe na roda (pouco dano, muita derrapagem)
-		"lance_fatigue_start": 1.6,  ## s nivelada até a ponta começar a pesar
+		"lance_fatigue_start": 3.2,  ## s nivelada até a ponta começar a pesar
 		"lance_wobble": 0.5,  ## graus de tremor base (cresce com fadiga e velocidade)
 		"thrust_reach": 0.7,  ## m que a estocada avança
 	},
@@ -30,6 +30,8 @@ const TABLE := {
 		"sword_recover": 0.38,  ## s: volta a raspar
 		"sword_cooldown": 0.28,  ## s depois de voltar, antes do próximo golpe
 		"sword_parried_recover": 0.9,  ## s a mais travado quando a aura apara
+		"sword_spin_time": 0.5,  ## s de cada volta do giro, com o ataque seguro (ADR-106)
+		"sword_spin_mult": 0.7,  ## dano de cada volta: o de um golpe sem carga
 		"sword_reach_in": 0.7,  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
 		"sword_reach_out": 3.3,  ## m: até aqui à esquerda
 		"sword_reach_front": 3.4,  ## m à frente do centro
@@ -52,6 +54,7 @@ const TABLE := {
 		"sword_windup": 0.22,
 		"sword_recover": 0.48,
 		"sword_cooldown": 0.38,
+		"sword_spin_time": 0.65,
 		"sword_reach_out": 3.1,
 		"sword_helmet_rider": 62.0,
 		"sword_chest_rider": 48.0,
@@ -71,6 +74,7 @@ const TABLE := {
 		"sword_reach_out": 4.0,  ## m: raio da varrida, do centro da moto
 		"sword_recover": 0.52,
 		"sword_cooldown": 0.34,
+		"sword_spin_time": 0.8,
 		"sword_parried_recover": 1.1,
 		"sword_helmet_rider": 64.0,
 		"sword_chest_rider": 44.0,
@@ -217,6 +221,8 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("CAPACETE", num(r.sword_helmet_rider * k), r.sword_helmet_rider * k))
 			out.append(_line("MOTO", num(r.sword_bike_machine * k), r.sword_bike_machine * k))
 			out.append(_line("CADÊNCIA", "%s golpes/s" % num(1.0 / cycle), 1.0 / cycle))
+			var spin: float = r.sword_chest_rider * r.sword_spin_mult
+			out.append(_line("GIRO", "%s por volta, %s/s" % [num(spin), num(1.0 / r.sword_spin_time)], spin / r.sword_spin_time))
 			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
 			out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))

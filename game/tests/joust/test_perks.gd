@@ -266,6 +266,7 @@ func test_lance_pierces_aura_and_explodes() -> void:
 
 func test_broken_lance_grows_back() -> void:
 	_arena([])
+	f[0].aim_help = true
 	bikes[0].lance_state.broken = true
 	f[0].broken_for = ref.rules.lance_regen * 0.5
 	ref._dt = 0.0
@@ -280,10 +281,31 @@ func test_broken_lance_grows_back() -> void:
 	_done()
 
 
+func test_player_lance_survives_the_first_chest_hit() -> void:
+	_arena([])
+	f[0].aim_help = true
+	var broke: Array[bool] = []
+	for i in 2:
+		var hit := EncounterResolver.strike(HitZones.Zone.CHEST, false, 1.0, 0.0, ref.rules)
+		ref._spare_lance(f[0], hit.attacker)
+		broke.append(hit.attacker.lance_breaks)
+	assert_eq(broke, [false, true] as Array[bool], "trinca, depois quebra")
+	bikes[0].lance_state.rearm()
+	assert_eq(bikes[0].lance_state.cracks, 0, "a nova vem inteira")
+	var crit := EncounterResolver.strike(HitZones.Zone.HELMET, false, 1.0, 0.0, ref.rules)
+	ref._spare_lance(f[0], crit.attacker)
+	assert_true(crit.attacker.lance_breaks, "no capacete quebra na hora")
+	var rival := EncounterResolver.strike(HitZones.Zone.CHEST, false, 1.0, 0.0, ref.rules)
+	ref._spare_lance(f[1], rival.attacker)
+	assert_true(rival.attacker.lance_breaks, "a do rival quebra no primeiro")
+	assert_true(ref._lance_regen(f[1]) > ref._lance_regen(f[0]), "e demora mais")
+	_done()
+
+
 func test_spare_lance_rearms() -> void:
 	_arena([&"descartavel"])
 	bikes[0].lance_state.broken = true
-	f[0].broken_for = 3.0
+	f[0].broken_for = ref.rules.lance_regen_spare
 	ref._check_racks(0)
 	assert_false(bikes[0].lance_state.broken)
 	_done()

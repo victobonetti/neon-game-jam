@@ -67,7 +67,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 		blade.call("pose", at[0], at[1])
 		model.call("hold", blade.transform)
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
-		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE, SwordState.Phase.SPIN])
 		blade.set("scraping", sword.scraping)
 	for id: StringName in heavies:
 		if not is_instance_valid(heavies[id]):
