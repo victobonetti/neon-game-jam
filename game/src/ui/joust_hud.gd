@@ -337,6 +337,12 @@ func _draw_outside_panel() -> void:
 	var view := get_viewport_rect().size
 	const W := 116.0
 	var origin := Vector2(view.x * 0.5 + 46.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
+	# No ombro esquerdo (rente ao muro, ADR-122) a moto passa para a direita da tela, e as barras saem dali: para cima
+	# das armas ou, no celular (sem legenda dos comandos), para a esquerda.
+	var arm: Variant = camera_owner.get("_arm")
+	if arm is Vector3:
+		var aside := Vector2(origin.x - 152.0, origin.y) if MobileMode.active() else Vector2(view.x - W - 8.0, view.y - 116.0)
+		origin = origin.lerp(aside, smoothstep(0.1, 0.6, -(arm as Vector3).x))
 	var with_skill := bool(referee.get("skills_allowed"))
 	draw_rect(Rect2(origin - Vector2(16, 5), Vector2(W + 22, 38 if with_skill else 27)), Color(0.02, 0.02, 0.06, 0.55))
 	var rows := [[&"vida", float(f.get("rider")) / float(f.get("max_rider")), Color(1.0, 0.85, 0.3)],

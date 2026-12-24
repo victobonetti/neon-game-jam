@@ -95,3 +95,57 @@ func test_classic_handling_turns_it_off() -> void:
 	ViewMode.nimble = false
 	assert_eq(_clash(0.3)[2], 0)
 	ViewMode.nimble = before
+
+
+## Segura freio e direção até dar meia-volta. Devolve [s, m/s na saída, muro].
+func _half_turn(nimble: bool, speed: float, tap_at := INF) -> Array:
+	var sim := BikeSim.new(BikeStats.new(), RingTrack.new())
+	sim.nimble = nimble
+	sim.speed = speed
+	var t := 0.0
+	var turned := 0.0
+	var wall := false
+	var last := sim.forward_vector()
+	while turned < PI - 0.1 and t < 5.0:
+		sim.step(BikeIntent.new(1.0 if t >= tap_at else 0.0, 1.0, 1.0), DT)
+		turned += absf(last.signed_angle_to(sim.forward_vector(), Vector3.UP))
+		last = sim.forward_vector()
+		wall = wall or sim.hit_wall
+		t += DT
+	return [t, sim.speed, wall, sim]
+
+
+## ADR-122: mais aberta que a clássica, sem virar espera, e saindo com mais velocidade.
+func test_drift_is_wider_and_keeps_more_speed() -> void:
+	for speed: float in [15.0, 25.0, 45.0]:
+		var old := _half_turn(false, speed)
+		var now := _half_turn(true, speed)
+		assert_true(now[0] > old[0] + 0.05 and now[0] < 1.4, "a %d m/s: %.2f → %.2f s" % [speed, old[0], now[0]])
+		assert_false(now[2], "sem muro a %d" % speed)
+		assert_true(now[1] >= old[1] - 0.01)
+	assert_true(_half_turn(true, 45.0)[1] > 18.0, "sai com embalo")
+
+
+func test_gas_in_the_drift_finishes_the_turn_and_stops_there() -> void:
+	for speed: float in [15.0, 30.0, 45.0]:
+		var tapped := _half_turn(true, speed, 0.35)
+		assert_true(tapped[0] < _half_turn(true, speed)[0] - 0.1 and not tapped[2], "a %d: %.2f s" % [speed, tapped[0]])
+		var sim: BikeSim = tapped[3]
+		for i in 18:
+			sim.step(BikeIntent.new(1.0, 1.0, 1.0), DT)
+		assert_eq(sim.direction, -1)
+		assert_true(absf(sim.heading) < 0.25, "sai reta, mesmo com os botões ainda na mão (%.2f)" % sim.heading)
+	assert_almost_eq(_half_turn(false, 30.0, 0.35)[0], _half_turn(false, 30.0)[0], 0.03, "na clássica não existe")
+
+
+func test_other_side_cancels_the_flip() -> void:
+	var sim := BikeSim.new(BikeStats.new(), RingTrack.new())
+	sim.nimble = true
+	sim.speed = 30.0
+	for i in 24:
+		sim.step(BikeIntent.new(0.0, 1.0, 1.0), DT)
+	assert_true(sim.drift_yaw() > 0.4, "traseira para fora (%.2f)" % sim.drift_yaw())
+	sim.step(BikeIntent.new(1.0, 1.0, 1.0), DT)
+	assert_true(sim.flipping)
+	sim.step(BikeIntent.new(1.0, 0.0, -1.0), DT)
+	assert_false(sim.flipping)

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (a câmera de fora passou para o ombro: ADR-122) |
 | **Data** | 2026-12-23 |
 | **Revisa** | ADR-24 (câmera somente em primeira pessoa) |
 | **Relacionados** | ADR-48 (mirar), ADR-56 (celular), ADR-76 (online) |

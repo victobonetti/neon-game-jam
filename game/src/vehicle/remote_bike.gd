@@ -8,6 +8,7 @@ const MAX_AHEAD := 0.4  ## s que a previsão aceita andar
 const SNAP := 7.0  ## m: diferença maior que isso pula em vez de deslizar
 const PROBE_DT := 1.0 / 60.0
 
+var _drift := 0.0
 var run: PvpRun
 var weapon := WeaponCatalog.LANCE
 var sample: BikeSample
@@ -135,6 +136,13 @@ func _physics_process(delta: float) -> void:
 			and not (spectral and Engine.get_physics_frames() % 6 < 2)
 
 
+## A derrapada dos outros aparece igual à sua (ADR-122).
+func _apply_transform() -> void:
+	super()
+	_drift = sim.drift_yaw() if ViewMode.nimble and not eliminated else 0.0
+	global_transform = global_transform * RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle())
+
+
 func _step_arms(delta: float) -> void:
 	var p := sample if sample != null else BikeSample.new()
 	var lance := weapon == WeaponCatalog.LANCE
@@ -152,6 +160,8 @@ func _step_arms(delta: float) -> void:
 	var own := rules_of(melee_id())
 	sword.step(delta, own, blade_out, grounded and not WeaponCatalog.self_charging(weapon), sim.speed, p.attack)
 	model.call("show_lance", lance_state, rules_of(WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
+	if _drift != 0.0:
+		RiderOutside.aim_lance(model, RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle()).basis)
 	if run.weapons.has(WeaponCatalog.SHOTGUN):
 		_shotgun.step(delta, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN)
 	model.call("look_toward", global_position + p.aim_dir * 40.0 if p.aim_dir.length() > 0.1 else null)

@@ -47,6 +47,11 @@ extends Resource
 @export var pivot_full_speed: float = 18.0  ## m/s: até aqui a moto gira no máximo
 @export var pivot_end_speed: float = 28.0  ## m/s: daqui para cima, a curva é a normal
 @export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
+@export var drift_ease: float = 0.8  ## pilotagem nova (ADR-122): a volta derrapando é × isso, mais aberta que a clássica
+@export var drift_keep: float = 0.045  ## e a moto guarda esta fração da velocidade de entrada por m/s de `slide_speed`
+@export var drift_scrub: float = 0.6  ## atravessada na pista o pneu patina: anda até esta fração a menos
+@export var drift_nose: float = 0.8  ## rad: quanto a traseira sai, só no desenho
+@export var flip_time: float = 0.5  ## s: acelerar no meio da derrapada completa a meia-volta
 @export var slide_lean: float = 0.42  ## rad de inclinação na derrapada
 @export var regrip_turn: float = 1.2  ## rad girados na derrapada que soltam o pneu por completo (ADR-82)
 @export var regrip_accel: float = 0.28  ## fração da aceleração logo ao sair dela

@@ -37,7 +37,7 @@ const LESSONS: Array[Dictionary] = [
 		"why": "Solte a direção e a moto se endireita sozinha.", "tip": "Devagar ela vira mais fechado."},
 	{"id": &"drift", "title": "CAVALO DE PAU", "on": &"spun", "goal": 2, "arms": [LANCE],
 		"do": "Correndo, segure {brake} e vire junto. A moto dá meia-volta derrapando.", "touch": "Correndo, segure o FREIO e arraste a direção para um lado até dar meia-volta.",
-		"why": "É assim que você volta para cima de quem acabou de passar.", "tip": "Não solte nem o freio nem a direção até apontar para o outro lado."},
+		"why": "É assim que você volta para cima de quem acabou de passar.", "tip": "Não solte nem o freio nem a direção até apontar para o outro lado. No teclado e no controle, um toque no acelerador completa a volta."},
 	{"id": &"lanca", "title": "LANÇA", "on": &"lance_hit", "goal": 2, "arms": [LANCE], "foe": &"alvo",
 		"do": "Segure {attack} para baixar a lança e acerte o rival com a ponta.", "touch": "Segure o polegar direito na tela para baixar a lança e acerte o rival.",
 		"why": "Este não revida. Deixe ele passar do seu lado esquerdo.", "tip": "Baixe a lança uns 2 segundos antes de cruzar."},

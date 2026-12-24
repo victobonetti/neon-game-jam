@@ -7,14 +7,22 @@ extends RefCounted
 const SETTINGS_PATH := "user://settings.cfg"
 
 static var third: bool = _load("third", false)
+static var centered: bool = _load("centered", false)  ## a terceira pessoa de antes, por trás e no centro; falso = por cima do ombro (ADR-122)
 static var nimble: bool = _load("nimble", true)  ## pilotagem nova: guidão ágil no contraesterço e derrapagem que ataca (ADR-120)
 static var steady: bool = _load("steady", true)  ## câmera firme: o horizonte quase não inclina com a moto (ADR-120)
 static var hints: bool = _load("hints", true)  ## legenda dos comandos durante a luta
 
 
 static func toggle() -> void:
-	third = not third
+	if not third:
+		third = true
+		centered = false
+	elif not centered:
+		centered = true
+	else:
+		third = false
 	_save("third", third)
+	_save("centered", centered)
 
 
 static func toggle_nimble() -> void:
@@ -45,4 +53,6 @@ static func _load(key: String, or_else: bool) -> bool:
 
 
 static func label() -> String:
-	return "VISÃO: 3ª PESSOA" if third else "VISÃO: 1ª PESSOA"
+	if not third:
+		return "VISÃO: 1ª PESSOA"
+	return "VISÃO: 3ª PESSOA, CENTRO" if centered else "VISÃO: 3ª PESSOA, OMBRO"

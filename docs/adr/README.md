@@ -128,6 +128,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito |
 | [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito, em teste |
 | [121](ADR-121-sem-direcao-por-inclinacao.md) | Fim da direção pela inclinação do celular | Aceito |
+| [122](ADR-122-camera-de-ombro-e-derrapagem.md) | Câmera de ombro e derrapagem com a traseira solta | Aceito, em teste |
 
 ## Decisões pendentes (ADRs a escrever)
 
