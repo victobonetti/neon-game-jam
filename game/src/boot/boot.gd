@@ -21,7 +21,7 @@ func _ready() -> void:
 	Updater.start(get_tree())
 	var version: String = ProjectSettings.get_setting("application/config/version", "dev")
 	if Updater.build() > 0:
-		version += ".%d" % Updater.build()
+		version += " (%d)" % Updater.build()
 	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
 	_campaign_button.pressed.connect(_choose_skill.bind(_start_run, true))
 	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
