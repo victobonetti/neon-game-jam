@@ -69,7 +69,7 @@ func _setup() -> void:
 	color = WeaponCatalog.color_of(weapon) if is_weapon() else UpgradeCatalog.TIER_COLORS[data.tier]
 	if not is_weapon():
 		if weapon != &"":
-			var rules := JoustRules.new()
+			var rules := run.card_rules()
 			_changes = WeaponStats.compare(weapon, WeaponStats.rules_for(rules, weapon, run.weapon_mods(weapon)),
 					WeaponStats.rules_for(rules, weapon, run.weapon_mods(weapon, data)))
 		art = clampf(SIZE.y - 66.0 - 12.0 * _changes.size(), ART, ART_TALL)
@@ -100,7 +100,7 @@ func _setup() -> void:
 
 func _weapon_body(body: VBoxContainer) -> void:
 	_text(body, WeaponCatalog.desc_of(weapon), 8, Color(CREAM, 0.72))
-	var rules := JoustRules.new()
+	var rules := run.card_rules()
 	var lines := WeaponStats.lines(weapon, WeaponStats.rules_for(rules, weapon, run.weapon_mods(weapon)))
 	var old := run.weapon_in(WeaponCatalog.slot_of(weapon))
 	var before := {}

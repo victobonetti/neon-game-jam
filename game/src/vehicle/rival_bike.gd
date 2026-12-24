@@ -16,6 +16,7 @@ const BotStub := preload("res://src/vehicle/bot_stub.gd")
 ## No servidor online (ADR-78): sem desenho nem som; quem dá os passos é a sala.
 var server_side := false
 
+var bullet_damage := 0.75  ## a pistola de quem joga subiu e a couraça segura menos; a dos rivais fere quase como antes (ADR-124)
 var sim: BikeSim
 var brain: RivalBrain
 var rules: JoustRules

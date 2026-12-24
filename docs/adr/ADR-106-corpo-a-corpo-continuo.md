@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (giro com limite de voltas pelo ADR-124) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-63, ADR-89, ADR-94 (golpes), ADR-98 (perseguição), ADR-102 (bastonete se refaz) |
 

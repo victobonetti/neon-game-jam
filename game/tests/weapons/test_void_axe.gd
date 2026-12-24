@@ -34,7 +34,7 @@ func test_bike_swings_the_axe_with_its_own_rules() -> void:
 	bike.set("rules", rules)
 	bike.call("set_weapons", [WeaponCatalog.AXE, WeaponCatalog.GUN])
 	assert_eq(bike.call("melee_id"), WeaponCatalog.AXE)
-	assert_true(bike.call("melee_rules").sword_helmet_rider > rules.sword_helmet_rider)
+	assert_true(bike.call("melee_rules").sword_sweep and bike.call("melee_rules").sword_pierce > 0.0)
 	assert_eq(rules.sword_pierce, 0.0, "a espada não atravessa")
 	bike.free()
 
@@ -67,7 +67,7 @@ func test_void_goes_through_the_aura() -> void:
 		ref.call("_step_swords")
 		assert_true(bikes[0].sword.parried, "aparado")
 		var hurt: float = 100.0 - ref.get("fighters")[1].rider
-		assert_true(hurt == 0.0 if perfect else hurt > 5.0 and hurt < 20.0, "passou %s" % hurt)
+		assert_true(hurt == 0.0 if perfect else hurt > 3.0 and hurt < 20.0, "passou %s" % hurt)
 		for d in bikes:
 			d.free()
 		ref.free()

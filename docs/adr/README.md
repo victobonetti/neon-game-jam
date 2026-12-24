@@ -83,7 +83,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [74](ADR-74-virar-rapido.md) | Virar rápido: giro maior em baixa velocidade só com a direção; cavalo de pau no freio + direção sem parar a moto, com arrancada na saída; alinhamento ao soltar depois de inverter o sentido | Aceito |
 | [75](ADR-75-aquecimento.md) | Aquecimento: shaders e sons prontos antes da luta, sem travar no primeiro impacto | Aceito |
 | [76](ADR-76-servidor-pvp.md) | Servidor do duelo online: o próprio jogo sem tela; cada um pilota a sua moto e o servidor julga | Aceito |
-| [77](ADR-77-regras-do-duelo.md) | Regras do duelo: melhor de 3/5/7, cartas para os dois, morte súbita, volta depois de cair | Aceito |
+| [77](ADR-77-regras-do-duelo.md) | Regras do duelo: melhor de 3/5/7, cartas para os dois, morte súbita, volta depois de cair | Aceito (revisto pelo ADR-124) |
 | [78](ADR-78-arena-e-cacada.md) | Online para até 4: arena por pontos e caçada em equipe a chefes reforçados | Aceito |
 | [79](ADR-79-servidor-fixo.md) | Endereço do servidor fixo no jogo; lobby só com nome e modo | Aceito |
 | [80](ADR-80-mira-da-metralhadora.md) | Retículo que mostra o erro real e mira holográfica na metralhadora | Aceito |
@@ -95,7 +95,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [86](ADR-86-personagens-esculpidos-e-animacao.md) | Personagens esculpidos com esqueleto e animação com peso: corpo em molas, braços e pernas soltos na queda, arma com atraso e coice, troca e recarga com as duas mãos | Aceito |
 | [87](ADR-87-serra-e-brejo-cyberpunk.md) | Serra e Brejo com as peças do Coliseu: vila, arquibancadas, letreiros e reflexos nos três mapas; pôr do sol na Serra e Brejo noturno com lanternas | Aceito |
 | [88](ADR-88-digitar-no-celular.md) | Digitar no celular: campo nativo da página sobre cada caixa de texto, no topo da tela enquanto se digita | Aceito |
-| [89](ADR-89-machado-do-vazio.md) | Machado do Vazio: primária que acende na mão, com lâmina de plasma sem forma fixa, e atravessa a aura | Aceito |
+| [89](ADR-89-machado-do-vazio.md) | Machado do Vazio: primária que acende na mão, com lâmina de plasma sem forma fixa, e atravessa a aura | Aceito (revisto pelo ADR-124) |
 | [90](ADR-90-serra-sem-tunel-e-chao-continuo.md) | Serra: chão contínuo no platô, fenda mais fácil de saltar e grampo norte sem túnel | Aceito |
 | [91](ADR-91-escopeta-remendada.md) | Escopeta remendada: dois tiros colados e recarga de malabarista | Aceito |
 | [92](ADR-92-nuke.md) | NUKE: um botão, um círculo no chão e uma bomba que cai do céu | Aceito |
@@ -112,10 +112,10 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [103](ADR-103-universo-torcido.md) | Universo Torcido: pista que se sobrepõe e vira a gravidade, 4º ato | Aceito |
 | [104](ADR-104-regras-da-sala.md) | Mapas e regras escolhidos na sala online | Aceito |
 | [105](ADR-105-ordem-dos-mapas.md) | Ordem dos mapas, round a round, na sala online | Aceito |
-| [106](ADR-106-corpo-a-corpo-continuo.md) | Corpo a corpo contínuo e lança que quebra menos | Aceito |
+| [106](ADR-106-corpo-a-corpo-continuo.md) | Corpo a corpo contínuo e lança que quebra menos | Aceito (revisto pelo ADR-124) |
 | [107](ADR-107-painel-de-video.md) | Painel de vídeo: níveis de qualidade, tela cheia e FPS | Aceito |
 | [108](ADR-108-mira-borda-e-qualidade-padrao.md) | Mira no centro, borda que não prende e qualidade BAIXA por padrão | Aceito |
-| [109](ADR-109-couraca-pela-arma.md) | Couraça pela arma na mão, tiros que perdem força e bazuca abaixo da nuke | Aceito |
+| [109](ADR-109-couraca-pela-arma.md) | Couraça pela arma na mão, tiros que perdem força e bazuca abaixo da nuke | Aceito (revisto pelo ADR-124) |
 | [110](ADR-110-pose-akira-e-braco-na-arma.md) | Pose inspirada em Akira, pano sem gomos e braço que vai com a arma | Aceito |
 | [111](ADR-111-piloto-em-pe.md) | Piloto de fato em pé na tela de início | Aceito |
 | [112](ADR-112-moto-viva.md) | A moto e o piloto se mexem: suspensão, guidão, postura | Aceito |
@@ -125,11 +125,12 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [116](ADR-116-comboio-do-blindado.md) | O Blindado em comboio: derrapa, bate no muro, espreme | Aceito |
 | [117](ADR-117-configuracoes-e-icones.md) | Painel de configurações e armas em ícones | Aceito |
 | [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
-| [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito |
+| [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito (revisto pelo ADR-124) |
 | [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito (padrão pelo ADR-123) |
 | [121](ADR-121-sem-direcao-por-inclinacao.md) | Fim da direção pela inclinação do celular | Aceito |
 | [122](ADR-122-camera-de-ombro-e-derrapagem.md) | Câmera de ombro e derrapagem com a traseira solta | Aceito (padrão pelo ADR-123) |
 | [123](ADR-123-padroes-novos-e-menu-de-quatro-modos.md) | Pilotagem e câmera novas como padrão, menu de quatro modos e submenus alinhados | Aceito |
+| [124](ADR-124-equilibrio-das-armas-e-zona-que-fecha.md) | Equilíbrio das armas, giro que cansa e zona que fecha no lugar da morte súbita | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

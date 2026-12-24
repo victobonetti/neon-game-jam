@@ -12,6 +12,7 @@ func test_damage_is_scaled_by_attacker_and_defender() -> void:
 	d.dmg_in = 0.5
 	var ref := JoustReferee.new()
 	ref.fighters = [a, d]
+	ref.rules = JoustRules.new()
 	var e := EncounterResolver.Effect.new()
 	e.rider_damage = 10.0
 	e.bike_damage = 10.0
@@ -57,6 +58,7 @@ func test_mobile_assist_favors_the_player() -> void:
 	assert_almost_eq(rules.gun_telegraph, telegraph * MobileAssist.TELEGRAPH, 0.001, "laser dos rivais mais longo")
 	var ref := JoustReferee.new()
 	ref.fighters = [me, rival]
+	ref.rules = rules
 	var e := EncounterResolver.Effect.new()
 	e.rider_damage = 10.0
 	e.bike_damage = 10.0

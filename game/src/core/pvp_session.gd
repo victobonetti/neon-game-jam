@@ -24,6 +24,8 @@ var run: PvpRun
 var remotes: Array[Node3D] = []  ## os outros jogadores, na ordem do cliente
 var bosses: Array[Node3D] = []  ## chefes e lacaios da caçada
 var spectator: Node
+var zone: ArenaZone  ## ADR-124; null = o servidor não mandou
+var _zone_told := false
 var _next_send := 0.0
 var _swings := 0
 var _thrusts := 0
@@ -41,7 +43,7 @@ func _ready() -> void:
 	client = PvpClient.get_client(get_tree())
 	run = client.run
 	overlay = client.overlay
-	rules = PvpRun.base_rules()
+	rules = PvpRun.base_rules(client.mode)
 	player_weapons = run.weapons.duplicate()
 	bike_stats_override = run.bike_stats(BIKE_STATS)
 	arena_fire_rival = -1
@@ -97,9 +99,6 @@ func _ready() -> void:
 	referee.connect("pickup", _on_pickup)
 	referee.connect("boss_event", _on_boss_event)
 	referee.connect("eliminated", _on_eliminated)
-	referee.connect("sudden_death", func() -> void:
-		overlay.call("banner", "MORTE SÚBITA", "Derrubem logo: a arena está machucando vocês." if hunting else "A arena machuca todos até sobrar um.")
-		Sfx.play(self, &"wind", 0.0))
 	referee.connect("stepped", _after_step)
 	client.events_received.connect(_on_events)
 	client.snapshot_received.connect(_on_snapshot)
@@ -115,12 +114,37 @@ func _ready() -> void:
 	spectator = Spectator.new()
 	spectator.session = self
 	add_child(spectator)
+	if client.round_data.has("zone"):  # o servidor antigo não tem
+		_add_zone(client.round_data.zone)
 	setup_map()
 	var warmups := get_children().filter(func(c: Node) -> bool: return c is FxWarmup)
 	if warmups.is_empty():
 		_say_ready.call_deferred()
 	else:
 		(warmups[0] as FxWarmup).finished.connect(_say_ready)
+
+
+func _add_zone(data: Array) -> void:
+	zone = ArenaZone.make(float(data[0]), track.length(), float(data[1]))
+	var walls := ZoneWalls.new()
+	walls.zone = zone
+	walls.track = track
+	walls.clock = func() -> float: return referee.get("clock")
+	add_child(walls)
+	var show := ZoneHud.new()
+	show.zone = zone
+	show.referee = referee
+	ui.add_child(show)
+	ui.move_child(show, 0)
+
+
+## O aviso grande, uma vez só.
+func _warn_zone() -> void:
+	if zone == null or _zone_told or not zone.warned(float(referee.get("clock"))):
+		return
+	_zone_told = true
+	overlay.call("banner", "A ZONA VAI FECHAR", "Fique dentro das cortinas roxas: fora delas a tempestade fere.")
+	Sfx.play(self, &"wind", 0.0)
 
 
 func map_id() -> StringName:
@@ -213,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if bool(referee.get("started")) and not bool(referee.get("over")):
 		_update_weather(delta)
+		_warn_zone()
 
 
 ## Rival de verdade não usa o cérebro dos bots.

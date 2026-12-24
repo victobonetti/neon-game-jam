@@ -558,9 +558,6 @@ func step(delta: float) -> void:
 			_gain(0, rules.skill_charge_scale / SkillCatalog.recharge(me.skill, me.skill_recharge) * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
 			f.plate = 0.0 if f.immune(clock) or f.down else Armor.step(f.plate, f.held(), delta)
-			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
-			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.immune(clock) and not f.has_perk(&"parachoque"):
-				f.machine -= rules.wall_damage_per_second * delta
 	# Os golpes do mesmo tick são decididos antes de aplicar qualquer efeito.
 	var pending: Array[Dictionary] = []
 	for a in fighters.size():
@@ -1280,6 +1277,8 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 	var mult: float = me.dmg_in * me.assist_in * float(me.in_kind.get(kind, 1.0))
 	if owner >= 0:
 		mult *= me.armor(kind, by)
+	if kind == &"melee":
+		mult *= rules.melee_scale
 	if me.opened(clock) and owner >= 0:
 		mult *= me.open_mult
 	var rider_mult := 1.0
@@ -1415,14 +1414,15 @@ func _melee_perks(atk: Fighter, def: Fighter, weapon: StringName, e: EncounterRe
 			def.fall_push = atk.sim.forward_vector() * 9.0 + def.sim.world_up() * 6.0
 			perk_fired.emit(&"nocaute", point)
 	elif weapon == WeaponCatalog.AXE:
+		var part := 0.5 if atk.sword.phase == SwordState.Phase.SPIN else 1.0  # girando, metade (ADR-124)
 		if atk.has_perk(&"fome"):
-			e.rider_damage += maxf(0.0, def.rider) * 0.12
+			e.rider_damage += maxf(0.0, def.rider) * 0.12 * part
 		if atk.has_perk(&"eco"):
 			var again := EncounterResolver.Result.new()
 			again.attacker.outcome = e.outcome
 			again.defender.outcome = e.outcome
-			again.defender.rider_damage = e.rider_damage * 0.6
-			again.defender.bike_damage = e.bike_damage * 0.6
+			again.defender.rider_damage = e.rider_damage * 0.6 * part
+			again.defender.bike_damage = e.bike_damage * 0.6 * part
 			again.defender.wobble = 0.12
 			again.defender.knockback = 0.4
 			_echoes.append({"at": clock + ECHO_DELAY, "a": fighters.find(atk), "d": fighters.find(def), "result": again})

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (morte súbita vira zona pelo ADR-124) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-77 (regras do duelo), ADR-78 (arena e caçada) |
 

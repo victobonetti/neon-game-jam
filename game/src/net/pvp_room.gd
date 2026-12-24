@@ -24,9 +24,8 @@ const RESULT_TIME := 3.2
 const RESULT_TIME_CROWD := 5.0  ## tem tabela de pontos para ler
 const GRACE := 30.0  ## s para voltar depois de cair a conexão
 const SILENCE := 6.0  ## s de luta sem foto: fora do round
-static var sudden_at := 65.0  ## s de luta até a arena começar a machucar todos
+static var zone_at := 50.0  ## s de luta até a zona começar a fechar (ADR-124)
 const HUNT_EXTRA_TIME := 140.0  ## s a mais na caçada
-const SUDDEN_RATE := 0.02  ## fração da vida por s, subindo com o tempo
 const DONE_TIME := 90.0
 const WAIT_TIME := 1200.0
 ## Skills (ADR-97): recarga e números no SkillCatalog, os mesmos do roguelike.
@@ -87,7 +86,7 @@ var focus: Array[float] = []  ## carga de cada um, 0 a 1
 var _slow_by := -1
 var _slow_free := 0.0  ## a partir de quando (desde o "já!") outro uso pode começar
 var _live := false
-var _sudden := false
+var zone: ArenaZone
 var _events: Array[Dictionary] = []  ## {e: [nome, args...], n: índices no começo, to: −1 ou só esse lugar, but: menos esse}
 var _snapshot_left := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -476,7 +475,7 @@ func _open_round() -> void:
 			track = TorcidoTrack.new()
 		_:
 			track = RingTrack.new()
-	rules = PvpRun.base_rules()
+	rules = PvpRun.base_rules(mode)
 	referee = Referee.new()
 	referee.set("rules", rules)
 	here.clear()
@@ -525,7 +524,8 @@ func _open_round() -> void:
 	focus.resize(seats.size())
 	for i in seats.size():
 		focus[i] = SkillCatalog.start_charge(game.runs[i].perks())
-	_sudden = false
+	zone = ArenaZone.make(snappedf(_rng.randf() * track.length(), 0.01), track.length(),
+			zone_at + HUNT_EXTRA_TIME if mode == PvpMatch.HUNT else zone_at * float(PvpRules.value(rules_set, &"time")))
 	_events.clear()
 	_orb = Vector2.INF
 	_orb_left = rules.orb_first_delay / _boost_rate()
@@ -583,7 +583,7 @@ func _send_round(i: int) -> void:
 	seats[i].send({"m": "round", "n": game.round_index, "map": str(game.map_id()), "spawns": _view(i, range(seats.size()).map(_spawn)),
 			"runs": _view(i, game.runs.map(func(r: PvpRun) -> Dictionary: return r.state(false))), "here": _view(i, here),
 			"bots": hunt.roster() if hunt != null else [], "scores": _view(i, game.scores), "match_point": game.is_match_point(),
-			"stage": game.stage, "lives": game.lives, "crown": PvpWire.index_for(game.leader(), i)})
+			"stage": game.stage, "lives": game.lives, "crown": PvpWire.index_for(game.leader(), i), "zone": [zone.center, zone.begins]})
 
 
 func _try_go() -> void:
@@ -734,7 +734,7 @@ func _step() -> void:
 		hunt.step(dt)
 	referee.call("step", dt)
 	_step_pickups()
-	_step_sudden(fighters)
+	_step_zone(fighters)
 	for i in bikes.size():
 		for kick in bikes[i].sim.kicks:
 			_push(["kick", i, kick.map(PvpWire.pack)], 1, i)
@@ -783,7 +783,7 @@ func _step_pickups() -> void:
 	if _orb == Vector2.INF:
 		_orb_left -= dt
 		if _orb_left <= 0.0:
-			_orb = Vector2(_far_s(), _rng.randf_range(-0.55, 0.55) * track.half_width)
+			_orb = Vector2(zone.inside(_far_s(), t), _rng.randf_range(-0.55, 0.55) * track.half_width)
 			_push(["orb", snappedf(_orb.x, 0.01), snappedf(_orb.y, 0.01)], 0)
 	else:
 		var at := track.to_world(_orb.x, _orb.y) + track.surface_normal(_orb.x, _orb.y) * 1.3
@@ -811,7 +811,7 @@ func _step_pickups() -> void:
 	if _crate_left <= 0.0 and _crates.size() < most:
 		_crate_left = every / heavy.size()
 		var owner := bikes[heavy[_rng.randi() % heavy.size()]].sim
-		var s_at := track.wrap_s(owner.s + _rng.randf_range(60.0, 200.0) * owner.direction)
+		var s_at := zone.inside(owner.s + _rng.randf_range(60.0, 200.0) * owner.direction, t)
 		var x_at := _rng.randf_range(-0.6, 0.5) * track.half_width
 		_crate_id += 1
 		_crates[_crate_id] = track.to_world(s_at, x_at) + track.surface_normal(s_at, x_at)
@@ -842,18 +842,12 @@ func _far_s() -> float:
 	return best
 
 
-## MORTE SÚBITA: ninguém ganha fugindo. Na caçada demora mais e só machuca os jogadores.
-func _step_sudden(fighters: Array) -> void:
-	var from := sudden_at + HUNT_EXTRA_TIME if hunt != null else sudden_at * float(PvpRules.value(rules_set, &"time"))
-	if t < from:
-		return
-	if not _sudden:
-		_sudden = true
-		_push(["sudden"], 0)
-	var k := SUDDEN_RATE * (1.0 + (t - from) / 10.0) * dt
+## Fora da zona a tempestade fere. Na caçada ela começa bem mais tarde e só pega os jogadores.
+func _step_zone(fighters: Array) -> void:
 	for i in bikes.size():
 		var f: Object = fighters[i]
-		f.set("rider", float(f.get("rider")) - float(f.get("max_rider")) * k)
+		if not bikes[i].eliminated and zone.outside(bikes[i].sim.s, t):
+			f.set("rider", float(f.get("rider")) - float(f.get("max_rider")) * zone.hurt(t) * dt)
 
 
 func _flush() -> void:

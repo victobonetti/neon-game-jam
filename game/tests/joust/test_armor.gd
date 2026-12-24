@@ -52,9 +52,9 @@ func _lost(held: StringName, kind: StringName, by: StringName) -> float:
 
 
 func test_what_you_hold_changes_what_you_take() -> void:
-	assert_almost_eq(_lost(WeaponCatalog.SWORD, &"bullet", WeaponCatalog.MACHINE_GUN), 6.0, 0.01, "primária: a couraça segura o tiro")
+	assert_almost_eq(_lost(WeaponCatalog.SWORD, &"bullet", WeaponCatalog.MACHINE_GUN), 7.5, 0.01, "primária: a couraça segura o tiro")
 	assert_almost_eq(_lost(WeaponCatalog.LANCE, &"blast", WeaponCatalog.BAZOOKA), 7.5, 0.01, "e parte do foguete")
-	assert_almost_eq(_lost(WeaponCatalog.AXE, &"bullet", WeaponCatalog.SHOTGUN), 8.0, 0.01, "a escopeta fura mais")
+	assert_almost_eq(_lost(WeaponCatalog.AXE, &"bullet", WeaponCatalog.SHOTGUN), 8.5, 0.01, "a escopeta fura mais")
 	assert_almost_eq(_lost(WeaponCatalog.BAT, &"melee", &""), 10.0, 0.01, "arma branca contra arma branca: igual")
 	assert_almost_eq(_lost(WeaponCatalog.GUN, &"bullet", WeaponCatalog.GUN), 10.0, 0.01, "secundária: nada muda")
 	assert_almost_eq(_lost(WeaponCatalog.BAZOOKA, &"melee", &""), 12.0, 0.01, "pesada: descoberto")
@@ -86,13 +86,13 @@ func test_bullets_fade_with_distance() -> void:
 	assert_almost_eq(rules.bullet_keep(150.0), rules.bullet_far_keep, 0.001)
 
 
-## Um foguete em cheio não derruba ninguém inteiro, nem o mais descoberto; dois derrubam até de couraça.
+## Dois foguetes em cheio não derrubam ninguém inteiro, nem o mais descoberto; quatro derrubam até de couraça (ADR-124).
 ## A nuke derruba quem ficar no meio do círculo.
-func test_rocket_needs_two_and_nuke_one() -> void:
+func test_rocket_needs_three_and_nuke_one() -> void:
 	var r := JoustRules.new()
 	var nuke := WeaponStats.rules_for(r, WeaponCatalog.NUKE) as JoustRules
 	var most := maxf(r.blast_rider, r.blast_machine) * r.blast_direct
-	assert_true(most * Armor.EXPOSED < 100.0, "um foguete: %.0f" % (most * Armor.EXPOSED))
-	assert_true(most * Armor.PLATED[&"blast"] * 2.0 >= 100.0, "dois, de couraça: %.0f" % (most * Armor.PLATED[&"blast"] * 2.0))
+	assert_true(most < 50.0 and most * 3.0 >= 100.0, "sem couraça, três: %.0f cada" % most)
+	assert_true(most * Armor.PLATED[&"blast"] * 4.0 >= 100.0, "de couraça, quatro")
 	assert_true(nuke.blast_machine * (1.0 - 5.0 / nuke.blast_radius) >= 100.0, "nuke a 5 m do centro")
 	assert_true(nuke.blast_rider > most * 1.5)

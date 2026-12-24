@@ -8,8 +8,8 @@ extends RefCounted
 ## A nuke fura a couraça.
 
 const RAISE := 0.7  ## s com a primária na mão até a couraça fechar: trocar no susto não salva
-const PLATED := {&"bullet": 0.6, &"blast": 0.75}  ## tipo de dano → multiplicador com a couraça fechada
-const PLATED_SHOTGUN := 0.8  ## a escopeta também se expõe: a couraça segura menos
+const PLATED := {&"bullet": 0.75, &"blast": 0.75}  ## tipo de dano → multiplicador com a couraça fechada
+const PLATED_SHOTGUN := 0.85  ## a escopeta também se expõe: a couraça segura menos
 const EXPOSED := 1.2  ## com arma pesada: balas, explosões e golpes
 
 

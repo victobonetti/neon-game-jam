@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números pelo ADR-124) |
 | **Data** | 2026-12-23 |
 | **Relacionados** | ADR-63 (espada), ADR-71 (bastão), ADR-72 e ADR-73 (coldres e cartas), ADR-75 (aquecimento), ADR-77 (online) |
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números pelo ADR-124) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-98 (dano das armas de fogo), ADR-59 (bazuca), ADR-92 (nuke) |
 
