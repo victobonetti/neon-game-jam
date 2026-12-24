@@ -58,6 +58,7 @@ var _focus_at := 0.0
 var t0 := INF  ## relógio do servidor no "já!"
 var rtt := 0.0
 var overlay: Control
+var _ended := false  ## a partida já entrou no histórico
 var _ws: WebSocketPeer
 var _since := 0.0  ## s nesta tentativa de conexão
 var _retry := 0.0
@@ -265,6 +266,9 @@ func shut_down() -> void:
 
 
 func _forget_match() -> void:
+	if state == State.MATCH and not _ended:  # saiu ou caiu no meio (ADR-134)
+		_ended = true
+		History.add_match(mode, nicks, scores)
 	token = ""
 	code = ""
 	t0 = INF
@@ -375,6 +379,7 @@ func _handle(msg: Dictionary) -> void:
 			can_spin = msg.has("spin")
 			rules = PvpRules.clean(msg.get("rules"))
 			_lost_at = -1.0
+			_ended = false
 			_read_scores(msg)
 			_set_state(State.MATCH)
 		"cards":
@@ -417,6 +422,8 @@ func _handle(msg: Dictionary) -> void:
 		"match_end":
 			_read_scores(msg)
 			save_pref("token", "")
+			_ended = true
+			History.add_match(mode, nicks, scores, msg)
 			overlay.call("show_match_end", msg)
 		"rival_offline":
 			online_flags[int(msg.i)] = false

@@ -6,6 +6,7 @@ extends Control
 signal continue_pressed
 signal restart_pressed
 signal menu_pressed
+signal cards_changed  ## trocou uma carta: a corrida guardada muda (ADR-134)
 
 const RED := Color(1.0, 0.34, 0.24)
 const CYAN := Color(0.31, 1.0, 0.88)
@@ -106,7 +107,7 @@ func _draw() -> void:
 				CampaignRun.MAPS[CampaignRun.map_of(run.level)], "  •  CHEFE" if boss else ""],
 				view.y * 0.24 + 16, 11, Color(CYAN, a))
 		_center(font, data.name, view.y * 0.24 + 44, 26, Color(RED if boss else INK, a))
-		_center(font, data.hint, view.y * 0.24 + 64, 11, Color(INK, 0.85 * a))
+		_center(font, _spell(data.hint), view.y * 0.24 + 64, 11, Color(INK, 0.85 * a))
 		_center(font, "CÓDIGO DESTA LUTA: %s" % data.code, view.y * 0.24 + 88, 10, Color(GOLD, 0.9 * a))
 	if _banner_t >= 0.0:
 		var a := clampf(_banner_t / 0.12, 0.0, 1.0) * (1.0 - smoothstep(BANNER_TIME - 0.5, BANNER_TIME, _banner_t))
@@ -114,6 +115,11 @@ func _draw() -> void:
 		_center(font, _banner[0], view.y * 0.22, int(22 * pop), Color(GOLD, a))
 		if _banner[1] != "":
 			_center(font, _banner[1], view.y * 0.22 + 16, 11, Color(INK, a))
+
+
+## `{parry}` vira o comando de aparar de quem está jogando.
+static func _spell(text: String) -> String:
+	return text.replace("{parry}", "deslize para cima" if MobileMode.active() else KeyBindings.spoken(&"parry"))
 
 
 func _center(font: Font, text: String, y: float, size: int, color: Color) -> void:
@@ -223,6 +229,7 @@ func _swap_button(text: String, action: Callable) -> Button:
 
 func _reroll(i: int) -> void:
 	if _choosing and run.reroll(i):
+		cards_changed.emit()
 		show_cards()
 
 

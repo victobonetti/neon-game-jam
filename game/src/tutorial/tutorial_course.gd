@@ -45,7 +45,7 @@ const LESSONS: Array[Dictionary] = [
 		"do": "Agora ele ataca. Aperte {parry} logo antes do golpe.", "touch": "Agora ele ataca. Deslize o polegar direito para cima logo antes do golpe.",
 		"why": "Em cima da hora é APARADA PERFEITA: ele fica de guarda aberta.", "tip": "A aura dura pouco. Espere ele chegar perto."},
 	{"id": &"trocar", "title": "TROCAR DE ARMA", "on": &"swap", "goal": 3, "arms": [LANCE, GUN],
-		"do": "Troque de arma com {swap_weapon}, com a roda do mouse ou com 1, 2 e 3.", "pad": "Troque de arma com {swap_weapon}.", "touch": "Toque no nome das armas, à direita, para trocar.",
+		"do": "Troque de arma com {swap_weapon}, com a roda do mouse ou com {weapon_1}, {weapon_2} e {weapon_3}.", "pad": "Troque de arma com {swap_weapon}.", "touch": "Toque no nome das armas, à direita, para trocar.",
 		"why": "Arma de perto na mão FECHA A COURAÇA: tiro machuca bem menos. Arma de tiro abre."},
 	{"id": &"pistola", "title": "ATIRAR", "on": &"shot", "goal": 3, "arms": [GUN, LANCE], "foe": &"alvo",
 		"do": "Um toque em {attack} atira. Segure {parry} para mirar. Acerte 3 tiros.", "touch": "Toque com o polegar direito para atirar. Acerte 3 tiros.",

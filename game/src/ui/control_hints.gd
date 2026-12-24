@@ -12,7 +12,7 @@ const LABEL_X := 60.0  ## coluna dos rótulos, alinhada depois da tecla mais lar
 
 enum Device { KEYBOARD, GAMEPAD }
 
-## [ação ou ações, rótulo]. As teclas vêm do InputMap, para não desencontrar do project.godot.
+## [ação ou ações, rótulo]. As teclas vêm de `KeyBindings` (ADR-133).
 const ROWS := [
 	[[&"accelerate"], "acelerar"],
 	[[&"brake"], "frear"],
@@ -26,16 +26,16 @@ const ROWS := [
 ## Modo mouse (ADR-34). String comum é rótulo fixo; StringName é ação do InputMap.
 const MOUSE_ROWS := [
 	[["MOUSE"], "olhar · apontar a lança"],
-	[["ESQ"], "segurar: lança · toque: estocada"],
-	[["DIR", &"parry"], "aparar · arma de tiro: mirar"],
+	[[&"attack"], "segurar: lança · toque: estocada"],
+	[[&"parry"], "aparar · arma de tiro: mirar"],
 	[[&"accelerate", &"brake"], "acelerar / frear"],
 	[[&"steer_left", &"steer_right"], "virar · com o freio: derrapa e fere quem encostar"],
 	[[&"slow_motion"], "skill"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
 const VIEW_ROW := [[&"change_view"], "primeira ou terceira pessoa"]  ## ADR-95
-const MUSIC_ROW := [["M"], "música"]  ## ADR-36
-const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 primária · 2 secundária · 3 pesada)"]  ## ADR-46, ADR-54
+const MUSIC_ROW := [[&"mute_music"], "música"]  ## ADR-36
+const GUN_ROW := [[&"swap_weapon"], "trocar arma (também na roda do mouse)"]  ## ADR-46, ADR-54
 const FIRE_ROW := [[&"attack"], "com as chamas: segurar solta fogo para trás"]  ## ADR-51, ADR-54
 const BAZOOKA_ROW := [[&"attack"], "arma pesada: munição nas caixas da pista"]  ## ADR-55
 const SWORD_ROW := [[&"attack"], "corpo a corpo: toque dá um golpe · segurar gira até cansar"]  ## ADR-63, ADR-106
@@ -44,8 +44,7 @@ const GAMEPAD_KEYS := {
 	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"change_view": "R3",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
-const KEYBOARD_FALLBACK := {&"attack": "CLIQUE"}  ## ações sem tecla: só o mouse
-const KEY_NAMES := {"Space": "ESPAÇO", "Shift": "SHIFT", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
+const WEAPONS_ROW := [[&"weapon_1", &"weapon_2", &"weapon_3"], "primária · secundária · pesada"]  ## ADR-54
 
 var referee: Node  ## joust_referee.gd (energia e brilho do capacete); opcional
 var gun_available := false  ## mostra a troca de arma (ADR-46): qualquer arma além da lança
@@ -85,17 +84,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Rótulo da tecla de uma ação (primeira tecla do InputMap).
+## Rótulo de uma ação: o que está no primeiro lugar dela (ADR-133).
 static func key_label(action: StringName, on_gamepad: bool) -> String:
 	if on_gamepad:
 		return GAMEPAD_KEYS.get(action, "?")
-	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var key := event as InputEventKey
-			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-			var name := OS.get_keycode_string(code)
-			return KEY_NAMES.get(name, name.to_upper())
-	return KEYBOARD_FALLBACK.get(action, "?")
+	var list := KeyBindings.labels(action)
+	return list[0] if not list.is_empty() else "?"
 
 
 func _draw() -> void:
@@ -115,6 +109,8 @@ func _draw() -> void:
 			rows = rows + [BAZOOKA_ROW]
 		if sword_available:
 			rows = rows + [SWORD_ROW]
+		if gun_available:
+			rows = rows + [WEAPONS_ROW]
 		rows = rows + [VIEW_ROW, MUSIC_ROW]
 	else:
 		if gun_available:
@@ -143,13 +139,28 @@ func _draw() -> void:
 				tint = GOLD
 				if referee.get("player_helmet_line"):
 					row_alpha = 0.6 + 0.4 * sin(_time * 14.0)
-		for action: Variant in row[0]:
-			var label: String = key_label(action, device == Device.GAMEPAD) if action is StringName else str(action)
+		for label: String in _row_keys(row[0]):
 			x = _keycap(font, x, y, label, tint, row_alpha) + 3.0
 		draw_string_outline(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 3, Color(0.0, 0.0, 0.05, 0.7 * row_alpha))
 		draw_string(font, Vector2(maxf(x + 3.0, LABEL_X), y + 9.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
 				Color(tint, 0.85 * row_alpha))
 		y += line
+
+
+## As teclas de uma linha. Linha de uma ação só mostra os dois lugares dela; o mouse, só preso.
+func _row_keys(keys: Array) -> Array[String]:
+	var out: Array[String] = []
+	for key: Variant in keys:
+		if not key is StringName:
+			out.append(str(key))
+		elif device == Device.GAMEPAD:
+			out.append(key_label(key, true))
+		else:
+			var list := KeyBindings.labels(key, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+			if list.is_empty():
+				list = KeyBindings.labels(key)
+			out.append_array(list if keys.size() == 1 else list.slice(0, 1))
+	return out
 
 
 ## Desenha uma tecla e devolve onde ela termina. Setas viram triângulos: a fonte da web não
