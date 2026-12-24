@@ -186,6 +186,12 @@ const TABLE := {
 		"bash_reach": 0.8,  ## m a mais para os lados
 		"bash_keep": 0.7,  ## velocidade que sobra a quem bate
 		"bash_push": 13.0,  ## m/s: o rival é jogado para o lado
+		"disc_rider": 24.0,  ## arremessado (ADR-137), na ida; na volta, metade
+		"disc_bike": 14.0,
+		"disc_speed": 88.0,  ## m/s
+		"disc_range": 130.0,  ## m até virar
+		"disc_bounces": 3,  ## muros e rivais em que ricocheteia antes de voltar
+		"disc_gain": 0.0,  ## dano a mais por ricochete
 	},
 	## NUKE (ADR-92): a mesma explosão da bazuca, com números próprios, que cai do céu.
 	&"nuke": {
@@ -264,6 +270,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 		&"escudo":
 			var ram: float = r.bash_rider * r.melee_scale
 			out.append(_line("DANO", "até %s" % num(ram), ram))
+			out.append(_line("ARREMESSO", num(r.disc_rider), r.disc_rider))
 			out.append(_line("NA MOTO", "até %s" % num(r.bash_bike * r.melee_scale), r.bash_bike * r.melee_scale))
 			out.append(_line("SEGURA", "%d%%" % roundi(r.holo_block * 100.0), r.holo_block))
 			out.append(_line("DURA", "%s s" % num(r.holo_time), r.holo_time))
@@ -271,6 +278,9 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("AGUENTA", num(r.holo_soak), r.holo_soak))
 			out.append(_line("LEQUE", "%s°" % num(r.holo_arc), r.holo_arc))
 			out.append(_line("ALCANCE", "+%s m" % num(r.bash_reach), r.bash_reach))
+			out.append(_line("RICOCHETES", "%d" % r.disc_bounces, r.disc_bounces))
+			if r.disc_gain > 0.0:
+				out.append(_line("POR RICOCHETE", "+%d%%" % roundi(r.disc_gain * 100.0), r.disc_gain))
 			if r.holo_refund > 0.0:
 				out.append(_line("DEVOLVE", "%d%%" % roundi(r.holo_refund * 100.0), r.holo_refund))
 		&"pistola":

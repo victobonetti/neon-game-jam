@@ -108,6 +108,10 @@ func _ready() -> void:
 	nuke_fx.referee = referee
 	nuke_fx.bike = bike
 	add_child(nuke_fx)
+	bike.connect("shield_thrown", func(origin: Vector3, dir: Vector3, force: float) -> void: referee.call("throw_shield", 0, origin, dir, force))
+	var disc_fx := DiscFx.new()
+	disc_fx.referee = referee
+	add_child(disc_fx)
 	bike.connect("swapped", func() -> void: referee.call("weapon_swapped"))
 	# Bazuca (ADR-55): foguetes, explosões e as caixas de foguete na pista.
 	bike.connect("rocket_fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire_rocket", 0, origin, dir))
@@ -132,6 +136,18 @@ func _ready() -> void:
 	referee.connect("slid", _on_slid)
 	referee.connect("bashed", _on_bashed)
 	referee.connect("shielded", _on_shielded)
+	referee.connect("disc_thrown", func(_i: int, p: Vector3) -> void:
+		Sfx.play_at(self, &"whoosh", p, 0.0, 0.8)
+		Sfx.play_at(self, &"slash", p, -8.0, 1.5))
+	referee.connect("disc_bounced", func(_i: int, p: Vector3) -> void:
+		Sfx.play_at(self, &"ricochet", p, 0.0, 0.75)
+		ImpactFx.streaks(self, p, WeaponCatalog.color_of(WeaponCatalog.SHIELD), 22, 11.0, 0.3)
+		ImpactFx.light_flash(self, p, WeaponCatalog.color_of(WeaponCatalog.SHIELD), 3.0, 6.0, 0.12))
+	referee.connect("disc_caught", func(i: int, p: Vector3) -> void:
+		Sfx.play_at(self, &"clang", p, -8.0, 1.3)
+		if i == 0:
+			bike.call("feel_strike", 0.03))
+	referee.connect("disc_hit", _on_disc_hit)
 	referee.connect("shield_perfect", func(i: int, o: int, p: Vector3) -> void: _on_slash_parried(o, i, true, p))
 	referee.connect("slashed", _on_slashed)
 	referee.connect("slash_parried", _on_slash_parried)
@@ -328,6 +344,7 @@ func _process(_delta: float) -> void:
 	touch.set("slow_min", me.get("skill_cost"))
 	touch.set("slow_active", slow or bool(referee.call("skill_active", 0)))
 	touch.set("weapon_count", (bike.get("loadout") as Loadout).order().size())
+	touch.set("guard_in_hand", (bike.get("loadout") as Loadout).holding(WeaponCatalog.SHIELD))
 	bike.call("set_energy", referee.get("energy"))
 
 
@@ -585,6 +602,19 @@ func _on_bashed(a: int, b: int, power: float, point: Vector3) -> void:
 		ImpactFx.blood(self, point, (victim.global_position - point).normalized(), k * 0.8, victim.global_position.y)
 	if a == 0:
 		bike.call("feel_strike", lerpf(0.03, 0.17, k))
+
+
+func _on_disc_hit(owner: int, target: int, force: float, point: Vector3) -> void:
+	var k := clampf(force, 0.2, 1.0)
+	var glow := WeaponCatalog.color_of(WeaponCatalog.SHIELD)
+	Sfx.play_at(self, &"sever", point, lerpf(-7.0, -1.0, k), 1.15)
+	ImpactFx.streaks(self, point, glow, int(50.0 * k), 13.0, 0.4)
+	ImpactFx.star(self, point, glow, 0.8 * k)
+	ImpactFx.light_flash(self, point, glow, 6.0 * k, 8.0, 0.15)
+	var victim: Node3D = referee.get("fighters")[target].get("node")
+	ImpactFx.blood(self, point, (victim.global_position - point).normalized(), 0.4 * k, victim.global_position.y)
+	if owner == 0:
+		bike.call("feel_strike", 0.05)
 
 
 ## O escudo segurou: faíscas frias; zerou, estilhaça.

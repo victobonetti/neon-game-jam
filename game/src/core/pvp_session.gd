@@ -88,6 +88,7 @@ func _ready() -> void:
 			d = air_shot_direction(o)
 		if d != Vector3.ZERO:
 			_shoot(BikeSample.Shot.SHOTGUN_AIR if air else BikeSample.Shot.SHOTGUN, o, d))
+	bike.connect("shield_thrown", func(o: Vector3, d: Vector3, _k: float) -> void: _shoot(BikeSample.Shot.SHIELD, o, d))
 	bike.connect("nuke_pressed", func(p: Vector3) -> void: _shoot(BikeSample.Shot.NUKE, p, Vector3.DOWN))
 	bike.connect("wave_fired", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.WAVE, o, d))
 	bike.set_physics_process(false)

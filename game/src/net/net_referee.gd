@@ -53,6 +53,7 @@ func step(delta: float) -> void:
 	_count_broken(delta)
 	_step_bullets(delta)
 	_step_rockets(delta)
+	_step_discs(delta)
 	_step_nukes(delta)
 	_step_jump_events()
 	_step_fire(delta)
@@ -124,6 +125,11 @@ func _step_nukes(delta: float) -> void:
 	nukes = nukes.filter(func(n: Dictionary) -> bool: return float(n.left) > -1.0)
 
 
+## O disco daqui é só desenho: quem fere e avisa é o servidor.
+func _disc_strike(_d: Dictionary, i: int, _point: Vector3) -> bool:
+	return fighters[i].immune(clock) or fighters[i].shield_now() > 0.0 or _blocked(i, int(_d.owner), &"bullet") > 0.0
+
+
 func apply_snapshot(snap: Dictionary) -> void:
 	for i in mini(fighters.size(), (snap.fighters as Array).size()):
 		var f := fighters[i]
@@ -188,6 +194,8 @@ func _apply_event(e: Array) -> void:
 			if kept != null:  # a reserva de verdade é a do servidor
 				kept.spend(maxf(0.0, kept.reserve - float(e[3])))
 			shielded.emit(int(e[1]), int(e[2]), float(e[3]), PvpWire.vector(e[4]))
+		&"disc_hit":
+			disc_hit.emit(int(e[1]), int(e[2]), float(e[3]), PvpWire.vector(e[4]))
 		&"shield_perfect":
 			shield_perfect.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
 		&"rammed":
@@ -247,6 +255,8 @@ func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float
 				rockets.back().pos = origin + (rockets.back().vel as Vector3) * age
 		BikeSample.Shot.SHOTGUN, BikeSample.Shot.SHOTGUN_AIR:
 			fire_volley(owner, origin, dir)
+		BikeSample.Shot.SHIELD:
+			throw_shield(owner, origin, dir, 1.0)
 		BikeSample.Shot.NUKE:
 			call_nuke(owner, origin, clampf(clock - at, 0.0, 0.5))
 		BikeSample.Shot.WAVE:

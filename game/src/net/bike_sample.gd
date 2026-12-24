@@ -7,7 +7,7 @@ extends RefCounted
 
 const TYPE := 1
 const EVENTS: Array[StringName] = [&"launch", &"land", &"hard_land", &"crooked_land", &"smash", &"fall", &"respawn", &"field_in"]
-enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE }  ## NUKE: `origin` é o alvo no chão
+enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD }  ## NUKE: `origin` é o alvo no chão
 const MAX_SHOTS := 12
 const HEAD_BYTES := 118
 const SHOT_BYTES := 29
@@ -233,7 +233,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 		var at := b.get_float()
 		var origin := _get_vector(b)
 		var dir := _get_vector(b)
-		if kind > Shot.NUKE or not is_finite(at) or not origin.is_finite() or not dir.is_finite() or dir.length() < 0.5:
+		if kind > Shot.SHIELD or not is_finite(at) or not origin.is_finite() or not dir.is_finite() or dir.length() < 0.5:
 			return null
 		o.shots.append({"kind": kind, "t": at, "origin": origin, "dir": dir.normalized()})
 	return o

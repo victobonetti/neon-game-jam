@@ -236,13 +236,98 @@ func test_the_bike_opens_it() -> void:
 	bike.call("set_weapons", [WeaponCatalog.SHIELD])
 	bike.set("sim", BikeSim.new(BikeStats.new(), track))
 	var intent := BikeIntent.new(1.0, 0.0, 0.0)
-	intent.attack = true
-	assert_false(bike.call("weapon_input", intent, true), "o clique não vai para o bastonete")
-	assert_true(bike.get("guard_held"), "segurar abre")
 	intent.shield = true
+	assert_false(bike.call("weapon_input", intent, false), "nada vai para o bastonete")
+	assert_true(bike.get("guard_held"), "a guarda abre")
+	intent.shield = false
+	var thrown := []
+	bike.connect("shield_thrown", func(_o: Vector3, _d: Vector3, k: float) -> void: thrown.append(k))
 	bike.call("weapon_input", intent, false)
-	assert_true(bike.get("guard_held"), "aparar também abre")
+	bike.call("weapon_input", intent, true)
+	bike.call("weapon_input", intent, true)
+	assert_eq(thrown, [1.0], "atacar arremessa, uma vez por aperto")
+	assert_true((bike.get("guard") as ShieldState).away)
 	bike.free()
+
+
+## Solta o disco e roda até ele voltar. Devolve [acertos, ricochetes, s de voo].
+func _throw(ref: Node, dir: Vector3) -> Array:
+	var hits := []
+	var bounced := []
+	ref.connect("disc_hit", func(_a: int, b: int, k: float, _p: Vector3) -> void: hits.append([b, k]))
+	ref.connect("disc_bounced", func(_a: int, p: Vector3) -> void: bounced.append(p))
+	var me: Object = ref.get("fighters")[0]
+	ref.call("throw_shield", 0, me.sim.world_position() + Vector3.UP * 1.2, dir, me.guard.launch(JoustRules.new()))
+	var time := 0.0
+	while not (ref.get("discs") as Array).is_empty() and time < 8.0:
+		ref.call("_step_discs", 1.0 / 60.0)
+		time += 1.0 / 60.0
+		me.guard.step(1.0 / 60.0, JoustRules.new(), false)
+	return [hits, bounced, time]
+
+
+func test_thrown_disc_hits_and_returns() -> void:
+	var ref := _arena(0.0, 0.0, 30.0)
+	var me: Object = ref.get("fighters")[0]
+	var foe: Object = ref.get("fighters")[1]
+	foe.guard.drain()
+	var out := _throw(ref, (foe.sim.world_position() - me.sim.world_position()).normalized())
+	assert_eq(out[0].size(), 1, "uma vez: não dobra ao virar")
+	assert_almost_eq(foe.rider, 76.0, 0.1)
+	assert_true(out[2] < 2.0, "voltou (%.1f s)" % out[2])
+	assert_false(me.guard.away, "está na mão")
+	assert_true(me.guard.reserve < 0.75, "custou reserva e não recarregou no ar")
+	_done()
+
+
+func test_thrown_disc_bounces_on_walls() -> void:
+	for track: RingTrack in [RingTrack.new(), load("res://src/tracks/torcido_track.gd").new(), load("res://src/tracks/serra_track.gd").new()]:
+		var ref := _arena(0.0, 0.0, 30.0)
+		for i in 2:
+			var node: Dummy = ref.get("fighters")[i].node
+			node.sim = BikeSim.new(BikeStats.new(), track)
+			node.sim.s = 60.0 + 200.0 * i
+			ref.get("fighters")[i].sim = node.sim
+		var me: Object = ref.get("fighters")[0]
+		var out := _throw(ref, (me.sim.forward_vector() + track.outward(60.0) * 0.8).normalized())
+		assert_true(out[1].size() >= 1, "%s: bateu no muro (%d)" % [track.get_script().resource_path.get_file(), out[1].size()])
+		for p: Vector3 in out[1]:
+			var at := track.project(p)
+			assert_true(absf(at.y) <= track.half_width + 0.5, "%s: dentro da pista %s %s" % [track.get_script().resource_path.get_file(), at, p])
+		assert_true(out[2] < 6.2, "volta sempre (%.1f)" % out[2])
+		assert_false(me.guard.away)
+		_done()
+
+
+## Um rival em fuga na curva: o ímã mira onde ele vai estar.
+func test_disc_leads_a_fleeing_rival() -> void:
+	var ref := _arena(0.0, 40.0, 38.0)
+	var foe: Object = ref.get("fighters")[1]
+	foe.sim.direction = 1
+	foe.guard.drain()
+	var me: Object = ref.get("fighters")[0]
+	me.aim_help = true
+	var hits := []
+	ref.connect("disc_hit", func(_a: int, b: int, _k: float, _p: Vector3) -> void: hits.append(b))
+	ref.call("throw_shield", 0, me.sim.world_position() + Vector3.UP * 1.2, me.sim.forward_vector(), 1.0)
+	for i in 90:
+		foe.sim.s = foe.sim.track.wrap_s(foe.sim.s + 40.0 * _way(foe.sim.track) / 60.0)
+		ref.call("_step_discs", 1.0 / 60.0)
+	assert_true(hits.size() >= 1, "pegou o rival em fuga")
+	_done()
+
+
+func test_disc_can_be_parried() -> void:
+	var ref := _arena(0.0, 0.0, 30.0)
+	var foe: Object = ref.get("fighters")[1]
+	foe.guard.drain()
+	foe.lance.shield_time = 0.1
+	var me: Object = ref.get("fighters")[0]
+	var out := _throw(ref, (foe.sim.world_position() - me.sim.world_position()).normalized())
+	assert_eq(out[0].size(), 0, "não acertou")
+	assert_true(out[2] < 1.0, "e voltou na hora (%.1f)" % out[2])
+	assert_eq(foe.rider, 100.0, "a aura segura o disco")
+	_done()
 
 
 ## O caminho online: foto da moto → servidor abre → aviso de batida → o cliente acerta a reserva.
@@ -264,6 +349,15 @@ func test_online_path() -> void:
 		assert_true(bike.receive(back, p.t), "foto %d aceita" % i)
 		bike.advance(p.t, 0.02)
 	assert_true(bike.guard.open and bike.guard.reserve < 0.65, "o servidor abriu e está gastando (%.2f)" % bike.guard.reserve)
+	var last := BikeSample.new()
+	last.t = 1.22
+	last.s = 40.0
+	last.weapon = WeaponCatalog.SHIELD
+	last.shots = [{"kind": BikeSample.Shot.SHIELD, "t": 1.21, "origin": track.to_world(40.0, 0.0) + Vector3.UP, "dir": track.tangent(40.0)}]
+	bike.receive(BikeSample.read(last.write()), 1.22)
+	bike.advance(1.23, 0.02)
+	assert_eq(bike.ready_shots.size(), 1, "o servidor aceita o arremesso")
+	assert_true(bike.guard.away)
 	bike.free()
 	var ref := _arena(TOP, 40.0, 2.0, 0.0, load("res://src/net/net_referee.gd"))
 	var heard := []

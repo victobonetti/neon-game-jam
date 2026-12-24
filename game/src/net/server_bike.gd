@@ -315,6 +315,8 @@ func _spend(kind: int, at: float) -> float:
 			if nuke.cooldown <= TOLERANCE:
 				nuke.cooldown = 0.0
 			return 1.0 if nuke.fire(rules_of(WeaponCatalog.NUKE)) else 0.0
+		BikeSample.Shot.SHIELD:
+			return guard.launch(rules_of(WeaponCatalog.SHIELD), 0.05) if weapon == WeaponCatalog.SHIELD else 0.0
 		BikeSample.Shot.WAVE:
 			if not _wave_ready or not sword.is_swinging() or sword.swing_charge < 0.95 or not run.perks().has(&"onda"):
 				return 0.0
