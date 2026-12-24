@@ -49,6 +49,7 @@ var air_pos := Vector3.ZERO
 var air_vel := Vector3.ZERO
 var air_time := 0.0
 var fall_time := 0.0
+var flip_up := Vector3.ZERO  ## virando a própria gravidade (o Antípoda, ADR-115): o "para cima" dele no salto; zero = não está
 var ghost := 0.0  ## s de imunidade depois de voltar da queda
 var landing_impact := 0.0  ## m/s verticais no último pouso
 var respawn := true  ## falso: caída fica caída (moto de piloto já eliminado)
@@ -90,6 +91,8 @@ func apply_impact(push_x: float, wobble_amount: float, stagger_time: float, spee
 
 ## "Para cima" da gravidade onde a moto está: o do mundo, menos na fita torcida (ADR-103).
 func world_up() -> Vector3:
+	if flip_up != Vector3.ZERO:
+		return flip_up
 	return track.up_at(s) if track.twisted else Vector3.UP
 
 
@@ -116,6 +119,8 @@ func step(intent: BikeIntent, dt: float) -> void:
 		# Gelo: o pneu patina; acelerar, frear e virar respondem pouco (a curva fechada não sai).
 		intent = BikeIntent.new(intent.throttle * lerpf(0.4, 1.0, grip), intent.brake * grip, intent.steer * grip)
 	ghost = maxf(0.0, ghost - dt)
+	if flip_up != Vector3.ZERO:
+		return  # quem conduz o salto é `flip_to`
 	match mode:
 		Mode.FIELD:
 			_step_ride(intent, dt, true)
@@ -147,6 +152,8 @@ func forward_vector() -> Vector3:
 
 ## Para onde o nariz aponta no visual: no ar ele segue a trajetória (sobe e mergulha).
 func visual_forward() -> Vector3:
+	if flip_up != Vector3.ZERO:
+		return _last_forward
 	if mode == Mode.AIR and air_vel.length() > 1.0:
 		var flat := forward_vector()
 		if track.twisted:
@@ -544,6 +551,32 @@ func blast(push: Vector3) -> void:
 	air_pos += world_up() * 0.05
 	if not events.has(&"blast"):
 		events.append(&"blast")
+
+
+## Salto de um andar para outro da fita (ADR-115), passo a passo: o lugar, a frente e o "para cima" de agora.
+func flip_to(at: Vector3, forward: Vector3, up: Vector3, velocity: Vector3) -> void:
+	mode = Mode.AIR
+	air_pos = at
+	air_vel = velocity
+	flip_up = up.normalized()
+	_last_forward = _flat(forward, flip_up).normalized()
+	speed = 0.0
+	steering = 0.0
+	lean = 0.0
+
+
+## Fim do salto: de pé no andar de destino, virado para `p_direction`.
+func flip_land(at_s: float, at_x: float, p_direction: int) -> void:
+	flip_up = Vector3.ZERO
+	mode = Mode.TRACK
+	s = track.wrap_s(at_s)
+	x = at_x
+	direction = p_direction
+	heading = 0.0
+	speed = 0.0
+	lateral_velocity = 0.0
+	safe_s = s
+	safe_x = x
 
 
 func _step_air(dt: float) -> void:

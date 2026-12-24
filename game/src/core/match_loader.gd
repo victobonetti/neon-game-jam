@@ -17,7 +17,7 @@ const SCRIPTS: Array[String] = [
 	"joust/lance_model", "weapons/gun_model", "weapons/machine_gun_model", "weapons/bazooka_model", "weapons/shotgun_model",
 	"weapons/sword_model", "weapons/bat_model", "weapons/void_axe_model", "weapons/nuke_box_model", "weapons/torch_model",
 	"characters/rider_body", "characters/rider_arms_model", "characters/rival_model", "tracks/ring_arena", "controls/touch_controls",
-	"vehicle/bike", "vehicle/rival_bike", "vehicle/truck_boss", "joust/joust_referee", "ui/ride_hud", "core/ride_session",
+	"vehicle/bike", "vehicle/rival_bike", "vehicle/truck_boss", "vehicle/robot_boss", "joust/joust_referee", "ui/ride_hud", "core/ride_session",
 	"ui/joust_hud", "ui/combat_feedback", "ui/control_hints", "weapons/bullet_fx", "weapons/fire_fx", "weapons/rocket_fx",
 	"pickups/ammo_crates", "core/joust_session", "tracks/serra_arena", "tracks/brejo_arena", "core/map_session",
 	"ui/campaign_overlay", "core/campaign_session",

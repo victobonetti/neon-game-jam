@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 
 uniform float unstable = 0.0;  // 0 a 1: carga e golpe
+uniform vec3 veil_color = vec3(0.6, 0.14, 1.0);
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 
 // Quanto o contorno sai do lugar em cada ponto do gume, em metros: ondas que correm e nunca se repetem.
@@ -25,5 +26,5 @@ void fragment() {
 	float flow = texture(detail_tex, vec2(UV.x * 2.2, UV.y * 0.6 - TIME * 2.1)).g;
 	float bolt = smoothstep(0.05, 0.0, abs(flow - 0.5)) * veil;
 	float cel = smoothstep(0.3, 0.4, veil + (flow - 0.5) * 0.5);
-	ALBEDO = mix(vec3(0.6, 0.14, 1.0), vec3(1.0, 0.85, 1.0), bolt * 0.6) * (veil * 0.5 + cel * 0.35 + bolt * 0.6) * (0.75 + 0.6 * unstable);
+	ALBEDO = mix(veil_color, vec3(1.0, 0.85, 1.0), bolt * 0.6) * (veil * 0.5 + cel * 0.35 + bolt * 0.6) * (0.75 + 0.6 * unstable);
 }

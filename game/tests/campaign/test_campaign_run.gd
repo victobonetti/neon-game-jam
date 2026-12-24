@@ -26,6 +26,7 @@ func test_sixteen_generated_fights_bosses_fourth_on_each_map() -> void:
 		for b: StringName in first_two:
 			assert_true(b in [&"ariete", &"rainha", &"sahur"], "atos 1 e 2: Aríete, Rainha ou o raro Sahur")
 		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-68)")
+		assert_eq(bosses[3], &"antipoda", "o Universo Torcido é do Antípoda (ADR-115)")
 		assert_true(levels[15].dmg_scale > levels[3].dmg_scale, "o último chefe bate mais que o primeiro")
 
 

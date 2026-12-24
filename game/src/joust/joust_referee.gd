@@ -48,6 +48,10 @@ signal skill_used(index: int, id: StringName, until: float)
 signal skill_denied(wait: float)  ## s que faltam, sem acertar ninguém
 signal ghost_changed(index: int, on: bool)
 signal dragged(index: int, rate: float, until: float)
+## Onda no chão (ADR-115): começou; pegou alguém; a aura segurou.
+signal quake_started(owner: int, point: Vector3)
+signal quake_hit(owner: int, target: int, point: Vector3)
+signal quake_parried(target: int, perfect: bool, point: Vector3)
 signal guard_opened(index: int, until: float, mult: float)
 
 const HOMING_TURN := 240.0  ## °/s do foguete teleguiado (ele voa a 140 m/s)
@@ -58,6 +62,7 @@ const END_SLOW_MS := 1600
 const PREDICT_STEP := 0.05  ## s entre amostras da previsão do golpe
 const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
 const CHASE_GAP := 0.9  ## s entre duas espetadas em quem vai no mesmo sentido
+const QUAKE_SPEED := 30.0  ## m/s: a onda no chão
 const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
 const COLLISION_COOLDOWN := 1.0  ## s entre dois choques do mesmo par
 
@@ -252,6 +257,7 @@ var _volley_id := 0
 var _stopped := {}  ## (tiro da escopeta, alvo) que a aura, a lâmina ou o boost já parou
 ## Bombas caindo (ADR-92): {owner, point, left, delay}.
 var nukes: Array[Dictionary] = []
+var quakes: Array[Dictionary] = []  ## ondas correndo pelo chão (ADR-115)
 ## Foguetes da bazuca em voo (ADR-55): {pos, vel, owner, traveled}.
 var rockets: Array[Dictionary] = []
 ## Explosões marcadas para daqui a pouco (FOGUETE DE CACHO, REAÇÃO EM CADEIA): {t, owner, point, power, radius}.
@@ -562,6 +568,7 @@ func step(delta: float) -> void:
 	_step_bullets(delta)
 	_step_rockets(delta)
 	_step_nukes(delta)
+	_step_quakes(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -997,6 +1004,8 @@ func _check_collisions(delta: float) -> void:
 			var ram_b := fb.boosted(clock)
 			var reach := rules.collision_distance * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + fa.body_reach + fb.body_reach
 			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
+			if fa.sim.flip_up != Vector3.ZERO or fb.sim.flip_up != Vector3.ZERO:
+				continue  # está no ar, entre dois andares (ADR-115)
 			if absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach:
 				if fa.ghosted(clock) or fb.ghosted(clock):
 					_haunt(a, b)
@@ -1628,6 +1637,47 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 		f.sim.blast(push)
 		f.fall_push = push * 1.4 + f.sim.forward_vector() * f.sim.speed * 0.5 + up * 5.0
 		blasted.emit(owner, i, k, point)
+
+
+# --- Onda no chão (ADR-115) ---------------------------------------------------------------------
+
+## O chão estoura em (`s`, `x`) e uma onda corre pelo asfalto até `reach` m. Pega cada um uma vez. A aura
+## segura; quem está no ar, ou noutro andar da fita, não sente.
+func quake(owner: int, s: float, x: float, reach: float) -> void:
+	if over:
+		return
+	quakes.append({"owner": owner, "s": s, "x": x, "r": 0.0, "reach": reach, "done": []})
+	quake_started.emit(owner, fighters[owner].sim.track.to_world(s, x))
+
+
+func _step_quakes(delta: float) -> void:
+	for q: Dictionary in quakes:
+		q.r = minf(float(q.reach), float(q.r) + QUAKE_SPEED * delta)
+		for i in fighters.size():
+			var f := fighters[i]
+			if (q.done as Array).has(i) or allied(i, q.owner) or f.down or f.sim.mode != BikeSim.Mode.TRACK or f.sim.untouchable():
+				continue
+			var length := f.sim.track.length()
+			var away := Vector2(wrapf(f.sim.s - float(q.s), -length * 0.5, length * 0.5), f.sim.x - float(q.x)).length()
+			if away > float(q.r):
+				continue
+			(q.done as Array).append(i)
+			if f.immune(clock):
+				continue
+			var point := f.sim.world_position() + f.sim.surface_up() * 0.6
+			var shield := f.shield_now()
+			if shield > 0.0:
+				var perfect := shield <= rules.perfect_parry_window
+				_gain(i, float(rules.focus_gain_defend.get(EncounterResolver.Outcome.PERFECT_PARRY if perfect else EncounterResolver.Outcome.PARRIED, 0.0)))
+				if perfect:
+					_perfect_parry(i)
+				quake_parried.emit(i, perfect, point)
+				continue
+			var k := lerpf(1.0, 0.5, away / float(q.reach))
+			_hurt(i, q.owner, rules.quake_rider * k, rules.quake_machine * k, &"blast")
+			f.sim.apply_impact(0.0, 0.6 * k, 0.8 * k, 1.0 - 0.3 * k)
+			quake_hit.emit(q.owner, i, point)
+	quakes = quakes.filter(func(q: Dictionary) -> bool: return float(q.r) < float(q.reach))
 
 
 # --- Salto da fenda e queda do mapa (ADR-52, ADR-62) ---------------------------------------------
