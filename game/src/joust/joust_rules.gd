@@ -34,8 +34,8 @@ extends Resource
 @export var free_pitch_down := 12.0  ## mais que isso a ponta raspa no chão
 @export var thrust_reach: float = WeaponStats.TABLE.lanca.thrust_reach
 @export var thrust_out := 0.035  ## s
-@export var thrust_hold := 0.08  ## s
-@export var thrust_back := 0.12  ## s
+@export var thrust_hold := 0.11  ## s esticada
+@export var thrust_back := 0.1  ## s
 @export var thrust_fatigue := 0.6  ## s de fadiga por estocada
 ## Quanto Q/E viram a ponta para os lados, além do ímã (graus, ADR-33).
 @export var aim_side_range := 8.0

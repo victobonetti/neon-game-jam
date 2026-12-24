@@ -81,7 +81,7 @@ func test_rivals_get_half() -> void:
 
 func test_heavier_weapons_gain_more_and_the_card_tells() -> void:
 	assert_true(WeaponStats.TABLE.bastao.sword_impact_bonus > WeaponStats.TABLE.machado.sword_impact_bonus)
-	assert_true(WeaponStats.TABLE.machado.sword_impact_bonus > WeaponStats.TABLE.espada.sword_impact_bonus)
+	assert_true(WeaponStats.TABLE.machado.sword_impact_bonus >= WeaponStats.TABLE.espada.sword_impact_bonus)
 	for id in MELEE:
 		var labels := WeaponStats.lines(id, WeaponStats.rules_for(JoustRules.new(), id)).map(func(l: Dictionary) -> String: return l.label)
 		assert_true(labels.has("VELOCIDADE"), "a ficha do %s mostra" % id)

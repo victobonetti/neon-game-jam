@@ -1310,7 +1310,8 @@ func _update_lance_sway(dt: float) -> void:
 	# Onde a moto quer a lança (ADR-49): na mão da física, girada pela postura e pela aparada,
 	# com o balanço; a estocada leva a MÃO à frente, não a lança sozinha.
 	var lance_basis := lance_state.basis(rules_of(WeaponCatalog.LANCE), ratio) * lance_state.parry_basis() * Basis.from_euler(Vector3(_sway.x, _sway.y, 0.0))
-	var lance_want := Transform3D(lance_basis, LanceState.HAND + lance_basis * Vector3(0, 0, -lance_state.thrust))
+	var lance_want := Transform3D(lance_basis, LanceState.HAND + lance_basis * Vector3(0, 0, -minf(lance_state.thrust, LanceModel.SLIDE)))
+	_lance.call("extend", lance_state.thrust - LanceModel.SLIDE)
 	# Onde quer a pistola: no quadril apontando para a mira; mirando, alinhada com o olhar, as
 	# miras no centro da tela. Coice e recarga entram por cima (o braço absorve).
 	var gun_want := Transform3D(Basis.IDENTITY, RiderArmsModel.GUN_HAND)

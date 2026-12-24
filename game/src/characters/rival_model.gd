@@ -252,6 +252,7 @@ func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> voi
 		return
 	# A lança é a da física: não sobe nem desce com a suspensão.
 	lance_pivot.transform = _level() * Transform3D(state.basis(rules, speed_ratio) * state.parry_basis(), LANCE_GRIP)
+	lance.call("extend", state.thrust)
 	lance.call("set_broken", state.broken)
 	lance.call("set_glow", Color(1.0, 0.15, 0.1, 0.45 * state.lowered) if state.lowered > 0.3 and not state.broken else Color(0, 0, 0, 0))
 	aura.call("set_active", state.shielding)

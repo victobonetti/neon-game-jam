@@ -16,6 +16,18 @@ var _glow_mat: StandardMaterial3D
 ## Parte além do toco: some quando a lança quebra (sobra um toco lascado).
 var _far: Node3D
 var _stub: Node3D
+const SLIDE := 0.7  ## m que a mão leva a lança na estocada; o resto a haste estica (ADR-119)
+
+
+## Haste telescópica: a parte da frente se estica `m` metros além do comprimento normal.
+func extend(m: float) -> void:
+	if _far == null:
+		return
+	var k := (LENGTH - BREAK_AT + maxf(0.0, m)) / (LENGTH - BREAK_AT)
+	_far.scale.z = k
+	_far.position.z = BREAK_AT * (k - 1.0)
+
+
 const LEATHER := Color(0.2, 0.12, 0.08)
 const STEEL := Color(0.7, 0.72, 0.78)
 const GOLD := Color(0.86, 0.68, 0.28)

@@ -47,9 +47,11 @@ func test_needs_ammo_from_crates() -> void:
 
 func test_burst_damage_beats_the_pistol() -> void:
 	var rules := JoustRules.new()
-	var mg_per_second := rules.mg_rate * rules.mg_damage
-	var gun_per_second := 1.0 / rules.gun_cooldown
-	assert_true(mg_per_second > gun_per_second * 1.5, "muito mais dano por segundo (%.1f × %.1f)" % [mg_per_second, gun_per_second])
+	# Contando a recarga (ADR-119): vale o espaço da arma pesada, sem atropelar as outras.
+	var mg_per_second := rules.mg_ammo * rules.mg_damage / (rules.mg_ammo / rules.mg_rate + rules.mg_reload)
+	var gun_per_second := rules.gun_ammo / (rules.gun_ammo * rules.gun_cooldown + rules.gun_reload)
+	assert_true(mg_per_second > gun_per_second * 1.2, "mais dano por segundo (%.1f × %.1f)" % [mg_per_second, gun_per_second])
+	assert_true(mg_per_second < gun_per_second * 1.6, "mas não de longe")
 	assert_true(rules.mg_damage < 1.0, "mas cada bala dói menos")
 
 

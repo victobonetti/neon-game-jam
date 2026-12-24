@@ -18,19 +18,19 @@ const TABLE := {
 		"wheel_multiplier": 0.35,  ## golpe na roda (pouco dano, muita derrapagem)
 		"lance_fatigue_start": 3.2,  ## s nivelada até a ponta começar a pesar
 		"lance_wobble": 0.5,  ## graus de tremor base (cresce com fadiga e velocidade)
-		"thrust_reach": 0.7,  ## m que a estocada avança
+		"thrust_reach": 1.4,  ## m que a haste telescópica se estica na estocada (ADR-119)
 	},
 	## ESPADA DE LUZ
 	&"espada": {
 		"sword_length": 3.2,  ## m da mão à ponta: enorme
 		"sword_charge_time": 1.7,  ## s raspando no chão para carregar de 0 a 100%
 		"sword_charge_min_speed": 8.0,  ## m/s: abaixo disso a ponta não raspa de verdade
-		"sword_windup": 0.16,  ## s: a lâmina sobe e passa por cima do ombro
+		"sword_windup": 0.13,  ## s: a lâmina sobe e passa por cima do ombro
 		"sword_active": 0.2,  ## s: desce pela frente, cortando
-		"sword_recover": 0.38,  ## s: volta a raspar
-		"sword_cooldown": 0.28,  ## s depois de voltar, antes do próximo golpe
+		"sword_recover": 0.3,  ## s: volta a raspar
+		"sword_cooldown": 0.12,  ## s depois de voltar, antes do próximo golpe
 		"sword_parried_recover": 0.9,  ## s a mais travado quando a aura apara
-		"sword_spin_time": 0.5,  ## s de cada volta do giro, com o ataque seguro (ADR-106)
+		"sword_spin_time": 0.4,  ## s de cada volta do giro, com o ataque seguro (ADR-106)
 		"sword_spin_mult": 0.7,  ## dano de cada volta: o de um golpe sem carga
 		"sword_reach_in": 0.7,  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
 		"sword_reach_out": 3.3,  ## m: até aqui à esquerda
@@ -52,10 +52,10 @@ const TABLE := {
 	## joga longe; não corta balas; carrega sozinho.
 	&"bastao": {
 		"sword_charge_time": 2.5,
-		"sword_windup": 0.22,
-		"sword_recover": 0.48,
-		"sword_cooldown": 0.38,
-		"sword_spin_time": 0.65,
+		"sword_windup": 0.17,
+		"sword_recover": 0.35,
+		"sword_cooldown": 0.17,
+		"sword_spin_time": 0.5,
 		"sword_reach_out": 3.1,
 		"sword_helmet_rider": 62.0,
 		"sword_chest_rider": 48.0,
@@ -73,16 +73,16 @@ const TABLE := {
 		"sword_windup": 0.28,
 		"sword_active": 0.22,
 		"sword_sweep": true,
-		"sword_reach_out": 4.0,  ## m: raio da varrida, do centro da moto
+		"sword_reach_out": 3.7,  ## m: raio da varrida, do centro da moto
 		"sword_recover": 0.52,
 		"sword_cooldown": 0.34,
-		"sword_spin_time": 0.8,
+		"sword_spin_time": 0.85,
 		"sword_parried_recover": 1.1,
-		"sword_helmet_rider": 64.0,
-		"sword_chest_rider": 44.0,
-		"sword_chest_machine": 12.0,
-		"sword_bike_machine": 40.0,
-		"sword_impact_bonus": 0.35,
+		"sword_helmet_rider": 56.0,
+		"sword_chest_rider": 38.0,
+		"sword_chest_machine": 10.0,
+		"sword_bike_machine": 34.0,
+		"sword_impact_bonus": 0.3,
 		"sword_push": 3.0,
 		"sword_pierce": 0.35,
 		"sword_rest_angle": 231.0,
@@ -92,15 +92,15 @@ const TABLE := {
 		"gun_ammo": 6,  ## balas no pente
 		"gun_cooldown": 0.28,  ## s entre tiros
 		"gun_reload": 1.3,  ## s para recarregar sozinho quando esvazia
-		"gun_damage_rider": 14.0,  ## peito
-		"gun_damage_bike": 10.0,
+		"gun_damage_rider": 12.0,  ## peito
+		"gun_damage_bike": 9.0,
 		"gun_helmet_multiplier": 1.8,
 		"gun_arm_multiplier": 0.6,
 		"player_gun_spread": 0.45,  ## graus de erro do jogador
 		"bullet_range": 200.0,  ## m até sumir
-		"bullet_near": 25.0,  ## m com o dano cheio; vale para a metralhadora também (ADR-109)
-		"bullet_far": 90.0,  ## m: daqui em diante sobra só `bullet_far_keep`
-		"bullet_far_keep": 0.4,
+		"bullet_near": 20.0,  ## m com o dano cheio; vale para a metralhadora também (ADR-109)
+		"bullet_far": 75.0,  ## m: daqui em diante sobra só `bullet_far_keep`
+		"bullet_far_keep": 0.3,
 	},
 	## ESCOPETA REMENDADA (ADR-91): o dano por chumbo é sg_damage × gun_damage_*
 	&"escopeta": {
@@ -109,7 +109,7 @@ const TABLE := {
 		"sg_reload": 1.7,  ## s do malabarismo
 		"sg_pellets": 9,  ## chumbos por tiro
 		"sg_spread": 4.0,  ## graus: meia abertura do cone
-		"sg_damage": 0.33,  ## × o da pistola (14 no peito → 4,6 por chumbo, 42 o tiro)
+		"sg_damage": 0.35,  ## × o da pistola (12 no peito → 4,2 por chumbo, 38 o tiro)
 		"sg_near": 14.0,  ## m com o dano cheio
 		"sg_range": 48.0,  ## m até o chumbo sumir
 		"sg_far_keep": 0.3,  ## fração do dano no fim do alcance
@@ -139,9 +139,9 @@ const TABLE := {
 		"mg_ammo": 45,  ## balas no pente
 		"mg_rate": 13.0,  ## balas por segundo segurando o gatilho
 		"mg_reload": 2.4,  ## s para recarregar (demora)
-		"mg_damage": 0.42,  ## dano de cada bala × o da pistola (14 no peito → 5,9)
-		"mg_spread": 0.9,  ## graus de erro (mirando: × ads_spread_scale)
-		"mg_heat_spread": 0.9,  ## graus a mais com o cano quente
+		"mg_damage": 0.36,  ## dano de cada bala × o da pistola (12 no peito → 4,3)
+		"mg_spread": 1.1,  ## graus de erro (mirando: × ads_spread_scale)
+		"mg_heat_spread": 1.3,  ## graus a mais com o cano quente
 		"mg_reserve_start": 2,  ## pentes de reserva no começo da luta (ADR-73)
 		"mg_reserve_max": 4,  ## pentes de reserva que cabem
 		"mg_crate_mags": 1,  ## pentes por caixa de munição

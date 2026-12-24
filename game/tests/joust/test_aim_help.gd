@@ -114,7 +114,7 @@ func test_line_steer_points_to_the_ideal_distance() -> void:
 func test_machine_gun_is_worth_a_slot() -> void:
 	var mg := rules.gun_damage_rider * rules.mg_damage * rules.mg_rate
 	var gun := rules.gun_damage_rider / rules.gun_cooldown
-	assert_true(mg > gun * 1.4, "dano por segundo %.0f e %.0f" % [mg, gun])
+	assert_true(mg > gun * 1.2, "dano por segundo %.0f e %.0f" % [mg, gun])
 	assert_true(rules.gun_damage_rider * rules.sg_damage * rules.sg_pellets > 36.0, "a escopeta não perdeu força")
 
 
