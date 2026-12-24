@@ -9,11 +9,13 @@ extends Node3D
 ## com peso presos às juntas, que arrastam no chão.
 ## As medidas são as da escultura (tools/personagens/receitas.py). Espaço da moto: −Z à frente.
 
-const PELVIS := Vector3(0, 0.98, 0.3)
-const SPINE := Vector3(0, 1.1, 0.23)
-const CHEST := Vector3(0, 1.27, 0.09)
-const NECK := Vector3(0, 1.445, -0.055)
-const HEAD := Vector3(0, 1.505, -0.1)
+const PELVIS := Vector3(0, 0.985, 0.35)
+const SPINE := Vector3(0, 1.095, 0.262)
+const CHEST := Vector3(0, 1.24, 0.115)
+const NECK := Vector3(0, 1.41, -0.075)
+const HEAD := Vector3(0, 1.475, -0.137)
+const SHOULDER := Vector3(-0.2, 1.362, -0.075)  ## esquerdo
+const ELBOW := Vector3(-0.8, -0.45, 0.35)  ## para onde o cotovelo esquerdo aponta
 const UPPER := 0.31
 const FORE := 0.29
 const THIGH := 0.45
@@ -58,7 +60,8 @@ func _joint(name: StringName) -> Vector3:
 
 
 ## Um quadro montado. `p`: speed (m/s), accel (m/s²), yaw_rate (rad/s, + = esquerda), grip
-## (Transform3D: punho esquerdo; ausente = no guidão), look (Vector3: para onde olha), shake (0 a 1).
+## (Transform3D: punho esquerdo; ausente = no guidão), elbow (Vector3: para onde o cotovelo aponta),
+## look (Vector3: para onde olha).
 func animate(dt: float, p: Dictionary) -> void:
 	_t += dt
 	var speed: float = p.get("speed", 0.0)
@@ -69,10 +72,12 @@ func animate(dt: float, p: Dictionary) -> void:
 	var pitch := clampf(atan2(look.y, Vector2(look.x, look.z).length()), -0.6, 0.6)
 	var curve := clampf(yaw_rate * speed * 0.014, -0.34, 0.34)
 	var on_bar := not p.has("grip")
-	var want := Vector3(
-		-0.15 * ratio + clampf(float(p.get("accel", 0.0)) * 0.012, -0.16, 0.16) - (0.12 if on_bar else 0.0),
-		yaw * 0.22 + (0.0 if on_bar else -0.1),
-		curve)
+	var want := Vector3(-0.12 * ratio + clampf(float(p.get("accel", 0.0)) * 0.012, -0.16, 0.16), yaw * 0.22, curve)
+	if not on_bar:
+		# O tronco vai com o braço (ADR-110): mão à frente leva o ombro à frente, mão alta abre o peito,
+		# mão para fora puxa o corpo para o lado.
+		var out: Vector3 = (p.grip as Transform3D).origin - SHOULDER
+		want += Vector3(0.1 + clampf(out.y * 0.3, -0.12, 0.14), yaw * 0.14 + clampf(out.z * 0.75 + 0.1, -0.34, 0.4), clampf(-out.x * 0.25 - 0.06, -0.12, 0.1))
 	if dt > 0.0:
 		_torso.step(want, dt)
 		_shift.step(Vector3(-curve * 0.2, -0.012 * ratio, 0.03 * ratio), dt)
@@ -103,7 +108,7 @@ func animate(dt: float, p: Dictionary) -> void:
 	head = neck * LimbIk.about(HEAD, Basis(Quaternion.IDENTITY.slerp(turn, 0.6)))
 	for pair: Array in [[&"pelvis", pelvis], [&"spine", spine], [&"chest", chest], [&"neck", neck], [&"head", head]]:
 		skin.place(_id[pair[0]], (pair[1] as Transform3D) * skin.rest(_id[pair[0]]))
-	_arm("l", left, Vector3(-0.8, -0.45, 0.35))
+	_arm("l", left, p.get("elbow", ELBOW))
 	_arm("r", right, Vector3(0.75, -0.6, 0.25))
 	for i in 2:
 		var s := "l" if i == 0 else "r"
@@ -112,7 +117,7 @@ func animate(dt: float, p: Dictionary) -> void:
 		_foot_out[i] = lerpf(_foot_out[i], smoothstep(1.3, 2.0, inner) * smoothstep(6.0, 14.0, speed), 1.0 - exp(-7.0 * dt))
 		var out: float = _foot_out[i]
 		var hip := pelvis * _joint(StringName("thigh_" + s))
-		var ankle := _joint(StringName("foot_" + s)) + Vector3(side * 0.2, -0.24, -0.3) * out
+		var ankle := _joint(StringName("foot_" + s)) + Vector3(side * 0.24, -0.27, -0.24) * out
 		_leg(s, hip, ankle, Vector3(side * (0.4 + inner * 0.5), 0.25, -1.0), -0.25 * out)
 
 
@@ -166,6 +171,14 @@ func hit(amount: float, side: float) -> void:
 	_gaze.kick(Vector3(-7.0 * k, side * 6.0 * k, 0.0))
 
 
+## Onde fica a mão esquerda de quem aponta para `dir` (espaço da moto): no fim de um braço que sai do
+## ombro nessa direção. `reach`: quanto estica. Para trás das costas e por cima do peito o braço tem limite.
+static func aim_hand(dir: Vector3, reach: float, offset := Vector3.ZERO) -> Vector3:
+	var yaw := clampf(atan2(-dir.x, -dir.z), -0.75, 2.0)
+	var pitch := clampf(atan2(dir.y, Vector2(dir.x, dir.z).length()), -0.8, 0.9)
+	return SHOULDER + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * (Vector3.FORWARD * reach) + offset
+
+
 ## Coice da arma na mão.
 func recoil(amount: float) -> void:
 	_torso.kick(Vector3(1.6, -1.2, 0.0) * amount)
@@ -182,8 +195,8 @@ func stand(p: Dictionary) -> void:
 	var hips := LimbIk.about(PELVIS, Basis.from_euler(p.get("hips", Vector3(0.12, 0.0, 0.05))))
 	hips.origin += (p.get("shift", Vector3.ZERO) as Vector3) + Vector3(0.006 * sin(t * 0.7), 0.0, 0.0)
 	# A escultura nasce curvada sobre o tanque: a coluna desdobra até ficar ereta.
-	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.2, 0.0, 0.0) + (p.get("spine", Vector3.ZERO) as Vector3)))
-	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(0.24 + breath, 0.0, 0.0) + (p.get("chest", Vector3.ZERO) as Vector3)))
+	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.3, 0.0, 0.0) + (p.get("spine", Vector3.ZERO) as Vector3)))
+	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(0.3 + breath, 0.0, 0.0) + (p.get("chest", Vector3.ZERO) as Vector3)))
 	var look: Vector2 = p.get("look", Vector2.ZERO)
 	var face := Basis.from_euler(Vector3(look.y + breath * 0.5, look.x, 0.0))
 	var bend := (chest.basis.inverse() * face).get_rotation_quaternion()

@@ -156,7 +156,7 @@ func _physics_process(delta: float) -> void:
 		var b := sword.blade(rules)
 		_sword.call("pose", b[0], b[1])
 		if _sword.visible and model.has_method("hold"):
-			model.call("hold", _sword.transform)
+			model.call("hold", _sword.transform, 1.0, SwordState.elbow(rules))
 		_sword.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		_sword.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
 		_sword.set("scraping", sword.scraping and _sword.visible)

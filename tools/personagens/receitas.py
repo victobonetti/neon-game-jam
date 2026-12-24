@@ -27,9 +27,9 @@ HAND_L, HAND_R = v(-0.5, 0.9, -0.46), v(0.31, 0.995, -0.565)
 
 
 def seated(wide=1.0, lift=0.0):
-    k = dict(pelvis=v(0, 0.98, 0.3), spine=v(0, 1.1, 0.23), chest=v(0, 1.27, 0.09), neck=v(0, 1.445, -0.055), head=v(0, 1.505, -0.1))
-    k["sh_l"], k["sh_r"] = v(-0.185 * wide, 1.395, -0.035), v(0.185 * wide, 1.395, -0.035)
-    k["hip_l"], k["hip_r"] = v(-0.095, 0.965, 0.29), v(0.095, 0.965, 0.29)
+    k = dict(pelvis=v(0, 0.985, 0.35), spine=v(0, 1.095, 0.262), chest=v(0, 1.24, 0.115), neck=v(0, 1.41, -0.075), head=v(0, 1.475, -0.137))
+    k["sh_l"], k["sh_r"] = v(-0.2 * wide, 1.362, -0.075), v(0.2 * wide, 1.362, -0.075)
+    k["hip_l"], k["hip_r"] = v(-0.095, 0.968, 0.335), v(0.095, 0.968, 0.335)
     k["ank_l"], k["ank_r"] = v(-0.215, 0.5, 0.17), v(0.215, 0.5, 0.17)
     # A lança parada (LanceState): eixo -Z girado; o punho fica atrás e acima da empunhadura.
     lance = np.array([[0.918, 0.1615, 0.3622], [0.0, 0.9133, -0.4073], [-0.3966, 0.3739, 0.8384]])
@@ -72,8 +72,9 @@ def toe_dir(s):
 
 def seated_torso(k, bulk=1.0, waist=1.0):
     c = lambda *a: [x * bulk for x in a]
-    return Torso([k["pelvis"] - v(0, 0.02, -0.01), v(0, 1.07, 0.255), v(0, 1.18, 0.17), v(0, 1.3, 0.055), v(0, 1.39, -0.02), v(0, 1.455, -0.07)],
-                 [0.15 * bulk, 0.142 * waist, 0.15 * bulk, 0.178 * bulk, 0.15 * bulk, 0.075], [0.112 * bulk, 0.104 * waist, 0.112 * bulk, 0.128 * bulk, 0.105 * bulk, 0.07], k["sh_l"], k["sh_r"])
+    # Um arco só, da bacia à nuca: costas longas e retas, cintura fina, peito em V (ADR-110).
+    return Torso([k["pelvis"] - v(0, 0.022, -0.016), v(0, 1.062, 0.29), v(0, 1.16, 0.2), v(0, 1.265, 0.09), v(0, 1.355, -0.012), v(0, 1.42, -0.088)],
+                 [0.138 * bulk, 0.124 * waist, 0.142 * bulk, 0.176 * bulk, 0.158 * bulk, 0.075], [0.1 * bulk, 0.088 * waist, 0.1 * bulk, 0.114 * bulk, 0.1 * bulk, 0.066], k["sh_l"], k["sh_r"])
 
 
 def head_frame(k):
@@ -101,7 +102,7 @@ def rider():
     P = [
         jacket("jacket", to, tr, tris=3400, density=1.1),
         neck("neck", k["neck"] - v(0, 0.02, 0), k["head"] + v(0, 0.02, -0.01), ["chest", "neck", "head"]),
-        collar("collar", v(0, 1.462, -0.066), norm(v(0, 0.9, -0.3)), norm(v(0, -0.3, -0.9)), "chest", r=0.088, h=0.09, density=1.1, tris=1100),
+        collar("collar", v(0, 1.427, -0.086), norm(v(0, 0.86, -0.42)), norm(v(0, -0.42, -0.86)), "chest", r=0.088, h=0.09, density=1.1, tris=1100),
         belt("belt", to, "pelvis", at=0.062),
         pants("pants", to, [k["hip_l"], k["hip_r"]], [k["knee_l"], k["knee_r"]], [k["ank_l"] + norm(k["knee_l"] - k["ank_l"]) * 0.18, k["ank_r"] + norm(k["knee_r"] - k["ank_r"]) * 0.18],
               ["pelvis", "thigh_l", "shin_l", "thigh_r", "shin_r"], tris=4400, density=0.85),
@@ -113,7 +114,7 @@ def rider():
         couter("couter_l", k["sh_l"], k["elb_l"], k["hl"].o, "fore_l", v(-1, 0.1, -0.4), tris=1500),
         vambrace("vambrace_l", k["elb_l"], k["hl"].o, "fore_l", v(-0.4, 1, -0.2), tris=1000),
         helmet("helmet", head_frame(k), "head", tris=3000, density=1.5),
-        cuirass("cuirass", to, tr, plate=3, tris=2400, density=1.15),
+        cuirass("cuirass", to, tr, plate=3, tris=2400, density=1.15, grow=0.018),
         pauldron("pauldron_l", k["sh_l"], arm("l"), norm(v(-1, 0.16, -0.1)), "pauldron_l", plate=2, emblem="teams", tris=2300, density=1.2),
         pauldron("pauldron_r", k["sh_r"], arm("r"), norm(v(1, 0.12, -0.1)), "pauldron_r", plate=1, r=(0.088, 0.084, 0.098), collar=0, n=2, emblem="teams", tris=1300),
     ]
@@ -177,7 +178,7 @@ def rainha():
     P = [
         jacket("jacket", to, tr, tris=2800, amp=0.005, grow=0.006, back="rose", hem=0.03, paint=corset),
         neck("neck", k["neck"] - v(0, 0.02, 0), k["head"] + v(0, 0.02, -0.01), ["chest", "neck", "head"], r=0.05),
-        collar("collar", v(0, 1.45, -0.05), norm(v(0, 0.93, 0.12)), norm(v(0, 0.12, -0.93)), "chest", r=0.088, h=0.2, flare=0.95, gap=1.15, tris=1500, density=1.2, trim=True),
+        collar("collar", v(0, 1.415, -0.07), norm(v(0, 0.93, 0.12)), norm(v(0, 0.12, -0.93)), "chest", r=0.088, h=0.2, flare=0.95, gap=1.15, tris=1500, density=1.2, trim=True),
         belt("belt", to, "pelvis", at=0.06, mask="pale", w=0.014, pouches=False),
         pants("pants", to, [k["hip_l"], k["hip_r"]], [k["knee_l"], k["knee_r"]], [k["ank_l"] + norm(k["knee_l"] - k["ank_l"]) * 0.18, k["ank_r"] + norm(k["knee_r"] - k["ank_r"]) * 0.18],
               ["pelvis", "thigh_l", "shin_l", "thigh_r", "shin_r"], r=(0.094, 0.08, 0.062, 0.062, 0.055, 0.05), amp=0.006, tris=3000, density=0.8, stripe=True),
@@ -380,7 +381,7 @@ def ren():
         return Part(name, lambda P: sh(P)[0], p_, [name], bbox(o + v(0, -0.06, -0.14), pad=0.24), res=0.0045, tris=900, density=0.55)
     a_l = norm(el - sl)
     P = [
-        sleeve("sleeve_r", sr, er, hr.o + hr.dir([0, 0, 0.03]), ["arm_r", "fore_r"], paint=stripes, r=(0.08, 0.07, 0.062, 0.058, 0.044), amp=0.014, tris=4200, density=1.9, res=0.0028),
+        sleeve("sleeve_r", sr, er, hr.o + hr.dir([0, 0, 0.03]), ["arm_r", "fore_r"], paint=stripes, r=(0.08, 0.07, 0.062, 0.058, 0.044), amp=0.019, tris=4200, density=1.9, res=0.0028),
         mao.human_hand("hand_r", hr, -1, C, TH, fing["r"]),
         sleeve("sleeve_l", sl, el, hl.o, ["arm_l", "fore_l"], r=(0.06, 0.055, 0.05, 0.044, 0.034), amp=0.005, tris=900, density=0.7, cuff=False),
         hand("hand_l", hl, 1, [C] * 4, TH, True, fing["l"], tris=8500, density=3.4, fine=1.15, flare=0.0075, bell_end=0.048),

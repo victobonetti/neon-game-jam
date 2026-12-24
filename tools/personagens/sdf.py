@@ -188,6 +188,21 @@ def folds(s, phi, P, freq, slant, amp, seed=0.0, warp=0.8):
     return amp * (a * mask + b * (1 - mask) - 0.5)
 
 
+def drape(t, phi, P, marks, warp=0.012, f=16.0, seed=0.0):
+    """Dobras desenhadas uma a uma, como num quadro de mangá: nada se repete.
+    Cada marca: (t no comprimento, volta, inclinação, curva, largura, extensão na volta, altura).
+    A crista sobe devagar de um lado e cai num vale fino do outro; as pontas somem no pano."""
+    s = t + warp * wob(P, f, seed) + 0.5 * warp * wob(P, f * 2.3, seed + 4.0)
+    out = np.zeros_like(t)
+    for t0, p0, tilt, bow, wide, span, high in marks:
+        a = np.mod(phi - p0 + np.pi, 2 * np.pi) - np.pi
+        x = (s - t0 - tilt * a - bow * a * a) / wide
+        ridge = np.where(x < 0, np.exp(-(x * 0.75) ** 2), np.exp(-(x * 1.7) ** 2)) - 0.55 * np.exp(-((x - 1.25) / 0.5) ** 2)
+        k = np.clip(1 - np.abs(a) / span, 0, 1)
+        out = out + high * ridge * k * k * (3 - 2 * k)
+    return out
+
+
 def pleats(phi, s, P, n, amp, seed=0.0):
     """Pregas no comprimento."""
     return amp * (crease(phi * n + wob(P, 9.0, seed) * 1.6 + s * 3.0) - 0.5)

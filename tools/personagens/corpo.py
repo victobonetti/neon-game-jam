@@ -138,20 +138,32 @@ def hand(name, f, side, curl, thumb, armored, bones, fine=1.0, tris=3000, densit
 
 # --- braços ---------------------------------------------------------------------------------------
 
-def sleeve(name, s, e, w, bones, paint=None, r=(0.074, 0.066, 0.063, 0.06, 0.045), amp=0.015, end=0.985, tris=2400, density=1.0, seed=0.0, side=1, cuff=True, res=0.0035):
+# Dobras da manga (`drape`): um leque curto saindo da dobra do cotovelo, duas pregas de tensão compridas no
+# braço, o pano repuxado na axila e uma sobra desigual em cima do punho. O avesso da dobra é phi = 0 (`IN`).
+IN = 0.0
+SLEEVE_MARKS = [
+    (0.455, IN + 0.25, 0.085, 0.012, 0.040, 1.9, 1.0), (0.525, IN - 0.35, -0.060, 0.010, 0.030, 1.5, 0.85), (0.405, IN - 0.9, -0.110, 0.0, 0.028, 1.1, 0.5),
+    (0.610, IN + 0.7, 0.120, -0.015, 0.045, 1.7, 0.7), (0.300, IN + 2.4, 0.150, 0.0, 0.050, 1.6, 0.42), (0.160, IN - 1.5, -0.090, 0.02, 0.045, 1.4, 0.55),
+    (0.720, IN - 2.2, -0.120, 0.0, 0.050, 1.7, 0.45), (0.845, IN + 0.4, 0.030, 0.015, 0.032, 2.4, 0.95), (0.905, IN - 1.9, -0.045, 0.0, 0.024, 1.6, 0.6),
+]
+
+
+def sleeve(name, s, e, w, bones, paint=None, r=(0.074, 0.066, 0.063, 0.06, 0.045), amp=0.021, end=0.985, tris=2400, density=1.0, seed=0.0, side=1, cuff=True, res=0.0035):
     m1, m2 = s + (e - s) * 0.82, e + (w - e) * 0.18
     T = Tube([s, (s + e) / 2, m1, (m1 + m2 + e * 1.2) / 3.2, m2, (e + w) / 2, w], side=norm(np.cross(e - s, w - e) + v(0, 0, 1e-4)))
     R = T.prof([r[0], (r[0] + r[1]) / 2, r[1], r[2], r[2], r[3], r[4]])
     L = T.L
+    mid = T.frame(L * 0.5)  # para que lado da volta fica a dobra do cotovelo
+    inner = mid.loc(((s + w) / 2)[None, :])[0]
+    PH = np.arctan2(inner[1], inner[0])
 
     def shape(P):
         u, x, y = T.at(P)
         phi = np.arctan2(y, x)
         rr = R(u)
         t = u / L
-        el = bump(t - 0.5, 0.34)
-        f = folds(u, phi, P, 15.0, 1.2, amp, seed) * (0.45 + 0.75 * el + 0.5 * step(0.72, 0.9, t)) * step(0.0, 0.12, t + 0.05)
-        f = f + 0.0035 * (crease(u * 95 + 2.0 * np.sin(phi)) - 0.5) * bump(t - 0.5, 0.16) * (np.sin(phi) < 0.3)
+        f = amp * drape(t, phi - PH, P, SLEEVE_MARKS, seed=seed) * step(0.0, 0.1, t + 0.04)
+        f = f + 0.004 * bump(t - 0.24, 0.16) - 0.003 * bump(t - 0.42, 0.08)  # músculo por baixo do pano
         d = ell(x, y, rr + f, rr * 0.94 + f)
         if cuff:  # punho canelado
             c = u - (L * end - 0.045)
@@ -360,6 +372,12 @@ class Torso:
         return np.minimum(capsule(P, top, self.sh[0], r * 0.86, r), capsule(P, top, self.sh[1], r * 0.86, r))
 
 
+JACKET_MARKS = [
+    (0.22, 0.1, 0.05, 0.02, 0.040, 1.3, 0.7), (0.30, 0.5, 0.11, 0.0, 0.035, 1.2, 0.6), (0.24, 3.2, -0.06, 0.01, 0.045, 1.4, 0.7), (0.33, 2.7, -0.12, 0.0, 0.035, 1.1, 0.55),
+    (0.19, -1.3, 0.03, 0.02, 0.035, 1.2, 0.45), (0.52, -0.5, 0.16, 0.0, 0.055, 1.1, 0.4), (0.55, -2.7, -0.15, 0.0, 0.055, 1.1, 0.4), (0.72, 0.4, 0.12, 0.0, 0.05, 1.0, 0.5), (0.70, 2.8, -0.14, 0.0, 0.05, 1.0, 0.5),
+]
+
+
 def jacket(name, to, bones, tris=4000, density=1.0, hem=0.05, amp=0.017, grow=0.012, back="teams", res=0.004, paint=None):
     L = to.T.L
 
@@ -367,9 +385,9 @@ def jacket(name, to, bones, tris=4000, density=1.0, hem=0.05, amp=0.017, grow=0.
         d, u, x, y = to.base(P, grow)
         phi = np.arctan2(y, x)
         t = u / L
-        f = folds(u, phi, P, 9.0, 1.1, amp, 2.0) * (0.35 + 0.9 * bump(t - 0.32, 0.3) + 0.25 * step(0.5, 0.8, t))
-        f = f + pleats(phi, u, P, 9, 0.004, 1.0) * bump(t - 0.2, 0.2)
-        d = d - f - 0.010 * bump(t - 0.27, 0.2)
+        # O pano estica nas costas e só sobra na cintura, em dobras tortas que puxam para as laterais.
+        f = amp * drape(t, phi, P, JACKET_MARKS, seed=2.0, f=12.0)
+        d = d - f - 0.006 * bump(t - 0.2, 0.14)
         d = smin(d, to.yoke(P, 0.078) - f * 0.5, 0.05)
         # Barra canelada.
         c = u - hem
@@ -546,7 +564,14 @@ def belt(name, to, bone, at=0.05, w=0.02, mask="pale", tris=1100, density=1.0, p
 
 # --- pernas ---------------------------------------------------------------------------------------
 
-def pants(name, to, hips, knees, tops, bones, r=(0.098, 0.092, 0.08, 0.083, 0.09, 0.052), tris=5000, density=1.0, amp=0.024, mask="dark", res=0.0045, stripe=False):
+PANTS_MARKS = [
+    (0.10, 1.2, 0.09, 0.0, 0.045, 1.5, 0.55), (0.20, -0.4, -0.12, 0.01, 0.050, 1.5, 0.5), (0.34, 2.6, 0.16, 0.0, 0.055, 1.4, 0.45),
+    (0.455, -1.7, 0.05, 0.015, 0.035, 1.9, 0.8), (0.525, -1.2, -0.07, 0.01, 0.028, 1.6, 0.7), (0.60, -2.2, 0.12, 0.0, 0.040, 1.5, 0.6),
+    (0.74, 0.9, -0.08, 0.0, 0.040, 1.8, 0.7), (0.83, -0.9, 0.05, 0.01, 0.034, 2.3, 1.0), (0.905, 2.2, -0.05, 0.0, 0.026, 2.0, 0.8),
+]
+
+
+def pants(name, to, hips, knees, tops, bones, r=(0.098, 0.092, 0.08, 0.083, 0.09, 0.052), tris=5000, density=1.0, amp=0.034, mask="dark", res=0.0045, stripe=False):
     """Calça bufante: pregas na cintura, dobras no joelho, pano sobrando em cima da bota."""
     Ts, Rs = [], []
     for h, k, t in zip(hips, knees, tops):
@@ -562,8 +587,7 @@ def pants(name, to, hips, knees, tops, bones, r=(0.098, 0.092, 0.08, 0.083, 0.09
             u, x, y = Ts[i].at(P)
             phi = np.arctan2(y, x)
             t = u / Ts[i].L
-            f = folds(u, phi, P, 10.0, 1.5, amp, 3.0 + i * 2.1) * (0.35 + 0.9 * bump(t - 0.5, 0.25) + 1.15 * step(0.68, 0.86, t))
-            f = f + pleats(phi, u, P, 7, 0.009, i + 0.5) * step(0.5, 0.1, t)
+            f = amp * drape(t, phi if i == 0 else np.pi - phi, P, PANTS_MARKS, seed=3.0 + i * 2.1, f=11.0)
             rr = Rs[i](u)
             d = capped(ell(x, y, rr + f, rr * 1.03 + f), u, -0.02, Ts[i].L, 0.02)
             if out is None:

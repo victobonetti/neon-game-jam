@@ -185,3 +185,39 @@ func test_thumb_matches_the_sculpture() -> void:
 		var span: Array = RiderArms.Hand.THUMB[j]
 		assert_true((span[0] as Quaternion).slerp(span[1], RiderArms.Hand.SCULPT_THUMB).angle_to(rest) < 0.01, "junta %d do polegar" % j)
 	skin.free()
+
+
+## ADR-110: a arma aponta com o braço inteiro, e no golpe a mão roda junto com a lâmina.
+func test_the_arm_swings_around_the_shoulder_when_aiming() -> void:
+	for id: StringName in [WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA]:
+		var ahead := HeldArms.aimed(Vector3(0, 0, -20), id)
+		var left := HeldArms.aimed(Vector3(-20, 0, 0), id)
+		assert_true(ahead.origin.distance_to(left.origin) > 0.35, "%s: a mão vai para o lado com a mira" % id)
+		assert_true((-left.basis.z).distance_to(Vector3.LEFT) < 0.01, "%s: e a arma continua no alvo" % id)
+	var front := RiderArms.aim_hand(RiderArms.GUN_HAND, Basis.IDENTITY)
+	assert_true(front.distance_to(RiderArms.GUN_HAND) < 0.001, "para a frente, a mão fica onde sempre esteve")
+	assert_true(RiderArms.aim_hand(RiderArms.GUN_HAND, Basis(Vector3.UP, 0.8)).x < front.x - 0.2, "na primeira pessoa também")
+
+
+func test_the_hand_goes_around_with_the_blade() -> void:
+	var rules: JoustRules = WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.SWORD)
+	var s := SwordState.new()
+	s.phase = SwordState.Phase.SPIN
+	var b := _body(&"rider")
+	var low := INF
+	var high := -INF
+	var last := Vector3.INF
+	for i in 121:
+		s.turn = fmod(i / 60.0, 1.0)
+		var at := s.blade(rules)
+		var grip := RivalModel._grip_on(Transform3D(Basis.looking_at(at[1], Vector3.RIGHT), at[0]), 1.0)
+		b.animate(1.0 / 60.0, {"speed": 20.0, "grip": grip, "elbow": SwordState.elbow(rules)})
+		assert_true(_bone(b, "hand_l").origin.distance_to(grip.origin) < 0.02, "a mão não larga a espada (%d)" % i)
+		var elbow := _bone(b, "fore_l").origin
+		if last != Vector3.INF:
+			assert_true(elbow.distance_to(last) < 0.16, "o cotovelo não pula (%d: %.3f)" % [i, elbow.distance_to(last)])
+		last = elbow
+		low = minf(low, (at[0] as Vector3).y)
+		high = maxf(high, (at[0] as Vector3).y)
+	assert_true(high - low > 0.6, "a mão dá a volta com a lâmina")
+	b.free()
