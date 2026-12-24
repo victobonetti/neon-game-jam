@@ -4,15 +4,21 @@ extends Control
 ## Mouse, toque, 1/2/3, setas e Enter ou controle; Esc volta. A última escolha já vem apontada.
 
 const CREAM := TitleLogo.CREAM
-const CARD := Vector2(172, 206)
+const CARD := Vector2(164, 206)
 
 var on_done: Callable
+var ask_code := false
+var code := {}  ## o código digitado, já lido (CampaignRun.parse_code); vazio = corrida nova
+var _edit: LineEdit
+var _status: Label
 var _cards: Array[Button] = []
 
 
 ## Abre por cima de `parent`; `done` roda depois da escolha (já guardada em SkillCatalog.chosen).
-static func open(parent: Node, done: Callable) -> SkillSelect:
+## `ask_code`: o rodapé aceita um código de luta (ADR-47), lido de `code` no `done`.
+static func open(parent: Node, done: Callable, ask_code: bool = false) -> SkillSelect:
 	var screen := SkillSelect.new()
+	screen.ask_code = ask_code
 	screen.on_done = done
 	parent.add_child(screen)
 	return screen
@@ -24,35 +30,19 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var back := ColorRect.new()
-	back.color = Color(TitleFrame.PANEL, 0.97)
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(back)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	center.add_child(box)
-	box.add_child(_label("ESCOLHA SUA SKILL", 26, CREAM))
-	box.add_child(_label("Vale a partida inteira. Enche com o tempo, e mais rápido quando você acerta ou apara.", 10, Color(CREAM, 0.75)))
+	var page := MenuPage.new("ESCOLHA SUA SKILL", "Vale a partida inteira. Enche com o tempo, e mais rápido quando você acerta ou apara.", queue_free).with_gear()
+	add_child(page)
+	if ask_code:
+		_add_code(page)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
+	page.body.add_child(row)
 	for i in SkillCatalog.IDS.size():
 		var card := _card(i, SkillCatalog.IDS[i])
 		_cards.append(card)
 		row.add_child(card)
-	var out := Button.new()
-	out.text = "VOLTAR"
-	out.custom_minimum_size = Vector2(100, 24)
-	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	out.add_theme_font_size_override("font_size", 11)
-	out.pressed.connect(queue_free)
-	box.add_child(out)
-	_cards[maxi(0, SkillCatalog.IDS.find(SkillCatalog.chosen))].grab_focus()
+	if is_inside_tree():
+		_cards[maxi(0, SkillCatalog.IDS.find(SkillCatalog.chosen))].grab_focus()
 
 
 func _card(i: int, id: StringName) -> Button:
@@ -98,7 +88,40 @@ func _card(i: int, id: StringName) -> Button:
 	return b
 
 
+func _add_code(page: MenuPage) -> void:
+	_status = MenuPage.label("CÓDIGO DA LUTA (SE TIVER)", 10, Color(CREAM, 0.7))
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	page.foot.add_child(_status)
+	_edit = LineEdit.new()
+	_edit.placeholder_text = "NEON-1234"
+	_edit.max_length = 16
+	_edit.custom_minimum_size = Vector2(CARD.x, 26)
+	_edit.add_theme_font_size_override("font_size", 11)
+	_edit.text_submitted.connect(func(_t: String) -> void:
+		if _read_code():
+			_cards[maxi(0, SkillCatalog.IDS.find(SkillCatalog.chosen))].grab_focus())
+	MenuPage.paint_edit(_edit)
+	TouchTextField.attach(_edit)  # no celular (ADR-88)
+	page.foot.add_child(_edit)
+
+
+## Falso = há um código na caixa e ele não vale.
+func _read_code() -> bool:
+	code = {}
+	if _edit == null or _edit.text.strip_edges() == "":
+		return true
+	code = CampaignRun.parse_code(_edit.text)
+	_status.text = "CÓDIGO INVÁLIDO" if code.is_empty() else "CÓDIGO CERTO: ESCOLHA A SKILL"
+	_status.add_theme_color_override("font_color", TitleLogo.RED if code.is_empty() else Color(1.0, 0.82, 0.32))
+	return not code.is_empty()
+
+
 func _choose(id: StringName) -> void:
+	if not _read_code():
+		if is_inside_tree():
+			_edit.grab_focus()
+		return
 	SkillCatalog.choose(id)
 	Sfx.play(get_parent(), &"button", -6.0)
 	queue_free()
@@ -107,12 +130,14 @@ func _choose(id: StringName) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if SettingsPanel.is_open(get_tree()):
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		queue_free()
 		return
 	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo:
+	if key != null and key.pressed and not key.echo and not (_edit != null and _edit.has_focus()):
 		var i := key.physical_keycode - KEY_1
 		if i >= 0 and i < _cards.size():
 			get_viewport().set_input_as_handled()

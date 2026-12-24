@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-120: guidão ágil no contraesterço, derrapagem que ataca e as chaves para voltar atrás.
+## ADR-120: guidão ágil no contraesterço, derrapagem que ataca e meia-volta (ADR-122).
 
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const DT := 1.0 / 60.0
@@ -88,13 +88,6 @@ func test_slide_hits_once_and_leaves_you_whole() -> void:
 	assert_eq(_clash(1.2)[2], 0, "girar sem parar não vale")
 	assert_eq(_clash(0.3, true, 0.1, 4.0)[2], 0, "nem quase parado")
 	assert_eq(_clash(0.3, false)[2], 0, "os rivais não têm")
-
-
-func test_classic_handling_turns_it_off() -> void:
-	var before := ViewMode.nimble
-	ViewMode.nimble = false
-	assert_eq(_clash(0.3)[2], 0)
-	ViewMode.nimble = before
 
 
 ## Segura freio e direção até dar meia-volta. Devolve [s, m/s na saída, muro].

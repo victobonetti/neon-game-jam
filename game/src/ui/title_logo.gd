@@ -15,25 +15,35 @@ const LETTERS := {
 	"N": [[0, 0, 1.5, 0, 2.7, 3, 2.7, 0, 4.1, 0, 4.1, 6, 2.7, 6, 1.4, 2.9, 1.4, 6, 0, 6]],
 	"O": [[1, 0, 3.1, 0, 4, 0.9, 4, 5, 3, 6, 0.9, 6, 0, 5.1, 0, 1, 1.4, 1.3, 1.4, 4.7, 2.6, 4.7, 2.6, 1.3, 1.4, 1.3, 0, 1]],
 }
+const EXTRA := {  # só nos títulos das outras telas
+	"L": [[0, 0, 1.4, 0, 1.4, 4.7, 3.9, 4.7, 3.5, 6, 0, 6]],
+	"I": [[0, 0, 1.4, 0, 1.4, 6, 0, 6]],
+}
+const NARROW := {"I": 2.15, "L": 4.3}  ## quanto a letra anda, se não for 4,75
 const CREAM := Color(0.93, 0.87, 0.8)
 const RED := Color(0.92, 0.1, 0.15)
 const LEAN := -0.3  ## quanto a letra deita
 const RISE := -0.075  ## a linha sobe para a direita
 
+var text := ""  ## vazio = o nome do jogo; senão, uma palavra só, em vermelho
+
 
 func _draw() -> void:
+	if text != "":
+		_word(text, Vector2(14, 28), 8.6, RED, 0, -1)
+		return
 	_word("JUSTA DE", Vector2(20, 26), 6.0, CREAM, -1, -1)
 	_word("NEON", Vector2(58, 68), 8.6, RED, 0, 3)
 
 
 ## `tail_first` e `tail_last`: a letra cuja perna desce em ponta, como um corte.
-func _word(text: String, at: Vector2, size_px: float, color: Color, tail_first: int, tail_last: int) -> void:
+func _word(word: String, at: Vector2, size_px: float, color: Color, tail_first: int, tail_last: int) -> void:
 	var x := 0.0
-	for i in text.length():
-		if text[i] == " ":
+	for i in word.length():
+		if word[i] == " ":
 			x += 2.0
 			continue
-		for stroke: Array in LETTERS[text[i]]:
+		for stroke: Array in LETTERS.get(word[i], EXTRA.get(word[i], [])):
 			var points := PackedVector2Array()
 			for k in range(0, stroke.size(), 2):
 				var g := Vector2(x + float(stroke[k]), float(stroke[k + 1]))
@@ -43,4 +53,4 @@ func _word(text: String, at: Vector2, size_px: float, color: Color, tail_first: 
 					g += Vector2(1.2, -1.4)
 				points.append(at + Vector2(g.x + g.y * LEAN, g.y + g.x * RISE) * size_px)
 			draw_colored_polygon(points, color)
-		x += 4.75
+		x += NARROW.get(word[i], 4.75)

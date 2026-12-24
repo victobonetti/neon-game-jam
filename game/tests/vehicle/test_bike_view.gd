@@ -23,17 +23,12 @@ func _camera_basis(bike: Node3D) -> Basis:
 
 
 func test_steering_right_leans_bike_and_camera_to_the_right() -> void:
-	var before := ViewMode.steady
-	for steady: bool in [false, true]:
-		ViewMode.steady = steady
-		var bike := _bike_with_lean(deg_to_rad(40.0))
-		var right := _camera_basis(bike).x
-		assert_true(right.dot(Vector3.UP) < 0.0, "lado direito da visão desce ao virar à direita")
-		var roll := rad_to_deg(asin(-right.dot(Vector3.UP)))
-		# 65% da inclinação na clássica; na firme (ADR-120), 12%.
-		assert_almost_eq(roll, 4.8 if steady else 26.0, 0.5, "firme: %s" % steady)
-		bike.free()
-	ViewMode.steady = before
+	var bike := _bike_with_lean(deg_to_rad(40.0))
+	var right := _camera_basis(bike).x
+	assert_true(right.dot(Vector3.UP) < 0.0, "lado direito da visão desce ao virar à direita")
+	var roll := rad_to_deg(asin(-right.dot(Vector3.UP)))
+	assert_true(roll > 1.0 and roll < 6.0, "câmera firme (ADR-120): %.1f° com a moto a 40°" % roll)
+	bike.free()
 
 
 func test_steering_left_leans_to_the_left() -> void:

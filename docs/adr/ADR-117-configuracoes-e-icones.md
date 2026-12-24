@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (painel revisado pelo ADR-123) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-107 (painel VÍDEO), ADR-95 (botão VISÃO), ADR-32 (legenda dos comandos), ADR-54 e ADR-56 (barra de armas) |
 

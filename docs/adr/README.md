@@ -44,7 +44,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [35](ADR-35-queda-do-piloto-lanca-no-clique-e-cenario-pastel.md) | Piloto arrancado da moto, choque que repele, lança só no clique, câmera lenta quase sem recarga, cenário pastel | Aceito |
 | [36](ADR-36-trilha-sonora.md) | Trilha sonora: faixa synthwave em loop, abafada na câmera lenta | Aceito |
 | [37](ADR-37-golpe-rapido-na-camera-lenta-e-efeitos-sonoros.md) | Golpe rápido, braço em tempo real na câmera lenta, música só no Espaço, efeitos sonoros | Aceito |
-| [38](ADR-38-menu-so-com-a-arena.md) | Menu só com a arena de vários rivais | Aceito |
+| [38](ADR-38-menu-so-com-a-arena.md) | Menu só com a arena de vários rivais | Substituído pelo ADR-123 |
 | [39](ADR-39-retorno-de-combate-explicito.md) | Retorno de combate explícito: números de dano, barras, sangue, faíscas, reação dos atingidos | Aceito |
 | [40](ADR-40-volume-dos-efeitos-abaixo-da-musica.md) | Volume dos efeitos sonoros abaixo da música | Aceito |
 | [41](ADR-41-dano-causado-em-destaque.md) | Dano que você causa em destaque | Aceito |
@@ -101,7 +101,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [92](ADR-92-nuke.md) | NUKE: um botão, um círculo no chão e uma bomba que cai do céu | Aceito |
 | [93](ADR-93-mao-humana.md) | Mão direita humana: luva sem pontas, pele, polegar de três juntas e punho com limite | Aceito |
 | [94](ADR-94-machado-varrida.md) | Machado do Vazio: varrida de 180° e lâmina de luz | Aceito |
-| [95](ADR-95-terceira-pessoa.md) | Terceira pessoa como opção | Aceito |
+| [95](ADR-95-terceira-pessoa.md) | Terceira pessoa como opção | Aceito (padrão pelo ADR-123) |
 | [96](ADR-96-tela-de-inicio.md) | Tela de início em preto e vermelho, com o piloto em 3D | Aceito |
 | [97](ADR-97-skills.md) | Três skills (parada de tempo, Fantasma e Pulso), uma por partida, mesma recarga no roguelike e no online, com melhorias próprias | Aceito |
 | [98](ADR-98-ajuda-de-acerto-armas-e-ritmo.md) | Ajuda de acerto, armas mais fortes e partidas mais curtas | Aceito |
@@ -126,9 +126,10 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [117](ADR-117-configuracoes-e-icones.md) | Painel de configurações e armas em ícones | Aceito |
 | [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
 | [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito |
-| [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito, em teste |
+| [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito (padrão pelo ADR-123) |
 | [121](ADR-121-sem-direcao-por-inclinacao.md) | Fim da direção pela inclinação do celular | Aceito |
-| [122](ADR-122-camera-de-ombro-e-derrapagem.md) | Câmera de ombro e derrapagem com a traseira solta | Aceito, em teste |
+| [122](ADR-122-camera-de-ombro-e-derrapagem.md) | Câmera de ombro e derrapagem com a traseira solta | Aceito (padrão pelo ADR-123) |
+| [123](ADR-123-padroes-novos-e-menu-de-quatro-modos.md) | Pilotagem e câmera novas como padrão, menu de quatro modos e submenus alinhados | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

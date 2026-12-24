@@ -10,13 +10,51 @@ const LINE := Color(0.55, 0.5, 0.48, 0.5)
 const LEFT := 40.0
 
 var target: Control  ## item apontado; null = sem barra
+var wide := 0.0:  ## 1 = painel aberto quase até a direita (a sala do online)
+	set(v):
+		wide = v
+		queue_redraw()
 var _bar := Rect2()
 
 
 ## O x do corte na altura `y`: no alto o painel é mais largo.
 func cut(y: float) -> float:
-	var wide := 0.32 * maxf(0.0, size.x - 640.0)
-	return lerpf(372.0, 272.0, y / maxf(1.0, size.y)) + wide
+	var k := y / maxf(1.0, size.y)
+	var more := maxf(0.0, size.x - 640.0)
+	return lerpf(lerpf(372.0, 272.0, k) + 0.32 * more, lerpf(630.0, 566.0, k) + 0.4 * more, wide)
+
+
+## O meio do que o painel estreito deixa à mostra, em fração da largura: onde fica o piloto.
+func free_center() -> float:
+	var x := lerpf(372.0, 272.0, 0.6) + 0.32 * maxf(0.0, size.x - 640.0)
+	return clampf((x / maxf(1.0, size.x) + 1.0) * 0.5 - 0.04, 0.5, 0.9)
+
+
+func point(item: Control) -> void:
+	target = item
+	queue_redraw()
+
+
+## Item de menu: só o texto; a barra vermelha marca o apontado.
+func dress(b: Button) -> void:
+	b.flat = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override(&"font_size", 17)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus", &"hover_pressed"]:
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_top = 2.0
+		empty.content_margin_bottom = 2.0
+		b.add_theme_stylebox_override(state, empty)
+	b.add_theme_color_override(&"font_color", TitleLogo.CREAM)
+	b.add_theme_color_override(&"font_hover_color", TitleLogo.CREAM)
+	b.add_theme_color_override(&"font_focus_color", PANEL)
+	b.add_theme_color_override(&"font_pressed_color", PANEL)
+	b.add_theme_color_override(&"font_hover_pressed_color", PANEL)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func() -> void:
+		b.add_theme_color_override(&"font_hover_color", PANEL)
+		point(b))
+	b.focus_exited.connect(func() -> void: b.add_theme_color_override(&"font_hover_color", TitleLogo.CREAM))
 
 
 func _process(delta: float) -> void:
@@ -42,7 +80,7 @@ func _draw() -> void:
 			var x := 6.0 + i * 11.0
 			draw_colored_polygon(PackedVector2Array([Vector2(x + 5, y - 4), Vector2(x + 12, y - 4), Vector2(x + 7, y + 4), Vector2(x, y + 4)]), RED)
 		draw_line(Vector2(46, y), Vector2(cut(y) - 14.0, y), LINE, 1.0)
-	if target != null and _bar.size != Vector2.ZERO:
+	if target != null and target.is_visible_in_tree() and _bar.size != Vector2.ZERO:
 		var a := _bar.position
 		var b := _bar.end
 		draw_colored_polygon(PackedVector2Array([a, Vector2(b.x + 7, a.y), Vector2(b.x - 7, b.y), Vector2(a.x, b.y)]), RED)

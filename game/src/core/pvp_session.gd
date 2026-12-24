@@ -223,7 +223,9 @@ func _update_rival_fire() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
-		overlay.call("ask_leave")
+		# A luta não para, mas as configurações abrem (ADR-123); a saída fica dentro delas.
+		if not overlay.call("cancel_leave"):
+			hud.call("open_settings")
 
 
 # --- O que vai ----------------------------------------------------------------------------------

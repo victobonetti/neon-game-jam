@@ -24,7 +24,7 @@ var boost_accel: float = 30.0
 var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1 tira direção e freio
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
-var nimble := false  ## pilotagem nova (ADR-120): só quem joga, e só se quiser (`ViewMode.nimble`)
+var nimble := false  ## pilotagem nova (ADR-120): só quem joga; os bots ficam com a de antes
 var flipping := false  ## completando a meia-volta sozinha (ADR-122)
 var _flip_side := 1.0
 var _flip_total := 0.0

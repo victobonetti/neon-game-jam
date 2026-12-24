@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito, em teste: pode voltar atrás (seção 3) |
+| **Status** | Aceito; virou padrão e as opções antigas saíram (ADR-123): a seção 3 não vale mais |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-84 (guidão), ADR-72 e ADR-74 (cavalo de pau), ADR-24 e ADR-49 (câmera) |
 
