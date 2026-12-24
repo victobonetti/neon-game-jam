@@ -42,6 +42,7 @@ const TABLE := {
 		"sword_bike_machine": 38.0,
 		"sword_charge_min_mult": 0.7,  ## dano sem carga
 		"sword_charge_max_mult": 1.3,  ## dano com a lâmina cheia
+		"sword_impact_bonus": 0.3,  ## fração a mais de dano e empurrão no choque mais rápido (ADR-118)
 		"sword_push": 5.0,  ## m/s: o golpe empurra a moto para fora
 		"sword_pierce": 0.0,  ## fração do dano que passa pela aura (a aparada perfeita segura tudo)
 		"sword_rest_angle": 288.0,  ## graus da arma em repouso (`SwordState.ANGLE_REST`)
@@ -60,6 +61,7 @@ const TABLE := {
 		"sword_chest_rider": 48.0,
 		"sword_chest_machine": 12.0,
 		"sword_bike_machine": 48.0,
+		"sword_impact_bonus": 0.4,  ## o peso conta mais
 		"sword_push": 9.0,
 	},
 	## MACHADO DO VAZIO (ADR-89): a mesma mecânica. Preparo longo e volta lenta, forte no alto; o vazio
@@ -80,6 +82,7 @@ const TABLE := {
 		"sword_chest_rider": 44.0,
 		"sword_chest_machine": 12.0,
 		"sword_bike_machine": 40.0,
+		"sword_impact_bonus": 0.35,
 		"sword_push": 3.0,
 		"sword_pierce": 0.35,
 		"sword_rest_angle": 231.0,
@@ -228,9 +231,11 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("GIRO", "%s × %s/s" % [num(spin), num(1.0 / r.sword_spin_time)], spin / r.sword_spin_time))
 			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
-			out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
+			out.append(_line("VELOCIDADE", "+%d%%" % roundi(r.sword_impact_bonus * 100.0), r.sword_impact_bonus))
 			if r.sword_pierce > 0.0:
 				out.append(_line("FURA AURA", "%d%%" % roundi(r.sword_pierce * 100.0), r.sword_pierce))
+			else:  # um ou outro: a carta tem seis linhas
+				out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
 		&"pistola":
 			out.append(_line("DANO", num(r.gun_damage_rider), r.gun_damage_rider))
 			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))

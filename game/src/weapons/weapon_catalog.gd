@@ -30,7 +30,7 @@ const DATA := {
 	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
 		"desc": "Taco pesado, carrega sozinho. Clique: joga longe. Segure: gira sem parar."},
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
-		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Segure: gira sem parar. Corta balas."},
+		"desc": "Raspa no chão e carrega. Clique: corte rápido. Segure: gira. Corta balas."},
 	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
 		"desc": "Clique: varre 180° à frente. Segure: vai e volta sem parar. Aparado, parte do dano passa."},
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),

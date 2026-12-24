@@ -124,6 +124,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [115](ADR-115-o-antipoda.md) | O Antípoda: o chefe que vira a gravidade | Aceito |
 | [116](ADR-116-comboio-do-blindado.md) | O Blindado em comboio: derrapa, bate no muro, espreme | Aceito |
 | [117](ADR-117-configuracoes-e-icones.md) | Painel de configurações e armas em ícones | Aceito |
+| [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

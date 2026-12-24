@@ -248,6 +248,10 @@ extends Resource
 @export var sword_bike_machine: float = WeaponStats.TABLE.espada.sword_bike_machine
 @export var sword_charge_min_mult: float = WeaponStats.TABLE.espada.sword_charge_min_mult
 @export var sword_charge_max_mult: float = WeaponStats.TABLE.espada.sword_charge_max_mult
+@export var sword_impact_bonus: float = WeaponStats.TABLE.espada.sword_impact_bonus
+## m/s de aproximação entre as duas motos (ADR-118): do primeiro em diante o golpe ganha dano, no segundo ganha tudo.
+@export var impact_speed := Vector2(40.0, 100.0)
+@export var impact_rival_share := 0.5  ## os bots recebem só esta parte do bônus
 @export var sword_push: float = WeaponStats.TABLE.espada.sword_push
 @export var sword_pierce: float = WeaponStats.TABLE.espada.sword_pierce
 @export var sword_rest_angle: float = WeaponStats.TABLE.espada.sword_rest_angle
@@ -257,6 +261,11 @@ extends Resource
 ## Quanto da força a bala da pistola e da metralhadora ainda tem a `distance` m (ADR-109).
 func bullet_keep(distance: float) -> float:
 	return lerpf(1.0, bullet_far_keep, clampf((distance - bullet_near) / maxf(1.0, bullet_far - bullet_near), 0.0, 1.0))
+
+
+## 0 a 1: quanto do bônus de velocidade vale um choque a `closing` m/s (ADR-118).
+func impact_part(closing: float) -> float:
+	return clampf(inverse_lerp(impact_speed.x, impact_speed.y, closing), 0.0, 1.0)
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

@@ -152,7 +152,7 @@ func test_slash_hits_once_per_swing_and_scales_with_charge() -> void:
 	assert_eq(hits[0][1], 1)
 	assert_eq(hits[0][2].attacker.outcome, EncounterResolver.Outcome.CRIT, "começo do corte: capacete")
 	var lost: float = 100.0 - fighters[1].rider
-	assert_almost_eq(lost, rules.sword_helmet_rider * rules.sword_charge_max_mult, 0.5, "carga cheia: dano máximo")
+	assert_almost_eq(lost, rules.sword_helmet_rider * rules.sword_charge_max_mult * (1.0 + ref.call("impact_bonus", 0, 1)), 0.5, "carga cheia: dano máximo")
 	var weak := JoustReferee.slash_result(HitZones.Zone.HELMET, 0.0, rules.sword_charge_min_mult, rules)
 	assert_true(weak.defender.rider_damage < lost, "sem carga bate menos")
 	var bike := JoustReferee.slash_result(HitZones.Zone.BIKE, 0.0, 1.0, rules)
