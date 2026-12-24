@@ -320,6 +320,7 @@ func _process(_delta: float) -> void:
 	var touch: Control = controller.get("touch_controls")
 	var me: Object = referee.get("fighters")[0]
 	touch.set("energy", referee.get("energy"))
+	touch.set("flipping", (bike.get("sim") as BikeSim).flipping)
 	touch.set("skill", me.get("skill"))
 	touch.set("slow_min", me.get("skill_cost"))
 	touch.set("slow_active", slow or bool(referee.call("skill_active", 0)))
