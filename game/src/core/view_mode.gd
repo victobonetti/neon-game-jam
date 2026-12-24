@@ -7,12 +7,24 @@ extends RefCounted
 const SETTINGS_PATH := "user://settings.cfg"
 
 static var third: bool = _load("third", false)
+static var nimble: bool = _load("nimble", true)  ## pilotagem nova: guidão ágil no contraesterço e derrapagem que ataca (ADR-120)
+static var steady: bool = _load("steady", true)  ## câmera firme: o horizonte quase não inclina com a moto (ADR-120)
 static var hints: bool = _load("hints", true)  ## legenda dos comandos durante a luta
 
 
 static func toggle() -> void:
 	third = not third
 	_save("third", third)
+
+
+static func toggle_nimble() -> void:
+	nimble = not nimble
+	_save("nimble", nimble)
+
+
+static func toggle_steady() -> void:
+	steady = not steady
+	_save("steady", steady)
 
 
 static func toggle_hints() -> void:

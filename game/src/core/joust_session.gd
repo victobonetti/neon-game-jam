@@ -129,6 +129,7 @@ func _ready() -> void:
 	referee.connect("rearmed", _on_rearmed)
 	referee.connect("boost_changed", _on_boost_changed)
 	referee.connect("rammed", _on_rammed)
+	referee.connect("slid", _on_slid)
 	referee.connect("slashed", _on_slashed)
 	referee.connect("slash_parried", _on_slash_parried)
 	referee.connect("bullet_cut", _on_bullet_cut)
@@ -555,6 +556,18 @@ func _on_boost_changed(index: int, on: bool) -> void:
 		Sfx.play(self, &"boost", -6.0)
 	else:
 		Sfx.play(self, &"slow_out", -14.0, 1.3)
+
+
+## A traseira pegou alguém (ADR-120).
+func _on_slid(a: int, _b: int, precise: bool, point: Vector3) -> void:
+	var color := ImpactFx.CRIT_GOLD if precise else ImpactFx.SPARK
+	ImpactFx.streaks(self, point, color, 60 if precise else 36, 14.0, 0.4)
+	ImpactFx.light_flash(self, point, color, 6.0, 8.0, 0.15)
+	Sfx.play_at(self, &"crunch", point, -2.0, 0.9)
+	if precise:
+		Sfx.play_at(self, &"crit", point, -4.0)
+	if a == 0:
+		bike.call("feel_strike", 0.16 if precise else 0.09)
 
 
 func _on_rammed(_a: int, _b: int, point: Vector3) -> void:

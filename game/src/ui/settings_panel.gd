@@ -19,6 +19,8 @@ var _fps: Button
 var _note: Label
 var _view: Button
 var _hints: Button
+var _nimble: Button
+var _steady: Button
 var _steer: Button
 var _tilt_only: Array[Button] = []
 var _tilt: Node  ## tilt_reader.gd; null no menu
@@ -64,6 +66,8 @@ func _ready() -> void:
 	var play := _grid(box)
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
+	_nimble = _switch(play, ViewMode.toggle_nimble)
+	_steady = _switch(play, ViewMode.toggle_steady)
 	if _tilt != null and MobileMode.active():
 		_steer = _switch(play, func() -> void: _tilt.call("toggle_enabled"))
 		for item: Array in [["CALIBRAR INCLINAÇÃO", "calibrate"], ["INVERTER INCLINAÇÃO", "toggle_invert"]]:
@@ -135,6 +139,8 @@ func _refresh() -> void:
 	_note.text = NOTES[RenderQuality.level]
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
+	_nimble.text = "PILOTAGEM: %s" % ("NOVA" if ViewMode.nimble else "CLÁSSICA")
+	_steady.text = "CÂMERA: %s" % ("FIRME" if ViewMode.steady else "INCLINA COM A MOTO")
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 	if _steer != null:
 		var on := bool(_tilt.get("enabled"))

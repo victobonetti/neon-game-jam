@@ -12,7 +12,7 @@ const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  ## sem 0/O e 1/I
 const CODE_SIZE := 4
 ## Avisos do árbitro repassados aos clientes e quantos dos primeiros argumentos são lutadores
 ## (cada cliente se vê como 0: ver `index_for`).
-const RELAYED := {&"struck": 2, &"collided": 2, &"rammed": 2, &"rearmed": 1, &"shot_hit": 2, &"shot_parried": 2,
+const RELAYED := {&"struck": 2, &"collided": 2, &"rammed": 2, &"slid": 2, &"rearmed": 1, &"shot_hit": 2, &"shot_parried": 2,
 	&"slashed": 2, &"slash_parried": 2, &"bullet_cut": 1, &"exploded": 1, &"blasted": 2, &"perk_fired": 0}
 
 

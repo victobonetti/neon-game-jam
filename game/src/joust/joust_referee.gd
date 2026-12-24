@@ -9,6 +9,7 @@ extends Node
 signal struck(attacker: int, defender: int, result: EncounterResolver.Result, world_point: Vector3)
 signal collided(a: int, b: int, world_point: Vector3)
 signal boost_changed(index: int, on: bool)  ## ADR-48
+signal slid(a: int, b: int, precise: bool, world_point: Vector3)  ## a, derrapando, acertou b com a moto (ADR-120)
 signal rammed(a: int, b: int, world_point: Vector3)  ## a, de boost, atropelou b
 signal rearmed(index: int, world_point: Vector3)
 signal eliminated(index: int)
@@ -97,6 +98,8 @@ class Fighter:
 	var melee_hits := 0
 	var phoenix_used := false
 	var broken_for := 0.0
+	var slide_for := 0.0  ## s nesta derrapagem; 0 = não está
+	var slid_into: Array[int] = []  ## quem ela já acertou: uma vez cada
 	var down := false
 	var unseated := false  ## arrancado da moto por um golpe (ADR-35)
 	var fall_push := Vector3.ZERO  ## m/s no mundo: para onde o corpo voa ao cair
@@ -996,7 +999,45 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	_gain(d, float(rules.focus_gain_defend.get(result.defender.outcome, 0.0)))
 
 
+## Quem joga e está derrapando bate com a moto atravessada (ADR-120). Só no começo da derrapagem: ficar
+## girando no lugar não vale. No online vale para todos; no solo, só com a pilotagem nova.
+func can_slide_hit(index: int) -> bool:
+	var f := fighters[index]
+	return f.aim_help and (_online or ViewMode.nimble) and f.slide_for > 0.0 and f.slide_for <= rules.slide_hit_time \
+			and f.sim.speed >= rules.slide_hit_speed and f.sim.stagger <= 0.0 and f.hull == Vector2.ZERO and not f.boosted(clock)
+
+
+func _step_slides(delta: float) -> void:
+	for f in fighters:
+		if f.sim.slide >= rules.slide_hit_from and not f.down:
+			f.slide_for += delta
+		elif f.slide_for > 0.0:
+			f.slide_for = 0.0
+			f.slid_into.clear()
+
+
+## Quem derrapa sai inteiro; o outro perde moto, velocidade e a linha. Quanto mais rápido o choque, pior.
+func _slide_hit(a: int, b: int, point: Vector3) -> void:
+	var atk := fighters[a]
+	var precise := atk.slide_for >= rules.slide_precise.x and atk.slide_for <= rules.slide_precise.y
+	var pace := rules.impact_part(closing_speed(atk.sim, fighters[b].sim))
+	var e := EncounterResolver.Effect.new()
+	e.outcome = EncounterResolver.Outcome.COLLISION
+	e.bike_damage = lerpf(rules.slide_damage.x, rules.slide_damage.y, pace) * (1.5 if precise else 1.0)
+	e.push = lerpf(5.0, 9.0, pace)
+	e.stagger = 0.42 if precise else 0.22
+	e.wobble = 0.36
+	e.speed_keep = 0.54 if precise else 0.72
+	e.knockback = 0.5
+	atk.slid_into.append(b)
+	_apply_effect(e, b, a)
+	_gain(a, 0.09 if precise else 0.05)
+	slid.emit(a, b, precise, point)
+	_hit_stop()
+
+
 func _check_collisions(delta: float) -> void:
+	_step_slides(delta)
 	for a in fighters.size():
 		for b in range(a + 1, fighters.size()):
 			var key := "%d<%d" % [a, b]
@@ -1012,6 +1053,10 @@ func _check_collisions(delta: float) -> void:
 			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
 			if fa.sim.flip_up != Vector3.ZERO or fb.sim.flip_up != Vector3.ZERO:
 				continue  # está no ar, entre dois andares (ADR-115)
+			var slide_a := can_slide_hit(a) and not fb.crusher and not ram_b and not fb.immune(clock) and not fa.slid_into.has(b)
+			var slide_b := can_slide_hit(b) and not fa.crusher and not ram_a and not fa.immune(clock) and not fb.slid_into.has(a)
+			if slide_a != slide_b:
+				reach += rules.slide_reach  # atravessada, a moto fecha mais pista
 			var touching := absf(RivalBrain.along_distance(fa.sim, fb.sim)) < long_reach and absf(fa.sim.x - fb.sim.x) < reach
 			if fa.hull != Vector2.ZERO or fb.hull != Vector2.ZERO:
 				touching = hull_touches(fa, fb) if fa.hull != Vector2.ZERO else hull_touches(fb, fa)
@@ -1024,6 +1069,9 @@ func _check_collisions(delta: float) -> void:
 				var point := (fa.sim.world_position() + fb.sim.world_position()) * 0.5 + fa.sim.world_up() * 0.8
 				if fa.crusher != fb.crusher:
 					_crush(a if fa.crusher else b, b if fa.crusher else a, point)
+					continue
+				if slide_a != slide_b:
+					_slide_hit(a if slide_a else b, b if slide_a else a, point)
 					continue
 				if ram_a != ram_b:
 					_ram(a if ram_a else b, b if ram_a else a, point)

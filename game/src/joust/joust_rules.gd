@@ -5,6 +5,13 @@ extends Resource
 
 @export_group("Linha de passagem")
 @export var ideal_distance: float = 2.3  ## m entre os centros das motos: a ponta foi feita para essa linha
+## DERRAPAGEM QUE ATACA (ADR-120)
+@export var slide_hit_from := 0.35  ## de 0 a 1: a partir daqui está derrapando
+@export var slide_hit_time := 1.0  ## s em que ela fere
+@export var slide_precise := Vector2(0.2, 0.6)  ## s: a janela do golpe na hora certa
+@export var slide_hit_speed := 9.0  ## m/s
+@export var slide_damage := Vector2(12.0, 24.0)  ## na moto: choque lento e rápido
+@export var slide_reach := 0.55  ## m a mais para os lados
 @export var collision_distance: float = 1.0  ## m: mais perto que isso as motos se chocam
 
 @export_group("Lança (ADR-27)")

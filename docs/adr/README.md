@@ -126,6 +126,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [117](ADR-117-configuracoes-e-icones.md) | Painel de configurações e armas em ícones | Aceito |
 | [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
 | [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito |
+| [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito, em teste |
 
 ## Decisões pendentes (ADRs a escrever)
 
