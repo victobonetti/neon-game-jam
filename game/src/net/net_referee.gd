@@ -181,6 +181,8 @@ func _apply_event(e: Array) -> void:
 			collided.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
 		&"rammed":
 			rammed.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
+		&"slid":
+			slid.emit(int(e[1]), int(e[2]), bool(e[3]), PvpWire.vector(e[4]))
 		&"rearmed":
 			fighters[int(e[1])].lance.rearm()
 			rearmed.emit(int(e[1]), PvpWire.vector(e[2]))

@@ -18,6 +18,8 @@ extends Resource
 @export var steer_soft: float = 0.45  ## fração da curva no começo do curso do guidão (1 = linear)
 @export var slide_rate: float = 3.5  ## por segundo: quanto a derrapada leva para entrar (era 7)
 @export var steer_release: float = 6.0  ## por segundo: volta do guidão ao soltar
+@export var counter_response: float = 15.0  ## por segundo: guidão ao virar para o lado oposto, na pilotagem nova (ADR-120)
+@export var counter_lean: float = 13.0  ## 1/s: a moto deita para o outro lado junto
 @export var turn_rate_slow: float = 1.81  ## rad/s de mudança de rumo em baixa (ADR-113: +25% em todas as curvas)
 @export var turn_rate_fast: float = 0.475  ## rad/s de mudança de rumo na máxima
 @export var wheelbase: float = 2.12  ## m: limita a curva em velocidade muito baixa

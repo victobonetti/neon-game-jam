@@ -24,6 +24,7 @@ var boost_accel: float = 30.0
 var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1 tira direção e freio
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
+var nimble := false  ## pilotagem nova (ADR-120): só quem joga, e só se quiser (`ViewMode.nimble`)
 var loose := 0.0  ## pneu solto depois da derrapada: 1 = acelera pouco, 0 = tração inteira (ADR-82)
 var _slide_turned := 0.0  ## rad girados na derrapada atual
 var _align_left := 0.0  ## s de ajuda para alinhar depois de inverter o sentido
@@ -235,7 +236,7 @@ func _steer_free(intent: BikeIntent, dt: float) -> void:
 	cap = _with_slide(pivot_cap(cap), drift_rate(intent, ratio))
 	yaw = wrapf(yaw + steer_curve(steering) * cap * dt, -PI, PI)
 	var target := steering * max_lean_at(speed)
-	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
+	var rate := _lean_rate(input, ratio, holding)
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
 
 
@@ -265,8 +266,13 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 		_align_left = stats.align_time
 
 	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
-	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
+	var rate := _lean_rate(input, ratio, holding)
 	lean = lerpf(lean, target, 1.0 - exp(-rate * dt))
+
+
+func _lean_rate(input: float, ratio: float, holding: bool) -> float:
+	var rate := lerpf(stats.lean_rate_slow, stats.lean_rate_fast, ratio) if holding else stats.lean_rate_release
+	return maxf(rate, stats.counter_lean) if countering(input) else rate
 
 
 ## O guidão anda até o pedido, sem pulo (ADR-84). Voltar ao meio, para soltar ou para corrigir para o
@@ -274,7 +280,14 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 func _turn_bars(input: float, ratio: float, dt: float) -> void:
 	var entering := absf(input) > 0.01 and input * steering >= 0.0
 	var response := lerpf(stats.steer_response_slow, stats.steer_response_fast, sqrt(ratio)) if entering else stats.steer_release
+	if countering(input):
+		response = maxf(response, stats.counter_response)
 	steering = move_toward(steering, input, response * dt)
+
+
+## O piloto pede o lado oposto ao da curva e a pilotagem é a nova: guidão e corpo respondem na hora.
+func countering(input: float) -> bool:
+	return nimble and absf(input) > 0.25 and (input * steering < 0.0 or input * lean < -0.05)
 
 
 ## Quanto da curva o guidão pede: pouco no começo do curso, tudo no fim (ADR-84).
