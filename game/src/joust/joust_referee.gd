@@ -152,6 +152,10 @@ class Fighter:
 	func rules_for(id: StringName, base: JoustRules) -> JoustRules:
 		return node.call("rules_of", id) if node != null and node.has_method("rules_of") else base
 
+	## m que o alvo cresce para o bastonete: a arma de golpe de maior alcance (ADR-119).
+	func lance_reach() -> float:
+		return assist_reach + (0.15 if aim_help else 0.0) + (0.2 if has_perk(&"ponta_ima") else 0.0)
+
 	func melee_id() -> StringName:
 		return node.call("melee_id") if node != null and node.has_method("melee_id") else WeaponCatalog.SWORD
 
@@ -857,7 +861,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	if over or _struck.get(key, false):
 		return
 	if prev.size() == local.size():
-		var hit := sweep(prev, local, atk.assist_reach + (0.2 if atk.has_perk(&"ponta_ima") else 0.0))
+		var hit := sweep(prev, local, atk.lance_reach())
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
 			if chase:
@@ -949,7 +953,7 @@ func _predict_player() -> void:
 	if me.lance.lowered <= 0.05:
 		return
 	var ratio := me.sim.speed / me.sim.stats.max_speed
-	var pred := predict_hit(me.lance, ratio, me.sim, opp.sim, rules.aim_preview_time, me.assist_reach)
+	var pred := predict_hit(me.lance, ratio, me.sim, opp.sim, rules.aim_preview_time, me.lance_reach())
 	if pred[0] == HitZones.Zone.NONE:
 		return
 	player_aim_zone = pred[0]

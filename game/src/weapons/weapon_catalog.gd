@@ -26,7 +26,7 @@ const CATEGORY_NAMES := {&"fisica": "PRIMÁRIA", &"leve": "SECUNDÁRIA", &"pesad
 ## id → nome na tela, nome curto (barra de armas), categoria, cor e o que faz.
 const DATA := {
 	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "color": Color(1.0, 0.34, 0.24),
-		"desc": "Segure o clique: baixa e acerta quem vem de frente. Quebra no capacete ou no 2º golpe no peito e se refaz em 4 s."},
+		"desc": "A mais longa. Segure o clique: acerta quem vem de frente. Quebra no capacete ou no 2º golpe no peito e se refaz em 4 s."},
 	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
 		"desc": "Taco pesado, carrega sozinho. Clique: joga longe. Segure: gira sem parar."},
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),

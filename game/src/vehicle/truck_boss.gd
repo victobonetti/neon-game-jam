@@ -20,7 +20,7 @@ var hit_scale := HIT_SCALE
 var body_reach := 0.9
 var hull := HULL
 var crusher := true
-var bullet_damage := 0.1  ## ADR-72: 0,25 → 0,16; ADR-98: 0,1, porque a bala da pistola subiu
+var bullet_damage := 0.12  ## ADR-119: a bala da pistola desceu, a rajada dele continua igual
 var turret_state := Turret.COOL
 var fx: Node3D
 var _turret_t := 4.0
