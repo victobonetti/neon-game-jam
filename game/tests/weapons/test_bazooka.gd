@@ -115,7 +115,7 @@ func test_thrown_bike_lands_back_on_the_ring() -> void:
 func test_faster_rocket_and_quake_falloff() -> void:
 	var rules := JoustRules.new()
 	assert_true(rules.rocket_speed >= 120.0, "foguete rápido (%.0f m/s)" % rules.rocket_speed)
-	assert_true(rules.blast_radius >= 8.0, "explosão ampla")
+	assert_true(rules.blast_radius >= 7.0, "explosão ampla")
 	var RocketFx := preload("res://src/weapons/rocket_fx.gd")
 	assert_almost_eq(RocketFx.quake_at(0.0), 1.0, 0.001, "no centro, tremor cheio")
 	assert_true(RocketFx.quake_at(20.0) > RocketFx.quake_at(40.0), "mais longe, menos")

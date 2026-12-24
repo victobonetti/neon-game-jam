@@ -7,7 +7,6 @@ extends "res://src/joust/joust_referee.gd"
 ## o relógio que todos têm igual.
 
 signal pickup(event: Array)  ## esfera e caixas de munição
-signal sudden_death
 signal boss_event(event: Array)  ## reforços, segunda fase, guarda aberta, foguete travado
 signal stepped  ## a moto daqui já andou neste passo
 
@@ -220,8 +219,6 @@ func _apply_event(e: Array) -> void:
 			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]))
 		&"down":
 			_on_down(int(e[1]), PvpWire.vector(e[2]))
-		&"sudden":
-			sudden_death.emit()
 		&"spawn", &"phase", &"guard", &"lock":
 			boss_event.emit(e)
 		&"orb", &"orb_taken", &"crate", &"crate_taken":

@@ -13,7 +13,8 @@ extends RefCounted
 ##
 ## Espaço da moto: −Z à frente, +X à direita, +Y para cima (como HitZones).
 
-## GIRO (ADR-106): com o ataque seguro, o corte emenda numa roda que não para. A lâmina dá a volta pela
+## GIRO (ADR-106): com o ataque seguro, o corte emenda numa roda. Depois de `sword_spin_turns` voltas o
+## braço cansa e a arma demora mais a voltar (ADR-124). A lâmina dá a volta pela
 ## esquerda (o machado varre de um lado ao outro) e pega quem entrar no alcance, uma vez por volta. Sem
 ## carga e sem poder aparar: o golpe carregado, na hora certa, continua o mais forte.
 enum Phase { IDLE, WINDUP, ACTIVE, RECOVER, SPIN }
@@ -51,6 +52,8 @@ var scraping := false  ## a ponta está raspando no chão agora (faíscas, rastr
 var parried := false  ## este golpe foi aparado
 var turn := 0.0  ## 0 a 1 na volta do giro
 var turns := 0  ## voltas completas (o som de cada uma)
+var tired := false  ## o giro acabou por cansaço
+var _in_row := 0  ## voltas deste giro
 var _spared := {}  ## índice → s até poder ser cortado de novo
 var _from := NAN  ## ângulo em que o giro foi solto; NAN = a volta é de um golpe comum
 var _extra_recover := 0.0
@@ -91,8 +94,13 @@ func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: fl
 			if turn >= 1.0:
 				turn -= 1.0
 				turns += 1
-			if not held:
+				_in_row += 1
+			tired = _in_row >= rules.sword_spin_turns
+			if tired:
+				turn = 0.0
+			if tired or not held:
 				_let_go()
+				_extra_recover = rules.sword_spin_rest if tired else 0.0
 		Phase.RECOVER:
 			if time >= rules.sword_recover + _extra_recover:
 				phase = Phase.IDLE
@@ -117,6 +125,8 @@ func swing() -> bool:
 	swing_charge = charge
 	charge = 0.0
 	parried = false
+	tired = false
+	_in_row = 0
 	_from = NAN
 	_spared.clear()
 	return true
@@ -127,9 +137,10 @@ func is_active() -> bool:
 	return phase == Phase.ACTIVE or phase == Phase.SPIN
 
 
-## A lâmina está na frente do piloto, onde corta as balas? No giro, só em parte da volta.
+## A lâmina está na frente do piloto, onde corta as balas? No giro, só em parte da volta, e o machado não
+## corta: deitado e girando, ele tapava tudo (ADR-124).
 func is_guarding(rules: JoustRules) -> bool:
-	return phase == Phase.ACTIVE or (phase == Phase.SPIN and turn >= (0.5 if rules.sword_sweep else SPIN_FRONT))
+	return phase == Phase.ACTIVE or (phase == Phase.SPIN and not rules.sword_sweep and turn >= SPIN_FRONT)
 
 
 ## Pode cortar o lutador `i` agora? Uma vez por golpe, ou por volta do giro.

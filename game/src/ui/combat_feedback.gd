@@ -8,7 +8,7 @@ extends Control
 ##   escorrendo devagar;
 ## - seta vermelha na borda de um anel mostrando de onde veio o golpe que você levou;
 ## - respingos de sangue nas bordas da tela quando o golpe pega você.
-## O dano vem da diferença de vida a cada quadro: pega golpes, choques e raspões no muro.
+## O dano vem da diferença de vida a cada quadro: pega golpes, choques e a zona do online.
 ## ADR-41: o dano que VOCÊ causa ganha destaque: número grande logo acima da mira com a divisão
 ## piloto/moto, números maiores e mais demorados sobre o rival, vida em número na barra de quem
 ## você acabou de acertar e o total causado na batalha no alto da tela.
@@ -34,7 +34,7 @@ var camera_owner: Node3D  ## bike.gd
 var _floaters: Array[Dictionary] = []
 var _splats: Array[Dictionary] = []
 var _last: Array[Vector2] = []  ## (piloto, moto) no quadro anterior
-var _pending: Array[Vector2] = []  ## dano pequeno acumulado (raspão no muro)
+var _pending: Array[Vector2] = []  ## dano pequeno acumulado (fogo, zona)
 var _pending_t: Array[float] = []
 var _ghost: Array[Vector2] = []  ## barras brancas que escorrem
 var _ghost_hold: Array[float] = []

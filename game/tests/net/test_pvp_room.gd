@@ -228,16 +228,18 @@ func test_gone_for_good_forfeits() -> void:
 	_end()
 
 
-## Morte súbita derruba os dois juntos: ninguém pontua. Depois da partida, a revanche zera tudo.
-func test_sudden_death_then_match_end_and_rematch() -> void:
-	var before := PvpRoom.sudden_at
-	PvpRoom.sudden_at = 0.5
+## A zona some no fim e derruba os dois (ADR-124). Parados em lados opostos, um sempre fica fora antes.
+func test_zone_ends_the_round_then_match_end_and_rematch() -> void:
+	var before := PvpRoom.zone_at
+	PvpRoom.zone_at = 0.5
 	_start()
-	_run(PvpRoom.COUNTDOWN + 60.0)
-	PvpRoom.sudden_at = before
-	assert_eq(a.events("sudden").size(), 1)
+	assert_eq((a.last("round").zone as Array).size(), 2, "os dois recebem a mesma zona")
+	assert_eq(a.last("round").zone, b.last("round").zone)
+	room.zone.center = room.bikes[0].sim.s
+	_run(PvpRoom.COUNTDOWN + 100.0)
+	PvpRoom.zone_at = before
 	assert_eq(room.phase, PvpRoom.Phase.RESULT)
-	assert_eq(int(a.last("round_end").winner), -1)
+	assert_eq(int(a.last("round_end").winner), 0, "ganha quem ficou dentro")
 	room.game.scores[0] = 3
 	now += PvpRoom.RESULT_TIME + 0.1
 	room.tick(now, 0.02)

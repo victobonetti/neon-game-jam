@@ -20,7 +20,6 @@ var hit_scale := HIT_SCALE
 var body_reach := 0.9
 var hull := HULL
 var crusher := true
-var bullet_damage := 0.12  ## ADR-119: a bala da pistola desceu, a rajada dele continua igual
 var turret_state := Turret.COOL
 var fx: Node3D
 var _turret_t := 4.0
@@ -39,6 +38,7 @@ const RANGE := Vector2(10.0, 110.0)
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	super(track, truck_stats(stats), target, p_rules, start_s, start_x, direction, palette, seed_value)
+	bullet_damage = 0.09  ## a rajada da torre não muda com a pistola (ADR-119, ADR-124)
 	brain = TruckBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
 	lance_state.holstered = true

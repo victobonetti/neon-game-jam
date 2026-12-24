@@ -1,6 +1,6 @@
 # ADR-77: Regras do duelo online
 
-**Status:** Aceito
+**Status:** Aceito (a morte súbita virou zona no ADR-124)
 
 ## Decisão
 

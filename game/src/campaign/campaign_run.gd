@@ -222,6 +222,11 @@ static func _hint_for(rivals: Array[StringName]) -> String:
 	return POOL[best].hint
 
 
+## Regras em que as fichas das cartas se baseiam.
+func card_rules() -> JoustRules:
+	return JoustRules.new()
+
+
 func level_data() -> Dictionary:
 	if levels.is_empty():
 		levels = generate(seed_value)  # corrida montada à mão (testes)

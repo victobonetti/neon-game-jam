@@ -32,6 +32,8 @@ const TABLE := {
 		"sword_parried_recover": 0.9,  ## s a mais travado quando a aura apara
 		"sword_spin_time": 0.4,  ## s de cada volta do giro, com o ataque seguro (ADR-106)
 		"sword_spin_mult": 0.7,  ## dano de cada volta: o de um golpe sem carga
+		"sword_spin_turns": 4,  ## voltas seguidas até o braço cansar (ADR-124)
+		"sword_spin_rest": 0.3,  ## s a mais para voltar quando cansa
 		"sword_reach_in": 0.7,  ## m: o corte pega à esquerda a partir daqui (centro da moto adversária)
 		"sword_reach_out": 3.3,  ## m: até aqui à esquerda
 		"sword_reach_front": 3.4,  ## m à frente do centro
@@ -56,6 +58,8 @@ const TABLE := {
 		"sword_recover": 0.35,
 		"sword_cooldown": 0.17,
 		"sword_spin_time": 0.5,
+		"sword_spin_turns": 3,
+		"sword_spin_rest": 0.4,
 		"sword_reach_out": 3.1,
 		"sword_helmet_rider": 62.0,
 		"sword_chest_rider": 48.0,
@@ -73,18 +77,21 @@ const TABLE := {
 		"sword_windup": 0.28,
 		"sword_active": 0.22,
 		"sword_sweep": true,
-		"sword_reach_out": 3.7,  ## m: raio da varrida, do centro da moto
+		"sword_reach_out": 3.4,  ## m: raio da varrida, do centro da moto
 		"sword_recover": 0.52,
 		"sword_cooldown": 0.34,
 		"sword_spin_time": 0.85,
+		"sword_spin_mult": 0.6,
+		"sword_spin_turns": 3,
+		"sword_spin_rest": 0.7,
 		"sword_parried_recover": 1.1,
-		"sword_helmet_rider": 56.0,
-		"sword_chest_rider": 38.0,
+		"sword_helmet_rider": 48.0,
+		"sword_chest_rider": 33.0,
 		"sword_chest_machine": 10.0,
-		"sword_bike_machine": 34.0,
+		"sword_bike_machine": 29.0,
 		"sword_impact_bonus": 0.3,
 		"sword_push": 3.0,
-		"sword_pierce": 0.35,
+		"sword_pierce": 0.2,
 		"sword_rest_angle": 231.0,
 	},
 	## PISTOLA
@@ -92,15 +99,15 @@ const TABLE := {
 		"gun_ammo": 6,  ## balas no pente
 		"gun_cooldown": 0.28,  ## s entre tiros
 		"gun_reload": 1.3,  ## s para recarregar sozinho quando esvazia
-		"gun_damage_rider": 12.0,  ## peito
-		"gun_damage_bike": 9.0,
+		"gun_damage_rider": 14.0,  ## peito
+		"gun_damage_bike": 10.5,
 		"gun_helmet_multiplier": 1.8,
 		"gun_arm_multiplier": 0.6,
 		"player_gun_spread": 0.45,  ## graus de erro do jogador
 		"bullet_range": 200.0,  ## m até sumir
-		"bullet_near": 20.0,  ## m com o dano cheio; vale para a metralhadora também (ADR-109)
-		"bullet_far": 75.0,  ## m: daqui em diante sobra só `bullet_far_keep`
-		"bullet_far_keep": 0.3,
+		"bullet_near": 25.0,  ## m com o dano cheio; vale para a metralhadora também (ADR-109)
+		"bullet_far": 85.0,  ## m: daqui em diante sobra só `bullet_far_keep`
+		"bullet_far_keep": 0.4,
 	},
 	## ESCOPETA REMENDADA (ADR-91): o dano por chumbo é sg_damage × gun_damage_*
 	&"escopeta": {
@@ -109,7 +116,7 @@ const TABLE := {
 		"sg_reload": 1.7,  ## s do malabarismo
 		"sg_pellets": 9,  ## chumbos por tiro
 		"sg_spread": 4.0,  ## graus: meia abertura do cone
-		"sg_damage": 0.35,  ## × o da pistola (12 no peito → 4,2 por chumbo, 38 o tiro)
+		"sg_damage": 0.3,  ## × o da pistola (14 no peito → 4,2 por chumbo, 38 o tiro)
 		"sg_near": 14.0,  ## m com o dano cheio
 		"sg_range": 48.0,  ## m até o chumbo sumir
 		"sg_far_keep": 0.3,  ## fração do dano no fim do alcance
@@ -139,7 +146,7 @@ const TABLE := {
 		"mg_ammo": 45,  ## balas no pente
 		"mg_rate": 13.0,  ## balas por segundo segurando o gatilho
 		"mg_reload": 2.4,  ## s para recarregar (demora)
-		"mg_damage": 0.36,  ## dano de cada bala × o da pistola (12 no peito → 4,3)
+		"mg_damage": 0.35,  ## dano de cada bala × o da pistola (14 no peito → 4,9)
 		"mg_spread": 1.1,  ## graus de erro (mirando: × ads_spread_scale)
 		"mg_heat_spread": 1.3,  ## graus a mais com o cano quente
 		"mg_reserve_start": 2,  ## pentes de reserva no começo da luta (ADR-73)
@@ -155,10 +162,10 @@ const TABLE := {
 		"rocket_speed": 140.0,  ## m/s (ADR-59: 75 → 140, mais rápido; ainda se vê o rastro)
 		"rocket_range": 260.0,
 		"rocket_spread": 0.4,  ## graus
-		"blast_radius": 8.0,  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10; ADR-109: volta a 8)
-		"blast_rider": 46.0,  ## no centro; cai com a distância. Dois foguetes em cheio derrubam, um não (ADR-109)
-		"blast_machine": 54.0,
-		"blast_direct": 1.3,  ## acerto em cheio: × isso
+		"blast_radius": 7.0,  ## m: todo mundo aqui dentro leva e voa
+		"blast_rider": 34.0,  ## no centro; cai com a distância. São precisos três em cheio (ADR-124)
+		"blast_machine": 38.0,
+		"blast_direct": 1.25,  ## acerto em cheio: × isso
 		"blast_push": 16.0,  ## m/s para longe da explosão
 		"blast_lift": 11.0,  ## m/s para cima
 	},
@@ -212,8 +219,8 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match id:
 		&"lanca":
-			var top: float = r.hit_base + r.hit_speed_bonus
-			out.append(_line("DANO", "%s a %s" % [num(r.hit_base), num(top)], top))
+			var top: float = (r.hit_base + r.hit_speed_bonus) * r.melee_scale
+			out.append(_line("DANO", "%s a %s" % [num(r.hit_base * r.melee_scale), num(top)], top))
 			out.append(_line("CAPACETE", num(top * r.crit_multiplier), top * r.crit_multiplier))
 			out.append(_line("MOTO", num(top * r.bike_hit_multiplier), top * r.bike_hit_multiplier))
 			out.append(_line("CADÊNCIA", LANCE_RATE, 1.0))
@@ -222,13 +229,13 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("REFAZ EM", "%s s" % num(r.lance_regen), r.lance_regen, -1))
 		&"espada", &"bastao", &"machado":
 			var cycle: float = r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown
-			var k: float = r.sword_charge_max_mult
-			out.append(_line("DANO", "%s a %s" % [num(r.sword_chest_rider * r.sword_charge_min_mult), num(r.sword_chest_rider * k)], r.sword_chest_rider * k))
+			var k: float = r.sword_charge_max_mult * r.melee_scale
+			out.append(_line("DANO", "%s a %s" % [num(r.sword_chest_rider * r.sword_charge_min_mult * r.melee_scale), num(r.sword_chest_rider * k)], r.sword_chest_rider * k))
 			out.append(_line("CAPACETE", num(r.sword_helmet_rider * k), r.sword_helmet_rider * k))
 			out.append(_line("MOTO", num(r.sword_bike_machine * k), r.sword_bike_machine * k))
 			out.append(_line("CADÊNCIA", "%s golpes/s" % num(1.0 / cycle), 1.0 / cycle))
-			var spin: float = r.sword_chest_rider * r.sword_spin_mult
-			out.append(_line("GIRO", "%s × %s/s" % [num(spin), num(1.0 / r.sword_spin_time)], spin / r.sword_spin_time))
+			var spin: float = r.sword_chest_rider * r.sword_spin_mult * r.melee_scale
+			out.append(_line("GIRO", "%s × %d voltas" % [num(spin), r.sword_spin_turns], spin * r.sword_spin_turns))
 			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
 			out.append(_line("VELOCIDADE", "+%d%%" % roundi(r.sword_impact_bonus * 100.0), r.sword_impact_bonus))

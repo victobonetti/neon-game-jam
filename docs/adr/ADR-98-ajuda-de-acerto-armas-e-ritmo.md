@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (morte súbita vira zona pelo ADR-124) |
 | **Data** | 2026-12-23 |
 | **Revisa** | ADR-37 (ponta sem ímã no mouse), ADR-57 (números do celular), ADR-82 (retomada após a derrapada), ADR-84 (direção), ADR-91 e ADR-46 (dano das armas de fogo) |
 | **Relacionados** | ADR-76 (servidor), ADR-78 (arena e caçada), ADR-97 (skills), ADR-99 (desempenho) |

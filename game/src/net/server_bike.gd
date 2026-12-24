@@ -315,7 +315,7 @@ func _spend(kind: int, at: float) -> float:
 			if not _wave_ready or not sword.is_swinging() or sword.swing_charge < 0.95 or not run.perks().has(&"onda"):
 				return 0.0
 			_wave_ready = false
-			return 1.6
+			return 1.2
 	return 0.0
 
 

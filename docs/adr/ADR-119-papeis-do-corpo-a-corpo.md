@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números pelo ADR-124) |
 | **Data** | 2026-12-24 |
 | **Revisa** | ADR-63, ADR-89, ADR-106, ADR-118 (golpes), ADR-27 (estocada), ADR-72, ADR-98, ADR-109 (tiros) |
 

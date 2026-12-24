@@ -249,7 +249,7 @@ func _build_racks() -> void:
 func _on_wave_fired(origin: Vector3, dir: Vector3) -> void:
 	var up := (bike.get("sim") as BikeSim).surface_up()
 	for k in 7:
-		referee.call("fire", 0, origin, dir.rotated(up, deg_to_rad((k - 3) * 3.0)), 1.6, WeaponCatalog.SWORD, true)
+		referee.call("fire", 0, origin, dir.rotated(up, deg_to_rad((k - 3) * 3.0)), 1.2, WeaponCatalog.SWORD, true)
 	Sfx.play_at(self, &"zap", origin, -4.0, 0.7)
 
 

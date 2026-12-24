@@ -99,7 +99,7 @@ extends Resource
 @export var unseat_speed_base := 0.55
 @export var unseat_speed_weight := 0.45
 @export var unseat_damage_weight := 0.35
-@export var wall_damage_per_second: float = 4.0  ## raspando no muro em velocidade
+@export var melee_scale := 1.0  ## × todo dano de arma corpo a corpo; menor entre jogadores no online (ADR-124)
 
 @export_group("Escudeiros (rearmar)")
 @export var rack_count: int = 4
@@ -244,6 +244,8 @@ extends Resource
 @export var sword_cooldown: float = WeaponStats.TABLE.espada.sword_cooldown
 @export var sword_spin_time: float = WeaponStats.TABLE.espada.sword_spin_time
 @export var sword_spin_mult: float = WeaponStats.TABLE.espada.sword_spin_mult
+@export var sword_spin_turns: int = WeaponStats.TABLE.espada.sword_spin_turns
+@export var sword_spin_rest: float = WeaponStats.TABLE.espada.sword_spin_rest
 @export var sword_parried_recover: float = WeaponStats.TABLE.espada.sword_parried_recover
 @export var sword_reach_in: float = WeaponStats.TABLE.espada.sword_reach_in
 @export var sword_reach_out: float = WeaponStats.TABLE.espada.sword_reach_out

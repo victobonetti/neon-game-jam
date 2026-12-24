@@ -14,6 +14,7 @@ const NEEDS_BOSS: Array[StringName] = [&"caca_chefes"]
 
 var forced_tier := UpgradeCatalog.SILVER
 var health := HEALTH  ## vida de cada um, pela regra da sala (ADR-104)
+var melee := MELEE  ## × dano corpo a corpo deste modo, para as fichas (ADR-124)
 var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
 var _extra: Array[int] = []
 
@@ -42,10 +43,17 @@ func _reset_stats() -> void:
 ## As regras da sala que valem para quem corre: vida, armas e melhorias.
 func use_rules(rules: Dictionary, mode: StringName, players: int) -> void:
 	health = HEALTH * float(PvpRules.value(rules, &"life"))
+	melee = base_rules(mode).melee_scale
 	banned = banned_in(mode, players)
 	banned.append_array(PvpRules.banned_upgrades(rules))
 	banned_weapons = PvpRules.banned_weapons(rules)
 	_reset_stats()
+
+
+func card_rules() -> JoustRules:
+	var r := JoustRules.new()
+	r.melee_scale = melee
+	return r
 
 
 func _roll_tier() -> int:
@@ -71,7 +79,7 @@ func reroll(i: int) -> bool:
 
 ## O que o dono (`with_cards`) e o rival podem ver.
 func state(with_cards: bool) -> Dictionary:
-	var d := {"skill": str(skill), "hp": health, "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
+	var d := {"skill": str(skill), "hp": health, "melee": melee, "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
 			"taken": taken.map(func(u: StringName) -> String: return str(u))}
 	if with_cards:
 		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
@@ -84,6 +92,7 @@ func state(with_cards: bool) -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	stats = CampaignRun.new().stats
 	health = float(d.get("hp", HEALTH))
+	melee = float(d.get("melee", 1.0))
 	_reset_stats()
 	skill = SkillCatalog.clean(d.get("skill", ""))
 	weapons.clear()
@@ -113,9 +122,13 @@ func load_state(d: Dictionary) -> void:
 		rerolled.append(true)
 
 
-## Regras base da luta no PvP, iguais no servidor e nos clientes.
-static func base_rules() -> JoustRules:
+const MELEE := 0.75  ## entre jogadores, toda arma corpo a corpo fere menos (ADR-124)
+
+
+## Regras base da luta no PvP, iguais no servidor e nos clientes. Contra os chefes o golpe vale inteiro.
+static func base_rules(mode: StringName = PvpMatch.DUEL) -> JoustRules:
 	var r := JoustRules.new()
+	r.melee_scale = MELEE if mode != PvpMatch.HUNT else 1.0
 	r.orb_first_delay = 14.0
 	r.orb_respawn = 26.0
 	return r

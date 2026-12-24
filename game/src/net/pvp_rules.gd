@@ -14,7 +14,7 @@ const OPTIONS := {
 	&"arsenal": {"name": "ARSENAL", "at": 0, "values": [["TODAS AS ARMAS", &""], ["SÓ CORPO A CORPO", &"corpo"], ["SEM PESADAS", &"leves"], ["SEM NUKE", &"sem_nuke"]]},
 	&"skill": {"name": "SKILLS", "at": 0, "values": [["LIGADAS", true], ["DESLIGADAS", false]]},
 	&"boost": {"name": "BOOST NA PISTA", "at": 1, "values": [["NENHUM", 0.0], ["NORMAL", 1.0], ["MUITO", 3.0]]},
-	&"time": {"name": "MORTE SÚBITA", "at": 1, "values": [["CEDO", 0.55], ["NORMAL", 1.0], ["TARDE", 2.0]]},
+	&"time": {"name": "ZONA FECHA", "at": 1, "values": [["CEDO", 0.55], ["NORMAL", 1.0], ["TARDE", 2.0]]},
 }
 const ORDER_SIZE := 7  ## a lista cobre a partida mais longa; os rounds a mais (empates) recomeçam dela
 ## Atalhos: só o que muda do padrão.
