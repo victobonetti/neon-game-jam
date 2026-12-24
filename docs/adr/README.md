@@ -34,7 +34,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [23](ADR-23-fluxo-de-trabalho.md) | Fluxo de trabalho: branch + PR por entrega, merge na main = build de playtest | Aceito |
 | [24](ADR-24-camera-primeira-pessoa.md) | Câmera somente em primeira pessoa | Revisado pelo ADR-95 |
 | [27](ADR-27-mira-fisica-e-impacto.md) | Mira física da lança, impacto percebido e jogo sem texto | Aceito |
-| [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito (revisado pelo ADR-56) |
+| [28](ADR-28-controles-na-tela.md) | Controles na tela no celular; inclinação vira opção | Aceito (revisado pelos ADR-56 e ADR-121) |
 | [29](ADR-29-camera-lenta-com-energia-e-varios-rivais.md) | Câmera lenta acionada pelo jogador com energia; 3 rivais todos contra todos | Aceito |
 | [30](ADR-30-cenario-do-coliseu.md) | Cenário do coliseu fiel à concept art, gerado em código com luz pintada | Aceito |
 | [31](ADR-31-mira-de-altura-e-ima.md) | Mira de altura da lança no polegar esquerdo, ímã na reta final e losango de alvo | Aceito |
@@ -127,6 +127,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
 | [119](ADR-119-papeis-do-corpo-a-corpo.md) | Papel de cada arma de golpe, e tiros mais fracos | Aceito |
 | [120](ADR-120-pilotagem-nova-e-camera-firme.md) | Pilotagem nova, derrapagem que ataca e câmera firme | Aceito, em teste |
+| [121](ADR-121-sem-direcao-por-inclinacao.md) | Fim da direção pela inclinação do celular | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

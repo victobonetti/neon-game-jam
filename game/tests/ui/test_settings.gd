@@ -33,7 +33,7 @@ func test_help_text_can_be_turned_off() -> void:
 
 func test_panel_holds_view_help_video_and_exit() -> void:
 	var left := [false]
-	var panel := SettingsPanel.open(_root(), false, null, func() -> void: left[0] = true)
+	var panel := SettingsPanel.open(_root(), false, func() -> void: left[0] = true)
 	if panel.get_child_count() == 0:
 		panel._ready()
 	var texts := " | ".join(_texts(panel))

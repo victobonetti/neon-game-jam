@@ -1,10 +1,8 @@
 extends Node
-## Controlador do jogador (ADR-12): junta teclado/gamepad, controles na tela e inclinação
-## num BikeIntent. No celular a direção (e a altura da lança, ADR-31) vem do polegar esquerdo (ADR-28); a inclinação só
-## entra se o jogador ligar (botão DIREÇÃO).
+## Controlador do jogador (ADR-12): junta teclado/gamepad, e controles na tela
+## num BikeIntent. No celular a direção (e a altura da lança, ADR-31) vem do polegar esquerdo (ADR-28).
 
 @export var touch_controls: Control
-@export var tilt_reader: Node
 
 var _intent := BikeIntent.new()
 
@@ -104,10 +102,8 @@ func get_intent() -> BikeIntent:
 	var brake := Input.get_action_strength(&"brake")
 	var steer := Input.get_axis(&"steer_left", &"steer_right")
 	var aim := Input.get_axis(&"aim_down", &"aim_up")
-	var tilt_on := tilt_reader != null and bool(tilt_reader.get("enabled"))
 	var mobile := touch_controls != null and MobileMode.active()
 	if touch_controls != null:
-		touch_controls.set("steer_enabled", not tilt_on)
 		brake = maxf(brake, float(touch_controls.get("brake")))
 		if mobile:
 			# A moto acelera sozinha no celular; o freio pequeno corta (ADR-56).
@@ -120,8 +116,6 @@ func get_intent() -> BikeIntent:
 			var marked: Variant = touch_controls.call("marked_aim")
 			if marked != null:
 				aim = float(marked)
-	if absf(steer) < 0.01 and tilt_on and bool(tilt_reader.call("is_active")):
-		steer = float(tilt_reader.get("steer"))
 	_intent.throttle = throttle
 	_intent.brake = brake
 	_intent.steer = steer

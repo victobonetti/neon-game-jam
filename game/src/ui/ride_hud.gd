@@ -1,10 +1,9 @@
 extends Control
-## HUD mínima do protótipo de pilotagem (M1): velocidade, sentido, fonte da direção.
+## HUD mínima do protótipo de pilotagem (M1): velocidade e sentido.
 ## Na justa sobra só a engrenagem das configurações (ADR-117).
 
 var menu_action := Callable()  ## no PvP, sair pede confirmação (ADR-77)
 var bike: Node3D
-var tilt_reader: Node
 var compact := false  ## na justa: só os botões, sem texto (ADR-27)
 
 var _speed_label: Label
@@ -31,7 +30,7 @@ func open_settings() -> void:
 	if get_tree().get_first_node_in_group(&"settings_panel") != null:
 		return
 	var online := menu_action.is_valid()
-	SettingsPanel.open(self, not online, tilt_reader, menu_action if online else func() -> void:
+	SettingsPanel.open(self, not online, menu_action if online else func() -> void:
 		get_tree().change_scene_to_file("res://src/boot/boot.tscn"))
 
 
@@ -42,12 +41,8 @@ func _process(_delta: float) -> void:
 	if sim == null:
 		return
 	_speed_label.text = "%d km/h" % roundi(sim.speed * 3.6)
-	var tilt := "inclinação: %s" % tilt_reader.get("source") if tilt_reader != null else ""
-	var lock: String = tilt_reader.call("orientation_lock_state") if tilt_reader != null else ""
-	if lock != "":
-		tilt += "   tela: %s" % lock
 	var state := "VIRANDO" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
 	_info_label.visible = not compact
 	_speed_label.visible = not compact
-	_info_label.text = "sentido %s   x %+.1f m   %s\n%s\nW/S ou gatilhos • A/D ou analógico • freio + direção = cavalo de pau" % [
-		"horário" if sim.direction > 0 else "anti-horário", sim.x, state, tilt]
+	_info_label.text = "sentido %s   x %+.1f m   %s\nW/S ou gatilhos • A/D ou analógico • freio + direção = cavalo de pau" % [
+		"horário" if sim.direction > 0 else "anti-horário", sim.x, state]

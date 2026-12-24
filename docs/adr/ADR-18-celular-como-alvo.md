@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (a direção pela inclinação foi removida: ADR-28 e ADR-121) |
 | **Data** | 2026-12-19 |
 | **Relacionados** | ADR-07, ADR-08, ADR-15, ADR-17 |
 

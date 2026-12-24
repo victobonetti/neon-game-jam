@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends Control
-## CONFIGURAÇÕES (ADR-107, ADR-117): visão, legenda dos comandos, direção do celular, qualidade, tela cheia,
+## CONFIGURAÇÕES (ADR-107, ADR-117): visão, legenda dos comandos, pilotagem, câmera, qualidade, tela cheia,
 ## contador de quadros e, no meio da luta, a saída. Tudo vale na hora e fica guardado no aparelho.
 
 const RED := Color(1.0, 0.337, 0.239)
@@ -21,22 +21,18 @@ var _view: Button
 var _hints: Button
 var _nimble: Button
 var _steady: Button
-var _steer: Button
-var _tilt_only: Array[Button] = []
-var _tilt: Node  ## tilt_reader.gd; null no menu
 var _leave := Callable()
 var _was_paused := false
 var _pauses := false
 
 
 ## `pauses`: para o jogo enquanto está aberto (no online, não). `leave`: o que o botão de sair faz.
-static func open(on: Node, pauses: bool = false, tilt: Node = null, leave: Callable = Callable()) -> SettingsPanel:
+static func open(on: Node, pauses: bool = false, leave: Callable = Callable()) -> SettingsPanel:
 	var layer := CanvasLayer.new()
 	layer.layer = 80
 	on.add_child(layer)
 	var panel := SettingsPanel.new()
 	panel._pauses = pauses
-	panel._tilt = tilt
 	panel._leave = leave
 	panel.tree_exited.connect(layer.queue_free)
 	layer.add_child(panel)
@@ -68,12 +64,6 @@ func _ready() -> void:
 	_hints = _switch(play, ViewMode.toggle_hints)
 	_nimble = _switch(play, ViewMode.toggle_nimble)
 	_steady = _switch(play, ViewMode.toggle_steady)
-	if _tilt != null and MobileMode.active():
-		_steer = _switch(play, func() -> void: _tilt.call("toggle_enabled"))
-		for item: Array in [["CALIBRAR INCLINAÇÃO", "calibrate"], ["INVERTER INCLINAÇÃO", "toggle_invert"]]:
-			var b := _switch(play, func() -> void: _tilt.call(item[1]))
-			b.text = item[0]
-			_tilt_only.append(b)
 	_heading(box, "VÍDEO")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -142,11 +132,6 @@ func _refresh() -> void:
 	_nimble.text = "PILOTAGEM: %s" % ("NOVA" if ViewMode.nimble else "CLÁSSICA")
 	_steady.text = "CÂMERA: %s" % ("FIRME" if ViewMode.steady else "INCLINA COM A MOTO")
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
-	if _steer != null:
-		var on := bool(_tilt.get("enabled"))
-		_steer.text = "DIREÇÃO: %s" % ("INCLINAR" if on else "TOQUE")
-		for b in _tilt_only:
-			b.visible = on
 
 
 static func _yes(on: bool) -> String:
