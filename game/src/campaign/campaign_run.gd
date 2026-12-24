@@ -34,6 +34,8 @@ const BOSSES := {
 	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
 	## Chefe do 3º ato (ADR-68).
 	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
+	## Chefe do 4º ato (ADR-115).
+	&"antipoda": {"name": "O ANTÍPODA", "hint": "Saia do círculo azul. Depois do pouso ele fica preso: bata.", "from_act": 3},
 	## Chefe raro (ADR-71): nunca é sorteado como os outros; em SAHUR_CHANCE das corridas toma o
 	## lugar do chefe do 1º ou do 2º ato. Luta igual a um lacaio, com o bastão.
 	&"sahur": {"name": "TUNG TUNG TUNG SAHUR", "hint": "Tung tung tung. Ele bate com o bastão pela esquerda: apare na hora.", "from_act": 99},
@@ -88,6 +90,9 @@ const RIVALS := {
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
 	&"blindado": {"health": 300.0, "dmg": 1.0, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
+	## Sem lança: nunca apara. Os números do machado e do salto estão em `robot_boss.gd`.
+	&"antipoda": {"health": 250.0, "dmg": 1.0, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 0.75, "sword": 0.9,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
@@ -181,8 +186,8 @@ static func pick_bosses(r: RandomNumberGenerator) -> Array[StringName]:
 		for id: StringName in BOSSES:
 			if int(BOSSES[id].from_act) <= act and not out.has(id):
 				options.append(id)
-		# PROVISÓRIO (ADR-103): o chefe do 4º ato ainda vai ser escolhido; até lá volta o do 1º, reforçado.
-		out.append(options[r.randi() % options.size()] if not options.is_empty() else out[0])
+		# O 4º ato só tem o Antípoda (ADR-115): sem sorteio, para as sementes antigas darem as mesmas lutas.
+		out.append(options[r.randi() % options.size()] if act < 3 else &"antipoda")
 	return out
 
 

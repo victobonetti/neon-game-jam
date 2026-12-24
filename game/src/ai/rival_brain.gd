@@ -55,6 +55,7 @@ var _start_side := 0  ## margem da fenda em que entrou no platô (0 = ainda na p
 
 var plan: int = Plan.NONE
 var decided := false
+var hold := false  ## parado no lugar, sem golpe (o Antípoda antes e depois do salto, ADR-115)
 var lance_down := false
 var shield_up := false
 ## Boost (ADR-49): sem armas, vai para cima do alvo para atropelar.
@@ -129,6 +130,9 @@ func think(dt: float) -> BikeIntent:
 	_intent.steer = 0.0
 	lance_down = false
 	shield_up = false
+	if hold:
+		_intent.brake = 1.0
+		return _intent
 	if me.is_off_track():
 		# No platô: vai reto para a crista e acelera tudo; depois do salto, volta para a pista.
 		if me.mode == BikeSim.Mode.FIELD:

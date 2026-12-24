@@ -121,6 +121,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [112](ADR-112-moto-viva.md) | A moto e o piloto se mexem: suspensão, guidão, postura | Aceito |
 | [113](ADR-113-freio-e-curva-de-fabrica.md) | O freio e as curvas dos PNEUS MACIOS viram padrão | Aceito |
 | [114](ADR-114-tutorial.md) | Tutorial na tela inicial: lições, prova e duelo | Aceito |
+| [115](ADR-115-o-antipoda.md) | O Antípoda: o chefe que vira a gravidade | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

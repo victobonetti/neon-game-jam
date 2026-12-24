@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito (chefe do ato em aberto) |
+| **Status** | Aceito (chefe do ato: ver ADR-115) |
 | **Data** | 2026-12-23 |
 | **Revisa** | ADR-50, ADR-67 (mapas), ADR-64 (tamanho da corrida) |
 
@@ -28,7 +28,7 @@ O responsável pelo projeto pediu um mapa novo, com imagem de referência: uma p
 
 ### 2.4 Na campanha
 - É o 4º ato: a corrida passa de 12 para 16 lutas. Códigos novos: VERTIGEM, ABISMO, ECLIPSE e ZENITE. As 12 primeiras lutas de cada semente não mudam.
-- **O chefe do ato fica em aberto**, para ser escolhido com o responsável pelo projeto. Até lá, a luta 16 repete o chefe do 1º ato com mais vida e mais dano.
+- **O chefe do ato** é O ANTÍPODA (ADR-115). Antes dele, a luta 16 repetia o chefe do 1º ato com mais vida e mais dano.
 
 ## 3. Alternativas
 - **Usar a física do motor:** mais cara no navegador e menos previsível no servidor. Rejeitada.

@@ -5,6 +5,7 @@ extends "res://src/core/ride_session.gd"
 
 const RivalBike := preload("res://src/vehicle/rival_bike.gd")
 const TruckBoss := preload("res://src/vehicle/truck_boss.gd")
+const RobotBoss := preload("res://src/vehicle/robot_boss.gd")
 const RivalModel := preload("res://src/characters/rival_model.gd")
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
 const JoustHud := preload("res://src/ui/joust_hud.gd")
@@ -195,10 +196,18 @@ func _spawn_rivals() -> void:
 
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
 ## meio da luta (lacaios do chefe, ADR-45). Com `slot` >= 1, entra no lugar daquele lutador.
-## `style`: visual de chefe (ADR-69); &"blindado" troca a moto pelo caminhão (ADR-68).
+## `style`: visual de chefe (ADR-69); &"blindado" troca a moto pelo caminhão (ADR-68) e
+## &"antipoda", pelo robô (ADR-115).
 func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
 		style: StringName = &"") -> int:
-	var rival: Node3D = (TruckBoss.new() if style == &"blindado" else RivalBike.new())
+	var rival: Node3D
+	match style:
+		&"blindado":
+			rival = TruckBoss.new()
+		&"antipoda":
+			rival = RobotBoss.new()
+		_:
+			rival = RivalBike.new()
 	rival.set("model_style", style)
 	add_child(rival)
 	rival.setup(track, BIKE_STATS, bike.get("sim"), rules, start_s, start_x, direction, palette, seed_value)
@@ -214,6 +223,7 @@ func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictio
 		var f: Object = referee.call("choose_target", index)
 		return [f.get("sim"), f.get("lance")] if f != null else [])
 	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", index, origin, dir))
+	rival.connect("quaked", func(s: float, x: float, reach: float) -> void: referee.call("quake", index, s, x, reach))
 	if rival.has_method("fire_burst") and bullet_fx != null:
 		bullet_fx.shooters.append(rival)  # laser e aviso da metralhadora (ADR-68)
 	if referee.is_inside_tree():

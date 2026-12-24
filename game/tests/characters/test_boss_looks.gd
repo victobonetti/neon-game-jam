@@ -52,6 +52,23 @@ func test_bosses_have_their_own_parts() -> void:
 	queen.free()
 
 
+## ADR-115: o robô não cabe na moto, e a mão dele alcança o machado.
+func test_antipoda_dwarfs_his_bike() -> void:
+	var m: Node3D = (load("res://src/characters/robot_model.gd") as GDScript).new()
+	m._ready()
+	var bot: Node3D = m.get("rider_pivot")
+	assert_true(_triangles(bot) > 2000, "robô inteiro de peças")
+	var head: Transform3D = bot.transform * (m.get("_trunk") as Node3D).transform * (m.get("_head") as Node3D).transform
+	assert_true(head.origin.y > 2.8, "cabeça a %.1f m do chão" % head.origin.y)
+	var axe: Node3D = (load("res://src/weapons/twin_axe_model.gd") as GDScript).new()
+	axe.call("set_reach", 4.4)
+	axe._ready()
+	assert_eq((axe.get("_edge") as Node3D).find_children("*", "MeshInstance3D", false, false).size(), 4, "duas lâminas, miolo e casca")
+	assert_true((axe.get("tint") as Color).b > 0.9 and (axe.get("tint") as Color).r < 0.3, "azul")
+	axe.free()
+	m.free()
+
+
 func test_phase_two_changes_the_look() -> void:
 	var queen := _model(&"rainha")
 	var mat: StandardMaterial3D = queen.get("_crown_mat")

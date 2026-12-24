@@ -223,6 +223,10 @@ extends Resource
 @export var crush_bike: float = 16.0  ## e na moto, espinhos (ADR-72: 24 → 16)
 @export var crush_push: float = 9.0  ## m/s para o lado
 
+@export_group("Antípoda (ADR-115)")
+@export var quake_rider: float = 18.0  ## a onda do pouso, perto do centro (metade na borda)
+@export var quake_machine: float = 20.0
+
 @export_group("Espada de neon (ADR-63)")
 @export var sword_length: float = WeaponStats.TABLE.espada.sword_length
 @export var sword_charge_time: float = WeaponStats.TABLE.espada.sword_charge_time

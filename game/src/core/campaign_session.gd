@@ -9,9 +9,12 @@ const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
 	&"rainha": {"white": Color(0.92, 0.9, 0.95), "blue": Color(0.62, 0.08, 0.32), "navy": Color(0.18, 0.03, 0.1), "gold": Color(1.0, 0.85, 0.4)},
 	&"blindado": {"white": Color(0.62, 0.64, 0.66), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
+	&"antipoda": {"white": Color(0.9, 0.9, 0.93), "blue": Color(0.05, 0.2, 0.75), "navy": Color(0.05, 0.07, 0.14), "gold": Color(0.4, 0.75, 1.0)},
 	&"sahur": {"white": Color(0.42, 0.27, 0.15), "blue": Color(0.85, 0.2, 0.15), "navy": Color(0.3, 0.18, 0.08), "gold": Color(1.0, 0.85, 0.5)},
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
+const QuakeFx := preload("res://src/fx/quake_fx.gd")
+const STUCK_DAMAGE := 1.6  ## × no Antípoda preso no chão depois do salto
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
 const END_DELAY := 2.2  ## s (tempo real) para ver a queda antes da tela de fim
 
@@ -19,6 +22,8 @@ var run: CampaignRun
 var boss_index := -1
 var boss_id: StringName = &""
 var boss_phase := 1
+var _boss_leap := 0
+var _told_stuck := false
 var _boss_stun_until := -1.0
 var _feedback: Node
 
@@ -48,6 +53,8 @@ func _ready() -> void:
 		var bf: Object = referee.get("fighters")[boss_index]
 		bf.set("dmg_out", float(bf.get("dmg_out")) * float(data.get("dmg_scale", 1.0)))
 		bf.set("is_boss", true)
+		if boss_id == &"antipoda":
+			_add_quakes(bf)
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -109,6 +116,34 @@ func _configure_player() -> void:
 	referee.set("energy", SkillCatalog.start_charge(perks))
 
 
+## O Antípoda (ADR-115): pesado demais para ser arrancado da moto; o alvo e a onda têm desenho próprio.
+func _add_quakes(boss: Object) -> void:
+	boss.set("unseat_scale", 0.0)
+	var fx := QuakeFx.new()
+	fx.referee = referee
+	fx.boss = boss.get("node")
+	add_child(fx)
+
+
+## O salto muda as zonas de acerto dele; preso no chão, ele leva mais dano.
+func _watch_antipoda(boss: Object, clock: float) -> void:
+	var node: Node3D = boss.get("node")
+	boss.set("hit_scale", node.get("hit_scale"))
+	var leap: int = node.get("leap")
+	if leap == _boss_leap:
+		return
+	_boss_leap = leap
+	if leap == RobotBoss.Leap.CHARGE and int(node.get("flips")) == 0:
+		overlay.call("banner", "ELE VIROU A GRAVIDADE!", "Saia do círculo azul no asfalto.")
+	elif leap == RobotBoss.Leap.STUCK:
+		boss.set("open_mult", STUCK_DAMAGE)
+		boss.set("open_until", clock + RobotBoss.STUCK)
+		var gap := RivalBrain.along_distance(bike.get("sim"), node.get("sim"))
+		if not _told_stuck and gap > 0.0 and gap < 95.0:
+			_told_stuck = true
+			overlay.call("banner", "ELE ESTÁ PRESO!", "A cabeça desceu: bata agora.")
+
+
 ## Uma melhoria agiu (ADR-73): aviso curto e som.
 func _on_perk_fired(id: StringName, point: Vector3) -> void:
 	overlay.call("banner", UpgradeCatalog.find(id).name + "!")
@@ -136,6 +171,8 @@ func _physics_process(delta: float) -> void:
 	if boss_id == &"ariete":
 		var armor: float = CampaignRun.RIVALS[&"ariete"].armor if boss_phase == 1 and not boss.call("opened", clock) else 1.0  # o PULSO tira as placas
 		boss.set("dmg_in", armor * (2.5 if clock <= _boss_stun_until else 1.0))
+	elif boss_id == &"antipoda":
+		_watch_antipoda(boss, clock)
 	var left := minf(float(boss.get("rider")) / float(boss.get("max_rider")), float(boss.get("machine")) / float(boss.get("max_machine")))
 	if boss_phase == 1 and left <= 0.5:
 		_boss_phase_two(boss)
@@ -152,6 +189,9 @@ func _boss_phase_two(boss: Object) -> void:
 	if boss_id == &"sahur":
 		Sfx.play(self, &"tung", 2.0)
 		overlay.call("banner", "TUNG TUNG TUNG!", "Ele ficou bravo.")
+	elif boss_id == &"antipoda":
+		boss.get("node").call("overdrive")
+		overlay.call("banner", "DE PERNAS PARA O AR!", "A onda do pouso vai longe: apare quando ela chegar.")
 	elif boss_id == &"blindado":
 		boss.get("node").call("overdrive")
 		overlay.call("banner", "SOBRECARGA!", "Espinhos em brasa e a metralhadora não para.")

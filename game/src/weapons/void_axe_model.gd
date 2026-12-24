@@ -14,6 +14,8 @@ const ROLL_SWING := -0.7  ## no golpe: o gume na frente, aberto o bastante para 
 const RADIUS := 0.78  ## m da haste ao gume
 const SPREAD := 1.36  ## rad para cada lado: quase meia-volta de gume
 
+var tint := VIOLET
+var twin := false  ## uma lâmina de cada lado da haste (o machado do Antípoda, ADR-115)
 var lit := 0.0
 var grow := 1.0  ## tamanho da energia (ABISMO FUNDO)
 var _body: Node3D
@@ -25,7 +27,7 @@ var _motes: CPUParticles3D
 
 
 func _ready() -> void:
-	glow_color = VIOLET
+	glow_color = tint
 	_body = Node3D.new()
 	add_child(_body)
 	var full := length / 1.12 + 0.45  # bastão inteiro: a mão fica a ~0,3 m do pé: o que sobra atrás não tapa a vista
@@ -45,14 +47,15 @@ func _ready() -> void:
 	for z: float in [0.2, -head * 0.42, -head * 0.7, -head - 0.2]:  # anéis
 		LowPoly.part(_body, LowPoly.lathe(Vector3(0, 0, -z), Vector3.FORWARD, PackedVector2Array([Vector2(0, 0.0208), Vector2(0.006, 0.032), Vector2(0.034, 0.032), Vector2(0.04, 0.0208)]), 8), steel)
 	# O gancho: braço curto para o lado da lâmina, com a garra que prende a energia.
-	LowPoly.part(_body, LowPoly.plate(PackedVector2Array([Vector2(-0.045, head + 0.09), Vector2(0.03, head + 0.1), Vector2(0.15, head + 0.045), Vector2(0.185, head + 0.075), Vector2(0.175, head + 0.005), Vector2(0.13, head - 0.02), Vector2(0.03, head - 0.035), Vector2(-0.03, head - 0.03)]),
-			0.05, 0.01, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3.ZERO)), black)
+	for turn: float in ([0.0, PI] if twin else [0.0]):
+		LowPoly.part(_body, LowPoly.plate(PackedVector2Array([Vector2(-0.045, head + 0.09), Vector2(0.03, head + 0.1), Vector2(0.15, head + 0.045), Vector2(0.185, head + 0.075), Vector2(0.175, head + 0.005), Vector2(0.13, head - 0.02), Vector2(0.03, head - 0.035), Vector2(-0.03, head - 0.03)]),
+				0.05, 0.01, Transform3D(Basis(Vector3.BACK, turn) * Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3.ZERO)), black)
 	for x: float in [0.0, 0.085]:
 		for side: float in [-1.0, 1.0]:
 			LowPoly.part(_body, LowPoly.bolt(Vector3(x, side * 0.025, head + 0.03), Vector3.UP * side, 0.011, 0.006), steel)
 	LowPoly.fuse(_body, [], GunModel.INK)
 	# Frisos que acendem junto com a lâmina.
-	_veins = LowPoly.material(VIOLET, 0.0, 1.0) as StandardMaterial3D
+	_veins = LowPoly.material(tint, 0.0, 1.0) as StandardMaterial3D
 	for k in 4:
 		var out := Vector3(cos(TAU * k / 4.0 + 0.39), sin(TAU * k / 4.0 + 0.39), 0.0)
 		LowPoly.part(_body, LowPoly.box(out * 0.0225 + Vector3(0, 0, head * 0.56), Vector3(0.006, 0.006, -head * 0.24), Basis(Vector3.BACK, TAU * k / 4.0 + 0.39)), _veins)
@@ -63,8 +66,13 @@ func _ready() -> void:
 	_body.add_child(_edge)
 	_heart_mat = _light(CORE)
 	_shell_mat = _light(SHELL)
-	LowPoly.part(_edge, _crescent(0.0, 0.02), _heart_mat)
-	LowPoly.part(_edge, _crescent(0.075, 0.06), _shell_mat)
+	if twin:
+		_heart_mat.set_shader_parameter("deep", Vector3(0.02, 0.22, 1.0))
+		_heart_mat.set_shader_parameter("bright", Vector3(0.35, 0.75, 1.0))
+		_shell_mat.set_shader_parameter("veil_color", Vector3(0.08, 0.4, 1.0))
+	for turn: float in ([0.0, PI] if twin else [0.0]):
+		for part: MeshInstance3D in [LowPoly.part(_edge, _crescent(0.0, 0.02), _heart_mat), LowPoly.part(_edge, _crescent(0.075, 0.06), _shell_mat)]:
+			part.rotation.z = turn
 	# Poucas fagulhas, saindo do gume.
 	_motes = CPUParticles3D.new()
 	_motes.amount = 12
@@ -78,13 +86,13 @@ func _ready() -> void:
 	_motes.initial_velocity_min = 0.3
 	_motes.initial_velocity_max = 1.6
 	_motes.scale_amount_min = 0.4
-	_motes.mesh = ImpactFx.spark_mesh(0.01, 0.08, Color(0.85, 0.5, 1.0))
+	_motes.mesh = ImpactFx.spark_mesh(0.01, 0.08, tint.lerp(Color.WHITE, 0.45))
 	_motes.particle_flag_align_y = true
 	_motes.emitting = false
 	_edge.add_child(_motes)
 	_swing_trail = _Trail.new()
 	_swing_trail.life = 0.2
-	_swing_trail.color = VIOLET
+	_swing_trail.color = tint
 	add_child(_swing_trail)
 	_body.rotation.z = ROLL_REST
 	_apply_energy()
@@ -162,4 +170,4 @@ func _apply_energy() -> void:
 	# Estoura para fora ao acender e assenta; carregada, cresce um pouco.
 	_edge.scale = Vector3.ONE * maxf(0.01, grow * (1.0 + 0.12 * charge) * (lit + 0.9 * lit * (1.0 - lit)))
 	_veins.emission_energy_multiplier = lit * (1.2 + 2.0 * charge)
-	_veins.albedo_color = Color(0.05, 0.03, 0.07).lerp(VIOLET, lit)
+	_veins.albedo_color = Color(0.05, 0.03, 0.07).lerp(tint, lit)
