@@ -409,6 +409,8 @@ func set_weapons(weapons: Array) -> void:
 
 ## Começo de luta: pentes e reservas cheios pelas regras de cada arma.
 func refill_ammo() -> void:
+	gun.tops_up = true
+	shotgun.tops_up = true
 	gun.ammo = rules_of(WeaponCatalog.GUN).gun_ammo
 	machine_gun.refill(rules_of(WeaponCatalog.MACHINE_GUN))
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
@@ -634,6 +636,9 @@ func _step_shotgun(dt: float) -> void:
 		return
 	var p := shotgun.reload_progress(own)
 	var events := [ShotgunAnim.TOSS, ShotgunAnim.CATCH, ShotgunAnim.OPEN, ShotgunAnim.SEATED, ShotgunAnim.SHUT, ShotgunAnim.BACK]
+	if _sg_events > 0 and p < float(events[_sg_events - 1]):
+		_sg_events = 0  # o tiro cancelou uma recarga e já começou outra (ADR-135)
+		_sg.set_shells(true)
 	while _sg_events < events.size() and p >= float(events[_sg_events]):
 		if is_inside_tree():
 			var at := global_position + Vector3.UP * 1.2
@@ -840,6 +845,9 @@ func _reload_step() -> float:
 		return -1.0
 	var p := gun.reload_progress(rules_of(WeaponCatalog.GUN))
 	var events := [0.12, 0.52, 0.78]
+	if _reload_events > 0 and p < events[_reload_events - 1]:
+		_reload_events = 0  # o tiro cancelou uma recarga e já começou outra (ADR-135)
+		_gun.call("set_mag", true)
 	while _reload_events < events.size() and p >= events[_reload_events]:
 		var where := _gun.global_position
 		match _reload_events:
