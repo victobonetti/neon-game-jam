@@ -4,6 +4,10 @@ Justas de lança em motocicletas num viaduto cyberpunk, sob chuva neon.
 
 > **Fase atual: pré-produção.** O projeto Godot está estruturado e o deploy web está configurado, mas ainda não há gameplay. O protótipo original está em `Legado/`.
 
+## Jogar
+- **Navegador:** https://victobonetti.github.io/neon-game-jam/
+- **Windows:** [JustaDeNeon.zip](https://victobonetti.github.io/neon-game-jam/desktop/JustaDeNeon.zip). Extraia e abra; depois disso ele se atualiza sozinho ([ADR-126](docs/adr/ADR-126-executavel-que-se-atualiza.md)).
+
 ## Estrutura
 
 | Pasta | O que é |

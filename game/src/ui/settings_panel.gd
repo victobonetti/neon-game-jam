@@ -19,6 +19,7 @@ var _fps: Button
 var _note: Label
 var _view: Button
 var _hints: Button
+var _steer: Button
 var _leave := Callable()
 var _was_paused := false
 var _pauses := false
@@ -58,6 +59,7 @@ func _ready() -> void:
 	var play := _grid(box)
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
+	_steer = _switch(play, ViewMode.next_steer)
 	_heading(box, "VÍDEO")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -117,6 +119,7 @@ func _refresh() -> void:
 	_note.text = NOTES[RenderQuality.level]
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
+	_steer.text = "DIREÇÃO: %s" % ViewMode.STEERS[ViewMode.steer]
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 
 

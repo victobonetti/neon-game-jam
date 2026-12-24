@@ -60,7 +60,7 @@ const LESSONS: Array[Dictionary] = [
 		"do": "Com a ESPADA, um toque em {attack} corta. Acerte o rival de passagem.", "touch": "Com a ESPADA, um toque do polegar direito corta. Acerte o rival de passagem.",
 		"why": "O bastão e o machado são iguais: um toque, um golpe.", "tip": "Passe bem perto, a menos de um corpo de distância."},
 	{"id": &"giro", "title": "GIRAR A ARMA", "on": &"spin", "goal": 3, "unit": "s", "arms": [SWORD, GUN],
-		"do": "Segure {attack}: a lâmina gira sem parar. Segure por 3 segundos.", "touch": "Segure o polegar direito: a lâmina gira sem parar. Segure por 3 segundos.",
+		"do": "Segure {attack}: a lâmina gira até o braço cansar. Gire por 3 segundos ao todo.", "touch": "Segure o polegar direito: a lâmina gira até o braço cansar. Gire por 3 segundos ao todo.",
 		"why": "Pega qualquer um que encostar, mas cada volta dói menos que um golpe."},
 	{"id": &"chamas", "title": "RASTRO DE FOGO", "on": &"flame", "goal": 2, "unit": "s", "arms": [FIRE, LANCE],
 		"do": "Com as CHAMAS na mão, segure {attack}: o escape cospe fogo para trás.", "touch": "Com as CHAMAS na mão, segure o polegar direito: o escape cospe fogo para trás.",

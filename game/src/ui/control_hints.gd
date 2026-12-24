@@ -38,7 +38,7 @@ const MUSIC_ROW := [["M"], "música"]  ## ADR-36
 const GUN_ROW := [[&"swap_weapon"], "trocar arma (roda · 1 primária · 2 secundária · 3 pesada)"]  ## ADR-46, ADR-54
 const FIRE_ROW := [[&"attack"], "com as chamas: segurar solta fogo para trás"]  ## ADR-51, ADR-54
 const BAZOOKA_ROW := [[&"attack"], "arma pesada: munição nas caixas da pista"]  ## ADR-55
-const SWORD_ROW := [[&"attack"], "corpo a corpo: toque dá um golpe · segurar gira sem parar"]  ## ADR-63, ADR-106
+const SWORD_ROW := [[&"attack"], "corpo a corpo: toque dá um golpe · segurar gira até cansar"]  ## ADR-63, ADR-106
 const GAMEPAD_KEYS := {
 	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
 	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"change_view": "R3",

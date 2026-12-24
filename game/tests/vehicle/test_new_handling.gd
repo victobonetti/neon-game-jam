@@ -33,17 +33,45 @@ func test_countersteer_is_quicker_only_when_on() -> void:
 		assert_true(now < old * 0.75, "a %d m/s: %.2f → %.2f s" % [speed, old, now])
 
 
-## Entrar na curva continua gradual (ADR-84): só o lado oposto ficou rápido.
-func test_entering_a_curve_is_unchanged() -> void:
-	var a := BikeSim.new(BikeStats.new(), RingTrack.new())
-	var b := BikeSim.new(BikeStats.new(), RingTrack.new())
-	b.nimble = true
-	for sim: BikeSim in [a, b]:
-		sim.speed = 45.0
-		for i in 30:
-			sim.step(BikeIntent.new(1.0, 0.0, 1.0), DT)
-	assert_almost_eq(a.heading, b.heading, 0.0001)
-	assert_almost_eq(a.lean, b.lean, 0.0001)
+## s segurando a direção até apontar 15 graus.
+func _turn_in(nimble: bool, speed: float, agility := 1.0) -> float:
+	var sim := BikeSim.new(BikeStats.new(), RingTrack.new())
+	sim.nimble = nimble
+	sim.agility = agility
+	for i in 120:
+		sim.speed = speed
+		sim.step(BikeIntent.new(1.0, 0.0, 1.0), DT)
+		if absf(sim.heading) >= deg_to_rad(15.0):
+			return i * DT
+	return INF
+
+
+## ADR-125: quem joga entra na curva bem antes, sem estalo, e a sensibilidade muda isso.
+func test_the_bike_answers_sooner() -> void:
+	for speed: float in [30.0, 45.0, 57.0]:
+		var now := _turn_in(true, speed)
+		assert_true(now < _turn_in(false, speed) * 0.7 and now > 0.15, "a %d m/s: %.2f s" % [speed, now])
+		assert_true(_turn_in(true, speed, ViewMode.AGILITY[2]) < now and _turn_in(true, speed, ViewMode.AGILITY[0]) > now, "sensibilidade")
+
+
+## Um toque rápido corrige a linha, não atravessa a pista; e a moto endireita sozinha.
+func test_a_tap_is_a_small_correction() -> void:
+	var sim := BikeSim.new(BikeStats.new(), RingTrack.new(90.0, 40.0, 0.0, 0.0))
+	sim.nimble = true
+	for i in 90:
+		sim.speed = 55.0
+		sim.step(BikeIntent.new(1.0, 0.0, 1.0 if i < 6 else 0.0), DT)
+	assert_true(absf(sim.x) > 0.3 and absf(sim.x) < 1.2, "%.2f m" % sim.x)
+	assert_true(absf(sim.heading) < 0.02)
+
+
+func test_it_takes_a_while_to_reach_top_speed() -> void:
+	var sim := BikeSim.new(BikeStats.new(), RingTrack.new(90.0, 40.0, 0.0, 0.0))
+	var t := 0.0
+	while sim.speed < 52.0 and t < 15.0:
+		sim.step(BikeIntent.new(1.0), DT)
+		t += DT
+	assert_true(t > 5.0 and t < 7.0, "%.1f s até 90%%" % t)
 
 
 ## [dano na moto do rival, dano em mim, golpes, perfeito] de um encontro com a derrapada já com `age` s.

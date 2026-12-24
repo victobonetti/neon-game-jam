@@ -10,6 +10,20 @@ static var third: bool = _load("outside", true)  ## por cima do ombro, o padrão
 static var hints: bool = _load("hints", true)  ## legenda dos comandos durante a luta
 
 
+const STEERS := ["SUAVE", "NORMAL", "ÁGIL"]
+const AGILITY: Array[float] = [0.75, 1.0, 1.35]
+static var steer: int = clampi(int(_value("steer", 1)), 0, 2)  ## sensibilidade da direção (ADR-125)
+
+
+static func next_steer() -> void:
+	steer = (steer + 1) % STEERS.size()
+	_save("steer", steer)
+
+
+static func agility() -> float:
+	return AGILITY[steer]
+
+
 static func toggle() -> void:
 	third = not third
 	_save("outside", third)
@@ -20,7 +34,7 @@ static func toggle_hints() -> void:
 	_save("hints", hints)
 
 
-static func _save(key: String, value: bool) -> void:
+static func _save(key: String, value: Variant) -> void:
 	var config := ConfigFile.new()
 	config.load(SETTINGS_PATH)
 	config.set_value("view", key, value)
@@ -28,8 +42,12 @@ static func _save(key: String, value: bool) -> void:
 
 
 static func _load(key: String, or_else: bool) -> bool:
+	return bool(_value(key, or_else))
+
+
+static func _value(key: String, or_else: Variant) -> Variant:
 	var config := ConfigFile.new()
-	return bool(config.get_value("view", key, or_else)) if config.load(SETTINGS_PATH) == OK else or_else
+	return config.get_value("view", key, or_else) if config.load(SETTINGS_PATH) == OK else or_else
 
 
 static func label() -> String:
