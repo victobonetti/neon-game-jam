@@ -7,8 +7,7 @@ cd "$(dirname "$0")/../../game"
 TMP="$(mktemp -d)"
 cp project.godot "$TMP/project.godot.keep"
 trap 'cp "$TMP/project.godot.keep" project.godot' EXIT
-sed -i "s/^config\/version=.*/&\nconfig\/build=${BUILD}/" project.godot
-VERSION="$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)"
+VERSION="$(../tools/desktop/stamp.sh "$BUILD")"
 if [ "$ON" = Windows ]; then NAME=JustaDeNeon.exe; ZIP=JustaDeNeon.zip; else NAME=JustaDeNeon.x86_64; ZIP=JustaDeNeon-linux.zip; fi
 "$GODOT" --headless --path . --export-release "$ON" "$TMP/$NAME"
 test "$(stat -c %s "$TMP/$NAME")" -gt 50000000

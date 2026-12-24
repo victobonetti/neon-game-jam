@@ -133,6 +133,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [124](ADR-124-equilibrio-das-armas-e-zona-que-fecha.md) | Equilíbrio das armas, giro que cansa e zona que fecha no lugar da morte súbita | Aceito |
 | [125](ADR-125-direcao-fluida.md) | Direção fluida, sensibilidade e arrancada mais lenta | Aceito |
 | [126](ADR-126-executavel-que-se-atualiza.md) | Executável do Windows que se atualiza sozinho | Aceito |
+| [127](ADR-127-versao-automatica.md) | Versão que sobe sozinha a cada publicação | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

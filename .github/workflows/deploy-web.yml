@@ -38,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # a versão é contada pelo histórico (ADR-127)
 
       - name: Cache do Godot e templates
         id: cache-godot
@@ -77,6 +79,10 @@ jobs:
       # ADR-10: uma falha aqui interrompe o job, e nada é exportado nem publicado.
       - name: Testes
         run: ~/godot/godot --headless --path game --script res://tests/run_all.gd
+
+      # Depois dos testes: neles o jogo não tem número de build.
+      - name: Subir a versão
+        run: echo "versão $(tools/desktop/stamp.sh ${{ github.run_number }})"
 
       - name: Exportar (Web)
         run: |
