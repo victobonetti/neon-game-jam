@@ -61,6 +61,13 @@ const SLIDE_DECEL := 7.0  ## m/s²: moto deitada arrastando no chão
 const HIDE_AFTER := 9.0
 
 
+## A arma na mão: decide a couraça (ADR-109).
+func held_weapon() -> StringName:
+	if brain != null and brain.gun != null and brain.gun.drawn:
+		return WeaponCatalog.GUN
+	return WeaponCatalog.SWORD if sword != null else WeaponCatalog.LANCE
+
+
 ## `palette`: cores da equipe (RivalModel.PALETTES). `seed_value` varia o estilo de cada bot.
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:

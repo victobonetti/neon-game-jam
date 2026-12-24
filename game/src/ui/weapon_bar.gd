@@ -14,10 +14,13 @@ const TouchControls := preload("res://src/controls/touch_controls.gd")
 var bike: Node3D  ## bike.gd (loadout, gun)
 var referee: Node  ## joust_referee.gd (tanque do fogo), opcional
 var _flash := 0.0
+var _plate := 0.0  ## couraça da arma na mão (ADR-109): a conta é a mesma do árbitro, para valer também no online
 var _last_active: StringName = &""
 var _last_usec := 0
 var _until_draw := 0.0
 var _drawn: StringName = &""
+const STEEL := Color(0.62, 0.85, 1.0)
+const OPEN := Color(1.0, 0.36, 0.26)
 const REDRAW := 0.066  ## s: texto e barras não precisam de todo quadro (ADR-99)
 
 
@@ -39,6 +42,7 @@ func _process(_delta: float) -> void:
 		_flash = 1.0 if _last_active != &"" else 0.0
 		_last_active = loadout.active
 	_flash = maxf(0.0, _flash - dt * 3.0)
+	_plate = 0.0 if bool(bike.get("boosting")) else Armor.step(_plate, loadout.active, dt * Engine.time_scale)
 	_until_draw -= dt
 	if _until_draw <= 0.0 or loadout.active != _drawn:
 		_until_draw = REDRAW
@@ -64,6 +68,34 @@ func _draw_reticle(loadout: Loadout) -> void:
 		draw_arc(c, 46.0, 0.0, TAU, 32, Color(col, 0.35), 1.0)
 
 
+## O que a arma na mão faz com o dano que chega: escudo que enche (primária) ou rachado (pesada).
+func _draw_armor(rect: Rect2, held: StringName, mobile: bool) -> void:
+	var slot := WeaponCatalog.slot_of(held)
+	if slot == WeaponCatalog.LIGHT or bool(bike.get("boosting")):
+		return
+	var k := 1.5 if mobile else 1.0
+	var c := Vector2(rect.position.x - 9.0 * k, rect.get_center().y) if mobile else rect.position + Vector2(8, -9)
+	if not mobile:  # em cima da lista, com o nome
+		draw_string(ThemeDB.fallback_font, c + Vector2(9, 3), "DESCOBERTO" if slot == WeaponCatalog.HEAVY else "COURAÇA", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
+				OPEN if slot == WeaponCatalog.HEAVY else Color(STEEL, 1.0 if _plate >= 1.0 else 0.5))
+	var shape := PackedVector2Array([Vector2(-5, -5), Vector2(0, -6.5), Vector2(5, -5), Vector2(4.5, 1.5), Vector2(0, 6.5), Vector2(-4.5, 1.5)])
+	for i in shape.size():
+		shape[i] = c + shape[i] * k
+	var ring := shape.duplicate()
+	ring.append(shape[0])
+	draw_colored_polygon(shape, Color(0, 0, 0, 0.55))
+	if slot == WeaponCatalog.HEAVY:
+		draw_polyline(ring, OPEN, 1.0)
+		draw_polyline(PackedVector2Array([c + Vector2(1, -6) * k, c + Vector2(-1.5, -1) * k, c + Vector2(1.5, 1) * k, c + Vector2(-0.5, 6) * k]), OPEN, 1.5)
+		return
+	if _plate > 0.05:
+		var fill := PackedVector2Array()
+		for p in shape:
+			fill.append(c + (p - c) * _plate)
+		draw_colored_polygon(fill, Color(STEEL, 0.95 if _plate >= 1.0 else 0.5))
+	draw_polyline(ring, STEEL, 1.0)
+
+
 func _draw() -> void:
 	var loadout: Loadout = bike.get("loadout")
 	var font := ThemeDB.fallback_font
@@ -83,6 +115,7 @@ func _draw() -> void:
 		if on:
 			draw_rect(rect, Color(color, 0.25 + 0.5 * _flash))
 			draw_rect(rect, color, false, 2.0 if mobile else 1.0)
+			_draw_armor(rect if mobile else Rect2(x, y, WIDTH, ROW_H), id, mobile)
 		elif mobile:
 			draw_rect(rect, Color(color, 0.5), false, 1.0)
 		var alpha := 1.0 if on else (0.7 if mobile else 0.45)
