@@ -192,11 +192,12 @@ func recoil(amount: float) -> void:
 func stand(p: Dictionary) -> void:
 	var t: float = p.get("t", 0.0)
 	var breath := sin(t * 1.6) * 0.012
-	var hips := LimbIk.about(PELVIS, Basis.from_euler(p.get("hips", Vector3(0.12, 0.0, 0.05))))
+	# A escultura nasce curvada sobre o tanque, da bacia à nuca: quem mais desdobra é a bacia, senão o quadril
+	# fica apontando para trás e o tronco cai para a frente.
+	var hips := LimbIk.about(PELVIS, Basis.from_euler(Vector3(0.64, 0.0, 0.0) + (p.get("hips", Vector3.ZERO) as Vector3)))
 	hips.origin += (p.get("shift", Vector3.ZERO) as Vector3) + Vector3(0.006 * sin(t * 0.7), 0.0, 0.0)
-	# A escultura nasce curvada sobre o tanque: a coluna desdobra até ficar ereta.
-	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.3, 0.0, 0.0) + (p.get("spine", Vector3.ZERO) as Vector3)))
-	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(0.3 + breath, 0.0, 0.0) + (p.get("chest", Vector3.ZERO) as Vector3)))
+	var spine := hips * LimbIk.about(SPINE, Basis.from_euler(Vector3(0.16, 0.0, 0.0) + (p.get("spine", Vector3.ZERO) as Vector3)))
+	chest = spine * LimbIk.about(CHEST, Basis.from_euler(Vector3(-0.06 + breath, 0.0, 0.0) + (p.get("chest", Vector3.ZERO) as Vector3)))
 	var look: Vector2 = p.get("look", Vector2.ZERO)
 	var face := Basis.from_euler(Vector3(look.y + breath * 0.5, look.x, 0.0))
 	var bend := (chest.basis.inverse() * face).get_rotation_quaternion()
@@ -211,15 +212,22 @@ func stand(p: Dictionary) -> void:
 		var hand: Variant = p.get("left" if i == 0 else "right")
 		var shoulder := chest * _joint(StringName("arm_" + s))
 		if hand is Transform3D:
-			_arm(s, hand, Vector3(side * 0.8, -0.3, 0.5))
+			_place_hanging(s, shoulder, hand, side)
 		else:
-			var wrist := LimbIk.reach(shoulder, shoulder + chest.basis * Vector3(side * 0.12, -0.55, -0.06), UPPER, FORE)
-			var elbow := LimbIk.middle(shoulder, wrist, UPPER, FORE, chest.basis * Vector3(side * 0.6, 0.0, 0.8))
+			# Solto, o braço cai a prumo, seja qual for a inclinação do peito.
+			var wrist := LimbIk.reach(shoulder, shoulder + Vector3(side * 0.13, -0.56, -0.05), UPPER, FORE)
+			var elbow := LimbIk.middle(shoulder, wrist, UPPER, FORE, Vector3(side * 0.6, 0.0, 0.8))
 			_place_arm(s, shoulder, elbow, wrist, LimbIk.frame(elbow, wrist, LimbIk.bend_of(shoulder, elbow, wrist)).basis)
 		var hip := hips * _joint(StringName("thigh_" + s))
 		var foot: Vector3 = feet[i]
 		var to := LimbIk.reach(hip, foot + Vector3.UP * 0.095, THIGH, SHIN)
 		_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, Vector3(side * 0.45, 0.0, -1.0)), to, Basis(Vector3.UP, -side * 0.45))
+
+
+## Braço caído segurando alguma coisa: quase reto, com o cotovelo um pouco para trás.
+func _place_hanging(s: String, shoulder: Vector3, hand: Transform3D, side: float) -> void:
+	var wrist := LimbIk.reach(shoulder, hand.origin, UPPER, FORE)
+	_place_arm(s, shoulder, LimbIk.middle(shoulder, wrist, UPPER, FORE, Vector3(side * 0.35, 0.0, 0.9)), wrist, hand.basis)
 
 
 # --- solto no ar e no chão ------------------------------------------------------------------------

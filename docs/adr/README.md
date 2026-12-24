@@ -117,6 +117,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [108](ADR-108-mira-borda-e-qualidade-padrao.md) | Mira no centro, borda que não prende e qualidade BAIXA por padrão | Aceito |
 | [109](ADR-109-couraca-pela-arma.md) | Couraça pela arma na mão, tiros que perdem força e bazuca abaixo da nuke | Aceito |
 | [110](ADR-110-pose-akira-e-braco-na-arma.md) | Pose inspirada em Akira, pano sem gomos e braço que vai com a arma | Aceito |
+| [111](ADR-111-piloto-em-pe.md) | Piloto de fato em pé na tela de início | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

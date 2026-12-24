@@ -221,3 +221,25 @@ func test_the_hand_goes_around_with_the_blade() -> void:
 		high = maxf(high, (at[0] as Vector3).y)
 	assert_true(high - low > 0.6, "a mão dá a volta com a lâmina")
 	b.free()
+
+
+## ADR-111: em pé na tela de início, a cabeça fica em cima da bacia e a mão alcança a lança sem dobrar o braço.
+func test_standing_pose_is_upright() -> void:
+	var b := _body(&"rider")
+	var stage := TitleStage.new()
+	var lance: Transform3D = stage._lance_pose()
+	var p := TitleStage.POSE.duplicate()
+	p.left = stage._grip()
+	b.stand(p)
+	var pelvis := _bone(b, "pelvis").origin
+	var neck := _bone(b, "neck").origin
+	assert_true(absf(neck.z - pelvis.z) < 0.08, "o tronco não cai para a frente (%.3f)" % (neck.z - pelvis.z))
+	assert_true(_bone(b, "hand_l").origin.distance_to((p.left as Transform3D).origin) < 0.005, "a mão segura o cabo")
+	var upper := _bone(b, "fore_l").origin - _bone(b, "arm_l").origin
+	var fore := _bone(b, "hand_l").origin - _bone(b, "fore_l").origin
+	assert_true(rad_to_deg(upper.angle_to(fore)) < 35.0, "o braço de metal cai quase reto (%.0f graus)" % rad_to_deg(upper.angle_to(fore)))
+	var wrist := rad_to_deg((-_bone(b, "hand_l").basis.z).angle_to(fore))
+	assert_true(wrist < 50.0, "e o punho não quebra para segurar (%.0f graus)" % wrist)
+	assert_true((lance * Vector3(0, 0, -TitleStage.LANCE_END)).y > 0.0, "a lança não entra no chão")
+	stage.free()
+	b.free()
