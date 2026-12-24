@@ -1,6 +1,7 @@
 // Reflexo das luzes da rua no asfalto molhado (ADR-87), o chão riscado de cor da concept art. Espelho
 // falso: o raio refletido é cruzado com duas "paredes de luz" que acompanham a pista em estádio (a de
 // fora e a de dentro), feitas de lanternas e neon a cada `glow_step` m. Só contas, uma textura de ruído.
+global uniform bool lite;  // qualidade baixa (ADR-107): o asfalto seca
 uniform float track_radius = 52.0;
 uniform float track_half = 75.0;  // metade da reta
 uniform float wall_out = 17.0;  // m da linha central até as luzes de fora
@@ -60,6 +61,9 @@ vec3 street_lights(vec3 hit, float seed) {
 
 // `ripple` = −0.5 a 0.5: o que entorta o espelho.
 vec3 street_glow(vec3 p, vec3 cam, vec3 n, vec2 ripple) {
+	if (lite) {
+		return vec3(0.0);
+	}
 	vec3 v = normalize(p - cam);
 	n = normalize(n + vec3(ripple.x, 0.0, ripple.y) * 0.035);
 	vec3 rd = reflect(v, n);

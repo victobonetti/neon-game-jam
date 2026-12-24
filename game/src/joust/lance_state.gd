@@ -13,6 +13,7 @@ const BROKEN_LENGTH := 1.2
 var lowered := 0.0  ## 0 = erguida, 1 = nivelada
 var fatigue := 0.0  ## s nivelada
 var broken := false
+var cracks := 0  ## golpes no peito que ela já aguentou (ADR-106)
 var time := 0.0
 var shield_time := 0.0  ## s com a aura acesa (para a aparada perfeita)
 var shielding := false
@@ -70,11 +71,13 @@ func clone() -> LanceState:
 
 func break_lance() -> void:
 	broken = true
+	cracks = 0
 
 
 ## Lança nova do escudeiro: erguida e descansada.
 func rearm() -> void:
 	broken = false
+	cracks = 0
 	lowered = 0.0
 	fatigue = 0.0
 

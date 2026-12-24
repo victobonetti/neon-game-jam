@@ -115,7 +115,7 @@ var _light_color := PackedColorArray()
 var _light_radius := PackedFloat32Array()
 var _light_grid := {}
 var _people := 0
-var _thin := MobileMode.active()
+var _thin := RenderQuality.thin()
 
 
 func _init(p_track: RingTrack, seed_value: int) -> void:

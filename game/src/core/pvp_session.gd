@@ -59,6 +59,9 @@ func _ready() -> void:
 		rules.player_gun_spread *= MobileAssist.GUN_SPREAD
 	bike.call("build_weapon_rules", run.weapon_mods)
 	bike.call("refill_ammo")
+	bike.set("can_spin", client.can_spin)
+	if not client.can_spin:
+		rules.lance_regen = 10.0  # o servidor antigo ainda demora isso
 	var hunting := client.mode == PvpMatch.HUNT
 	for i in client.runs.size():
 		var f: Object = referee.get("fighters")[i]
@@ -268,7 +271,7 @@ func make_sample(clock: float) -> BikeSample:
 	p.throttle = bike.get("_throttle")
 	p.brake = bike.get("_brake")
 	p.steer = _steer()
-	p.attack = lance.attack_held
+	p.attack = lance.attack_held or bool(bike.get("swing_held"))
 	p.shield = lance.shielding
 	p.flame = bike.get("flame_wanted")
 	p.free_aim = lance.free_aim

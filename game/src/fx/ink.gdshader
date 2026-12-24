@@ -8,12 +8,14 @@ uniform vec4 ink : source_color = vec4(0.02, 0.015, 0.03, 1.0);
 uniform vec4 far_ink : source_color = vec4(0.02, 0.015, 0.03, 1.0);
 uniform float width = 1.0;
 
+global uniform bool lite;  // com poucos pontos na tela o traço fino vira pontilhado: engrossa
+
 varying float dist;
 
 void vertex() {
 	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	dist = length(v);
-	float w = clamp(dist * 0.0016, 0.0012, 0.03) * width;
+	float w = clamp(dist * 0.0016, 0.0012, 0.03) * width * (lite ? 2.0 : 1.0);
 	VERTEX += normalize(NORMAL) * w;
 }
 

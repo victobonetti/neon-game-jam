@@ -30,6 +30,7 @@ var nick := ""
 var online := 0
 var code := ""
 var best_of := 5
+var can_spin := false  ## o servidor conhece o giro das armas de golpe (ADR-106)
 var rules := PvpRules.defaults()  ## regras da sala (ADR-104)
 var token := ""
 var mode := PvpMatch.DUEL
@@ -371,6 +372,7 @@ func _handle(msg: Dictionary) -> void:
 			slots.assign((msg.slots as Array).map(func(v: Variant) -> int: return int(v)))
 			online_flags.assign(msg.online)
 			best_of = int(msg.best_of)
+			can_spin = msg.has("spin")
 			rules = PvpRules.clean(msg.get("rules"))
 			_lost_at = -1.0
 			_read_scores(msg)

@@ -112,6 +112,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [103](ADR-103-universo-torcido.md) | Universo Torcido: pista que se sobrepõe e vira a gravidade, 4º ato | Aceito |
 | [104](ADR-104-regras-da-sala.md) | Mapas e regras escolhidos na sala online | Aceito |
 | [105](ADR-105-ordem-dos-mapas.md) | Ordem dos mapas, round a round, na sala online | Aceito |
+| [106](ADR-106-corpo-a-corpo-continuo.md) | Corpo a corpo contínuo e lança que quebra menos | Aceito |
+| [107](ADR-107-painel-de-video.md) | Painel de vídeo: níveis de qualidade, tela cheia e FPS | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

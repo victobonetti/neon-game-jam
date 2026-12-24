@@ -20,7 +20,8 @@ func test_slow_frames_are_noticed() -> void:
 	assert_true(RenderQuality.too_slow(1.5, 45), "30 quadros por segundo")
 	assert_eq(RenderQuality.next_step(0, 1.0 / 30.0), 1, "lento: um degrau")
 	assert_eq(RenderQuality.next_step(0, 0.3), 2, "muito lento: dois")
-	assert_eq(RenderQuality.next_step(3, 0.3), 4, "sem passar do último")
+	var last := RenderQuality.STEPS.size() - 1
+	assert_eq(RenderQuality.next_step(last - 1, 0.3), last, "sem passar do último")
 
 
 ## A malha do cenário leva para o shader as normais, a medida das faces e a marca das acesas.
@@ -35,3 +36,58 @@ func test_scenery_detail_channels() -> void:
 	assert_eq(colors[colors.size() - 1].a, 0.0, "face acesa")
 	assert_true(sizes[0].x > 0.0 and sizes[sizes.size() - 1] == Vector2.ZERO, "só faces de caixa têm quinas")
 	assert_eq((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).size(), colors.size())
+
+
+func test_fixed_levels_get_lighter() -> void:
+	var before := RenderQuality.level
+	var last := 2.0
+	for i in range(RenderQuality.Level.HIGH, RenderQuality.Level.MINIMUM + 1):
+		RenderQuality.level = i
+		var use := RenderQuality.now()
+		assert_true(float(use[0]) < last, "%s desenha menos pontos" % RenderQuality.LEVEL_NAMES[i])
+		last = use[0]
+		assert_eq(use[2], i >= RenderQuality.Level.LOW, "modo leve só em BAIXA e MÍNIMA")
+		assert_eq(RenderQuality.thin(), i >= RenderQuality.Level.LOW)
+	assert_true(RenderQuality.far() < 400.0)
+	RenderQuality.level = RenderQuality.Level.HIGH
+	assert_eq(RenderQuality.far(), 900.0)
+	RenderQuality.level = before
+	assert_eq(RenderQuality.LEVEL_NAMES.size(), RenderQuality.Level.size())
+	for i in RenderQuality.Level.size():
+		assert_true(VideoPanel.NOTES.has(i), "o painel explica cada nível")
+
+
+func test_minimum_hides_extras_and_brings_them_back() -> void:
+	var before := RenderQuality.level
+	var session := SessionStub.new()
+	session.arena = Node3D.new()
+	session.add_child(session.arena)
+	for n in ["Crowd", "Crowd3Far", "Floor", "Halos"]:
+		var part := Node3D.new()
+		part.name = n
+		session.arena.add_child(part)
+	(session.arena.get_node("Halos") as Node3D).visible = false  # o mapa já tinha escondido
+	var quality := RenderQuality.new()
+	session.add_child(quality)
+	RenderQuality.level = RenderQuality.Level.MINIMUM
+	quality._trim_scene()
+	assert_false((session.arena.get_node("Crowd") as Node3D).visible)
+	assert_false((session.arena.get_node("Crowd3Far") as Node3D).visible)
+	assert_true((session.arena.get_node("Floor") as Node3D).visible, "a pista fica")
+	RenderQuality.level = RenderQuality.Level.HIGH
+	quality._trim_scene()
+	assert_true((session.arena.get_node("Crowd") as Node3D).visible, "volta")
+	assert_false((session.arena.get_node("Halos") as Node3D).visible, "o que o mapa escondeu continua escondido")
+	RenderQuality.level = before
+	session.free()
+
+
+func test_software_drawing_is_noticed() -> void:
+	assert_true(RenderQuality.is_software("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)"))
+	assert_true(RenderQuality.is_software("Microsoft Basic Render Driver"))
+	assert_false(RenderQuality.is_software("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)"))
+	assert_false(RenderQuality.is_software(""), "o navegador não disse: sem alarme")
+
+
+class SessionStub extends Node3D:
+	var arena: Node3D

@@ -213,7 +213,7 @@ func _step_weapons(dt: float) -> void:
 	var own := rules_of(melee_id())
 	var alone := WeaponCatalog.self_charging(weapon)
 	var holding := WeaponCatalog.is_swung(weapon) and not boosting
-	sword.step(dt, own, holding, grounded and not alone, sim.speed)
+	sword.step(dt, own, holding, grounded and not alone, sim.speed, p.attack)
 	if alone and holding and sword.phase == SwordState.Phase.IDLE:
 		sword.charge = minf(1.0, sword.charge + dt / own.sword_charge_time)
 	gun.drawn = weapon == WeaponCatalog.GUN

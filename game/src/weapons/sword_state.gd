@@ -13,7 +13,10 @@ extends RefCounted
 ##
 ## Espaço da moto: −Z à frente, +X à direita, +Y para cima (como HitZones).
 
-enum Phase { IDLE, WINDUP, ACTIVE, RECOVER }
+## GIRO (ADR-106): com o ataque seguro, o corte emenda numa roda que não para. A lâmina dá a volta pela
+## esquerda (o machado varre de um lado ao outro) e pega quem entrar no alcance, uma vez por volta. Sem
+## carga e sem poder aparar: o golpe carregado, na hora certa, continua o mais forte.
+enum Phase { IDLE, WINDUP, ACTIVE, RECOVER, SPIN }
 
 ## Mão esquerda raspando (repouso) e no alto do golpe.
 const HAND_REST := Vector3(-0.45, 0.85, -0.4)
@@ -23,6 +26,7 @@ const HAND_SWING := Vector3(-0.6, 1.3, -0.35)
 const ANGLE_REST := 288.0  ## raspando: para a frente e para baixo, a ponta no chão
 const ANGLE_TOP := 150.0  ## fim do preparo: passou por cima, atrás do ombro
 const ANGLE_END := 292.0  ## fim do corte: na frente, um pouco para baixo
+const SPIN_FRONT := 1.0 - (ANGLE_END - ANGLE_TOP) / 360.0  ## parte da volta em que a lâmina torna a descer pela frente
 const LEAN_REST := 0.5  ## quanto a lâmina abre para fora (x) em repouso
 const LEAN_SWING := 0.72  ## e no golpe: o corte passa a ~2,3 m, na linha do rival
 
@@ -42,14 +46,21 @@ var charge := 0.0  ## 0 a 1
 var swing_charge := 0.0  ## carga travada no começo do golpe (o dano usa esta)
 var scraping := false  ## a ponta está raspando no chão agora (faíscas, rastro no chão)
 var parried := false  ## este golpe foi aparado
-var struck: Array[int] = []  ## índices já cortados neste golpe
+var turn := 0.0  ## 0 a 1 na volta do giro
+var turns := 0  ## voltas completas (o som de cada uma)
+var _spared := {}  ## índice → s até poder ser cortado de novo
+var _from := NAN  ## ângulo em que o giro foi solto; NAN = a volta é de um golpe comum
 var _extra_recover := 0.0
 var _stopped := 1.0  ## em que ponto do corte a volta começou (aparado, para no meio)
 
 
-## `in_hand`: espada na mão e livre (sem boost, sem cair). `grounded`: rodas no chão.
-func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: float) -> void:
+## `in_hand`: espada na mão e livre (sem boost, sem cair). `grounded`: rodas no chão. `held`: ataque seguro.
+func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: float, held: bool = false) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
+	for i: int in _spared.keys():
+		_spared[i] -= dt
+		if _spared[i] <= 0.0:
+			_spared.erase(i)
 	if not in_hand:
 		phase = Phase.IDLE
 		time = 0.0
@@ -64,9 +75,21 @@ func step(dt: float, rules: JoustRules, in_hand: bool, grounded: bool, speed: fl
 				time -= rules.sword_windup
 		Phase.ACTIVE:
 			if time >= rules.sword_active:
-				phase = Phase.RECOVER
 				time -= rules.sword_active
 				_stopped = 1.0
+				if held:
+					phase = Phase.SPIN
+					turn = time / rules.sword_spin_time
+					swing_charge = 0.0
+				else:
+					phase = Phase.RECOVER
+		Phase.SPIN:
+			turn += dt / rules.sword_spin_time
+			if turn >= 1.0:
+				turn -= 1.0
+				turns += 1
+			if not held:
+				_let_go()
 		Phase.RECOVER:
 			if time >= rules.sword_recover + _extra_recover:
 				phase = Phase.IDLE
@@ -91,12 +114,41 @@ func swing() -> bool:
 	swing_charge = charge
 	charge = 0.0
 	parried = false
-	struck.clear()
+	_from = NAN
+	_spared.clear()
 	return true
 
 
+## A lâmina fere agora?
 func is_active() -> bool:
-	return phase == Phase.ACTIVE
+	return phase == Phase.ACTIVE or phase == Phase.SPIN
+
+
+## A lâmina está na frente do piloto, onde corta as balas? No giro, só em parte da volta.
+func is_guarding(rules: JoustRules) -> bool:
+	return phase == Phase.ACTIVE or (phase == Phase.SPIN and turn >= (0.5 if rules.sword_sweep else SPIN_FRONT))
+
+
+## Pode cortar o lutador `i` agora? Uma vez por golpe, ou por volta do giro.
+func can_cut(i: int) -> bool:
+	return is_active() and not _spared.has(i)
+
+
+func mark_cut(i: int, rules: JoustRules) -> void:
+	_spared[i] = rules.sword_spin_time
+
+
+## Soltou o giro (ou a aura parou): volta ao repouso de onde a lâmina está.
+func _let_go() -> void:
+	_from = ANGLE_END + 360.0 * turn
+	_stopped = spin_ratio()
+	phase = Phase.RECOVER
+	time = 0.0
+
+
+## Onde a varrida está no vaivém do giro: 1 = fim, à direita; 0 = atrás do ombro esquerdo.
+func spin_ratio() -> float:
+	return 0.5 + 0.5 * cos(turn * TAU)
 
 
 func is_swinging() -> bool:
@@ -110,7 +162,10 @@ func active_ratio(rules: JoustRules) -> float:
 
 ## A aura aparou: o golpe acaba e a mão fica travada mais um tempo.
 func parry(rules: JoustRules) -> void:
-	_stopped = active_ratio(rules)
+	if phase == Phase.SPIN:
+		_let_go()
+	else:
+		_stopped = active_ratio(rules)
 	parried = true
 	phase = Phase.RECOVER
 	time = 0.0
@@ -118,6 +173,8 @@ func parry(rules: JoustRules) -> void:
 
 
 func damage_mult(rules: JoustRules) -> float:
+	if phase == Phase.SPIN:
+		return rules.sword_spin_mult
 	return lerpf(rules.sword_charge_min_mult, rules.sword_charge_max_mult, swing_charge)
 
 
@@ -130,6 +187,21 @@ static func zone_at(local: Vector3, ratio: float, rules: JoustRules) -> int:
 	if absf(yaw) <= SWEEP_FRONT:
 		return HitZones.Zone.HELMET
 	return HitZones.Zone.CHEST if yaw < 0.0 else HitZones.Zone.BIKE
+
+
+## A mesma coisa para o golpe em curso. No giro da lâmina: desce pela frente como o corte, passa rente
+## ao chão (moto) e sobe por trás (peito).
+func zone_now(local: Vector3, rules: JoustRules) -> int:
+	if phase != Phase.SPIN or rules.sword_sweep:
+		return zone_at(local, active_ratio(rules), rules)
+	if turn >= SPIN_FRONT:
+		return zone_for((turn - SPIN_FRONT) / (1.0 - SPIN_FRONT))
+	return HitZones.Zone.BIKE if turn < 0.2 else HitZones.Zone.CHEST
+
+
+## O golpe já chegou nele? O giro não para: pega em qualquer ponto da volta.
+func reaches(local: Vector3, rules: JoustRules) -> bool:
+	return phase == Phase.SPIN or swept(local, active_ratio(rules), rules)
 
 
 ## Graus do ponto no plano do chão: 0 = frente, + = direita.
@@ -186,9 +258,16 @@ func blade(rules: JoustRules) -> Array:
 			a = lerpf(ANGLE_TOP, ANGLE_END, k * k * (3.0 - 2.0 * k))
 			lean = LEAN_SWING
 			hand = HAND_SWING
+		Phase.SPIN:
+			a = ANGLE_END + 360.0 * turn
+			lean = LEAN_SWING
+			hand = HAND_SWING
 		Phase.RECOVER:
 			var k := _ease(time / maxf(rules.sword_recover + _extra_recover, 0.001))
-			a = lerpf(ANGLE_END, rest, k)
+			if is_nan(_from):
+				a = lerpf(ANGLE_END, rest, k)
+			else:  # segue a volta até o próximo repouso
+				a = lerpf(_from, rest + 360.0 * ceilf((_from - rest) / 360.0), k)
 			lean = lerpf(LEAN_SWING, LEAN_REST, k)
 			hand = HAND_SWING.lerp(HAND_REST, k)
 	return [hand, _above_ground(hand, dir_at(a, lean), rules.sword_length)]
@@ -205,6 +284,8 @@ func _sweep_blade(rules: JoustRules) -> Array:
 			return [HAND_REST.lerp(top[0], k), rest.slerp(top[1], k)]
 		Phase.ACTIVE:
 			return sweep_pose(active_ratio(rules))
+		Phase.SPIN:
+			return sweep_pose(spin_ratio())
 		Phase.RECOVER:
 			# O peso passa do ponto (ou, aparado, quica de volta) e só depois a arma é puxada para o repouso.
 			var t := clampf(time / maxf(rules.sword_recover + _extra_recover, 0.001), 0.0, 1.0)
@@ -212,7 +293,7 @@ func _sweep_blade(rules: JoustRules) -> Array:
 			var over := from
 			if parried:
 				over = sweep_pose(_stopped * 0.55)
-			else:
+			elif is_nan(_from):
 				over = [Vector3(0.32, 0.98, -0.56), sweep_dir(SWEEP_OVER, -24.0)]
 			var carry := _ease(t / 0.28)
 			var haul := smoothstep(0.24, 1.0, t)

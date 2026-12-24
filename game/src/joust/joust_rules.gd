@@ -98,8 +98,10 @@ extends Resource
 @export var rack_count: int = 4
 @export var rack_reach: float = 4.0  ## m ao longo do anel
 @export var rack_lane: float = 3.5  ## m a partir do muro externo
-@export var lance_regen: float = 10.0  ## s até o bastonete quebrado se refazer na mão (ADR-102)
-@export var lance_regen_spare: float = 3.0  ## o mesmo com HASTE RESERVA
+@export var lance_chest_hits: int = 2  ## golpes no peito até o bastonete de quem joga quebrar; no capacete, quebra na hora (ADR-106)
+@export var lance_regen: float = 4.0  ## s até o bastonete quebrado se refazer na mão (ADR-102; 10 → 4 no ADR-106)
+@export var lance_regen_rival: float = 10.0  ## o mesmo para os rivais da campanha
+@export var lance_regen_spare: float = 1.5  ## o mesmo com HASTE RESERVA
 
 @export_group("Armas de fogo (ADR-46)")
 @export var gun_ammo: int = WeaponStats.TABLE.pistola.gun_ammo
@@ -226,6 +228,8 @@ extends Resource
 @export var sword_active: float = WeaponStats.TABLE.espada.sword_active
 @export var sword_recover: float = WeaponStats.TABLE.espada.sword_recover
 @export var sword_cooldown: float = WeaponStats.TABLE.espada.sword_cooldown
+@export var sword_spin_time: float = WeaponStats.TABLE.espada.sword_spin_time
+@export var sword_spin_mult: float = WeaponStats.TABLE.espada.sword_spin_mult
 @export var sword_parried_recover: float = WeaponStats.TABLE.espada.sword_parried_recover
 @export var sword_reach_in: float = WeaponStats.TABLE.espada.sword_reach_in
 @export var sword_reach_out: float = WeaponStats.TABLE.espada.sword_reach_out

@@ -210,7 +210,7 @@ func _view(i: int, list: Array) -> Array:
 
 
 func _send_match(i: int) -> void:
-	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "rules": rules_set, "code": code, "token": seats[i].token,
+	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "rules": rules_set, "spin": true, "code": code, "token": seats[i].token,
 			"players": _view(i, seats.map(func(s: Seat) -> String: return s.nick)),
 			"online": _view(i, seats.map(func(s: Seat) -> bool: return s.peer != null)),
 			"slots": PvpWire.view_order(i, seats.size()), "scores": _view(i, game.scores), "lives": game.lives, "stage": game.stage})

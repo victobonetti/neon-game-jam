@@ -33,6 +33,8 @@ uniform vec4 glow_team : source_color = vec4(1.0);
 uniform float flash = 0.0;
 uniform float rim_far = 1.0;
 
+global uniform bool lite;  // qualidade baixa (ADR-107): sem reflexos nem textura fina
+
 varying vec3 wpos;
 
 void vertex() {
@@ -54,6 +56,25 @@ void fragment() {
 	em *= emblem_on;
 	float emb = clamp(em.r + em.g + em.b + em.a, 0.0, 1.0);
 	float dist = -VERTEX.z;
+	if (lite) {
+		// As cores, a sombra gravada, os vincos e o contorno de luz; sem texturas finas nem cromado.
+		float bare = smoothstep(0.3, 0.6, s.r * s.b);
+		m *= 1.0 - bare;
+		vec3 c = team.rgb * m.r + pale.rgb * m.g + gold.rgb * m.b + dark.rgb * m.a
+				+ mix(leather.rgb, steel.rgb, s.r) * clamp(1.0 - m.r - m.g - m.b - m.a, 0.0, 1.0);
+		c = mix(mix(c, flesh.rgb, bare), gold.rgb, emb);
+		float glass_only = (1.0 - smoothstep(0.08, 0.14, s.g)) * (1.0 - bare);
+		c = mix(c, vec3(0.06, 0.06, 0.14), glass_only);
+		c *= 1.0 - smoothstep(0.3, 0.9, clamp((0.45 - t.w) * 4.0, 0.0, 1.0)) * 0.55 * (1.0 - bare * 0.8);
+		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float away = smoothstep(6.0, 45.0, dist) * rim_far;
+		float halo = max(clamp(pow(1.0 - facing, 2.5) * mix(0.35, 1.0, away) * rim_far + away * 0.18, 0.0, 0.85), flash);
+		ALBEDO = clamp(c, 0.0, 1.0) * mix(0.42, 1.0, t.z) * (1.0 - halo);
+		METALLIC = s.r * (1.0 - bare) * 0.5 * (1.0 - halo);
+		ROUGHNESS = max(s.g, 0.3);
+		AO = mix(0.5, 1.0, t.z);
+		EMISSION = lamp.rgb * s.a * lamp_energy + mix(glow_team.rgb, flash_tint.rgb, clamp(flash * 1.5, 0.0, 1.0)) * halo;
+	} else {
 	float near = 1.0 - smoothstep(6.0, 16.0, dist);
 	vec2 q = t.xy * 2.0 - 1.0;
 	vec4 wide = texture(detail_tex, UV * detail_scale * 0.22);
@@ -148,6 +169,7 @@ void fragment() {
 	ALBEDO *= 1.0 - mixv;
 	METALLIC *= 1.0 - mixv;
 	EMISSION = shine * ao * (1.0 - mixv) + lamp.rgb * s.a * lamp_energy + tint * mixv;
+	}
 }
 
 #include "res://src/fx/manga_light.gdshaderinc"

@@ -146,7 +146,7 @@ func _step_arms(delta: float) -> void:
 	var blade_out := WeaponCatalog.is_swung(weapon) and not boosting
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
 	var own := rules_of(melee_id())
-	sword.step(delta, own, blade_out, grounded and not WeaponCatalog.self_charging(weapon), sim.speed)
+	sword.step(delta, own, blade_out, grounded and not WeaponCatalog.self_charging(weapon), sim.speed, p.attack)
 	model.call("show_lance", lance_state, rules_of(WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
 	if run.weapons.has(WeaponCatalog.SHOTGUN):
 		_shotgun.step(delta, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN)

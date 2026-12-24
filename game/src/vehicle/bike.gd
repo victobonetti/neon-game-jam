@@ -102,6 +102,9 @@ var _loose_rocket: Node3D  ## foguete na mão direita durante a recarga da bazuc
 var _rocket_rack: Node3D  ## suporte de foguetes no tanque, com a reserva
 var _burner_light: OmniLight3D  ## clarão do pós-combustor, atrás (ADR-72)
 var sword := SwordState.new()
+var swing_held := false  ## ataque seguro com arma de golpe: gira (ADR-106)
+var can_spin := true  ## falso com um servidor que ainda não conhece o giro
+var _turns := 0
 var _sword_pivot: Node3D
 var _sword: Node3D
 var _sword_full := false
@@ -219,7 +222,8 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, EYE_HEIGHT, EYE_FORWARD)
 	camera.near = 0.05
-	camera.far = MOBILE_FAR if MobileMode.active() else 900.0  # celular vê menos longe (ADR-56)
+	camera.far = RenderQuality.far()  # celular e qualidade baixa veem menos longe (ADR-56, ADR-107)
+	camera.add_to_group(RenderQuality.EYES)
 	camera.fov = FOV_MIN
 	add_child(camera)
 	camera.make_current()
@@ -299,6 +303,7 @@ func _physics_process(delta: float) -> void:
 ## rastro. Devolve o clique que sobra para a lança.
 func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 	flame_wanted = false
+	swing_held = false
 	if not _fallen and not boosting:
 		var changed := false
 		if intent.select_pos >= 0 and intent.select_pos < loadout.order().size():
@@ -342,8 +347,10 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 		_trigger_was = attack  # a metralhadora atira no passo da física enquanto o clique está seguro
 		return false
 	if WeaponCatalog.is_swung(loadout.active):
-		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um clique, um golpe vertical pela esquerda.
-		if attack and not _trigger_was and not _fallen and not boosting and sword.swing() and is_inside_tree():
+		# Espada (ADR-63), bastão (ADR-72) e machado (ADR-89): um toque, um golpe; seguro, gira sem parar (ADR-106).
+		# Pedir para aparar solta o giro.
+		swing_held = attack and not intent.shield and not _fallen and not boosting
+		if swing_held and sword.swing() and is_inside_tree():
 			Sfx.play_at(self, &"slash", global_position + Vector3(-1.0, 1.4, -0.5), -6.0 + 4.0 * sword.swing_charge,
 					(0.75 if loadout.holding(WeaponCatalog.AXE) else 1.1) - 0.2 * sword.swing_charge)
 			if melee_rules().sword_sweep:  # torce o corpo para trás, tomando impulso
@@ -366,11 +373,14 @@ func _step_sword(dt: float) -> void:
 	var holding := WeaponCatalog.is_swung(loadout.active) and not boosting and not _fallen
 	# Bastão e machado não raspam: carregam sozinhos na mão, mais devagar que a lâmina raspando (ADR-72).
 	var own := melee_rules()
-	sword.step(dt, own, holding, grounded and not alone, sim.speed)
+	sword.step(dt, own, holding, grounded and not alone, sim.speed, swing_held and can_spin)
 	if alone and holding and sword.phase == SwordState.Phase.IDLE:
 		sword.charge = minf(1.0, sword.charge + dt / own.sword_charge_time)
 	if not is_inside_tree():
 		return
+	if sword.turns != _turns:
+		_turns = sword.turns
+		Sfx.play_at(self, &"whoosh", global_position + Vector3(-1.0, 1.4, -0.5), -9.0, 0.75 if loadout.holding(WeaponCatalog.AXE) else 1.05)
 	if sword.charge >= 1.0 and not _sword_full:
 		Sfx.play_at(self, &"zap", global_position + Vector3(-1.2, 0.3, 1.0), -10.0, 1.6)  # lâmina cheia
 	_sword_full = sword.charge >= 1.0
@@ -1489,7 +1499,7 @@ func _update_lance_sway(dt: float) -> void:
 			motion.view_kick(Vector3(-0.45, 0.3, 0.55))
 	_was_swinging = swinging
 	held.set("charge", sword.charge if not sword.is_swinging() else sword.swing_charge)
-	held.set("swinging", swung and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE])
+	held.set("swinging", swung and sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE, SwordState.Phase.SPIN])
 	held.set("scraping", blade and sword.scraping and _sword_pivot.visible)
 	_torch.set("firing", flame_on and torch and not _fallen)
 	_torch.set("fuel", fire_fuel)

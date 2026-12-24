@@ -148,7 +148,10 @@ func apply_events(list: Array) -> void:
 func _apply_event(e: Array) -> void:
 	match StringName(str(e[0])):
 		&"struck":
-			struck.emit(int(e[1]), int(e[2]), PvpWire.result(e[3]), PvpWire.vector(e[4]))
+			var hit := PvpWire.result(e[3])
+			if hit.attacker.outcome == EncounterResolver.Outcome.CHEST and not hit.attacker.lance_breaks:
+				fighters[int(e[1])].lance.cracks += 1
+			struck.emit(int(e[1]), int(e[2]), hit, PvpWire.vector(e[4]))
 		&"slashed":
 			slashed.emit(int(e[1]), int(e[2]), PvpWire.result(e[3]), PvpWire.vector(e[4]))
 		&"slash_parried":
