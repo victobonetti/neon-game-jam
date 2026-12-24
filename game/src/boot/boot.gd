@@ -3,6 +3,8 @@ extends Control
 ## duas tintas. Setas, controle, mouse ou toque.
 ## Quatro modos (ADR-123): online (ADR-77), roguelike (ADR-64), tutorial (ADR-114) e sandbox (ADR-66).
 
+const CampaignOverlay := preload("res://src/ui/campaign_overlay.gd")
+const CAMPAIGN := "res://src/core/campaign_session.tscn"
 const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 
 @onready var _version_label: Label = %VersionLabel
@@ -10,6 +12,7 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 @onready var _campaign_button: Button = %CampaignButton
 @onready var _sandbox_button: Button = %SandboxButton
 @onready var _pvp_button: Button = %PvpButton
+@onready var _history_button: Button = %HistoryButton
 @onready var _frame: TitleFrame = %Frame
 @onready var _stage: TitleStage = %Stage
 @onready var _mono: ColorRect = %Mono
@@ -23,7 +26,9 @@ func _ready() -> void:
 	if Updater.build() > 0:
 		version += " (%d)" % Updater.build()
 	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
-	_campaign_button.pressed.connect(_choose_skill.bind(_start_run, true))
+	KeyBindings.load_saved()  # ADR-133
+	_campaign_button.pressed.connect(_open_campaign)
+	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134
 	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
 	_pvp_button.pressed.connect(_open_pvp)
 	_tutorial_button.pressed.connect(func() -> void: MatchLoader.go(get_tree(), "res://src/core/tutorial_session.tscn", &"treino"))  # ADR-114
@@ -31,7 +36,7 @@ func _ready() -> void:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
 	(%KeyHint as Label).visible = not MobileMode.active()
 	_add_corner()
-	for b: Button in [_pvp_button, _campaign_button, _tutorial_button, _sandbox_button]:
+	for b: Button in [_pvp_button, _campaign_button, _tutorial_button, _sandbox_button, _history_button]:
 		_frame.dress(b)
 	if TutorialCourse.is_done():
 		_campaign_button.grab_focus()
@@ -82,9 +87,46 @@ func _choose_skill(go: Callable, ask_code: bool = false) -> void:
 	var back := get_viewport().gui_get_focus_owner()
 	var screen := SkillSelect.open(self, func() -> void: pass, ask_code)
 	screen.on_done = go.bind(screen) if ask_code else go
+	_give_back(screen, back)
+
+
+## Fechada a tela, o foco volta ao item do menu de onde ela veio.
+func _give_back(screen: Control, back: Control) -> void:
 	screen.tree_exited.connect(func() -> void:
 		if is_instance_valid(back) and back.is_inside_tree():
 			back.grab_focus())
+
+
+## Com uma corrida guardada, pergunta se é para continuar (ADR-134).
+func _open_campaign() -> void:
+	var run := RunSave.read()
+	if run == null:
+		_choose_skill(_start_run, true)
+	else:
+		_give_back(RunPage.open(self, run, _resume.bind(run), _choose_skill.bind(_start_run, true)), _campaign_button)
+
+
+## Volta à luta em que parou ou, se ela já foi vencida, à escolha das cartas.
+func _resume(run: CampaignRun) -> void:
+	CampaignRun.current = run
+	if run.cards.is_empty():
+		MatchLoader.go(get_tree(), CAMPAIGN, CampaignRun.map_of(run.level))
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	var table := CampaignOverlay.new()
+	table.run = run
+	layer.add_child(table)
+	table.connect("cards_changed", func() -> void: RunSave.store(run))
+	table.connect("continue_pressed", func() -> void:
+		run.advance()
+		MatchLoader.go(get_tree(), CAMPAIGN, CampaignRun.map_of(run.level)))
+	table.call("show_cards")
+	var out := MenuPage.button("MENU", 60.0, layer.queue_free)
+	out.position = Vector2(8, 8)
+	layer.add_child(out)
+	layer.add_child(GearButton.make(_open_settings))
 
 
 func _open_pvp() -> void:
@@ -105,4 +147,4 @@ func _start_run(screen: SkillSelect) -> void:
 	var run := CampaignRun.start() if code.is_empty() else CampaignRun.start_at(int(code.level), int(code.seed))
 	if code.get("sahur", false):
 		run.make_sahur(int(code.level))
-	MatchLoader.go(get_tree(), "res://src/core/campaign_session.tscn", CampaignRun.map_of(run.level))
+	MatchLoader.go(get_tree(), CAMPAIGN, CampaignRun.map_of(run.level))

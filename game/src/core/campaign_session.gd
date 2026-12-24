@@ -84,7 +84,22 @@ func _ready() -> void:
 		referee.call("grant_boost", 0)
 	if boss_id == &"sahur":
 		Sfx.play(self, &"tung", 2.0)
+	overlay.connect("cards_changed", _keep)
+	_keep()
 	setup_map()
+
+
+## Guarda a corrida no aparelho (ADR-134).
+func _keep() -> void:
+	if run == CampaignRun.current:
+		RunSave.store(run)
+
+
+## A corrida acabou: entra no histórico e não há mais o que continuar.
+func _close_run(won: bool) -> void:
+	if run == CampaignRun.current:
+		RunSave.clear()
+		History.add_run(run, won)
 
 
 func map_id() -> StringName:
@@ -255,19 +270,23 @@ func _on_campaign_struck(attacker: int, defender: int, result: EncounterResolver
 func _on_finished(won: bool) -> void:
 	var me: Object = referee.get("fighters")[0]
 	var dealt: float = float(_feedback.get("dealt_total")) if _feedback != null else 0.0
+	if not won:  # antes da espera: fechar o jogo ao cair não desfaz a queda
+		run.dealt += dealt
+		_close_run(false)
 	await get_tree().create_timer(END_DELAY, true, false, true).timeout
 	if not is_inside_tree():
 		return
 	if won:
 		run.win(float(me.get("rider")), float(me.get("machine")), dealt)
 		if run.is_last():
+			_close_run(true)
 			overlay.call("show_victory")
 		else:
 			run.deal()
+			_keep()
 			hints.visible = false  # não disputar espaço com as cartas
 			overlay.call("show_cards")
 	else:
-		run.dealt += dealt
 		overlay.call("show_defeat")
 	var input := controller as Node
 	if input.has_method("release_mouse"):

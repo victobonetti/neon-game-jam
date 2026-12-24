@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends Control
-## CONFIGURAÇÕES (ADR-107, ADR-117): visão, legenda dos comandos, qualidade, tela cheia,
+## CONFIGURAÇÕES (ADR-107, ADR-117): visão, teclas (ADR-133), legenda dos comandos, qualidade, tela cheia,
 ## contador de quadros e, no meio da luta, a saída. Tudo vale na hora e fica guardado no aparelho.
 
 const RED := Color(1.0, 0.337, 0.239)
@@ -60,6 +60,10 @@ func _ready() -> void:
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
 	_steer = _switch(play, ViewMode.next_steer)
+	if not MobileMode.active():
+		var keys := _button("TECLAS E MOUSE", WIDE)
+		keys.pressed.connect(func() -> void: ControlsPanel.open(self))
+		play.add_child(keys)
 	_heading(box, "VÍDEO")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)

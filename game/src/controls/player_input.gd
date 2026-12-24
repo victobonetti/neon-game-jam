@@ -15,6 +15,7 @@ var _left_down := false
 var _left_since := 0.0
 var _thrust := false
 var _right_down := false
+var _sent: Array[StringName] = []  ## ações seguras por um botão do mouse
 var _swap := false
 var _swap_dir := 1
 var _captured_at := -1.0
@@ -44,7 +45,8 @@ func _input(event: InputEvent) -> void:
 		_look += Vector2(-motion.relative.x, -motion.relative.y) * MOUSE_SENSITIVITY
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
-		if button.button_index == MOUSE_BUTTON_LEFT:
+		var action := KeyBindings.action_of(-button.button_index)  # à escolha do jogador (ADR-133)
+		if action == &"attack":
 			if button.pressed:
 				_left_down = true
 				_left_since = Time.get_ticks_msec() / 1000.0
@@ -52,8 +54,10 @@ func _input(event: InputEvent) -> void:
 				_left_down = false
 				if Time.get_ticks_msec() / 1000.0 - _left_since < THRUST_TAP:
 					_thrust = true
-		elif button.button_index == MOUSE_BUTTON_RIGHT:
+		elif action == &"parry":
 			_right_down = button.pressed
+		elif action != &"":
+			_send(action, button.pressed)
 		elif button.pressed and (button.button_index == MOUSE_BUTTON_WHEEL_UP or button.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			_swap = true  # roda do mouse troca de arma (ADR-46); para baixo volta (ADR-54)
 			_swap_dir = -1 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else 1
@@ -86,7 +90,21 @@ func _process(_delta: float) -> void:
 		_attack_since = Time.get_ticks_msec() / 1000.0
 
 
+## Botão do mouse que faz o papel de uma tecla: o resto do jogo só vê a ação.
+func _send(action: StringName, pressed: bool) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	if pressed and not _sent.has(action):
+		_sent.append(action)
+	elif not pressed:
+		_sent.erase(action)
+
+
 func release_mouse() -> void:
+	for action: StringName in _sent.duplicate():
+		_send(action, false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_left_down = false
 	_right_down = false
@@ -94,7 +112,7 @@ func release_mouse() -> void:
 
 func _exit_tree() -> void:
 	if mouse_captured():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		release_mouse()
 
 
 func get_intent() -> BikeIntent:
@@ -136,13 +154,13 @@ func get_intent() -> BikeIntent:
 		touch_select = int(touch_controls.call("take_select"))
 	_intent.attack = (_left_down and _intent.free_aim) or Input.is_action_pressed(&"attack") or touch_hold or tap
 	_intent.thrust = (_thrust and _intent.free_aim) or Input.is_action_just_released(&"attack") and _attack_tap() or tap
-	# Aparar (ADR-43): clique direito com o mouse preso, F ou LB; no celular, deslizar para cima.
+	# Aparar (ADR-43): de fábrica, clique direito com o mouse preso, F ou LB; no celular, deslizar para cima.
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry") or touch_shield
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
 	_intent.swap_dir = _swap_dir if _swap else 1
 	_intent.select = -1
 	_intent.select_pos = touch_select
-	for i in 3:  # teclas 1 a 3: primária, secundária, pesada (ADR-73)
+	for i in 3:  # de fábrica, teclas 1 a 3: primária, secundária, pesada (ADR-73)
 		if Input.is_action_just_pressed(StringName("weapon_%d" % (i + 1))):
 			_intent.select = i
 	_look = Vector2.ZERO

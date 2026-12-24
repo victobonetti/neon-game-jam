@@ -46,8 +46,8 @@ const SAHUR_CHANCE := 0.08
 ## dica que ele dá na abertura (a do rival mais caro da luta).
 const POOL := {
 	&"novato": {"cost": 1, "from": 0, "until": 2, "hint": "Baixe a lança no clique e acerte o rival."},
-	&"lacaio": {"cost": 1, "from": 0, "until": 15, "hint": "Fracos, mas em bando. Apare com F ou clique direito."},
-	&"comum": {"cost": 2, "from": 1, "until": 15, "hint": "Eles atacam de volta: F ou clique direito apara."},
+	&"lacaio": {"cost": 1, "from": 0, "until": 15, "hint": "Fracos, mas em bando. Aparar: {parry}."},
+	&"comum": {"cost": 2, "from": 1, "until": 15, "hint": "Eles atacam de volta. Aparar: {parry}."},
 	&"muralha": {"cost": 3, "from": 2, "until": 15, "hint": "A Muralha apara bem: finte e mude a altura."},
 	&"pistoleiro": {"cost": 3, "from": 2, "until": 15, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
 	&"veterano": {"cost": 3, "from": 4, "until": 15, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},

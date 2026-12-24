@@ -16,6 +16,8 @@ const WIDTH := 330.0
 const TOP := 34.0
 const CHEERS := ["BOA!", "ISSO!", "É ASSIM!", "PEGOU O JEITO!"]
 ## A mira não é uma ação só: um nome por aparelho (mouse preso, teclado, controle).
+const SKIP_KEYS := [KEY_N, KEY_HOME, KEY_PAGEDOWN]  ## a primeira que não for comando do jogo (ADR-133)
+const BACK_KEYS := [KEY_B, KEY_END, KEY_PAGEUP]
 const AIM := ["com o mouse", "com {aim_up}", "com o analógico direito"]
 const PAD_STICK := {&"steer_left": "o ANALÓGICO ESQUERDO", &"steer_right": "ele"}
 
@@ -129,7 +131,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var by := 0
 	if event is InputEventKey and event.pressed and not event.echo:
-		by = {KEY_N: 1, KEY_B: -1}.get((event as InputEventKey).physical_keycode, 0)
+		by = {KeyBindings.first_free(SKIP_KEYS): 1, KeyBindings.first_free(BACK_KEYS): -1}.get((event as InputEventKey).physical_keycode, 0)
 	elif event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_BACK:
 		by = 1
 	if by != 0:
@@ -212,7 +214,7 @@ func refresh() -> void:
 	_why.add_theme_color_override("font_color", GOLD if note != "" or course.wants_tip() or course.told else Color(CREAM, 0.8))
 	_touch_row.visible = device == Device.TOUCH
 	_keys.visible = device != Device.TOUCH
-	_keys.text = "SELECT  PULAR" if device == Device.GAMEPAD else "N  PULAR      B  VOLTAR      ESC  MENU"
+	_keys.text = "SELECT  PULAR" if device == Device.GAMEPAD else "%s  PULAR      %s  VOLTAR      ESC  MENU" % [KeyBindings.code_name(KeyBindings.first_free(SKIP_KEYS)), KeyBindings.code_name(KeyBindings.first_free(BACK_KEYS))]
 	var loose: bool = device == Device.KEYBOARD and s.has("foe") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 	if loose:
 		_keys.text = "CLIQUE NA TELA PARA MIRAR COM O MOUSE      " + _keys.text

@@ -59,8 +59,7 @@ static func slow_target(wanted: bool, _time_scale: float) -> float:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
-			and (event as InputEventKey).physical_keycode == KEY_M:
+	if event.is_action_pressed(&"mute_music"):
 		toggle_mute()
 
 
