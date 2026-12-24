@@ -31,6 +31,37 @@ func test_editor_and_hand_made_builds_stay_put() -> void:
 	assert_false(Updater.can_update())
 
 
+class Fake:
+	extends Updater
+	var answer := ""
+	var asked := 0
+
+	func _fetch(_url: String, _to_file: String) -> PackedByteArray:
+		asked += 1
+		return answer.to_utf8_buffer()
+
+
+## Nunca falha calado, e a pergunta de rotina não incomoda quem está em dia.
+func test_it_says_what_is_going_on() -> void:
+	var u := Fake.new()
+	u.poll()
+	assert_eq(u.state, Updater.State.FAILED)
+	assert_true(u.text().contains("TENTAR DE NOVO"))
+	u.poll()
+	assert_eq(u.asked, 1, "não insiste a cada quadro")
+	u.answer = JSON.stringify(_manifest(0))
+	u.press()
+	assert_eq(u.asked, 2, "o clique tenta já")
+	assert_eq(u.text(), "VERSÃO EM DIA")
+	u._fine_until = -INF
+	u._checked -= Updater.AGAIN + 1.0
+	u.answer = ""
+	u.poll()
+	assert_eq(u.asked, 3, "com o menu parado, pergunta de novo")
+	assert_eq(u.text(), "", "sem alarde se a de rotina falhar")
+	u.free()
+
+
 func test_swap_keeps_the_old_one_aside() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_put("jogo", "velho")
