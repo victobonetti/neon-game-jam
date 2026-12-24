@@ -30,10 +30,10 @@ func _slowed_by(owner: int) -> bool:
 	return owner == slow_by
 
 
-func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:
+func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName, by: StringName = &"") -> void:
 	var f := fighters[index]
 	var before := maxf(0.0, f.rider) + maxf(0.0, f.machine)
-	super(index, owner, rider_damage, machine_damage, kind)
+	super(index, owner, rider_damage, machine_damage, kind, by)
 	if owner >= 0 and not allied(owner, index):
 		dealt[owner] = float(dealt.get(owner, 0.0)) + maxf(0.0, before - maxf(0.0, f.rider) - maxf(0.0, f.machine))
 

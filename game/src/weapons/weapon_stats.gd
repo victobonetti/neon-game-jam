@@ -95,6 +95,9 @@ const TABLE := {
 		"gun_arm_multiplier": 0.6,
 		"player_gun_spread": 0.45,  ## graus de erro do jogador
 		"bullet_range": 200.0,  ## m até sumir
+		"bullet_near": 25.0,  ## m com o dano cheio; vale para a metralhadora também (ADR-109)
+		"bullet_far": 90.0,  ## m: daqui em diante sobra só `bullet_far_keep`
+		"bullet_far_keep": 0.4,
 	},
 	## ESCOPETA REMENDADA (ADR-91): o dano por chumbo é sg_damage × gun_damage_*
 	&"escopeta": {
@@ -133,7 +136,7 @@ const TABLE := {
 		"mg_ammo": 45,  ## balas no pente
 		"mg_rate": 13.0,  ## balas por segundo segurando o gatilho
 		"mg_reload": 2.4,  ## s para recarregar (demora)
-		"mg_damage": 0.5,  ## dano de cada bala × o da pistola (14 no peito → 7)
+		"mg_damage": 0.42,  ## dano de cada bala × o da pistola (14 no peito → 5,9)
 		"mg_spread": 0.9,  ## graus de erro (mirando: × ads_spread_scale)
 		"mg_heat_spread": 0.9,  ## graus a mais com o cano quente
 		"mg_reserve_start": 2,  ## pentes de reserva no começo da luta (ADR-73)
@@ -149,9 +152,9 @@ const TABLE := {
 		"rocket_speed": 140.0,  ## m/s (ADR-59: 75 → 140, mais rápido; ainda se vê o rastro)
 		"rocket_range": 260.0,
 		"rocket_spread": 0.4,  ## graus
-		"blast_radius": 10.0,  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10)
-		"blast_rider": 68.0,  ## no centro; cai com a distância
-		"blast_machine": 84.0,
+		"blast_radius": 8.0,  ## m: todo mundo aqui dentro leva e voa (ADR-59: 8 → 10; ADR-109: volta a 8)
+		"blast_rider": 46.0,  ## no centro; cai com a distância. Dois foguetes em cheio derrubam, um não (ADR-109)
+		"blast_machine": 54.0,
 		"blast_direct": 1.3,  ## acerto em cheio: × isso
 		"blast_push": 16.0,  ## m/s para longe da explosão
 		"blast_lift": 11.0,  ## m/s para cima
@@ -165,8 +168,8 @@ const TABLE := {
 		"nuke_crate": 1,  ## bombas por caixa
 		"crate_every": 20.0,  ## s entre caixas: bomba é rara
 		"blast_radius": 18.0,
-		"blast_rider": 95.0,
-		"blast_machine": 110.0,
+		"blast_rider": 125.0,  ## a mais forte do jogo: rara, avisada e fura a couraça (ADR-109)
+		"blast_machine": 140.0,
 		"blast_push": 24.0,
 		"blast_lift": 16.0,
 	},
@@ -222,12 +225,12 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("MOTO", num(r.sword_bike_machine * k), r.sword_bike_machine * k))
 			out.append(_line("CADÊNCIA", "%s golpes/s" % num(1.0 / cycle), 1.0 / cycle))
 			var spin: float = r.sword_chest_rider * r.sword_spin_mult
-			out.append(_line("GIRO", "%s por volta, %s/s" % [num(spin), num(1.0 / r.sword_spin_time)], spin / r.sword_spin_time))
+			out.append(_line("GIRO", "%s × %s/s" % [num(spin), num(1.0 / r.sword_spin_time)], spin / r.sword_spin_time))
 			out.append(_line("CARGA", "%s s" % num(r.sword_charge_time), r.sword_charge_time, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.sword_reach_out), r.sword_reach_out))
 			out.append(_line("EMPURRÃO", "%s m/s" % num(r.sword_push), r.sword_push))
 			if r.sword_pierce > 0.0:
-				out.append(_line("ATRAVESSA AURA", "%d%%" % roundi(r.sword_pierce * 100.0), r.sword_pierce))
+				out.append(_line("FURA AURA", "%d%%" % roundi(r.sword_pierce * 100.0), r.sword_pierce))
 		&"pistola":
 			out.append(_line("DANO", num(r.gun_damage_rider), r.gun_damage_rider))
 			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))
@@ -236,6 +239,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("PENTE", "%d balas" % r.gun_ammo, r.gun_ammo))
 			out.append(_line("RECARGA", "%s s" % num(r.gun_reload), r.gun_reload, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
+			out.append(_line("CHEIO ATÉ", "%s m" % num(r.bullet_near), r.bullet_near))
 		&"escopeta":
 			var pellet: float = r.gun_damage_rider * r.sg_damage
 			out.append(_line("DANO/TIRO", num(pellet * r.sg_pellets), pellet * r.sg_pellets))
@@ -264,6 +268,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("DANO/S", num(hit * r.mg_rate), hit * r.mg_rate))
 			out.append(_line("PENTE", "%d balas" % r.mg_ammo, r.mg_ammo))
 			out.append(_line("RECARGA", "%s s" % num(r.mg_reload), r.mg_reload, -1))
+			out.append(_line("CHEIO ATÉ", "%s m" % num(r.bullet_near), r.bullet_near))
 			out.append(_line("RESERVA", "%d de %d pentes" % [r.mg_reserve_start, r.mg_reserve_max], r.mg_reserve_start * 10 + r.mg_reserve_max))
 			out.append(_line("PRECISÃO", "%s° a %s°" % [num(r.mg_spread), num(r.mg_spread + r.mg_heat_spread)], r.mg_spread + r.mg_heat_spread, -1))
 		&"bazuca":

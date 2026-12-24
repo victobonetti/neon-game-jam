@@ -430,6 +430,11 @@ func rules_of(id: StringName) -> JoustRules:
 	return weapon_rules.get(id, rules)
 
 
+## A arma na mão: decide a couraça (ADR-109).
+func held_weapon() -> StringName:
+	return loadout.active
+
+
 ## Arma de golpe na mão (ou a última): bastão ou espada. O árbitro usa para saber as regras.
 func melee_id() -> StringName:
 	return loadout.active if WeaponCatalog.is_swung(loadout.active) else WeaponCatalog.SWORD

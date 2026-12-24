@@ -80,6 +80,7 @@ class Fighter:
 	var machine := MAX_HEALTH
 	## Melhorias do roguelike (ADR-73): comportamentos ativos, dano recebido por tipo e contadores.
 	var perks: Array[StringName] = []
+	var plate := 0.0  ## couraça da arma na mão: 0 aberta, 1 fechada (ADR-109)
 	var in_kind := {}  ## tipo de dano (KIND_*) → multiplicador
 	var unseat_scale := 1.0  ## força dos golpes que arrancam este piloto × isso
 	var is_boss := false
@@ -147,6 +148,15 @@ class Fighter:
 
 	func melee_id() -> StringName:
 		return node.call("melee_id") if node != null and node.has_method("melee_id") else WeaponCatalog.SWORD
+
+	## A arma na mão agora; vazia para quem não tem (o Blindado e os dublês dos testes): sem couraça.
+	func held() -> StringName:
+		return node.call("held_weapon") if node != null and node.has_method("held_weapon") else &""
+
+	## Quanto do dano `kind` passa pela couraça. A placa própria do chefe não soma com ela.
+	func armor(kind: StringName, by: StringName) -> float:
+		var k := Armor.taken(plate, held(), kind, by)
+		return maxf(k, 0.9) if is_boss and dmg_in < 1.0 else k
 
 	## O machado na mão engole a bala que chega, se tem carga para isso.
 	func swallows() -> bool:
@@ -532,6 +542,7 @@ func step(delta: float) -> void:
 			var me := fighters[0]
 			_gain(0, rules.skill_charge_scale / SkillCatalog.recharge(me.skill, me.skill_recharge) * delta / maxf(Engine.time_scale, 0.01))
 		for f: Fighter in fighters:
+			f.plate = 0.0 if f.immune(clock) or f.down else Armor.step(f.plate, f.held(), delta)
 			# Muro: raspar em velocidade danifica a moto (ADR-17: vida dupla).
 			if not f.down and f.sim.hit_wall and f.sim.speed > 15.0 and not f.immune(clock) and not f.has_perk(&"parachoque"):
 				f.machine -= rules.wall_damage_per_second * delta
@@ -652,7 +663,7 @@ func _apply_volley(v: Dictionary) -> void:
 	if atk.has_perk(&"cartucho_fogo"):
 		def.burn_until = maxf(def.burn_until, clock + 3.0)
 		def.burn_owner = int(v.owner)
-	_apply_effect(e, int(v.target), int(v.owner), &"bullet")
+	_apply_effect(e, int(v.target), int(v.owner), &"bullet", WeaponCatalog.SHOTGUN)
 	_gain(int(v.owner), 0.06)
 	shot_hit.emit(int(v.owner), int(v.target), result, v.point)
 
@@ -734,6 +745,8 @@ func _step_bullets(delta: float) -> void:
 				alive.append(_send_back(b, best_i, point))
 			continue
 		var scale: float = fighters[b.owner].bullet_damage * float(b.get("damage", 1.0))
+		if weapon == WeaponCatalog.GUN or weapon == WeaponCatalog.MACHINE_GUN:
+			scale *= atk.rules_for(weapon, rules).bullet_keep(float(b.traveled) + from.distance_to(point))
 		if scale != 1.0:
 			result.defender.rider_damage *= scale
 			result.defender.bike_damage *= scale
@@ -756,7 +769,7 @@ func _step_bullets(delta: float) -> void:
 			sum.defender.bike_damage += result.defender.bike_damage
 			sum.defender.wobble += result.defender.wobble
 			continue
-		_apply_effect(result.defender, best_i, b.owner, &"bullet")
+		_apply_effect(result.defender, best_i, b.owner, &"bullet", weapon)
 		_gain(b.owner, 0.04 * minf(1.0, float(b.get("damage", 1.0))))
 		shot_hit.emit(b.owner, best_i, result, point)
 		if weapon == WeaponCatalog.GUN and atk.has_perk(&"incendiaria"):
@@ -958,7 +971,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 			var power := atk.rules_for(WeaponCatalog.LANCE, rules)
 			_hurt(d, a, (power.hit_base + power.hit_speed_bonus * ratio) * 0.5, 0.0, &"melee")
 	elif result.defender.rider_damage + result.defender.bike_damage > 0.0 and atk.has_perk(&"explosiva"):
-		explode(a, def.sim.world_position() + def.sim.world_up(), -1, 0.45, 7.0)
+		explode(a, def.sim.world_position() + def.sim.world_up(), -1, 0.65, 7.0)
 	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY and def.counter_time > 0.0:
 		def.counter_until = clock + def.counter_time  # contragolpe
 	if result.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY:
@@ -1188,11 +1201,13 @@ func _extinguish(index: int) -> void:
 ## Todo dano passa por aqui (ADR-73): multiplicadores de quem bate, de quem leva e do tipo
 ## (&"melee", &"bullet", &"fire", &"blast", &"collision", &"fall"), e as melhorias que reagem a
 ## causar dano. `owner` −1 = ninguém (queda, pouso).
-func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName) -> void:
+func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, kind: StringName, by: StringName = &"") -> void:
 	var me := fighters[index]
 	if me.ghosted(clock):
 		return
 	var mult: float = me.dmg_in * me.assist_in * float(me.in_kind.get(kind, 1.0))
+	if owner >= 0:
+		mult *= me.armor(kind, by)
 	if me.opened(clock) and owner >= 0:
 		mult *= me.open_mult
 	var rider_mult := 1.0
@@ -1597,7 +1612,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 		if i == direct:
 			k = own.blast_direct
 		k = maxf(k, 0.15)
-		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast")
+		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast", weapon)
 		# Para longe do ponto e para cima. O lado conta menos (a moto não sai da pista voando).
 		var away := center - point
 		var up := f.sim.world_up()
@@ -1650,13 +1665,13 @@ func _step_jump_events() -> void:
 
 
 ## Dano, empurrão para longe do outro e aviso ao visual de quem sofreu.
-func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int, kind: StringName = &"melee") -> void:
+func _apply_effect(e: EncounterResolver.Effect, me_index: int, other_index: int, kind: StringName = &"melee", by: StringName = &"") -> void:
 	var me := fighters[me_index]
 	var other := fighters[other_index]
 	if me.immune(clock):
 		return  # imortal no boost (ADR-48)
 	_hurt(me_index, other_index, e.rider_damage, e.bike_damage,
-			&"collision" if e.outcome == EncounterResolver.Outcome.COLLISION else kind)
+			&"collision" if e.outcome == EncounterResolver.Outcome.COLLISION else kind, by)
 	var away := signf(me.sim.x - other.sim.x)
 	if away == 0.0:
 		away = 1.0 if me_index < other_index else -1.0
@@ -1757,7 +1772,7 @@ func _rise(index: int) -> void:
 	f.rider = f.max_rider * 0.4
 	f.machine = maxf(f.machine, f.max_machine * 0.4)
 	grant_boost(index)
-	explode(index, f.sim.world_position() + f.sim.world_up() * 0.5, -1, 0.5, 14.0)
+	explode(index, f.sim.world_position() + f.sim.world_up() * 0.5, -1, 0.75, 14.0)
 	perk_fired.emit(&"fenix", f.sim.world_position() + f.sim.world_up())
 
 

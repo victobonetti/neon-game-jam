@@ -115,6 +115,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [106](ADR-106-corpo-a-corpo-continuo.md) | Corpo a corpo contínuo e lança que quebra menos | Aceito |
 | [107](ADR-107-painel-de-video.md) | Painel de vídeo: níveis de qualidade, tela cheia e FPS | Aceito |
 | [108](ADR-108-mira-borda-e-qualidade-padrao.md) | Mira no centro, borda que não prende e qualidade BAIXA por padrão | Aceito |
+| [109](ADR-109-couraca-pela-arma.md) | Couraça pela arma na mão, tiros que perdem força e bazuca abaixo da nuke | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

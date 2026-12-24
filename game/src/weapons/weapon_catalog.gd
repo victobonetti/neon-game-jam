@@ -28,7 +28,7 @@ const DATA := {
 	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "color": Color(1.0, 0.34, 0.24),
 		"desc": "Segure o clique: baixa e acerta quem vem de frente. Quebra no capacete ou no 2º golpe no peito e se refaz em 4 s."},
 	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
-		"desc": "Taco lento e pesado, carrega sozinho. Clique: bastonada que joga longe. Segure: gira sem parar."},
+		"desc": "Taco pesado, carrega sozinho. Clique: joga longe. Segure: gira sem parar."},
 	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
 		"desc": "Raspa no chão e carrega. Clique: corte rápido pela esquerda. Segure: gira sem parar. Corta balas."},
 	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
@@ -42,9 +42,9 @@ const DATA := {
 	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "color": Color(0.95, 0.85, 0.55),
 		"desc": "Segure o clique: rajada contínua. F: mirar. Pentes só nas caixas da pista."},
 	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "color": Color(0.75, 0.85, 0.3),
-		"desc": "Dano absurdo em área e todo mundo voa. F: mirar. Foguetes só nas caixas da pista."},
+		"desc": "Explosão que joga todo mundo longe; dois em cheio derrubam. F: mirar. Foguetes só nas caixas da pista."},
 	&"nuke": {"name": "NUKE", "short": "NUKE", "slot": &"pesada", "color": Color(1.0, 0.9, 0.2),
-		"desc": "Só um botão. O círculo mostra onde: aperte, e uma bomba enorme cai do céu. Mais bombas nas caixas."},
+		"desc": "Só um botão. O círculo mostra onde: aperte, e a maior explosão do jogo cai do céu e fura a couraça. Mais bombas nas caixas."},
 }
 
 

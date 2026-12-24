@@ -109,6 +109,9 @@ extends Resource
 @export var gun_reload: float = WeaponStats.TABLE.pistola.gun_reload
 @export var bullet_speed: float = 600.0  ## m/s (ADR-49: ainda mais rápida)
 @export var bullet_range: float = WeaponStats.TABLE.pistola.bullet_range
+@export var bullet_near: float = WeaponStats.TABLE.pistola.bullet_near
+@export var bullet_far: float = WeaponStats.TABLE.pistola.bullet_far
+@export var bullet_far_keep: float = WeaponStats.TABLE.pistola.bullet_far_keep
 @export var gun_damage_rider: float = WeaponStats.TABLE.pistola.gun_damage_rider
 @export var gun_damage_bike: float = WeaponStats.TABLE.pistola.gun_damage_bike
 @export var gun_helmet_multiplier: float = WeaponStats.TABLE.pistola.gun_helmet_multiplier
@@ -211,7 +214,7 @@ extends Resource
 @export var blast_direct: float = WeaponStats.TABLE.bazuca.blast_direct
 @export var blast_push: float = WeaponStats.TABLE.bazuca.blast_push
 @export var blast_lift: float = WeaponStats.TABLE.bazuca.blast_lift
-@export var crate_every: float = 8.0  ## s entre caixas de foguete na pista (com a bazuca no coldre)
+@export var crate_every: float = 11.0  ## s entre caixas de foguete na pista (com a bazuca no coldre)
 @export var crate_max: int = 2  ## caixas na pista ao mesmo tempo
 @export var crate_radius: float = 2.6  ## m para pegar
 
@@ -245,6 +248,11 @@ extends Resource
 @export var sword_pierce: float = WeaponStats.TABLE.espada.sword_pierce
 @export var sword_rest_angle: float = WeaponStats.TABLE.espada.sword_rest_angle
 @export var sword_sweep: bool = WeaponStats.TABLE.espada.sword_sweep
+
+
+## Quanto da força a bala da pistola e da metralhadora ainda tem a `distance` m (ADR-109).
+func bullet_keep(distance: float) -> float:
+	return lerpf(1.0, bullet_far_keep, clampf((distance - bullet_near) / maxf(1.0, bullet_far - bullet_near), 0.0, 1.0))
 
 
 ## Tempo até o contato a partir da distância e da velocidade de aproximação.

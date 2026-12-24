@@ -718,6 +718,8 @@ func _on_shot_hit(owner: int, target: int, result: EncounterResolver.Result, poi
 	ImpactFx.streaks(self, point, ImpactFx.SPARK, 8, 9.0, 0.25)
 	ImpactFx.star(self, point, ImpactFx.CRIT_GOLD if crit else ImpactFx.SPARK, 0.4 if crit else 0.22, 0.09)
 	ImpactFx.light_flash(self, point, ImpactFx.SPARK, 2.5, 4.0, 0.08)
+	if float(referee.get("fighters")[target].get("plate")) >= 1.0:
+		ImpactFx.streaks(self, point, WeaponBar.STEEL, 10, 7.0, 0.3)  # a couraça segurou (ADR-109)
 	Sfx.play_at(self, &"crit" if crit else &"clang", point, -6.0 if crit else -9.0, 1.5)
 	if d.rider_damage > 0.0:
 		var victim: Node3D = referee.get("fighters")[target].get("node")

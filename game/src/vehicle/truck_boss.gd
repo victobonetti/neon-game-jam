@@ -60,6 +60,11 @@ func _make_model() -> Node3D:
 	return TruckModel.new()
 
 
+## Sem couraça de arma: ele já é uma parede (ADR-109).
+func held_weapon() -> StringName:
+	return &""
+
+
 func stance() -> int:
 	return EncounterResolver.Stance.NONE
 

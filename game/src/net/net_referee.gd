@@ -37,7 +37,7 @@ func _hit_stop() -> void:
 	pass
 
 
-func _hurt(_index: int, _owner: int, _rider: float, _machine: float, _kind: StringName) -> void:
+func _hurt(_index: int, _owner: int, _rider: float, _machine: float, _kind: StringName, _by: StringName = &"") -> void:
 	pass  # a vida chega pronta do servidor
 
 
@@ -48,6 +48,8 @@ func step(delta: float) -> void:
 	clock += delta
 	var gap := client.clock() - clock
 	clock = maxf(0.0, clock + (gap if absf(gap) > 0.25 else gap * minf(1.0, delta * 2.0)))
+	for f: Fighter in fighters:
+		f.plate = 0.0 if f.immune(clock) or f.down else Armor.step(f.plate, f.held(), delta)  # só para as faíscas
 	_predict_player()
 	_count_broken(delta)
 	_step_bullets(delta)

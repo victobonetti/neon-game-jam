@@ -230,6 +230,9 @@ func _draw() -> void:
 	draw_string(font, Vector2(33, 11), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color.lerp(Color.WHITE, 0.25))
 	if not is_weapon():
 		draw_string(font, Vector2(s.x - 124, 11), UpgradeCatalog.scope_name(data), HORIZONTAL_ALIGNMENT_RIGHT, 118, 8, Color(CREAM, 0.8))
+	elif Armor.text(weapon) != "":  # o que ela faz com o dano que chega (ADR-109)
+		var heavy := WeaponCatalog.slot_of(weapon) == WeaponCatalog.HEAVY
+		draw_string(font, Vector2(s.x - 124, 11), Armor.text(weapon), HORIZONTAL_ALIGNMENT_RIGHT, 118, 8, BAD if heavy else GOOD)
 	var edge := shape.duplicate()
 	edge.append(shape[0])
 	var wide := 1.0 + 1.2 * _lit

@@ -39,6 +39,10 @@ func rules_of(id: StringName) -> JoustRules:
 	return _rules.get(id, rules)
 
 
+func held_weapon() -> StringName:
+	return weapon
+
+
 func melee_id() -> StringName:
 	return weapon if WeaponCatalog.is_swung(weapon) else WeaponCatalog.SWORD
 
