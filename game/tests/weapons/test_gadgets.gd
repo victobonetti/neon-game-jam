@@ -340,33 +340,125 @@ func test_the_grenade_lights_up_when_the_hand_squeezes() -> void:
 	g.free()
 
 
-## Só a luz muda com as cartas: o metal é o mesmo e a ordem não conta.
-func test_the_grenade_changes_its_lights_with_the_cards() -> void:
+## ADR-158: o tipo é o da carta mais rara; no empate, o da última. Os atributos de todas ficam.
+func test_each_card_changes_the_kind_and_keeps_its_gift() -> void:
 	var run := CampaignRun.new()
 	run.weapons = [&"granada"]
-	assert_eq(run.flash_level(), 1)
-	run.apply(&"bolsa")
-	assert_eq(run.flash_level(UpgradeCatalog.find(&"magnesio")), 3, "a carta mostrada já conta")
-	assert_eq(run.flash_level(UpgradeCatalog.find(&"faro")), 2, "a do drone não")
-	assert_eq(WeaponStats.rules_for(JoustRules.new(), &"granada", run.weapon_mods(&"granada")).flash_level, 2)
-	for id: StringName in [&"pavio_curto", &"sugador", &"magnesio", &"presa_facil", &"curto"]:
-		run.apply(id)
-	assert_eq(run.flash_level(), FlashModel.TOP)
+	var name_of := func(extra: Dictionary = {}) -> String: return FlashKind.LIST[run.flash_kind(extra)].name
+	assert_eq(name_of.call(), "LUZ")
+	run.apply(&"rapida")
+	assert_eq(name_of.call(), "RÁPIDA")
+	assert_eq(name_of.call(UpgradeCatalog.find(&"magnesio")), "MAGNÉSIO", "a carta mostrada já conta")
+	assert_eq(name_of.call(UpgradeCatalog.find(&"faro")), "RÁPIDA", "a do drone não")
+	run.apply(&"estrondo")
+	var r: JoustRules = WeaponStats.rules_for(JoustRules.new(), &"granada", run.weapon_mods(&"granada"))
+	var base: Dictionary = WeaponStats.TABLE.granada
+	assert_eq(r.flash_kind, FlashKind.BLAST)
+	assert_eq(r.flash_ammo, int(base.flash_ammo) + 1, "a rápida continua valendo")
+	assert_almost_eq(r.flash_time, float(base.flash_time) * 0.5, 0.001, "estrondo cega pouco")
+	run.apply(&"sugador")
+	assert_eq(name_of.call(), "ESTRONDO", "uma prata depois não desfaz")
+	run.apply(&"poco")
+	r = WeaponStats.rules_for(JoustRules.new(), &"granada", run.weapon_mods(&"granada"))
+	assert_eq(r.flash_kind, FlashKind.GRAVITY, "empate: a última")
+	assert_almost_eq(r.flash_time, float(base.flash_time), 0.001, "e cega inteiro de novo")
+	assert_almost_eq(r.flash_damage, float(base.flash_damage) + 20.0, 0.001, "o dano fica")
+	run.apply(&"antimateria")
+	r = WeaponStats.rules_for(JoustRules.new(), &"granada", run.weapon_mods(&"granada"))
+	assert_eq([r.flash_kind, r.flash_rest], [FlashKind.DARK, FlashKind.GRAVITY], "as outras seguem no tipo de antes")
+	for u in UpgradeCatalog.ALL:
+		if u.get("weapon", &"") == WeaponCatalog.FLASH:
+			assert_eq(FlashKind.LIST.filter(func(k: Dictionary) -> bool: return k.card == u.id).size(), 1, "%s tem tipo" % u.id)
+
+
+func test_the_hole_grows_with_the_other_cards() -> void:
+	for want: Array in [[[], 0], [[&"poco", &"curto"], 0], [[&"antimateria"], 1], [[&"antimateria", &"rapida"], 2], [[&"rapida", &"antimateria", &"sugador"], 3],
+			[[&"poco", &"antimateria"], 3], [[&"antimateria", &"faro"], 1]]:
+		assert_eq(FlashKind.hole_power(want[0]), want[1], str(want[0]))
+	for power: int in [1, 2, 3]:
+		_arena([0.0, 60.0], [&"antimateria"] as Array[StringName])
+		bikes[0].own[WeaponCatalog.FLASH] = WeaponStats.rules_for(bikes[0].base, WeaponCatalog.FLASH, [["hole_power", "=", power]])
+		for x: Object in f:
+			x.max_rider = 150.0
+			x.max_machine = 150.0
+			x.rider = 150.0
+			x.machine = 150.0
+		var g: Gadgets = ref.gadgets()
+		assert_almost_eq(g.hole_reach(0), Gadgets.HOLE_REACH[power - 1], 0.001)
+		g.hole_at(0, ref.chest_of(1), Gadgets.HOLE_WARN)
+		for i in 60:
+			g.step(DT)
+		assert_almost_eq(f[1].rider, [90.0, 60.0, 0.0][power - 1], 0.01, "força %d" % power)
+		_done()
+
+
+func test_the_grenade_changes_its_lights_with_the_kind() -> void:
 	var g := FlashModel.new()
 	g._ready()
 	var metal := (g._halves[0].get_child(0) as MeshInstance3D).mesh
 	var seen := {}
-	for n in range(1, FlashModel.TOP + 1):
-		g.level = n
+	for n in FlashKind.LIST.size():
+		g.kind = n
 		seen[g._line_mat.get_shader_parameter("tint")] = true
 		assert_eq((g._halves[0].get_child(0) as MeshInstance3D).mesh, metal)
-	assert_eq(seen.size(), FlashModel.TOP, "uma cor para cada")
+	assert_eq(seen.size(), FlashKind.LIST.size(), "uma cor para cada")
 	g.free()
+
+
+## ADR-158: ela nunca estoura na batida: quica e estoura logo depois, perto de onde bateu.
+func test_grenade_bounces_before_it_bursts() -> void:
+	_arena([0.0, 25.0])
+	var g: Gadgets = ref.gadgets()
+	var fuse: float = f[0].rules_for(WeaponCatalog.FLASH, ref.rules).flash_fuse
+	for foe: bool in [true, false]:
+		bikes[1].sim.speed = 40.0 if foe else 0.0
+		var burst_at := []
+		ref.flash_burst.connect(func(_o: int, p: Vector3) -> void: burst_at.append(p))
+		var from: Vector3 = ref.chest_of(0) + Vector3.UP * 0.6
+		g.throw_flash(0, from, (ref.chest_of(1) - from).normalized() if foe else (bikes[0].sim.forward_vector() + Vector3.DOWN * 0.6).normalized())
+		if not foe:
+			bikes[1].sim.s = 120.0
+		var hit_at := -1.0
+		var where := Vector3.ZERO
+		for i in 240:
+			ref.clock += DT
+			g.step(DT)
+			if g.flashes.is_empty():
+				break
+			if int(g.flashes[0].hops) > 0 and hit_at < 0.0:
+				hit_at = ref.clock
+				where = g.flashes[0].pos
+				assert_true(burst_at.is_empty(), "não na hora")
+		assert_true(hit_at > 0.0 and burst_at.size() == 1, "bateu e estourou")
+		assert_almost_eq(ref.clock - hit_at, fuse, DT * 1.5)
+		assert_true((burst_at[0] as Vector3).distance_to(where) > 0.3, "andou depois de bater")
+		assert_true((burst_at[0] as Vector3).distance_to(where) < 8.0, "mas pouco: %s" % (burst_at[0] as Vector3).distance_to(where))
+		if foe:
+			assert_true((burst_at[0] as Vector3).distance_to(ref.chest_of(1)) < 6.0, "perto do rival")
+		assert_true((burst_at[0] as Vector3).y > 0.0, "acima do chão")
+	_done()
+
+
+## Sem bater em nada, ela não estoura no meio do caminho.
+func test_grenade_waits_for_a_surface() -> void:
+	_arena([0.0, 90.0])
+	ref.gadgets().throw_flash(0, ref.chest_of(0) + Vector3.UP, Vector3.UP)
+	_run(1.5)
+	assert_eq(log.burst, 0)
+	_run(6.0)
+	assert_eq(log.burst, 1)
+	var inside: Vector3 = -bikes[0].sim.track.outward(0.0)
+	ref.gadgets().throw_flash(0, ref.chest_of(0) + inside * 12.0, inside + Vector3.DOWN)
+	_run(0.1)
+	assert_eq(ref.gadgets().flashes[0].hops, 1, "quica também no miolo da arena")
+	assert_true(ref.gadgets().flashes[0].pos.y > 0.0)
+	_done()
 
 
 ## ADR-152: a primeira granada abre o buraco negro; avisa, arrasta e destrói; a segunda é comum.
 func test_antimatter_opens_once_warns_and_destroys() -> void:
 	_arena([0.0, 60.0], [&"antimateria"] as Array[StringName])
+	bikes[0].own[WeaponCatalog.FLASH] = WeaponStats.rules_for(bikes[0].base, WeaponCatalog.FLASH, [["hole_power", "=", 3]])
 	var g: Gadgets = ref.gadgets()
 	var opened := []
 	ref.hole_opened.connect(func(o: int, _p: Vector3, _t: float) -> void: opened.append(o))

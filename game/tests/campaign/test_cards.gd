@@ -117,19 +117,21 @@ func test_run_alternates_and_bosses_give_both() -> void:
 	CampaignRun.current = null
 
 
-## ADR-149: o drone cresce com o número de cartas dele, em qualquer ordem, e isso não mexe nos números.
+## ADR-149, ADR-158: o drone cresce com a raridade das cartas dele, em qualquer ordem, e isso não mexe nos números.
 func test_the_drone_grows_with_its_cards_in_any_order() -> void:
 	for u: Dictionary in UpgradeCatalog.ALL:
 		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s conta" % u.id)
 	assert_eq(DroneForm.level(0), 1)
 	for first: StringName in DroneForm.PARTS:
-		assert_eq(DroneForm.level(DroneForm.bit(first)), 2, "qualquer carta conta igual")
+		assert_eq(DroneForm.level(DroneForm.bit(first)), [2, 3, 5][int(UpgradeCatalog.find(first).tier)], str(first))
+	for pair: Array in [[&"faro", &"casco_duro", 3], [&"faro", &"cacador", 4], [&"rancor", &"cacador", 4], [&"faro", &"dupla", 5]]:
+		assert_eq(DroneForm.level(DroneForm.parts_of([pair[0], pair[1]])), pair[2])
 	assert_eq(DroneForm.level(DroneForm.parts_of(DroneForm.PARTS)), DroneForm.TOP)
 	var run := CampaignRun.new()
 	run.weapons = [WeaponCatalog.DRONE] as Array[StringName]
 	run.apply(&"cacador")
 	var grown := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
-	assert_eq(DroneForm.level(grown.drone_parts), 2)
+	assert_eq(DroneForm.level(grown.drone_parts), 3)
 	assert_almost_eq(grown.drone_rider, float(WeaponStats.TABLE.drone.drone_rider), 0.001, "crescer não dá dano")
 	assert_almost_eq(grown.drone_health, float(WeaponStats.TABLE.drone.drone_health), 0.001, "nem resistência")
 
@@ -374,22 +376,15 @@ func test_drag_turns_instead_of_picking() -> void:
 	card.free()
 
 
-## ADR-152: a antimatéria só entra no sorteio depois de outra carta da granada.
-func test_antimatter_waits_for_a_grenade_card() -> void:
-	var u := UpgradeCatalog.find(&"antimateria")
-	assert_false(UpgradeCatalog.ready(u, []))
-	assert_false(UpgradeCatalog.ready(u, [&"faro"]), "a do drone não conta")
-	assert_true(UpgradeCatalog.ready(u, [&"bolsa"]))
-	assert_true(UpgradeCatalog.ready(UpgradeCatalog.find(&"couraca"), []))
+## ADR-158: a antimatéria pode sair logo na primeira mão.
+func test_antimatter_needs_no_other_card() -> void:
 	var seen := false
-	for k in 200:
+	for k in 40:
 		var run := CampaignRun.new()
 		run.rng.seed = k
 		run.weapons = [WeaponCatalog.FLASH] as Array[StringName]
-		assert_true(run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") != &"antimateria", "cedo demais")
-		run.apply(&"bolsa")
 		seen = seen or run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") == &"antimateria"
-	assert_true(seen, "depois dela, aparece")
+	assert_true(seen)
 
 
 ## ADR-154: quanto mais rara a carta de dano do drone, mais ela rende por lançamento.

@@ -33,7 +33,7 @@ const MODELS := {
 var id: StringName
 var still := false
 var parts := 0  ## a evolução do drone que se quer mostrar (ADR-146)
-var flash_level := 1  ## a forma da granada (ADR-151)
+var flash_kind := FlashKind.LIGHT  ## o tipo da granada (ADR-158)
 var wait := 0  ## quadros até montar: várias na mesma tela entram uma por quadro, sem engasgo
 var _view: SubViewport
 var _pivot: Node3D
@@ -101,7 +101,7 @@ func _build() -> void:
 	if id == WeaponCatalog.DRONE:
 		model.set("parts", parts)
 	elif id == WeaponCatalog.FLASH:
-		model.set("level", flash_level)
+		model.set("kind", flash_kind)
 	# A arma aponta para −Z: aqui ela deita de lado, com o cano para a direita.
 	var frame := Node3D.new()
 	frame.basis = Basis(Vector3.BACK, float(data.roll)) * Basis(Vector3.UP, -PI * 0.5)

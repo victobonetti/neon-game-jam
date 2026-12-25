@@ -49,12 +49,12 @@ func test_every_round_gives_a_weapon_and_a_general_card() -> void:
 	assert_eq(m.picks_left[0], 2)
 
 
-## ADR-154: a carta de arma gira, nenhuma arma passa de duas e a raridade de cada mão é igual para todos.
-func test_weapon_cards_rotate_and_are_capped() -> void:
+## ADR-154, ADR-158: a carta de arma é sempre livre, nenhuma arma passa de duas e a raridade de cada mão é igual para todos.
+func test_weapon_cards_are_free_and_capped() -> void:
 	var A := CampaignRun.ARMS
 	var G := CampaignRun.GENERAL
-	for plan: Array in [[1, [[CampaignRun.CHOICE, G]]], [3, [[&"fisica", G], [CampaignRun.CHOICE, G], [A, G]]],
-			[5, [[&"fisica", G], [&"leve", G], [CampaignRun.CHOICE, G], [&"pesada", G], [A, G]]]]:
+	for plan: Array in [[1, [[CampaignRun.CHOICE, G]]], [3, [[A, G], [CampaignRun.CHOICE, G], [A, G]]],
+			[5, [[A, G], [A, G], [CampaignRun.CHOICE, G], [A, G], [A, G]]]]:
 		var m := PvpMatch.new(plan[0], 8, PvpMatch.ARENA, 3)
 		for run in m.runs:
 			run.start_as(SkillCatalog.TEMPO)
@@ -129,7 +129,7 @@ func test_mirror_matches_server_run() -> void:
 	assert_eq(mirror.cards.size(), 3)
 	for key: String in mirror.stats:
 		assert_eq(str(mirror.stats[key]), str(m.runs[0].stats[key]), key)
-	assert_true(m.runs[0].stats.max_rider >= PvpRun.HEALTH)
+	assert_eq(PvpMatch.new(5, 11).runs[0].stats.max_rider, PvpRun.HEALTH, "antes das cartas")
 
 
 ## ADR-140: a pesada vem na metade, para todos, e só ela.
@@ -221,3 +221,18 @@ func test_crowd_upgrades_only_with_a_crowd() -> void:
 	assert_false(PvpRun.banned_in(PvpMatch.ARENA, 4).has(&"ricochete"))
 	assert_true(PvpRun.banned_in(PvpMatch.ARENA, 4).has(&"caca_chefes"))
 	assert_false(PvpRun.banned_in(PvpMatch.HUNT, 1).has(&"caca_chefes"))
+
+
+## ADR-158: a raridade não depende do round, só a do que pode decidir é melhor.
+func test_rarity_is_the_same_every_round() -> void:
+	var m := PvpMatch.new(5, 21)
+	for r in 2:
+		m.round_index = r
+		var n := [0, 0, 0]
+		for k in 3000:
+			n[m._roll_tier()] += 1
+		for t in 3:
+			assert_almost_eq(n[t] / 30.0, PvpMatch.TIERS[t], 4.0, "round %d, raridade %d" % [r + 1, t])
+	m.scores[0] = 2
+	for k in 100:
+		assert_true(m._roll_tier() > UpgradeCatalog.SILVER)

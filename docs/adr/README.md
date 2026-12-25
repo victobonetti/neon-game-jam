@@ -164,6 +164,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [155](ADR-155-bots-no-online.md) | Bots que jogam como jogadores no online | Aceito |
 | [156](ADR-156-clarao-em-quem-esta-cego.md) | Clarão na cabeça de quem está cego | Aceito |
 | [157](ADR-157-notas-de-versao.md) | Notas de versão na tela, sempre escritas | Aceito |
+| [158](ADR-158-granada-por-tipos-e-sorteio-sem-sequencia.md) | Granada que muda de tipo e sorteio sem sequência | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

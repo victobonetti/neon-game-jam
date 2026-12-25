@@ -9,7 +9,9 @@ const MIN_BLIND := 0.15  ## s: menos que isso nem conta
 const LOOKING := 0.8  ## cosseno: daqui para cima está olhando para ela
 const SIDE_SHARE := 0.4  ## da cegueira cheia, com ela de lado
 const BOSS_SHARE := 0.5
-const TOUCH := 6.0  ## m em que o estouro também machuca e cega até de costas
+const FLIGHT := 3.0  ## s: a granada que não bate em nada estoura no ar
+const BOUNCE := 0.5  ## da velocidade que sobra depois de cada batida
+const BOUNCE_RIVAL := 0.35  ## o mesmo, na conta do rival em que ela bateu: fica perto dele
 const CRUISE_UP := 2.4  ## m do chão em que o drone voa
 const ORBIT := 3.8  ## m em volta do alvo
 const ORBIT_UP := 1.1  ## m acima do peito
@@ -23,13 +25,15 @@ const WELL_REACH := 26.0  ## m: POÇO DE GRAVIDADE
 const REST := 3.0  ## s em que quem voltou a enxergar não pode ser cegado (ADR-154)
 const HOLE_WARN := 1.3
 const HOLE_TIME := 2.0
-const HOLE_REACH := 16.0  ## m
-const HOLE_CORE := 2.6  ## m: quem chega aqui some
+## Pela força do buraco (JoustRules.hole_power, ADR-158): o quanto alcança (m) e o que faz a quem cai (piloto e moto).
+const HOLE_REACH: Array[float] = [11.0, 13.5, 16.0]
+const HOLE_HURT: Array[float] = [60.0, 90.0, INF]  ## INF: destrói
+const HOLE_CORE := 2.6  ## m: quem chega aqui caiu dentro
 const HOLE_PULL := 16.0  ## m/s que ele arrasta no centro; menos longe
 const HOLE_BOSS := 50.0  ## no piloto e na moto de um chefe, uma vez
 const HOLE_SELF := 30.0  ## o mesmo para quem jogou
 
-var flashes: Array[Dictionary] = []  ## {id, owner, pos, vel, left, dark}
+var flashes: Array[Dictionary] = []  ## {id, owner, pos, vel, left, dark, hops}
 var holes: Array[Dictionary] = []  ## {owner, pos, age, hurt}
 var spent := {}  ## quem já usou a antimatéria nesta luta
 var drones: Array[Dictionary] = []  ## {id, owner, pos, dir, s, x, high, way, age, left, target, offset, wait, health}
@@ -72,7 +76,7 @@ func throw_flash(owner: int, origin: Vector3, direction: Vector3) -> void:
 	var dark := dark_ready(owner)
 	if dark:
 		spent[owner] = true
-	flashes.append({"id": _next, "owner": owner, "pos": origin, "left": own.flash_fuse, "dark": dark,
+	flashes.append({"id": _next, "owner": owner, "pos": origin, "left": FLIGHT, "dark": dark, "hops": 0,
 			"vel": sim.forward_vector() * sim.speed * sim.pace + direction.normalized() * own.flash_throw + sim.world_up() * 3.0})
 	_ref.flash_thrown.emit(owner, origin)
 
@@ -84,16 +88,64 @@ func _step_flashes(delta: float) -> void:
 		g.vel = (g.vel as Vector3) - (_ref.fighters[int(g.owner)].sim as BikeSim).world_up() * GRAVITY * delta
 		var to := from + (g.vel as Vector3) * delta
 		g.left = float(g.left) - delta
-		var hit: Array = _ref._rocket_hit(from, to, int(g.owner))
-		if hit.is_empty() and float(g.left) > 0.0:
-			g.pos = to
+		if float(g.left) > 0.0:
+			var hit: Array = _ref._rocket_hit(from, to, int(g.owner))
+			if hit.is_empty() and _in_the_middle(to):
+				hit = [to, -1]
+			if hit.is_empty() or not _bounce(g, hit, from):
+				g.pos = to
 			alive.append(g)
 		elif not mirror:
-			var at: Vector3 = hit[0] if not hit.is_empty() else to
-			burst(int(g.owner), at, g.dark)
+			burst(int(g.owner), from, g.dark)
 			if g.dark:
-				open_hole(int(g.owner), at)
+				open_hole(int(g.owner), from)
 	flashes = alive
+
+
+## Ricocheteia e, na primeira batida, acende o pavio curto: nunca estoura na hora (ADR-158). Falso: já estava saindo.
+func _bounce(g: Dictionary, hit: Array, from: Vector3) -> bool:
+	var i := int(hit[1])
+	var vel: Vector3 = g.vel
+	var at := from
+	var way: Vector3
+	var carried := Vector3.ZERO  # a velocidade daquilo em que ela bateu
+	if i >= 0:
+		var sim: BikeSim = _ref.fighters[i].sim
+		at = hit[0]
+		way = (at - _ref.chest_of(i)).normalized()
+		if way == Vector3.ZERO:
+			way = -vel.normalized()
+		carried = sim.forward_vector() * sim.speed * sim.pace
+	else:
+		way = _wall(hit[0], vel)
+	var into := (vel - carried).dot(way)
+	if into >= 0.0:
+		return false
+	g.vel = carried + (vel - carried).bounce(way) * (BOUNCE_RIVAL if i >= 0 else BOUNCE)
+	g.pos = at + way * 0.1
+	if int(g.hops) == 0:
+		g.left = minf(float(g.left), _rules(int(g.owner), WeaponCatalog.FLASH).flash_fuse)
+	g.hops = int(g.hops) + 1
+	return true
+
+
+## Bateu no chão do miolo da arena, para dentro da pista?
+func _in_the_middle(p: Vector3) -> bool:
+	var track: RingTrack = _ref.fighters[0].sim.track
+	return not track.twisted and track.field == null and track.project(p).y < -track.half_width and p.y <= track.height(-track.half_width) + 0.05
+
+
+## Para onde aponta o piso ou o parapeito em `p`, do lado de quem chega com `vel`.
+func _wall(p: Vector3, vel: Vector3) -> Vector3:
+	var track: RingTrack = _ref.fighters[0].sim.track
+	var q := track.project(p)
+	var x := clampf(q.y, -track.half_width, track.half_width)
+	if not track.twisted and q.y > track.half_width + 1.0:
+		return (track.to_world(q.x, x - 1.0) - track.to_world(q.x, x)).slide(Vector3.UP).normalized()
+	if track.field != null and q.y < -track.half_width:
+		return track.field.normal(p.x, p.z)
+	var up := track.surface_normal(q.x, x)
+	return -up if track.twisted and vel.dot(up) > 0.0 else up
 
 
 ## Estoura: um clarão só. Cega os rivais que olham para ela; quem jogou nunca (ADR-143).
@@ -106,9 +158,9 @@ func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 		if f.down or f.immune(_ref.clock) or _ref.allied(i, owner):
 			continue
 		var d: float = _ref.chest_of(i).distance_to(point)
-		if d < TOUCH:
-			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / TOUCH), 0.0, &"blast", WeaponCatalog.FLASH, point)
-		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < TOUCH else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
+		if d < own.flash_touch:
+			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / own.flash_touch), 0.0, &"blast", WeaponCatalog.FLASH, point)
+		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < own.flash_touch else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
 		if seconds < MIN_BLIND or f.blind_until > 0.0 and _ref.clock < f.blind_until + REST:
 			continue
 		blind(i, owner, seconds)
@@ -182,8 +234,12 @@ func hole_at(owner: int, point: Vector3, age: float) -> void:
 	_ref.hole_opened.emit(owner, point, _ref.clock - age)
 
 
+func hole_power(owner: int) -> int:
+	return clampi(_rules(owner, WeaponCatalog.FLASH).hole_power, 1, HOLE_REACH.size())
+
+
 func hole_reach(owner: int) -> float:
-	return HOLE_REACH * (1.3 if _ref.fighters[owner].has_perk(&"poco") else 1.0)
+	return HOLE_REACH[hole_power(owner) - 1] * (1.3 if _ref.fighters[owner].has_perk(&"poco") else 1.0)
 
 
 func _step_holes(delta: float) -> void:
@@ -218,6 +274,10 @@ func _suck(h: Dictionary, i: int, delta: float) -> void:
 	if i == owner or big:
 		var hit := HOLE_SELF if i == owner else HOLE_BOSS
 		_ref._hurt(i, owner, hit, hit, &"blast", WeaponCatalog.FLASH, h.pos)
+		return
+	var hurt := HOLE_HURT[hole_power(owner) - 1]
+	if hurt < INF:
+		_ref._hurt(i, owner, hurt, hurt, &"blast", WeaponCatalog.FLASH, h.pos)
 		return
 	f.last_hit_by = owner
 	f.rider = 0.0
