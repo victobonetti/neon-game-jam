@@ -76,3 +76,34 @@ func test_the_panel_turns_cards_on_and_off() -> void:
 	panel._set_many(panel._all(), true)
 	assert_eq(panel.on.size(), SandboxRun.options(run.skill).size(), "nenhuma fica sem lugar na tela")
 	panel.free()
+
+
+## ADR-153: o boneco leva dano como um piloto, voa com explosão e volta para o lugar.
+func test_the_doll_takes_hits_and_walks_back() -> void:
+	var track := RingTrack.new()
+	var rules := JoustRules.new()
+	var ref: Node = Referee.new()
+	ref.rules = rules
+	ref.set("endless", true)
+	var me: Node3D = RivalBike.new()
+	me.setup(track, BikeStats.new(), null, rules, 0.0, 0.0, 1)
+	var doll: Node3D = preload("res://src/vehicle/doll_target.gd").new()
+	doll.setup(track, BikeStats.new(), null, rules, 90.0, 4.0, -1)
+	ref.call("add_fighter", me, Color.RED)
+	ref.call("add_fighter", doll, Color.YELLOW)
+	var f: Array = ref.get("fighters")
+	var sim: BikeSim = doll.sim
+	for i in 60:
+		doll._physics_process(1.0 / 60.0)
+	assert_almost_eq(sim.s, 90.0, 0.01, "parado")
+	var had: float = f[1].rider
+	ref.call("explode", 0, sim.world_position() + track.tangent(sim.s) * 3.0)
+	assert_true(f[1].rider < had, "fere")
+	assert_eq(sim.mode, BikeSim.Mode.AIR, "voa")
+	for i in 600:
+		doll._physics_process(1.0 / 60.0)
+	assert_almost_eq(sim.s, 90.0, 0.2, "voltou")
+	assert_almost_eq(sim.x, 4.0, 0.2)
+	ref.free()
+	me.free()
+	doll.free()

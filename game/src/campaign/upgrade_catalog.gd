@@ -12,7 +12,7 @@ extends RefCounted
 ## - `perk`: comportamento novo; o código dele procura pelo id (Fighter.has_perk);
 ## - `instant`: acontece na hora da escolha (CampaignRun._instant).
 ## `alter`: ALTERAÇÃO (ADR-141), muda o jeito da arma, da skill ou da moto e sempre cobra um preço. Só cabe uma
-## em cada. `not_with`: melhorias que não saem junto com esta.
+## em cada. `needs`: só entra no sorteio depois de tantas cartas da mesma arma. `not_with`: melhorias que não saem junto com esta.
 ## Melhoria nova = uma linha aqui; só `perk` e `instant` pedem código.
 
 const SILVER := 0
@@ -201,6 +201,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"magnesio", "tier": 1, "weapon": &"granada", "name": "MAGNÉSIO PURO", "desc": "Cega 35% mais tempo e 30% mais longe", "mods": [["flash_time", "*", 1.35], ["flash_radius", "*", 1.3]]},
 	{"id": &"presa_facil", "tier": 1, "weapon": &"granada", "name": "PRESA FÁCIL", "desc": "Rival cego leva +60% de dano em vez de +30%", "mods": [["flash_bonus", "+", 0.3]]},
 	{"id": &"curto", "tier": 2, "weapon": &"granada", "name": "CURTO-CIRCUITO", "desc": "O clarão também trava o motor: o rival cego perde quase metade da velocidade", "perk": true},
+	{"id": &"poco", "tier": 1, "weapon": &"granada", "name": "GRAVIDADE", "desc": "Depois do clarão, puxa os rivais a até 26 m para o ponto do estouro", "perk": true},
+	{"id": &"antimateria", "tier": 2, "weapon": &"granada", "needs": 2, "name": "ANTIMATÉRIA", "desc": "A 1ª granada de cada luta abre um buraco negro: arrasta todos, até você, e destrói quem cair nele. O boost escapa", "perk": true},
 	{"id": &"estrondo", "tier": 1, "weapon": &"granada", "alter": true, "name": "ESTRONDO", "desc": "Fere bem mais quem está perto, mas cega metade do tempo", "mods": [["flash_damage", "+", 20.0], ["flash_time", "*", 0.5]]},
 	# --- Besta de neon (ADR-142) ---
 	{"id": &"corda_tensa", "tier": 0, "weapon": &"besta", "name": "CORDA TENSA", "desc": "Carrega 35% mais rápido", "mods": [["xb_charge", "*", 0.65]]},
@@ -277,6 +279,11 @@ static func clashes(u: Dictionary, taken: Array) -> bool:
 		if (u.get("not_with", []) as Array).has(id) or (had.get("not_with", []) as Array).has(u.id):
 			return true
 	return false
+
+
+## Já dá para sortear? Algumas pedem outras cartas da mesma arma antes (ADR-152).
+static func ready(u: Dictionary, taken: Array) -> bool:
+	return taken.filter(func(id: StringName) -> bool: return find(id).get("weapon", &"") == u.get("weapon", &"-")).size() >= int(u.get("needs", 0))
 
 
 static func is_for_weapon(u: Dictionary) -> bool:

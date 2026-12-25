@@ -345,3 +345,22 @@ func test_drag_turns_instead_of_picking() -> void:
 	assert_false(card.was_drag(), "o toque seguinte vale")
 	card.showcase._pivot.free()
 	card.free()
+
+
+## ADR-152: a antimatéria só entra no sorteio depois de duas cartas da granada.
+func test_antimatter_waits_for_two_grenade_cards() -> void:
+	var u := UpgradeCatalog.find(&"antimateria")
+	assert_false(UpgradeCatalog.ready(u, []))
+	assert_false(UpgradeCatalog.ready(u, [&"bolsa", &"faro"]), "a do drone não conta")
+	assert_true(UpgradeCatalog.ready(u, [&"bolsa", &"magnesio"]))
+	assert_true(UpgradeCatalog.ready(UpgradeCatalog.find(&"couraca"), []))
+	var seen := false
+	for k in 200:
+		var run := CampaignRun.new()
+		run.rng.seed = k
+		run.weapons = [WeaponCatalog.FLASH] as Array[StringName]
+		assert_true(run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") != &"antimateria", "cedo demais")
+		run.apply(&"bolsa")
+		run.apply(&"magnesio")
+		seen = seen or run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") == &"antimateria"
+	assert_true(seen, "depois delas, aparece")

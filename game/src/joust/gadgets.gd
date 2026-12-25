@@ -18,7 +18,19 @@ const LINK_HEAL := 1.0  ## ELO VITAL: por tiro certo
 const MELEE_REACH := 5.2  ## m: um golpe de quem ele persegue o derruba
 const PARRY_HURT := 10.0  ## a aura devolve o tiro no próprio drone
 
-var flashes: Array[Dictionary] = []  ## {id, owner, pos, vel, left}
+const WELL_REACH := 26.0  ## m: POÇO DE GRAVIDADE
+## ANTIMATÉRIA (ADR-152): 1 s de aviso, 3 s puxando.
+const HOLE_WARN := 1.0
+const HOLE_TIME := 3.0
+const HOLE_REACH := 24.0  ## m
+const HOLE_CORE := 2.6  ## m: quem chega aqui some
+const HOLE_PULL := 16.0  ## m/s que ele arrasta no centro; menos longe
+const HOLE_BOSS := 50.0  ## no piloto e na moto de um chefe, uma vez
+const HOLE_SELF := 30.0  ## o mesmo para quem jogou
+
+var flashes: Array[Dictionary] = []  ## {id, owner, pos, vel, left, dark}
+var holes: Array[Dictionary] = []  ## {owner, pos, age, hurt}
+var spent := {}  ## quem já usou a antimatéria nesta luta
 var drones: Array[Dictionary] = []  ## {id, owner, pos, dir, s, x, high, way, age, left, target, offset, wait, health}
 var mirror := false
 var _ref: Node  ## o árbitro
@@ -33,10 +45,14 @@ func step(delta: float) -> void:
 	if _ref.over:
 		flashes.clear()
 		drones.clear()
+		holes.clear()
 	_step_flashes(delta)
+	_step_holes(delta)
 	_step_drones(delta)
 	for f: Object in _ref.fighters:
 		f.node.set("blind", f.blinded(_ref.clock))
+	for i: int in _ref.fighters.size():
+		_ref.fighters[i].node.set("dark_flash", dark_ready(i))
 
 
 func _rules(owner: int, id: StringName) -> JoustRules:
@@ -52,7 +68,10 @@ func throw_flash(owner: int, origin: Vector3, direction: Vector3) -> void:
 	var own := _rules(owner, WeaponCatalog.FLASH)
 	var sim: BikeSim = atk.sim
 	_next += 1
-	flashes.append({"id": _next, "owner": owner, "pos": origin, "left": own.flash_fuse,
+	var dark := dark_ready(owner)
+	if dark:
+		spent[owner] = true
+	flashes.append({"id": _next, "owner": owner, "pos": origin, "left": own.flash_fuse, "dark": dark,
 			"vel": sim.forward_vector() * sim.speed * sim.pace + direction.normalized() * own.flash_throw + sim.world_up() * 3.0})
 	_ref.flash_thrown.emit(owner, origin)
 
@@ -69,12 +88,15 @@ func _step_flashes(delta: float) -> void:
 			g.pos = to
 			alive.append(g)
 		elif not mirror:
-			burst(int(g.owner), hit[0] if not hit.is_empty() else to)
+			var at: Vector3 = hit[0] if not hit.is_empty() else to
+			burst(int(g.owner), at, g.dark)
+			if g.dark:
+				open_hole(int(g.owner), at)
 	flashes = alive
 
 
 ## Estoura: um clarão só. Cega os rivais que olham para ela; quem jogou nunca (ADR-143).
-func burst(owner: int, point: Vector3) -> void:
+func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 	var own := _rules(owner, WeaponCatalog.FLASH)
 	var atk: Object = _ref.fighters[owner]
 	_ref.flash_burst.emit(owner, point)
@@ -94,6 +116,14 @@ func burst(owner: int, point: Vector3) -> void:
 			_ref._drag(i, 0.55, _ref.clock + 1.8)
 		if atk.has_perk(&"sugador"):
 			atk.heal(8.0, 8.0)
+	# POÇO DE GRAVIDADE: um puxão só, também em quem não olhou. No buraco negro ele vira alcance.
+	if atk.has_perk(&"poco") and not dark:
+		_ref.perk_fired.emit(&"poco", point)
+		for i: int in _ref.fighters.size():
+			var f: Object = _ref.fighters[i]
+			if f.down or _ref.allied(i, owner) or f.is_boss or f.crusher or f.sim.untouchable() or f.immune(_ref.clock) or _ref.chest_of(i).distance_to(point) > WELL_REACH:
+				continue
+			_ref._pull(i, point)
 
 
 ## Quanto da luz entra nos olhos de `i`: 1 olhando para ela, pouco de lado, nada de costas ou longe.
@@ -128,6 +158,68 @@ func burst_at(owner: int, point: Vector3) -> void:
 	if best >= 0:
 		flashes.remove_at(best)
 	_ref.flash_burst.emit(owner, point)
+
+
+# --- Antimatéria ---------------------------------------------------------------------------------
+
+## A próxima granada de `owner` é a da antimatéria?
+func dark_ready(owner: int) -> bool:
+	return _ref.fighters[owner].has_perk(&"antimateria") and not spent.has(owner)
+
+
+## Abre no chão embaixo do estouro, a uma altura em que uma moto cai dentro.
+func open_hole(owner: int, point: Vector3) -> void:
+	var track: RingTrack = _ref.fighters[owner].sim.track
+	var at := NukeState.ground(track, point)
+	hole_at(owner, at + NukeState.up(track, at) * 1.1, 0.0)
+	_ref.perk_fired.emit(&"antimateria", at)
+
+
+func hole_at(owner: int, point: Vector3, age: float) -> void:
+	holes.append({"owner": owner, "pos": point, "age": age, "hurt": {}})
+	spent[owner] = true
+	_ref.hole_opened.emit(owner, point, _ref.clock - age)
+
+
+func hole_reach(owner: int) -> float:
+	return HOLE_REACH * (1.3 if _ref.fighters[owner].has_perk(&"poco") else 1.0)
+
+
+func _step_holes(delta: float) -> void:
+	for h: Dictionary in holes.duplicate():
+		h.age = float(h.age) + delta
+		if float(h.age) >= HOLE_WARN + HOLE_TIME:
+			holes.erase(h)
+		elif float(h.age) >= HOLE_WARN:
+			for i: int in _ref.fighters.size():
+				_suck(h, i, delta)
+
+
+## Arrasta a moto para o centro. O boost escapa, porque quem está nele é imune. Online, cada tela arrasta só a
+## própria moto, e o servidor, só os chefes; quem decide que alguém caiu é o servidor.
+func _suck(h: Dictionary, i: int, delta: float) -> void:
+	var owner := int(h.owner)
+	var f: Object = _ref.fighters[i]
+	var sim: BikeSim = f.sim
+	if f.down or (i != owner and _ref.allied(i, owner)) or sim.untouchable() or f.immune(_ref.clock) or f.ghosted(_ref.clock):
+		return
+	var way: Vector3 = (h.pos as Vector3) - _ref.chest_of(i)
+	var d := way.length()
+	var big: bool = f.is_boss or f.crusher
+	var reach := hole_reach(owner)
+	if d < reach and not big and (i == 0 if mirror else not (sim is ServerSim and (sim as ServerSim).recording)):
+		sim.drift(way.normalized() * minf(HOLE_PULL * sqrt(1.0 - d / reach) * delta, d))
+		if f.node.has_method("quake"):
+			f.node.call("quake", 0.12 * (1.0 - d / reach))
+	if mirror or d > HOLE_CORE + float(f.body_reach) or (h.hurt as Dictionary).has(i):
+		return
+	h.hurt[i] = true
+	if i == owner or big:
+		var hit := HOLE_SELF if i == owner else HOLE_BOSS
+		_ref._hurt(i, owner, hit, hit, &"blast", WeaponCatalog.FLASH, h.pos)
+		return
+	f.last_hit_by = owner
+	f.rider = 0.0
 
 
 # --- Drone ---------------------------------------------------------------------------------------

@@ -44,6 +44,7 @@ var _orb_rng := RandomNumberGenerator.new()
 var _hints: Node
 
 ## Rivais no anel (ADR-16: até 4 oponentes). Cada um: fração do anel, x, sentido.
+const DollTarget := preload("res://src/vehicle/doll_target.gd")
 const SPAWNS := [[0.5, 4.0, -1], [0.25, -3.0, -1], [0.75, 2.0, 1], [0.62, -6.0, 1]]
 
 @export var rival_count := 3
@@ -238,6 +239,8 @@ func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictio
 			rival = TruckBoss.new()
 		&"antipoda":
 			rival = RobotBoss.new()
+		&"boneco":
+			rival = DollTarget.new()
 		_:
 			rival = RivalBike.new()
 	rival.set("model_style", style)

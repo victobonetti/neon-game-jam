@@ -246,6 +246,8 @@ func _apply_event(e: Array) -> void:
 			_open_guard(int(e[1]), float(e[2]), float(e[3]))
 		&"flash_burst":
 			gadgets().burst_at(int(e[1]), PvpWire.vector(e[2]))
+		&"hole_opened":
+			gadgets().hole_at(int(e[1]), PvpWire.vector(e[2]), clampf(clock - float(e[3]), 0.0, 0.6))
 		&"blinded":
 			gadgets().blind(int(e[1]), int(e[2]), float(e[3]))
 		&"drone":

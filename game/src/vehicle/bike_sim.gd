@@ -102,6 +102,18 @@ func apply_impact(push_x: float, wobble_amount: float, stagger_time: float, spee
 	speed *= speed_keep
 
 
+## Arrastada `by` metros sem mudar de rumo nem de velocidade (o buraco negro da granada, ADR-152).
+func drift(by: Vector3) -> void:
+	match mode:
+		Mode.TRACK:
+			s = track.wrap_s(s + by.dot(track.tangent(s)))
+			x = clampf(x + by.dot(track.outward(s)), -track.half_width, track.half_width)
+		Mode.FIELD:
+			field_pos += Vector3(by.x, 0.0, by.z)
+		Mode.AIR:
+			air_pos += by
+
+
 ## "Para cima" da gravidade onde a moto está: o do mundo, menos na fita torcida (ADR-103).
 func world_up() -> Vector3:
 	if flip_up != Vector3.ZERO:
