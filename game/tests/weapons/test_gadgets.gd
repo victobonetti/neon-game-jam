@@ -313,3 +313,51 @@ func test_lance_ring_waits_at_the_centre() -> void:
 	assert_eq(hud.lance_sight_at(center, tip, 0.0), center, "erguida")
 	assert_eq(hud.lance_sight_at(center, tip, 0.5), center, "descendo")
 	assert_eq(hud.lance_sight_at(center, tip, 1.0), tip, "baixa")
+
+
+## ADR-151: chega apagada, a mão aperta, as metades travam e só então ela acende; jogou, a próxima chega apagada.
+func test_the_grenade_lights_up_when_the_hand_squeezes() -> void:
+	var g := FlashModel.new()
+	g._ready()
+	var log: Array[String] = []
+	g.pressed.connect(func() -> void: log.append("aperta"))
+	g.lit_up.connect(func() -> void: log.append("acende"))
+	g.advance(0.1, true)
+	assert_eq(g.lit, 0.0, "apagada ao pegar")
+	assert_true(g._halves[0].position.y > 0.002, "entreaberta")
+	for i in 60:
+		g.advance(1.0 / 60.0, true)
+		if log.size() == 1:
+			assert_eq(g.lit, 0.0, "apertando, ainda sem luz")
+	assert_eq(log, ["aperta", "acende"] as Array[String])
+	assert_true(g.lit > 0.8, "acesa")
+	g.kick()
+	assert_eq(g.lit if g._ball.visible else 0.0, 0.0, "a mão ficou vazia")
+	for i in 50:
+		g.advance(1.0 / 60.0, true)
+	assert_true(g.here() and g.lit == 0.0, "a próxima chega apagada")
+	g.free()
+
+
+## Só a luz muda com as cartas: o metal é o mesmo e a ordem não conta.
+func test_the_grenade_changes_its_lights_with_the_cards() -> void:
+	var run := CampaignRun.new()
+	run.weapons = [&"granada"]
+	assert_eq(run.flash_level(), 1)
+	run.apply(&"bolsa")
+	assert_eq(run.flash_level(UpgradeCatalog.find(&"magnesio")), 3, "a carta mostrada já conta")
+	assert_eq(run.flash_level(UpgradeCatalog.find(&"faro")), 2, "a do drone não")
+	assert_eq(WeaponStats.rules_for(JoustRules.new(), &"granada", run.weapon_mods(&"granada")).flash_level, 2)
+	for id: StringName in [&"pavio_curto", &"sugador", &"magnesio", &"presa_facil", &"curto"]:
+		run.apply(id)
+	assert_eq(run.flash_level(), FlashModel.TOP)
+	var g := FlashModel.new()
+	g._ready()
+	var metal := (g._halves[0].get_child(0) as MeshInstance3D).mesh
+	var seen := {}
+	for n in range(1, FlashModel.TOP + 1):
+		g.level = n
+		seen[g._line_mat.get_shader_parameter("tint")] = true
+		assert_eq((g._halves[0].get_child(0) as MeshInstance3D).mesh, metal)
+	assert_eq(seen.size(), FlashModel.TOP, "uma cor para cada")
+	g.free()

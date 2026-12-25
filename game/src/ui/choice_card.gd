@@ -77,6 +77,7 @@ func _setup() -> void:
 	if weapon != &"":
 		showcase = WeaponShowcase.make(weapon)
 		showcase.parts = run.drone_parts(data)
+		showcase.flash_level = run.flash_level(data)
 		showcase.wait = index + 1
 		showcase.position = Vector2(2, 12)
 		showcase.size = Vector2(SIZE.x - 4, art - 14)

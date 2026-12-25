@@ -490,7 +490,17 @@ func weapon_mods(id: StringName, extra: Dictionary = {}) -> Array:
 			out.append_array(u.get("mods", []))
 	if id == WeaponCatalog.DRONE:
 		out.append(["drone_parts", "=", drone_parts(extra)])
+	elif id == WeaponCatalog.FLASH:
+		out.append(["flash_level", "=", flash_level(extra)])
 	return out
+
+
+## A forma da granada (ADR-151): mais uma a cada carta dela, não importa quais.
+func flash_level(extra: Dictionary = {}) -> int:
+	var n := 1 + int(extra.get("weapon", &"") == WeaponCatalog.FLASH)
+	for id in taken:
+		n += int(UpgradeCatalog.find(id).get("weapon", &"") == WeaponCatalog.FLASH)
+	return mini(n, FlashModel.TOP)
 
 
 ## As cartas do drone que já saíram (ADR-146).

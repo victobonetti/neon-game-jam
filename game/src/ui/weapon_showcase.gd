@@ -25,7 +25,7 @@ const MODELS := {
 	&"metralhadora": {"path": "res://src/weapons/machine_gun_model.gd", "yaw": 0.4, "roll": 0.12, "zoom": 1.2},
 	&"bazuca": {"path": "res://src/weapons/bazooka_model.gd", "yaw": 0.4, "roll": 0.16, "zoom": 0.92},
 	&"nuke": {"path": "res://src/weapons/nuke_box_model.gd", "yaw": 0.7, "roll": 0.0, "pitch": 0.5},
-	&"granada": {"path": "res://src/weapons/flash_model.gd", "set": {"flying": true}, "yaw": 0.6, "roll": 0.0, "pitch": 0.3},
+	&"granada": {"path": "res://src/weapons/flash_model.gd", "set": {"flying": true}, "yaw": 0.6, "roll": 0.0, "pitch": 0.6},
 	&"besta": {"path": "res://src/weapons/crossbow_model.gd", "set": {"pull": 1.0}, "yaw": 0.55, "roll": 0.12, "pitch": 0.55, "zoom": 1.2},
 	&"drone": {"path": "res://src/weapons/drone_model.gd", "yaw": 4.0, "roll": 0.0, "pitch": 0.45, "zoom": 1.0},
 }
@@ -33,6 +33,7 @@ const MODELS := {
 var id: StringName
 var still := false
 var parts := 0  ## a evolução do drone que se quer mostrar (ADR-146)
+var flash_level := 1  ## a forma da granada (ADR-151)
 var wait := 0  ## quadros até montar: várias na mesma tela entram uma por quadro, sem engasgo
 var _view: SubViewport
 var _pivot: Node3D
@@ -99,6 +100,8 @@ func _build() -> void:
 		model.set(field, data.set[field])
 	if id == WeaponCatalog.DRONE:
 		model.set("parts", parts)
+	elif id == WeaponCatalog.FLASH:
+		model.set("level", flash_level)
 	# A arma aponta para −Z: aqui ela deita de lado, com o cano para a direita.
 	var frame := Node3D.new()
 	frame.basis = Basis(Vector3.BACK, float(data.roll)) * Basis(Vector3.UP, -PI * 0.5)

@@ -153,6 +153,7 @@ extends Resource
 @export var nuke_crate: int = WeaponStats.TABLE.nuke.nuke_crate
 @export_group("Granada de luz, besta e drone (ADR-142)")
 @export var flash_ammo: int = WeaponStats.TABLE.granada.flash_ammo
+@export var flash_level: int = WeaponStats.TABLE.granada.flash_level
 @export var flash_regen: float = WeaponStats.TABLE.granada.flash_regen
 @export var flash_fuse: float = WeaponStats.TABLE.granada.flash_fuse
 @export var flash_throw: float = WeaponStats.TABLE.granada.flash_throw

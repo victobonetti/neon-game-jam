@@ -9,7 +9,7 @@ const THEIRS := Color(1.0, 0.13, 0.1)
 const SHOT_TIME := 0.09
 
 var referee: Node
-var _cans: Array[Node3D] = []
+var _cans: Array[FlashModel] = []
 var _drones: Dictionary = {}  ## dono → os modelos dele, já na forma certa (ADR-146); −1 = só para o aquecimento
 var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
@@ -36,7 +36,7 @@ func _ready() -> void:
 	referee.connect("drone_down", _on_down)
 
 
-func _can() -> Node3D:
+func _can() -> FlashModel:
 	var node := FlashModel.new()
 	node.flying = true
 	node.scale = Vector3.ONE * FLASH_SIZE
@@ -73,6 +73,11 @@ func _parts_of(owner: int) -> int:
 	return (fighter.call("rules_for", WeaponCatalog.DRONE, referee.get("rules")) as JoustRules).drone_parts
 
 
+func _flash_level(owner: int) -> int:
+	var fighter: Object = (referee.get("fighters") as Array)[owner]
+	return (fighter.call("rules_for", WeaponCatalog.FLASH, referee.get("rules")) as JoustRules).flash_level
+
+
 func _beam() -> int:
 	var m := MeshInstance3D.new()
 	m.mesh = ImpactFx.spark_mesh(0.5, 1.0, THEIRS)
@@ -96,6 +101,7 @@ func _process(delta: float) -> void:
 		_cans[i].visible = i < gadgets.flashes.size()
 		if _cans[i].visible:
 			var g: Dictionary = gadgets.flashes[i]
+			_cans[i].level = _flash_level(int(g.owner))
 			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
 	var used := {}
 	for d in gadgets.drones:
@@ -140,15 +146,16 @@ func _buzz(d: Dictionary, delta: float) -> void:
 	_hum[d.id] = left
 
 
-func _on_burst(_owner: int, point: Vector3) -> void:
+func _on_burst(owner: int, point: Vector3) -> void:
 	Sfx.play_at(self, &"flash", point, 2.0)
 	var dark := ViewMode.dark_flash
 	var tint := Color(0.5, 0.45, 0.6) if dark else Color(1.0, 0.96, 0.82)
 	if not dark:
 		ImpactFx.light_flash(self, point, tint, 14.0, 45.0, 0.3)
 		ImpactFx.star(self, point, tint, 5.0, 0.2)
-	ImpactFx.ring(self, point, Vector3.UP, tint, 7.0, 0.35)
-	ImpactFx.streaks(self, point, tint, 26, 20.0, 0.35)
+	var own := tint if dark else FlashModel.color_of(_flash_level(owner))  # o rastro do estouro na cor das linhas dela
+	ImpactFx.ring(self, point, Vector3.UP, own, 7.0, 0.35)
+	ImpactFx.streaks(self, point, own, 26, 20.0, 0.35)
 
 
 ## Quem ficou cego solta faíscas claras em volta da cabeça: dá para ver que ele não vê.
