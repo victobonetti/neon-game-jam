@@ -21,6 +21,7 @@ static func make(p_run: CampaignRun, wide: float) -> LoadoutStrip:
 		if id == &"":
 			continue
 		var mini := WeaponShowcase.make(id, true)
+		mini.parts = p_run.drone_parts()
 		mini.wait = 4 + i  # depois das três cartas
 		mini.position = strip._cell(i).position + Vector2(3, 1)
 		mini.size = Vector2(46, HIGH - 2)

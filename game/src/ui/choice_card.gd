@@ -76,6 +76,7 @@ func _setup() -> void:
 		art = clampf(SIZE.y - 66.0 - 12.0 * _changes.size(), ART, ART_TALL)
 	if weapon != &"":
 		showcase = WeaponShowcase.make(weapon)
+		showcase.parts = run.drone_parts(data)
 		showcase.wait = index + 1
 		showcase.position = Vector2(2, 12)
 		showcase.size = Vector2(SIZE.x - 4, art - 14)
@@ -90,6 +91,8 @@ func _setup() -> void:
 		tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
 	if data.get("alter", false):
 		tag("ALTERAÇÃO: GANHA E PERDE", color, TitleFrame.PANEL)
+	elif not is_weapon() and weapon == WeaponCatalog.DRONE and DroneForm.level(run.drone_parts(data)) > DroneForm.level(run.drone_parts()):
+		tag("EVOLUI: %s" % DroneForm.name_of(run.drone_parts(data)), WeaponCatalog.color_of(weapon), TitleFrame.PANEL)
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.position = Vector2(PAD, art + 3.0)

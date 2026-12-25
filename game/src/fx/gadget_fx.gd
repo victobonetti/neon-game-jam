@@ -4,15 +4,13 @@ extends Node3D
 ## nasce pronto, para o aquecimento desenhar antes do primeiro uso.
 
 const FLASH_SIZE := 4.0  ## × a da mão: uma bola de 9 cm não se vê a 60 m
-const DRONE_SIZE := 1.7
 const MINE := Color(0.1, 0.85, 1.0)
 const THEIRS := Color(1.0, 0.13, 0.1)
 const SHOT_TIME := 0.09
 
 var referee: Node
 var _cans: Array[Node3D] = []
-var _mine: Array[DroneModel] = []
-var _theirs: Array[DroneModel] = []
+var _drones: Dictionary = {}  ## dono → os modelos dele, já na forma certa (ADR-146); −1 = só para o aquecimento
 var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
 var _wrecks: Array[Dictionary] = []
@@ -25,8 +23,8 @@ func _ready() -> void:
 	top_level = true
 	_beam_mat = ImpactFx.sprite_material(ImpactFx.Look.SPARK, THEIRS, false)
 	_can()
-	_drone(true)
-	_drone(false)
+	_drone(0, 0)
+	_drone(-1, 0)
 	_beam()
 	if referee == null:
 		return
@@ -48,14 +46,31 @@ func _can() -> Node3D:
 	return node
 
 
-func _drone(mine: bool) -> DroneModel:
-	var node := DroneModel.new()
-	node.eye = MINE if mine else THEIRS
-	node.scale = Vector3.ONE * DRONE_SIZE
+func _drone(owner: int, parts: int) -> DroneModel:
+	var node := _new_drone(owner, parts)
 	node.visible = false
-	add_child(node)
-	(_mine if mine else _theirs).append(node)
+	if not _drones.has(owner):
+		_drones[owner] = []
+	(_drones[owner] as Array).append(node)
 	return node
+
+
+func _new_drone(owner: int, parts: int) -> DroneModel:
+	var node := DroneModel.new()
+	node.eye = MINE if _is_mine(owner) else THEIRS
+	node.parts = parts
+	node.scale = Vector3.ONE * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1]
+	add_child(node)
+	return node
+
+
+func _is_mine(owner: int) -> bool:
+	return owner == 0 or (owner > 0 and referee != null and referee.call("allied", 0, owner))
+
+
+func _parts_of(owner: int) -> int:
+	var fighter: Object = (referee.get("fighters") as Array)[owner]
+	return (fighter.call("rules_for", WeaponCatalog.DRONE, referee.get("rules")) as JoustRules).drone_parts
 
 
 func _beam() -> int:
@@ -82,19 +97,23 @@ func _process(delta: float) -> void:
 		if _cans[i].visible:
 			var g: Dictionary = gadgets.flashes[i]
 			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
-	var used := [0, 0]
+	var used := {}
 	for d in gadgets.drones:
-		var mine: bool = int(d.owner) == 0 or referee.call("allied", 0, int(d.owner))
-		var pool := _mine if mine else _theirs
-		var k: int = used[0 if mine else 1]
-		used[0 if mine else 1] += 1
-		var node := pool[k] if k < pool.size() else _drone(mine)
-		node.visible = true
+		var owner := int(d.owner)
+		var pool: Array = _drones.get(owner, [])
+		var k: int = used.get(owner, 0)
+		used[owner] = k + 1
+		var node: DroneModel = pool[k] if k < pool.size() else _drone(owner, _parts_of(owner))
+		if not node.visible:
+			var parts := _parts_of(owner)
+			node.parts = parts
+			node.scale = Vector3.ONE * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1]
+			node.visible = true
 		_place(node, d)
 		_buzz(d, delta)
-	for pool: Array in [[_mine, used[0]], [_theirs, used[1]]]:
-		for k in range(pool[1], (pool[0] as Array).size()):
-			(pool[0][k] as Node3D).visible = false
+	for owner: int in _drones:
+		for k in range(int(used.get(owner, 0)), (_drones[owner] as Array).size()):
+			(_drones[owner][k] as Node3D).visible = false
 	for i in _beams.size():
 		_beam_left[i] -= delta
 		_beams[i].visible = _beam_left[i] > 0.0
@@ -109,7 +128,7 @@ func _place(node: Node3D, d: Dictionary) -> void:
 		return
 	var lean := -0.3 if int(d.target) < 0 else -0.05
 	var sway := sin(_time * 5.0 + int(d.id)) * 0.08
-	node.global_transform = Transform3D((Basis.looking_at(dir, up) * Basis.from_euler(Vector3(lean, 0.0, sway))).scaled_local(Vector3.ONE * DRONE_SIZE), d.pos)
+	node.global_transform = Transform3D((Basis.looking_at(dir, up) * Basis.from_euler(Vector3(lean, 0.0, sway))).scaled_local(node.scale), d.pos)
 
 
 ## O zumbido dos rotores: só o de um drone que está em cima de você, ou o que você acabou de soltar.
@@ -156,7 +175,8 @@ func _on_shot(target: int, id: int, hit: bool) -> void:
 		if int(d.id) != id:
 			continue
 		var pose := Transform3D(Basis.looking_at(d.dir, d.up) if absf((d.dir as Vector3).dot(d.up)) < 0.97 else Basis.IDENTITY, d.pos)
-		var from := pose * (DroneModel.MUZZLE * DRONE_SIZE)
+		var parts := _parts_of(int(d.owner))
+		var from := pose * (DroneModel.muzzle(parts) * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1])
 		var to: Vector3 = referee.call("chest_of", target) + Vector3(sin(_time * 37.0), sin(_time * 53.0), 0.0) * 0.18
 		_draw_beam(from, to)
 		Sfx.play_at(self, &"drone_shot", from, -5.0 if target != 0 else 0.0, 0.95 + 0.1 * sin(_time * 91.0))
@@ -194,12 +214,8 @@ func _on_down(owner: int, id: int, point: Vector3, shot: bool) -> void:
 	if shot:
 		ImpactFx.light_flash(self, point, Color(1.0, 0.5, 0.25), 5.0, 9.0, 0.15)
 		ImpactFx.burst(self, point, Color(1.0, 0.55, 0.25), 14, 5.0)
-	var mine: bool = owner == 0 or referee.call("allied", 0, owner)
-	var node := DroneModel.new()
-	node.eye = MINE if mine else THEIRS
+	var node := _new_drone(owner, _parts_of(owner))
 	node.spinning = false
-	node.scale = Vector3.ONE * DRONE_SIZE
-	add_child(node)
 	node.global_position = point
 	var up: Vector3 = (referee.get("fighters")[owner].get("sim") as BikeSim).world_up()
 	_wrecks.append({"node": node, "vel": up * 2.0, "up": up, "left": 1.3})

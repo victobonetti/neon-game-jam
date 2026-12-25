@@ -218,6 +218,9 @@ const ALL: Array[Dictionary] = [
 	{"id": &"bala_pesada", "tier": 1, "weapon": &"drone", "name": "CALIBRE DO DRONE", "desc": "+40% de dano por tiro", "mods": [["drone_rider", "*", 1.4], ["drone_machine", "*", 1.4]]},
 	{"id": &"rancor", "tier": 1, "weapon": &"drone", "name": "ÚLTIMO ABRAÇO", "desc": "Ao cair ou acabar a bateria, o drone explode no alvo", "perk": true},
 	{"id": &"cacador", "tier": 1, "weapon": &"drone", "name": "FAREJADOR", "desc": "O alvo caiu? Ele procura outro com a bateria que sobrou", "perk": true},
+	{"id": &"doca", "tier": 1, "weapon": &"drone", "name": "DOCA DUPLA", "desc": "Começa a luta com um drone a mais, e cabe mais um", "mods": [["drone_start", "+", 1], ["drone_max", "+", 1]]},
+	{"id": &"elo_vital", "tier": 2, "weapon": &"drone", "name": "ELO VITAL", "desc": "Cada tiro certo do drone cura 1 do piloto e da moto", "perk": true},
+	{"id": &"nucleo_guerra", "tier": 2, "weapon": &"drone", "name": "NÚCLEO DE GUERRA", "desc": "+30% de dano e +3 s de fogo", "mods": [["drone_rider", "*", 1.3], ["drone_machine", "*", 1.3], ["drone_time", "+", 3.0]]},
 	{"id": &"dupla", "tier": 2, "weapon": &"drone", "name": "DUPLA", "desc": "Cada lançamento solta dois drones", "mods": [["drone_count", "+", 1]]},
 	{"id": &"fogo_cerrado", "tier": 1, "weapon": &"drone", "alter": true, "name": "FOGO CERRADO", "desc": "Atira duas vezes mais rápido, mas por metade do tempo", "mods": [["drone_rate", "*", 0.5], ["drone_time", "*", 0.55]]},
 	# --- Skills (ADR-97): só aparecem para quem escolheu aquela ---

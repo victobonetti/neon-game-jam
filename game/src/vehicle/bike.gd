@@ -514,6 +514,8 @@ func build_weapon_rules(mods_of: Callable = Callable()) -> void:
 		var own := WeaponStats.rules_for(rules, id, _mods_of.call(id) if _mods_of.is_valid() else [])
 		if own != rules:
 			weapon_rules[id] = own
+	if _drone_model != null:
+		_drone_model.parts = rules_of(WeaponCatalog.DRONE).drone_parts
 	if _axe != null:  # ABISMO FUNDO: a energia do tamanho do alcance
 		_axe.set("grow", rules_of(WeaponCatalog.AXE).sword_reach_out / float(WeaponStats.TABLE[WeaponCatalog.AXE].sword_reach_out))
 	if _sword != null:

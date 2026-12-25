@@ -58,7 +58,7 @@ const DATA := {
 	&"besta": {"name": "BESTA DE NEON", "short": "BESTA", "slot": &"leve", "color": Color(1.0, 0.25, 0.5),
 		"desc": "Segure para carregar, solte para atirar. Cheia, dói muito. Aparar: mira."},
 	&"drone": {"name": "DRONE CAÇADOR", "short": "DRONE", "slot": &"pesada", "color": Color(1.0, 0.42, 0.22),
-		"desc": "Clique: ele voa reto, gruda no primeiro rival e atira por 8 s. Suas mãos ficam livres. Mais drones nas caixas."},
+		"desc": "Clique: ele voa reto, gruda no primeiro rival e atira por 8 s. Nasce pequeno e evolui a cada carta dele. Mais drones nas caixas."},
 }
 
 

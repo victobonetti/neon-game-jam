@@ -90,6 +90,30 @@ func test_reroll_is_free_and_never_repeats() -> void:
 	CampaignRun.current = null
 
 
+## ADR-146: cada carta do drone é um nível, e até o máximo toda rodada traz uma.
+func test_the_drone_evolves_card_by_card() -> void:
+	for u: Dictionary in UpgradeCatalog.ALL:
+		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s tem peça" % u.id)
+	for k in 20:
+		var run := CampaignRun.start(k)
+		run.equip(WeaponCatalog.DRONE)
+		var base := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
+		assert_eq(DroneForm.level(base.drone_parts), 1, "nasce micro")
+		for level in range(2, DroneForm.TOP + 1):
+			run.level = 6 + level
+			var hand := run.deal()
+			var own := hand.filter(func(c: Dictionary) -> bool: return c.get("weapon", &"") == WeaponCatalog.DRONE)
+			assert_false(own.is_empty(), "tem carta dele no nível %d" % (level - 1))
+			if own.is_empty():
+				break
+			assert_eq(DroneForm.level(run.drone_parts(own[0])), level, "a carta mostra o próximo")
+			run.take(own[0])
+			var now := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
+			assert_eq(DroneForm.level(now.drone_parts), level)
+			assert_true(now.drone_health >= base.drone_health * (1.0 + 0.2 * (level - 1)) - 0.01 and now.drone_rider > base.drone_rider, "mais forte")
+	CampaignRun.current = null
+
+
 ## Alteração: um ganho e um preço, uma por arma, e nada que faça o dano por segundo disparar.
 func test_changes_have_a_price() -> void:
 	var rules := JoustRules.new()

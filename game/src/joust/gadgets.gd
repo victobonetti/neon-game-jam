@@ -13,7 +13,7 @@ const TOUCH := 6.0  ## m em que o estouro também machuca e cega até de costas
 const CRUISE_UP := 2.4  ## m do chão em que o drone voa
 const ORBIT := 3.8  ## m em volta do alvo
 const ORBIT_UP := 1.1  ## m acima do peito
-const HIT_SIZE := 0.95  ## m em volta do drone que uma bala pega
+const LINK_HEAL := 1.0  ## ELO VITAL: por tiro certo
 const MELEE_REACH := 5.2  ## m: um golpe de quem ele persegue o derruba
 const PARRY_HURT := 10.0  ## a aura devolve o tiro no próprio drone
 
@@ -253,6 +253,8 @@ func _attack(d: Dictionary, delta: float) -> void:
 		return
 	_ref._hurt(target, owner, own.drone_rider, own.drone_machine, &"bullet", WeaponCatalog.DRONE, d.pos)
 	_ref._gain(owner, 0.008)
+	if _ref.fighters[owner].has_perk(&"elo_vital"):
+		_ref.fighters[owner].heal(LINK_HEAL, LINK_HEAL)
 	_ref.drone_shot.emit(target, int(d.id), true)
 
 
@@ -273,7 +275,7 @@ func shot_at(from: Vector3, to: Vector3, shooter: int, damage: float) -> bool:
 	for d in drones:
 		if _ref.allied(int(d.owner), shooter):
 			continue
-		if Geometry3D.get_closest_point_to_segment(d.pos, from, to).distance_to(d.pos) < HIT_SIZE:
+		if Geometry3D.get_closest_point_to_segment(d.pos, from, to).distance_to(d.pos) < DroneForm.HIT_SIZE[DroneForm.level(_rules(int(d.owner), WeaponCatalog.DRONE).drone_parts) - 1]:
 			_ref.drone_struck.emit(shooter, d.pos)
 			hit(d, damage)
 			return true

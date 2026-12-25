@@ -232,6 +232,7 @@ const TABLE := {
 	},
 	## DRONE CAÇADOR (ADR-142)
 	&"drone": {
+		"drone_parts": 0,  ## as cartas que ele já tem: nível e visual (DroneForm, ADR-146)
 		"drone_start": 1,
 		"drone_max": 2,
 		"drone_cooldown": 0.8,
@@ -241,8 +242,8 @@ const TABLE := {
 		"drone_search": 5.0,  ## s voando sem achar ninguém
 		"drone_time": 8.0,  ## s atirando
 		"drone_rate": 0.4,  ## s entre tiros
-		"drone_rider": 2.1,
-		"drone_machine": 0.9,
+		"drone_rider": 1.9,
+		"drone_machine": 0.8,
 		"drone_health": 20.0,  ## duas balas de pistola
 		"crate_every": 16.0,
 	},
@@ -392,6 +393,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
 			out.append(_line("VELOCIDADE", "%s m/s" % num(r.xb_speed), r.xb_speed))
 		&"drone":
+			out.append(_line("NÍVEL", "%d de %d" % [DroneForm.level(r.drone_parts), DroneForm.TOP], DroneForm.level(r.drone_parts)))
 			var burst: float = r.drone_rider + r.drone_machine
 			var total: float = burst * floorf(r.drone_time / r.drone_rate + 0.01) * r.drone_count
 			out.append(_line("DANO", "%s no total" % num(total), total))

@@ -378,7 +378,8 @@ func _roll_tier() -> int:
 
 ## Uma melhoria que ainda não saiu, não está na mesa e serve para as armas de agora. Sem nenhuma
 ## da raridade pedida, procura nas vizinhas. Em ANY, cada assunto (primária, secundária, pesada, skill, piloto e
-## moto) tem a mesma chance, tenha ele muitas cartas ou poucas.
+## moto) tem a mesma chance, tenha ele muitas cartas ou poucas. Com o drone no coldre, a carta de arma é dele até o
+## nível máximo (ADR-146).
 func pick_upgrade(tier: int, want: Want) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
@@ -393,6 +394,10 @@ func pick_upgrade(tier: int, want: Want) -> Dictionary:
 		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == (want == Want.WEAPON))
 		if not same.is_empty():
 			pool = same
+		if want == Want.WEAPON and weapons.has(WeaponCatalog.DRONE) and DroneForm.level(drone_parts()) < DroneForm.TOP:
+			var evolve := pool.filter(func(u: Dictionary) -> bool: return u.get("weapon", &"") == WeaponCatalog.DRONE)
+			if not evolve.is_empty():
+				pool = evolve
 		if want == Want.SELF and rng.randf() < SKILL_CARD_CHANCE:
 			var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
 			if not own.is_empty():
@@ -482,7 +487,14 @@ func weapon_mods(id: StringName, extra: Dictionary = {}) -> Array:
 	for u: Dictionary in list:
 		if u.get("weapon", &"") == id or (u.has("slot") and u.slot == WeaponCatalog.slot_of(id)):
 			out.append_array(u.get("mods", []))
+	if id == WeaponCatalog.DRONE:
+		out.append_array(DroneForm.mods(drone_parts(extra)))
 	return out
+
+
+## As cartas do drone que já saíram (ADR-146).
+func drone_parts(extra: Dictionary = {}) -> int:
+	return DroneForm.parts_of(taken) | DroneForm.bit(extra.get("id", &""))
 
 
 func perks() -> Array[StringName]:
