@@ -1,0 +1,40 @@
+class_name ReleaseNotes
+extends RefCounted
+## O que mudou em cada versão, para quem joga (ADR-157). Toda publicação ganha uma entrada no topo, com o número
+## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
+
+const ALL: Array[Dictionary] = [
+	{"v": "0.7.12", "title": "BOTS NO ONLINE", "lines": [
+		"CONTRA BOTS, no menu online: duelo, arena ou caçada com bots que jogam com as mesmas regras que você.",
+		"Na sua sala, toque num lugar vazio para pôr um bot e no nome dele para tirar.",
+		"Rival cego agora tem um clarão na cabeça até voltar a enxergar.",
+		"Esta tela: as novidades aparecem depois de cada atualização e ficam no número da versão, no menu.",
+	]},
+	{"v": "0.7.11", "title": "DUAS ESCOLHAS POR ROUND", "lines": [
+		"Online: cada round dá uma carta de arma e uma geral. Cada arma chega a 2 cartas, no máximo.",
+		"Roguelike: arma e geral se alternam. Vencer um chefe dá as duas.",
+		"Granada: cega por 2,5 s e volta em 9 s. Quem volta a enxergar fica 3 s protegido.",
+		"ANTIMATÉRIA: pede só uma carta de granada, mas o buraco negro é menor e avisa por mais tempo.",
+		"Drone, CANO DUPLO e QUATRO CANOS mais fracos.",
+	]},
+]
+const SHOWN := 3  ## versões na tela depois de atualizar
+const PATH := "user://settings.cfg"
+
+
+## As que este jogador ainda não viu, já marcadas como vistas. Quem abre o jogo pela primeira vez não vê nenhuma.
+static func take_unseen(path: String = PATH) -> Array[Dictionary]:
+	var config := ConfigFile.new()
+	var played := config.load(path) == OK
+	var seen := str(config.get_value("notes", "seen", ""))
+	if seen == ALL[0].v:
+		return []
+	config.set_value("notes", "seen", ALL[0].v)
+	config.save(path)
+	var out: Array[Dictionary] = []
+	if played:
+		for note in ALL:
+			if note.v == seen or out.size() >= SHOWN:
+				break
+			out.append(note)
+	return out

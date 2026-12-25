@@ -3,7 +3,7 @@ extends RefCounted
 ## O que viaja entre cliente e servidor no PvP (ADR-76), fora a foto da moto (BikeSample).
 ## Controle e acontecimentos vão em texto (JSON, chave "m"); fotos e placar de vida, em bytes.
 
-const VERSION := 21  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
+const VERSION := 22  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
 const SNAPSHOT := 2  ## primeiro byte do placar de vida
 const RELAY := 3  ## [RELAY, lutador] + foto de outro jogador
 const BOT := 4  ## [BOT, lutador, mira, alvo, desvio] + foto de um chefe ou lacaio

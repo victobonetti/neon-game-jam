@@ -6,15 +6,31 @@ extends BikeSim
 
 var kicks: Array[Array] = []
 var recording := false
+var twin: BikeSim  ## a moto de um bot (ADR-155): leva os trancos na hora, sem passar pela rede
 
 
 func apply_impact(push_x: float, wobble_amount: float, stagger_time: float, speed_keep: float = 1.0) -> void:
 	super(push_x, wobble_amount, stagger_time, speed_keep)
 	if recording:
-		kicks.append(["i", push_x, wobble_amount, stagger_time, speed_keep])
+		_tell(["i", push_x, wobble_amount, stagger_time, speed_keep])
+		if twin != null:
+			twin.apply_impact(push_x, wobble_amount, stagger_time, speed_keep)
 
 
 func blast(push: Vector3) -> void:
 	super(push)
 	if recording:
-		kicks.append(["b", push.x, push.y, push.z])
+		_tell(["b", push.x, push.y, push.z])
+		if twin != null:
+			twin.blast(push)
+
+
+func drift(by: Vector3) -> void:
+	super(by)
+	if twin != null:
+		twin.drift(by)
+
+
+func _tell(kick: Array) -> void:
+	if twin == null:
+		kicks.append(kick)

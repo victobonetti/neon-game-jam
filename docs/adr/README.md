@@ -161,6 +161,9 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [152](ADR-152-gravidade-e-antimateria.md) | GRAVIDADE e ANTIMATÉRIA: a granada que puxa e a que destrói | Aceito |
 | [153](ADR-153-bonecos-parados-no-sandbox.md) | Bonecos parados no sandbox | Aceito |
 | [154](ADR-154-rodadas-de-arma-e-gerais.md) | Duas escolhas por round (arma e geral) e ajuste das armas novas | Aceito |
+| [155](ADR-155-bots-no-online.md) | Bots que jogam como jogadores no online | Aceito |
+| [156](ADR-156-clarao-em-quem-esta-cego.md) | Clarão na cabeça de quem está cego | Aceito |
+| [157](ADR-157-notas-de-versao.md) | Notas de versão na tela, sempre escritas | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

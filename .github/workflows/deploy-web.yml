@@ -82,7 +82,15 @@ jobs:
 
       # Depois dos testes: neles o jogo não tem número de build.
       - name: Subir a versão
-        run: echo "versão $(tools/desktop/stamp.sh ${{ github.run_number }})"
+        run: |
+          VERSION="$(tools/desktop/stamp.sh ${{ github.run_number }})"
+          echo "versão $VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # ADR-157: nenhuma versão sai sem notas para quem joga. No PR, a versão contada é a que ele vai ter na main.
+      - name: Notas da versão
+        if: github.event_name == 'pull_request'
+        run: tools/desktop/check_notes.sh "$VERSION"
 
       - name: Exportar (Web)
         run: |

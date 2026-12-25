@@ -15,6 +15,7 @@ var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
 var _holes: Array[BlackHoleFx] = []
 var _wrecks: Array[Dictionary] = []
+var _dazed: Array[DazedFx] = []  ## um por lutador que já ficou cego; o primeiro nasce para o aquecimento
 var _hum: Dictionary = {}  ## id do drone → s até o próximo zumbido
 var _time := 0.0
 var _beam_mat: ShaderMaterial
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_drone(-1, 0)
 	_beam()
 	_hole()
+	_daze()
 	if referee == null:
 		return
 	referee.connect("flash_burst", _on_burst)
@@ -55,6 +57,14 @@ func _hole() -> BlackHoleFx:
 	node.visible = false
 	add_child(node)
 	_holes.append(node)
+	return node
+
+
+func _daze() -> DazedFx:
+	var node := DazedFx.new()
+	node.visible = false
+	add_child(node)
+	_dazed.append(node)
 	return node
 
 
@@ -136,6 +146,7 @@ func _process(delta: float) -> void:
 			ImpactFx.star(self, at, FlashModel.color_of(FlashModel.TOP), 4.0, 0.2)
 			ImpactFx.light_flash(self, at, FlashModel.color_of(FlashModel.TOP), 8.0, 16.0, 0.2)
 		_holes[i].visible = on
+	_show_dazed()
 	var used := {}
 	for d in gadgets.drones:
 		var owner := int(d.owner)
@@ -157,6 +168,30 @@ func _process(delta: float) -> void:
 		_beam_left[i] -= delta
 		_beams[i].visible = _beam_left[i] > 0.0
 	_step_wrecks(delta)
+
+
+## O clarão fica na cabeça de quem não enxerga, até o fim da cegueira (ADR-156). Na sua não: você vê a tela branca.
+func _show_dazed() -> void:
+	var fighters: Array = referee.get("fighters")
+	var clock: float = referee.get("clock")
+	var k := 0
+	for i in range(1, fighters.size()):
+		var f: Object = fighters[i]
+		var node: Node3D = f.get("node")
+		if f.get("down") or not f.call("blinded", clock) or not is_instance_valid(node):
+			continue
+		if k >= _dazed.size():
+			_daze()
+		var model := node.get("model") as Node3D
+		var at: Vector3
+		if model != null and model.has_method("helmet_at"):
+			at = model.call("helmet_at")
+		else:
+			at = (node.global_transform if node.is_inside_tree() else node.transform) * HitZones.HELMET_CENTER
+		_dazed[k].show_at(at, clampf((float(f.get("blind_until")) - clock) / maxf(0.1, float(f.get("blind_total"))), 0.0, 1.0), _time)
+		k += 1
+	for j in range(k, _dazed.size()):
+		_dazed[j].visible = false
 
 
 ## Inclina para onde vai e balança um pouco.

@@ -25,7 +25,12 @@ func _ready() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version", "dev")
 	if Updater.build() > 0:
 		version += " (%d)" % Updater.build()
-	_version_label.text = "pré-produção  •  v%s  •  Godot %s" % [version, Engine.get_version_info().string]
+	_version_label.text = "v%s  •  NOVIDADES" % version
+	_version_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_version_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_version_label.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_give_back(NotesPage.open(self, ReleaseNotes.ALL), _pvp_button))
 	KeyBindings.load_saved()  # ADR-133
 	_campaign_button.pressed.connect(_open_campaign)
 	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134
@@ -43,6 +48,10 @@ func _ready() -> void:
 	else:
 		_tutorial_button.text = "TUTORIAL: CONTINUE" if TutorialCourse.saved_step() > 0 else "TUTORIAL: COMECE AQUI"
 		_tutorial_button.grab_focus()
+	if PvpClient.web_param("sala") == "":
+		var fresh := ReleaseNotes.take_unseen()  # ADR-157
+		if not fresh.is_empty():
+			_give_back(NotesPage.open(self, fresh), get_viewport().gui_get_focus_owner())
 	resized.connect(_fit)
 	_fit()
 	_stage.ready_to_show.connect(func() -> void:

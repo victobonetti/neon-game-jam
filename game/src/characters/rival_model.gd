@@ -307,6 +307,13 @@ func kick_body(amount: float) -> void:
 
 
 ## A cabeça e o tronco acompanham este ponto do mundo (nulo = olha a pista).
+## O capacete na pista, com o corpo inclinado como está.
+func helmet_at() -> Vector3:
+	if not is_instance_valid(_rider_body) or not _rider_body.is_inside_tree():
+		return global_transform * HitZones.HELMET_CENTER
+	return _rider_body.global_transform * (_rider_body.head * HitZones.HELMET_CENTER)
+
+
 func look_toward(point: Variant) -> void:
 	_look_at = point
 

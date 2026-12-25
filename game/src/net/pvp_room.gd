@@ -49,6 +49,7 @@ class Seat:
 	var ready := false
 	var rematch := false
 	var late := 0.05  ## s: pior atraso recente das fotos
+	var bot: PvpBot = null  ## joga sozinho (ADR-155)
 	var thin := false  ## alterna as fotos repassadas quando há mais de dois
 
 	func send(d: Dictionary) -> void:
@@ -117,7 +118,7 @@ func most() -> int:
 
 
 func has_place() -> bool:
-	return phase == Phase.WAITING and not dead and seats.size() < most()
+	return phase == Phase.WAITING and not dead and seats.size() - bots() < most()
 
 
 func add_seat(nick: String, token: String, peer: Object, skill: StringName = SkillCatalog.TEMPO, kit: Array = []) -> Seat:
@@ -127,8 +128,33 @@ func add_seat(nick: String, token: String, peer: Object, skill: StringName = Ski
 	seat.nick = _free_nick(nick)
 	seat.token = token
 	seat.peer = peer
-	seats.append(seat)
+	if seats.size() >= most():
+		seats.pop_back()  # chegou gente: um bot dá o lugar
+	seats.insert(people(), seat)  # os bots ficam no fim: o dono é sempre gente
 	return seat
+
+
+func bots() -> int:
+	return seats.filter(func(s: Seat) -> bool: return s.bot != null).size()
+
+
+## Gente que ainda está na partida.
+func people() -> int:
+	return seats.filter(func(s: Seat) -> bool: return s.bot == null and not s.gone).size()
+
+
+## O dono pediu `count` bots: entram ou saem até ter essa quantidade, no que couber.
+func set_bots(count: int) -> void:
+	count = clampi(count, 0, most() - people())
+	while bots() > count:
+		seats.pop_back()
+	while bots() < count:
+		var seat := Seat.new()
+		seat.bot = PvpBot.new()
+		seat.bot.dress(seat)
+		seat.peer = seat.bot
+		seat.nick = _free_nick(PvpBot.NAMES[bots() % PvpBot.NAMES.size()])
+		seats.append(seat)
 
 
 ## Dois com o mesmo nome confundem a tabela: o segundo ganha um número.
@@ -159,7 +185,7 @@ func waiting_changed(p_now: float) -> void:
 
 func _send_room(i: int) -> void:
 	seats[i].send({"m": "room", "code": code, "mode": str(mode), "best_of": best_of, "public": public, "host": i == 0 and not public,
-			"players": seats.map(func(s: Seat) -> String: return s.nick), "you": i, "least": least(), "most": most(),
+			"players": seats.map(func(s: Seat) -> String: return s.nick), "bots": bots(), "you": i, "least": least(), "most": most(),
 			"rules": rules_set, "by_hand": by_hand, "starts": -1.0 if start_at == INF else maxf(0.0, start_at - now)})
 
 
@@ -211,7 +237,7 @@ func _view(i: int, list: Array) -> Array:
 
 
 func _send_match(i: int) -> void:
-	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "rules": rules_set, "spin": true, "code": code, "token": seats[i].token,
+	seats[i].send({"m": "match", "mode": str(mode), "best_of": best_of, "rules": rules_set, "spin": true, "bots": bots(), "code": code, "token": seats[i].token,
 			"players": _view(i, seats.map(func(s: Seat) -> String: return s.nick)),
 			"online": _view(i, seats.map(func(s: Seat) -> bool: return s.peer != null)),
 			"slots": PvpWire.view_order(i, seats.size()), "scores": _view(i, game.scores), "lives": game.lives, "stage": game.stage})
@@ -236,7 +262,7 @@ func drop(i: int, p_now: float) -> void:
 
 func _free_seat(i: int) -> void:
 	seats.remove_at(i)
-	if seats.is_empty():
+	if people() == 0:
 		dead = true
 	else:
 		waiting_changed(now)
@@ -279,7 +305,7 @@ func _abandon(i: int, reason: String = "sumiu") -> void:
 	seats[i].gone = true
 	seats[i].peer = null
 	_tell_others(i, {"m": "rival_left"})
-	if remaining() == 0:
+	if people() == 0:
 		dead = true
 	elif phase == Phase.DONE:
 		dead = dead or remaining() < least()
@@ -308,6 +334,10 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 		"config":
 			if phase == Phase.WAITING and i == 0 and not public:
 				configure(msg)
+				waiting_changed(now)
+		"bots":
+			if phase == Phase.WAITING and i == 0 and not public:
+				set_bots(_int(msg.get("n")))
 				waiting_changed(now)
 		"lobby":
 			_back_to_room(i)
@@ -348,7 +378,11 @@ func configure(msg: Dictionary) -> void:
 
 ## O dono é o primeiro lugar que ainda tem gente.
 func _host() -> int:
-	return -1 if public else _last_one()
+	if not public:
+		for i in seats.size():
+			if not seats[i].gone and seats[i].bot == null:
+				return i
+	return -1
 
 
 ## Fim de partida: o dono leva todos de volta à sala, para mudar mapas e regras (ADR-104).
@@ -394,6 +428,10 @@ func sample(i: int, data: PackedByteArray, p_now: float) -> bool:
 
 func tick(p_now: float, real_dt: float) -> void:
 	now = p_now
+	if phase == Phase.CARDS:
+		for i in seats.size():
+			if seats[i].bot != null and phase == Phase.CARDS:
+				seats[i].bot.choose_cards(self, i, now)
 	if phase != Phase.WAITING and phase != Phase.DONE:
 		for i in seats.size():
 			if seats[i].peer == null and not seats[i].gone and now - seats[i].gone_at > GRACE:
@@ -434,6 +472,8 @@ func _open_cards() -> void:
 	game.open_cards()
 	for i in seats.size():
 		_send_cards(i)
+		if seats[i].bot != null:
+			seats[i].bot.open_cards(now)
 
 
 func _send_cards(i: int) -> void:
@@ -542,6 +582,9 @@ func _open_round() -> void:
 	for i in seats.size():
 		if here[i]:
 			_send_round(i)
+		if seats[i].bot != null:
+			seats[i].bot.enter(self, i)
+			seats[i].ready = true
 
 
 func _sit_out(i: int) -> void:
@@ -655,6 +698,9 @@ func _play(real_dt: float) -> void:
 		seats[i].late = maxf(0.0, seats[i].late - 0.02 * real_dt)
 	var want := clampf(worst + 0.02, MIN_DELAY, MAX_DELAY)
 	delay = minf(want, delay + 0.25 * real_dt) if want > delay else maxf(want, delay - 0.04 * real_dt)
+	for seat in seats:
+		if seat.bot != null:
+			seat.bot.play(slow.at(real))
 	var steps := 0
 	var until := slow.at(real - delay)
 	while t + dt <= until and steps < MAX_STEPS and not bool(referee.get("over")):
@@ -912,7 +958,7 @@ func _end_match(winner: int, reason: String) -> void:
 	deadline = now + DONE_TIME
 	var ranks := game.ranking()
 	for i in seats.size():
-		seats[i].rematch = false
+		seats[i].rematch = seats[i].bot != null
 		seats[i].send({"m": "match_end", "winner": winner if mode == PvpMatch.HUNT else PvpWire.index_for(winner, i), "reason": reason,
 				"scores": _view(i, game.scores), "kills": _view(i, game.kills), "damage": _view(i, game.damage.map(roundi)),
 				"ranks": ranks.map(func(k: int) -> int: return PvpWire.index_for(k, i)), "stage": game.stage, "lives": game.lives, "host": i == _host()})

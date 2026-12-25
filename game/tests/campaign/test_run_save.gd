@@ -25,8 +25,13 @@ func test_run_comes_back_the_same() -> void:
 	run.reroll(1)
 	RunSave.store(run)
 	var back := RunSave.read()
-	for key: String in RunSave.FIELDS + ["stats", "levels"]:
+	for key: String in RunSave.FIELDS + ["levels"]:
 		assert_eq(back.get(key), run.get(key), key)
+	for key: String in run.stats:  # o arquivo guarda 0,45 onde a conta deu 0,44999…: a última casa pode mudar
+		if run.stats[key] is float:
+			assert_almost_eq(back.stats[key], run.stats[key], 1e-9, key)
+		else:
+			assert_eq(back.stats[key], run.stats[key], key)
 	run.take(run.cards[0])
 	back.take(back.cards[0])
 	assert_eq(back.deal(), run.deal(), "a sorte continua a mesma: sair e voltar não muda as cartas")
