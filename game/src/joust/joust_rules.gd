@@ -165,6 +165,7 @@ extends Resource
 @export var xb_min: float = WeaponStats.TABLE.besta.xb_min
 @export var xb_speed: float = WeaponStats.TABLE.besta.xb_speed
 @export var xb_drop: float = WeaponStats.TABLE.besta.xb_drop
+@export var drone_parts: int = WeaponStats.TABLE.drone.drone_parts
 @export var drone_start: int = WeaponStats.TABLE.drone.drone_start
 @export var drone_max: int = WeaponStats.TABLE.drone.drone_max
 @export var drone_cooldown: float = WeaponStats.TABLE.drone.drone_cooldown

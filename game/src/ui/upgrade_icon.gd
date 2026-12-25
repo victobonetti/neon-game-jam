@@ -5,7 +5,7 @@ extends Control
 
 ## Sinal → melhorias que o usam. Melhoria nova entra numa destas listas (há teste).
 const GLYPHS := {
-	&"golpe": [&"serrilhada", &"pregos", &"plasma", &"fio_nada", &"canhao", &"corte_duplo", &"cavalaria", &"primeiro_sangue", &"contragolpe", &"mao_pesada", &"montante", &"presa_facil"],
+	&"golpe": [&"serrilhada", &"pregos", &"plasma", &"fio_nada", &"canhao", &"corte_duplo", &"cavalaria", &"primeiro_sangue", &"contragolpe", &"mao_pesada", &"montante", &"presa_facil", &"nucleo_guerra"],
 	&"mira": [&"tiro_testa", &"quebra_elmo", &"tungstenio", &"estrangulador", &"disco_leve", &"teleguiado", &"bomba_viva", &"ponto_fraco", &"balote", &"haste_longa", &"faro", &"trilho_longo"],
 	&"balas": [&"pente", &"tambor", &"cinto", &"chumbo_grosso", &"quatro_canos", &"ultima_bala", &"tiro_duplo", &"calibre", &"polvora", &"atravessa", &"tiro_unico", &"cano_serrado", &"fuzil", &"bala_pesada", &"empala", &"dupla"],
 	&"recarga": [&"recarga", &"saque", &"maos", &"malabarista", &"carregador", &"troca_rapida", &"descartavel", &"eco", &"segunda_dose", &"rearme", &"pavio_curto"],
@@ -13,7 +13,7 @@ const GLYPHS := {
 	&"ritmo": [&"gatilho_leve", &"giro", &"lamina", &"madeira", &"nucleo", &"motor", &"nitro", &"largada", &"gravidade", &"rajada", &"taco_oco", &"bailarina", &"machadinha", &"picotador", &"peso_pena", &"corda_tensa", &"repeticao", &"fogo_cerrado"],
 	&"fogo": [&"incendiaria", &"cartucho_fogo", &"mistura", &"brasa", &"napalm", &"terra_arrasada", &"inverno", &"tanque", &"moedor", &"fenix", &"dragao", &"combustao", &"macarico", &"trilha"],
 	&"explosao": [&"explosiva", &"ogiva", &"carga_oca", &"cacho", &"mirv", &"cratera", &"uranio", &"reacao", &"estilhaco", &"granadas", &"tatica", &"estouro", &"ponta_viva", &"rancor", &"estrondo"],
-	&"vida": [&"couraca", &"remendo", &"kit", &"folego", &"ladrao_luz", &"vampiro", &"sobrevivente", &"adrenalina", &"coracao_aco", &"reforco", &"sugador"],
+	&"vida": [&"couraca", &"remendo", &"kit", &"folego", &"ladrao_luz", &"vampiro", &"sobrevivente", &"adrenalina", &"coracao_aco", &"reforco", &"sugador", &"elo_vital"],
 	&"escudo": [&"reflexo", &"aura_longa", &"placas", &"reflexo_total", &"colete", &"amianto", &"fortaleza", &"botas", &"luz_densa", &"temperado", &"muralha", &"espelho", &"casco_duro"],
 	&"moto": [&"chassi", &"pneus", &"parachoque", &"ferro_velho", &"tanque_guerra", &"lastro"],
 	&"raio": [&"celula", &"bateria", &"faminto", &"celula_fria", &"eletrica", &"gelo", &"descarga", &"bateria_extra", &"curto"],
@@ -23,7 +23,7 @@ const GLYPHS := {
 	&"vazio": [&"fome", &"horizonte", &"colapso", &"buraco_negro"],
 	&"ricochete": [&"ricochete", &"tabela", &"disparo_ar", &"lancador"],
 	&"ima": [&"ima"],
-	&"caixa": [&"porta_foguetes", &"paiol", &"intendente", &"pilhagem", &"bolsa"],
+	&"caixa": [&"porta_foguetes", &"paiol", &"intendente", &"pilhagem", &"bolsa", &"doca"],
 	&"pacto": [&"pacto"],
 	&"tempo": [&"ampulheta", &"tempo_roubado", &"senhor_tempo", &"tempo_picado"],
 	&"fantasma": [&"vulto", &"mundo_pesado"],

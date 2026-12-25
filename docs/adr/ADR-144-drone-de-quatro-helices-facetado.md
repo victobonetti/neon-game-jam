@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; virou a forma de nível 3 no ADR-146 |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-143 (visual do drone) |
 

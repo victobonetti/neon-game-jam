@@ -72,6 +72,7 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 				gun = CrossbowModel.new()
 			WeaponCatalog.DRONE:
 				gun = DroneHandModel.new()
+				gun.set("parts", (rules_of.call(id) as JoustRules).drone_parts)
 			_:
 				gun = NukeBoxModel.new()
 		gun.scale = Vector3.ONE * (1.0 if id == WeaponCatalog.BAZOOKA else 1.25)

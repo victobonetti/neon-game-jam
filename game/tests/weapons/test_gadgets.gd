@@ -247,6 +247,12 @@ func test_drone_upgrades() -> void:
 	_run(3.0)
 	assert_eq(booms.size(), 2)
 	_done()
+	_arena([0.0, 40.0], [&"elo_vital"] as Array[StringName])
+	f[0].rider = 50.0
+	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	_run(3.0)
+	assert_almost_eq(f[0].rider, 50.0 + log.hit, 0.01, "cada tiro certo cura 1")
+	_done()
 
 
 ## O bot cego larga tudo e segue reto.

@@ -32,6 +32,7 @@ const MODELS := {
 
 var id: StringName
 var still := false
+var parts := 0  ## a evolução do drone que se quer mostrar (ADR-146)
 var wait := 0  ## quadros até montar: várias na mesma tela entram uma por quadro, sem engasgo
 var _view: SubViewport
 var _pivot: Node3D
@@ -96,6 +97,8 @@ func _build() -> void:
 	var model: Node3D = (load(data.path) as GDScript).new()
 	for field: String in data.get("set", {}):
 		model.set(field, data.set[field])
+	if id == WeaponCatalog.DRONE:
+		model.set("parts", parts)
 	# A arma aponta para −Z: aqui ela deita de lado, com o cano para a direita.
 	var frame := Node3D.new()
 	frame.basis = Basis(Vector3.BACK, float(data.roll)) * Basis(Vector3.UP, -PI * 0.5)
@@ -152,6 +155,8 @@ func _fit() -> void:
 	var wide := absf(cos(roll)) * box.size.z + absf(sin(roll)) * box.size.y + box.size.x * 0.4
 	var high := absf(sin(roll)) * box.size.z + absf(cos(roll)) * box.size.y + box.size.x * 0.3
 	var tall := maxf(high, wide * size.y / size.x) * 0.98 / float(MODELS[id].get("zoom", 1.0))
+	if id == WeaponCatalog.DRONE:  # o tamanho conta: o micro ocupa menos do palco
+		tall /= lerpf(0.62, 1.12, float(DroneForm.level(parts) - 1) / (DroneForm.TOP - 1))
 	camera.position = Vector3(0, 0, tall * 0.5 / tan(deg_to_rad(FOV * 0.5)) + box.size.x * 0.5)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if still else SubViewport.UPDATE_WHEN_VISIBLE
 

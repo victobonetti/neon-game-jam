@@ -5,11 +5,16 @@ extends Node3D
 
 const GRIP_CENTER := Vector3(0.0, -0.05, 0.03)
 const GRIP_TILT := -0.26
-const SIZE := 0.4
 const SEAT := Vector3(0.0, 0.1, -0.03)
 const MUZZLE := Vector3(0.0, 0.2, -0.2)
 
 var loaded := true
+var parts := 0:  ## a evolução (DroneForm)
+	set(value):
+		parts = value
+		if _drone != null:
+			_drone.parts = value
+			_drone.scale = Vector3.ONE * DroneForm.HAND_SIZE[DroneForm.level(value) - 1]
 var _drone: DroneModel
 var _ready_light: Array[MeshInstance3D] = []
 var _wait_light: Array[MeshInstance3D] = []
@@ -25,8 +30,8 @@ func _ready() -> void:
 	_ready_light = AkiraKit.neon_lines(self, ring, 0.0026, Color(0.1, 0.85, 1.0))
 	_wait_light = AkiraKit.neon_lines(self, ring, 0.0026, Color(1.0, 0.08, 0.1))
 	_drone = DroneModel.new()
-	_drone.scale = Vector3.ONE * SIZE
 	add_child(_drone)
+	parts = parts
 	_pose()
 
 

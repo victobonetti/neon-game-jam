@@ -152,6 +152,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [143](ADR-143-besta-a-duas-maos-granada-esfera-drone-cunha.md) | Besta a duas mãos, granada em esfera e drone em cunha | Aceito |
 | [144](ADR-144-drone-de-quatro-helices-facetado.md) | Drone de quatro hélices com casco facetado | Aceito |
 | [145](ADR-145-aro-da-lanca-no-centro.md) | O aro da lança fica no centro da tela, e só com a lança na mão | Aceito |
+| [146](ADR-146-drone-que-evolui.md) | O drone evolui a cada carta: cinco formas, peças visíveis e uma carta dele por rodada | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
