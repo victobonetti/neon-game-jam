@@ -103,40 +103,71 @@ func test_drift_and_flick_with_one_thumb() -> void:
 	touch.free()
 
 
-## ADR-56: polegar direito — toque estoca/atira, segurar baixa a lança, deslizar para cima apara.
-func test_right_thumb_gestures() -> void:
+## ADR-160: no treino, com o arsenal inteiro, todo botão de arma responde, e nenhum fica fino demais.
+func test_every_weapon_can_be_picked_in_training() -> void:
+	for view: Vector2 in [VIEW, Vector2(780, 360)]:
+		for count in range(1, WeaponCatalog.DATA.size() + 1):
+			var touch: Control = TouchControls.new()
+			touch.set("weapon_count", count)
+			for i in count:
+				var r := TouchControls.weapon_rect(i, count, view)
+				assert_true(r.size.y >= 19.0 and r.position.y >= 40.0 and r.end.x <= view.x, "%d de %d: %s" % [i, count, r])
+				assert_false(r.has_point(TouchControls.attack_center(view)))
+				for down: bool in [true, false]:
+					var e := InputEventScreenTouch.new()
+					e.index = 1
+					e.position = r.get_center()
+					e.pressed = down
+					touch.call("_handle", e, view)
+				assert_eq(int(touch.call("take_select")), i, "arma %d de %d" % [i, count])
+			touch.free()
+
+
+## ADR-160: arrastar mira; toque curto dá um golpe; o vermelho segura o ataque e o ciano, a defesa.
+func test_right_thumb_aims_and_fights() -> void:
 	var touch: Control = TouchControls.new()
-	var at := Vector2(VIEW.x * 0.7, VIEW.y * 0.6)
+	var at := Vector2(VIEW.x * 0.65, VIEW.y * 0.5)
 	touch.set("clock", 10.0)
 	_touch(touch, 3, at, true)
 	touch.set("clock", 10.1)
-	assert_false(bool(touch.call("attack_held")), "ainda não é segurar")
 	_touch(touch, 3, at, false)
-	assert_true(bool(touch.call("take_tap")), "toque rápido = estocada/tiro")
+	assert_true(bool(touch.call("take_tap")), "toque curto = estocada/tiro")
 	assert_false(bool(touch.call("take_tap")), "lido uma vez só")
 	_touch(touch, 3, at, true)
-	touch.set("clock", 10.5)
-	assert_true(bool(touch.call("attack_held")), "segurar = lança baixada")
+	_drag(touch, 3, at + Vector2(-60, -30))
+	var turn: Vector2 = touch.call("take_look")
+	assert_true(turn.x > 0.2 and turn.y > 0.1, "dedo para a esquerda e para cima, olhar também: %s" % turn)
+	assert_eq(touch.call("take_look"), Vector2.ZERO, "lido uma vez só")
+	touch.set("clock", 11.0)
+	assert_false(bool(touch.call("attack_held")), "mirar parado não atira")
 	_touch(touch, 3, at, false)
-	assert_false(bool(touch.call("take_tap")), "soltar depois de segurar não estoca")
-	assert_false(bool(touch.call("attack_held")))
-	_touch(touch, 4, at, true)
-	touch.set("clock", 10.6)
-	_drag(touch, 4, at + Vector2(4, -TouchControls.SWIPE_UP - 6))
-	assert_true(bool(touch.call("shield_held")), "deslizar para cima = aparar")
-	assert_false(bool(touch.call("attack_held")), "o deslize não baixa a lança")
-	_touch(touch, 4, at + Vector2(4, -40), false)
-	assert_false(bool(touch.call("take_tap")), "nem estoca")
-	touch.set("clock", 10.6 + TouchControls.PARRY_TIME + 0.05)
-	assert_false(bool(touch.call("shield_held")), "a aparada dura um instante")
-	touch.set("guard_in_hand", true)
-	_touch(touch, 5, at, true)
-	_drag(touch, 5, at + Vector2(4, -TouchControls.SWIPE_UP - 6))
-	touch.set("clock", 13.0)
-	assert_true(bool(touch.call("shield_held")), "escudo de choque: aberto com o dedo na tela (ADR-137)")
-	_touch(touch, 5, at + Vector2(4, -40), false)
-	assert_false(bool(touch.call("shield_held")), "soltou, fechou")
+	assert_false(bool(touch.call("take_tap")), "nem soltar depois de mirar")
+	var red := TouchControls.attack_center(VIEW)
+	_touch(touch, 4, red, true)
+	assert_true(bool(touch.call("attack_held")), "na hora, como o botão do mouse")
+	_drag(touch, 4, red + Vector2(50, 0))
+	assert_true((touch.call("take_look") as Vector2).x < -0.1 and bool(touch.call("attack_held")), "atacando, continua mirando")
+	touch.set("clock", 12.0)
+	_touch(touch, 4, red, false)
+	assert_false(bool(touch.call("attack_held")) or bool(touch.call("take_tap")), "soltar depois de segurar não estoca")
+	_touch(touch, 5, TouchControls.guard_center(VIEW), true)
+	touch.set("clock", 14.0)
+	assert_true(bool(touch.call("shield_held")) and not bool(touch.call("attack_held")), "o ciano defende enquanto o dedo estiver nele")
+	_touch(touch, 5, TouchControls.guard_center(VIEW), false)
+	assert_false(bool(touch.call("shield_held")) or bool(touch.call("take_tap")))
 	touch.free()
+
+
+## ADR-160: nenhum botão do polegar direito cobre outro, nem as armas.
+func test_fight_buttons_do_not_overlap() -> void:
+	for view: Vector2 in [VIEW, Vector2(780, 360)]:
+		var red := TouchControls.attack_center(view)
+		var cyan := TouchControls.guard_center(view)
+		assert_true(red.distance_to(cyan) > TouchControls.ATTACK_RADIUS + TouchControls.GUARD_RADIUS)
+		assert_true(cyan.distance_to(TouchControls.slow_center(view)) > TouchControls.GUARD_RADIUS + TouchControls.SLOW_RADIUS)
+		for i in 4:
+			var r := TouchControls.weapon_rect(i, 4, view)
+			assert_false(r.grow(TouchControls.ATTACK_RADIUS).has_point(red) or r.grow(TouchControls.GUARD_RADIUS).has_point(cyan))
 
 
 ## ADR-56: os botões de arma escolhem a arma; não contam como gesto.
@@ -167,8 +198,11 @@ func test_player_input_reads_gestures_on_mobile() -> void:
 	assert_true(intent.thrust and intent.attack, "toque = estocada e um tiro")
 	intent = input.call("get_intent")
 	assert_false(intent.thrust, "uma vez só")
-	touch.call("mark_aim", 1.0)
-	assert_eq(input.call("get_intent").aim, 1.0, "marca de capacete na câmera lenta vira a mira")
+	assert_true(intent.free_aim, "ADR-160: a mira é do dedo, como a do mouse")
+	_touch(touch, 2, at, true)
+	_drag(touch, 2, at + Vector2(-40, 0))
+	assert_true((input.call("get_intent") as BikeIntent).look.x > 0.1)
+	assert_eq((input.call("get_intent") as BikeIntent).look, Vector2.ZERO, "parou de arrastar, parou de girar")
 	MobileMode.force(-1)
 	input.free()
 	touch.free()
@@ -187,38 +221,3 @@ func _drag(node: Control, index: int, pos: Vector2) -> void:
 	e.index = index
 	e.position = pos
 	node.call("_handle", e, VIEW)
-
-
-## ADR-31, ADR-130: segurando a lança, o polegar direito mira na vertical, sem virar aparada.
-func test_vertical_drag_aims_the_lance() -> void:
-	assert_eq(TouchControls.aim_from_drag(TouchControls.AIM_DEAD - 1.0), 0.0, "zona morta")
-	assert_almost_eq(TouchControls.aim_from_drag(TouchControls.AIM_RANGE), 1.0, 0.001, "para cima: capacete")
-	assert_almost_eq(TouchControls.aim_from_drag(-TouchControls.AIM_RANGE * 2.0), -1.0, 0.001, "para baixo: moto")
-	var touch: Control = TouchControls.new()
-	var at := Vector2(VIEW.x * 0.7, VIEW.y * 0.6)
-	touch.set("clock", 10.0)
-	_touch(touch, 3, at, true)
-	touch.set("clock", 10.25)
-	_drag(touch, 3, at + Vector2(0, -TouchControls.AIM_RANGE))
-	assert_almost_eq(float(touch.get("aim")), 1.0, 0.001, "capacete")
-	assert_true(bool(touch.call("attack_held")) and not bool(touch.call("shield_held")), "a lança segue baixada")
-	_touch(touch, 3, at, false)
-	assert_eq(float(touch.get("aim")), 0.0)
-	touch.free()
-
-
-## ADR-56: no celular a câmera vira um pouco sozinha para o rival à frente, nunca para trás.
-func test_camera_hint_turns_toward_rival_ahead() -> void:
-	var bike: Node3D = preload("res://src/vehicle/bike.gd").new()
-	var sim := BikeSim.new(BikeStats.new(), RingTrack.new())
-	bike.set("sim", sim)
-	assert_eq(bike.call("hint_look"), Vector2.ZERO, "sem alvo, olha reto")
-	var forward := sim.forward_vector()
-	var left := sim.surface_up().cross(forward).normalized()
-	bike.set("look_hint", sim.world_position() + forward * 30.0 + left * 10.0)
-	var look: Vector2 = bike.call("hint_look")
-	assert_true(look.x > 0.05, "vira para a esquerda, onde está o rival (%.2f)" % look.x)
-	assert_true(look.x <= deg_to_rad(22.0) + 0.001, "pouco: no máximo o limite")
-	bike.set("look_hint", sim.world_position() - forward * 30.0)
-	assert_eq(bike.call("hint_look"), Vector2.ZERO, "rival atrás não puxa a câmera")
-	bike.free()

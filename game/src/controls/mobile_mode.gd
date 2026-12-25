@@ -2,8 +2,7 @@ class_name MobileMode
 extends RefCounted
 ## Modo celular (ADR-56): ligado num aparelho de toque (ou no primeiro toque na tela) e desligado
 ## quando o jogador usa teclado ou prende o mouse. Muda os controles (direcional do polegar esquerdo,
-## gestos do polegar direito), a mira (automática e forte), a câmera (vira sozinha para o rival),
-## o tamanho da interface e o peso da cena.
+## mira e botões do direito), o tamanho da interface e o peso da cena.
 
 static var _forced := -1  ## −1 detecta; 0/1 forçado (testes)
 static var _touched := false

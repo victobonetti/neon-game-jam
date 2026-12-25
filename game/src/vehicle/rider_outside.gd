@@ -56,7 +56,8 @@ func follow(aim: Vector3) -> void:
 	var hand := bike.global_transform * LanceState.HAND
 	arms.guard = bike.get("guard")
 	arms.pace = sim.speed
-	arms.feed((bike.get("flash") as FlashState).ammo > 0, bike.get("crossbow"), (bike.get("drone") as DroneState).charges > 0)
+	arms.feed((bike.get("flash") as FlashState).ammo > 0 or (bike.get("flash") as FlashState).armed(), bike.get("crossbow"), (bike.get("drone") as DroneState).charges > 0)
+	arms.swing_at(1.0 - float(bike.get("_toss")))
 	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), global_basis.inverse() * (aim - hand))
 	model.call("look_toward", aim)
 	_boost_aura.call("set_active", bike.get("boosting"))

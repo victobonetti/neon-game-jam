@@ -1,21 +1,42 @@
 class_name FlashAnim
 extends RefCounted
 ## A mão da granada (ADR-151): palma para cima, ela descansa nos dedos; aperta e ela acende; joga por cima, num
-## golpe de pulso, e a mão desce para buscar a próxima. Só visual: a granada sai na hora do clique.
+## golpe de pulso, e a mão desce para buscar a próxima. A granada sai no fim do golpe (ADR-159).
 
 const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 
 const HOLD := Vector3(-0.105, 1.205, -0.375)  ## onde ela fica, no espaço da moto
 const ELBOW := Vector3(-1.0, -0.42, 0.05)  ## o cotovelo aberto: o antebraço entra de lado e não tapa a mão
 const DOWN := Vector3(-0.16, -0.36, 0.12)  ## a mão fora da tela, buscando a próxima
-## u → [posição, giro, dedos abertos]: o arremesso.
+const TIME := 0.55  ## s do arremesso inteiro
+const RELEASE := 0.2  ## parte dele em que ela sai da mão: 0,11 s depois do clique
+## u → [posição, giro, dedos abertos]: arma o braço para trás, chicoteia, solta e a mão segue o arremesso.
 const THROW := [
 	[0.0, Vector3.ZERO, Vector3.ZERO, 0.0],
-	[0.16, Vector3(0.05, 0.11, -0.11), Vector3(-0.45, 0.0, 0.1), 0.75],
-	[0.36, Vector3(0.09, 0.05, -0.14), Vector3(-0.72, -0.1, 0.15), 1.0],
-	[0.62, Vector3(0.0, -0.13, -0.06), Vector3(-0.6, 0.0, 0.1), 0.6],
+	[0.13, Vector3(-0.02, 0.085, 0.07), Vector3(0.6, 0.1, -0.22), -0.4],
+	[RELEASE, Vector3(0.05, 0.13, -0.13), Vector3(-0.35, -0.05, 0.05), 0.7],
+	[0.34, Vector3(0.11, 0.03, -0.24), Vector3(-1.0, -0.15, 0.25), 1.0],
+	[0.52, Vector3(0.1, -0.07, -0.2), Vector3(-1.1, -0.15, 0.3), 0.85],
 	[1.0, Vector3(-0.16, -0.36, 0.12), Vector3(-0.3, 0.0, 0.0), 0.3],
 ]
+
+## O mesmo golpe visto de fora, somado à mão esticada: a mão sobe ao lado da cabeça e chicoteia por cima do ombro.
+const OUTSIDE := [
+	[0.0, Vector3.ZERO],
+	[0.12, Vector3(-0.12, 0.3, 0.5)],
+	[RELEASE, Vector3(-0.02, 0.34, -0.02)],
+	[0.34, Vector3(0.1, -0.02, -0.18)],
+	[0.52, Vector3(0.14, -0.26, -0.06)],
+	[1.0, Vector3.ZERO],
+]
+
+
+## `u`: 0 a 1 do arremesso.
+static func outside(u: float) -> Vector3:
+	for k in OUTSIDE.size() - 1:
+		if u <= OUTSIDE[k + 1][0]:
+			return (OUTSIDE[k][1] as Vector3).lerp(OUTSIDE[k + 1][1], smoothstep(OUTSIDE[k][0], OUTSIDE[k + 1][0], u))
+	return Vector3.ZERO
 
 
 ## A palma por baixo e por trás dela, os dedos subindo pelo lado de lá e o polegar pelo de cá.

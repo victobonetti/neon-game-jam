@@ -23,6 +23,7 @@ const PARRY_HURT := 10.0  ## a aura devolve o tiro no próprio drone
 const WELL_REACH := 26.0  ## m: POÇO DE GRAVIDADE
 ## ANTIMATÉRIA (ADR-152): 1 s de aviso, 3 s puxando.
 const REST := 3.0  ## s em que quem voltou a enxergar não pode ser cegado (ADR-154)
+const SELF_BLIND := 0.6  ## s que quem jogou fica cego se olhar de frente para o estouro
 const HOLE_WARN := 1.3
 const HOLE_TIME := 2.0
 ## Pela força do buraco (JoustRules.hole_power, ADR-158): o quanto alcança (m) e o que faz a quem cai (piloto e moto).
@@ -148,22 +149,26 @@ func _wall(p: Vector3, vel: Vector3) -> Vector3:
 	return -up if track.twisted and vel.dot(up) > 0.0 else up
 
 
-## Estoura: um clarão só. Cega os rivais que olham para ela; quem jogou nunca (ADR-143).
+## Estoura: um clarão só. Cega os rivais que olham para ela, e por um instante quem jogou, se olhar (ADR-159).
 func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 	var own := _rules(owner, WeaponCatalog.FLASH)
 	var atk: Object = _ref.fighters[owner]
 	_ref.flash_burst.emit(owner, point)
 	for i: int in _ref.fighters.size():
 		var f: Object = _ref.fighters[i]
+		if i == owner:
+			_dazzle_self(i, point, own.flash_radius)
+			continue
 		if f.down or f.immune(_ref.clock) or _ref.allied(i, owner):
 			continue
 		var d: float = _ref.chest_of(i).distance_to(point)
 		if d < own.flash_touch:
 			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / own.flash_touch), 0.0, &"blast", WeaponCatalog.FLASH, point)
 		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < own.flash_touch else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
-		if seconds < MIN_BLIND or f.blind_until > 0.0 and _ref.clock < f.blind_until + REST:
+		if seconds < MIN_BLIND or _ref.clock < f.blind_rest:
 			continue
 		blind(i, owner, seconds)
+		f.blind_rest = f.blind_until + REST
 		f.blind_bonus = own.flash_bonus
 		if atk.has_perk(&"curto"):
 			_ref._drag(i, 0.55, _ref.clock + 1.8)
@@ -177,6 +182,17 @@ func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 			if f.down or _ref.allied(i, owner) or f.is_boss or f.crusher or f.sim.untouchable() or f.immune(_ref.clock) or _ref.chest_of(i).distance_to(point) > WELL_REACH:
 				continue
 			_ref._pull(i, point)
+
+
+## O preço de olhar para a própria granada: curto, e sem mais nada. Não dá dano extra aos rivais, não cura, não
+## freia e não protege da granada deles.
+func _dazzle_self(i: int, point: Vector3, radius: float) -> void:
+	var f: Object = _ref.fighters[i]
+	var seconds := exposure(i, point, radius) * SELF_BLIND
+	if f.down or f.immune(_ref.clock) or f.blinded(_ref.clock) or seconds < MIN_BLIND:
+		return
+	f.blind_bonus = 0.0
+	blind(i, i, seconds)
 
 
 ## Quanto da luz entra nos olhos de `i`: 1 olhando para ela, pouco de lado, nada de costas ou longe.

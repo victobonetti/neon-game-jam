@@ -100,14 +100,17 @@ func test_flash_blinds_by_where_you_look() -> void:
 	_run(DT * 2.0)
 	assert_true(bikes[1].blind and not bikes[0].blind)
 	f[1].blind_until = -1.0
+	f[1].blind_rest = -1.0
 	bikes[1].look = there.cross(Vector3.UP).normalized()
 	bikes[0].look = (mid - ref.chest_of(0)).normalized()
 	ref.gadgets().burst(0, mid)
 	assert_true(f[1].blind_until - ref.clock < r.flash_time * 0.45, "de lado: pouco")
-	assert_false(f[0].blinded(ref.clock), "quem jogou nunca fica cego")
+	assert_true(f[0].blinded(ref.clock), "quem jogou e olhou também")
+	assert_true(f[0].blind_until - ref.clock <= Gadgets.SELF_BLIND + 0.001, "mas por um instante")
 	_run(3.0)
 	assert_false(bikes[1].blind, "passa")
 	f[1].blind_until = -1.0
+	f[1].blind_rest = -1.0
 	bikes[1].look = -there
 	ref.gadgets().burst(0, ref.chest_of(1) + there * 3.0)
 	assert_true(f[1].blinded(ref.clock), "colada, cega até de costas")
@@ -594,3 +597,42 @@ func test_blind_rival_wears_a_glow() -> void:
 	assert_false(fx._dazed[0].visible)
 	fx.free()
 	_done()
+
+
+## ADR-159: a própria granada cega por um instante quem olha, e é só isso.
+func test_own_flash_is_a_small_price() -> void:
+	_arena([0.0, 200.0], [&"sugador", &"curto"] as Array[StringName])
+	var ahead: Vector3 = ref.chest_of(0) + bikes[0].sim.forward_vector() * 6.0
+	bikes[0].look = bikes[0].sim.forward_vector()
+	f[0].rider = 50.0
+	var g: Gadgets = ref.gadgets()
+	g.burst(0, ahead)
+	assert_true(f[0].blinded(ref.clock))
+	assert_almost_eq(f[0].blind_until - ref.clock, Gadgets.SELF_BLIND, 0.05)
+	assert_almost_eq(f[0].rider, 50.0, 0.001, "nem cura nem fere")
+	assert_eq(f[0].blind_bonus, 0.0, "os rivais não batem mais forte")
+	var until: float = f[0].blind_until
+	ref.clock = until - 0.1
+	g.burst(0, ahead)
+	assert_almost_eq(f[0].blind_until, until, 0.001, "duas seguidas não esticam")
+	ref.clock = until + 0.1
+	g.burst(1, ahead)
+	assert_true(f[0].blind_until - ref.clock > Gadgets.SELF_BLIND, "e não protege da granada do rival")
+	_done()
+
+
+## ADR-159: o braço arma antes; ela sai no fim do golpe, uma vez só, e a luz da mão não quebra em nenhum tipo.
+func test_throw_leaves_the_hand_at_the_end_of_the_swing() -> void:
+	var before := FlashAnim.pose(1.0 - 0.13, 1.0, 0.0, 0.0, 0.0)
+	var gone := FlashAnim.pose(1.0 - FlashAnim.RELEASE, 1.0, 0.0, 0.0, 0.0)
+	assert_true((before.xf as Transform3D).origin.z > (gone.xf as Transform3D).origin.z + 0.15, "de trás para a frente")
+	assert_true(float(before.grip) > float(gone.grip) + 0.3, "fechada ao armar, aberta ao soltar")
+	assert_true(FlashAnim.TIME * FlashAnim.RELEASE < 0.15, "sem atraso que se sinta")
+	assert_true(FlashAnim.TIME < FlashState.BETWEEN)
+	var belt := FlashState.new()
+	assert_true(belt.throw(JoustRules.new()) and belt.armed(), "ainda na mão")
+	var out := 0
+	for i in 60:
+		out += int(belt.leaves(1.0 / 60.0))
+		assert_eq(out, 0 if i < 6 else 1, "sai uma vez, no fim do golpe (%d)" % i)
+	assert_false(belt.armed())

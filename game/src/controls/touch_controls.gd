@@ -1,12 +1,12 @@
 extends Control
-## Controles na tela (ADR-28, ADR-56, ADR-130): "polegar esquerdo pilota, polegar direito luta".
+## Controles na tela (ADR-28, ADR-130, ADR-160): "polegar esquerdo pilota, polegar direito luta".
 ## - polegar esquerdo, metade esquerda: um direcional que nasce onde o dedo toca. Para cima acelera, para
 ##   baixo freia, para os lados vira. O gás fica preso até o dedo descer do centro: curvando com a mão
 ##   torta a moto não perde força. Freio e lado = cavalo de pau; dali, jogar o dedo para cima completa a volta.
-## - polegar direito, metade direita: gestos em qualquer lugar. Toque = estocada ou um tiro da
-##   arma na mão; segurar = lança baixada ou fogo contínuo, e aí subir mira no capacete (losango dourado) e
-##   descer, na moto (ADR-31); deslizar para cima sem segurar = aparar. Com o escudo de choque, o dedo que
-##   deslizou e ficou na tela o mantém aberto (ADR-137).
+## - polegar direito, metade direita (ADR-160): arrastar em qualquer lugar mira, como o mouse; um toque
+##   curto dá um golpe ou um tiro. O botão vermelho é o botão esquerdo do mouse (toque: estocada ou tiro;
+##   segurar: lança baixada ou fogo contínuo) e o ciano, o direito (aparar, mirar, abrir o escudo). Quem
+##   segura um dos dois e arrasta continua mirando.
 ## - coluna da direita: botões das armas (desenhados pela WeaponBar) e, no canto, o botão dourado da
 ##   skill (ADR-29; o anel mostra a energia).
 ## Toques no terço de cima ficam para os botões da interface. Aparece em tela de toque
@@ -26,25 +26,24 @@ const BRAKE_ON := 18.0  ## px abaixo do centro: freia (longe, para não frear vi
 const BRAKE_KEEP := 8.0  ## freando, só solta acima disso
 const FLICK_TIME := 0.35  ## s: do freio ao gás mais rápido que isso é um toque no acelerador
 const FLICK_HOLD := 0.1  ## s que o freio ainda vale nesse toque: é ele que completa a meia-volta (ADR-122)
-const AIM_RANGE := 40.0  ## px de arrasto vertical para mirar no capacete (ou na moto)
-const AIM_DEAD := 10.0  ## px sem efeito: virar sem querer não muda a mira
 const EDGE := 24.0  ## px de margem das bordas (entalhe do iPhone deitado)
 const SLOW_RADIUS := 24.0
 const GREEN := Color(0.45, 1.0, 0.5)
-const GOLD := Color(1.0, 0.82, 0.3)
-const HOLD_TIME := 0.2  ## s: dedo parado mais que isso = segurar (lança baixada, fogo)
-const SWIPE_UP := 34.0  ## px para cima, rápido, = aparar
-const SWIPE_TIME := 0.4  ## s: o deslize precisa ser rápido
-const PARRY_TIME := 0.35  ## s de aparada por deslize
-const MARK_TIME := 4.0  ## s (relógio real) que a marca de capacete/peito vale
+const LOOK := 0.0052  ## rad por px de arrasto
+const TAP_TIME := 0.2  ## s: toque mais curto que isso, sem sair do lugar, é um golpe
+const TAP_MOVE := 8.0  ## px que o dedo pode escorregar e ainda ser um toque
+const ATTACK_RADIUS := 32.0
+const GUARD_RADIUS := 21.0
 const WEAPON_W := 104.0
 const WEAPON_H := 24.0
 const WEAPON_GAP := 4.0
+const ONE_COLUMN := 6  ## mais armas que isso: duas colunas
+const MANY_W := 84.0
+const MANY_TOP := 46.0  ## abaixo da engrenagem
 
 var gas := 0.0  ## 1 com o polegar esquerdo para cima (ADR-130)
 var brake := 0.0
 var steer := 0.0
-var aim := 0.0  ## −1 moto, 0 peito, +1 capacete
 var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
 var slow_min := 1.0  ## carga mínima para o botão acender
 var skill := SkillCatalog.TEMPO  ## desenho e cor do botão (ADR-97)
@@ -56,10 +55,8 @@ var flipping := false:  ## a moto está completando a meia-volta (a sessão avis
 			_steer_origin.x = _steer_finger.x  # o dedo ficou de lado: o centro vem até ele, e a moto sai reta
 		flipping = on
 var weapon_count := 0  ## botões de arma na coluna da direita (a sessão atualiza)
-var guard_in_hand := false  ## escudo de choque na mão (a sessão atualiza)
 var clock := -1.0  ## relógio forçado (testes); −1 usa o relógio real
 var tap_pending := false  ## toque rápido do polegar direito ainda não lido
-var tap_position := Vector2.ZERO
 var _slow_requested := false
 var _select := -1
 
@@ -69,27 +66,15 @@ var _steer_finger := Vector2.ZERO
 var _pedal := 0  ## 1 gás, 0 solto, −1 freio
 var _brake_left := -10.0  ## quando soltou o freio pela última vez
 var _flick_until := -1.0
-var _gesture := -1  ## índice do dedo do gesto (polegar direito)
-var _gesture_start := Vector2.ZERO
-var _gesture_pos := Vector2.ZERO
-var _gesture_time := 0.0
-var _swiped := false
-var _moved_at := INF  ## quando o dedo do gesto saiu do lugar
-var _parry_until := -1.0
-var _mark: Variant = null  ## altura marcada (1 capacete, 0 peito) na câmera lenta
-var _mark_until := -1.0
+var _look := Vector2.ZERO  ## giro pedido desde a última leitura
+var _aimed := false  ## já arrastou uma vez: a dica some
+var _fingers := {}  ## polegar direito: dedo → {"on": &"look", &"attack" ou &"guard", "at", "from", "since", "moved"}
 
 
 ## Direção a partir do deslocamento horizontal do dedo (px), de −1 a 1.
 static func steer_from_drag(dx: float) -> float:
 	var past := maxf(0.0, absf(dx) - STEER_DEAD) / (STEER_RANGE - STEER_DEAD)
 	return signf(dx) * pow(minf(past, 1.0), STEER_EXPONENT)
-
-
-## Altura da mira a partir do deslocamento vertical do dedo para cima (px), de −1 a 1.
-static func aim_from_drag(dy_up: float) -> float:
-	var past := maxf(0.0, absf(dy_up) - AIM_DEAD) / (AIM_RANGE - AIM_DEAD)
-	return signf(dy_up) * minf(past, 1.0)
 
 
 ## Gás (1), solto (0) ou freio (−1) com o dedo `up` px acima do centro, vindo de `was`.
@@ -106,20 +91,35 @@ static func slow_center(view: Vector2) -> Vector2:
 	return Vector2(view.x - EDGE - SLOW_RADIUS - 4.0, view.y - SLOW_RADIUS - 14.0)
 
 
-## Botão da arma `i` de `count`, empilhados acima da câmera lenta (a WeaponBar desenha).
+## Atacar: onde o polegar direito já fica.
+static func attack_center(view: Vector2) -> Vector2:
+	return Vector2(view.x - 172.0, view.y - 82.0)
+
+
+## Aparar e mirar, entre o de atacar e o da skill.
+static func guard_center(view: Vector2) -> Vector2:
+	return Vector2(view.x - 112.0, view.y - 34.0)
+
+
+## Botão da arma `i` de `count`, empilhados acima da câmera lenta (a WeaponBar desenha). Com o arsenal inteiro
+## do treino são duas colunas, acima do botão de atacar: numa só cada um ficava fino demais para o dedo.
 static func weapon_rect(i: int, count: int, view: Vector2) -> Rect2:
+	if count > ONE_COLUMN:
+		var rows := ceili(count / 2.0)
+		var low := attack_center(view).y - ATTACK_RADIUS * 1.15 - 3.0
+		var step := minf(WEAPON_H + 3.0, (low - MANY_TOP) / rows)
+		return Rect2(view.x - 8.0 - (2 - i / rows) * (MANY_W + 4.0), low - (rows - i % rows) * step, MANY_W, step - 3.0)
 	var bottom := slow_center(view).y - SLOW_RADIUS - 12.0
-	# Com 5 armas (ADR-63) os botões encolhem para não subir no terço de cima.
-	# Na arena livre, com o arsenal inteiro (10, ADR-92), encolhem mais: MENU fica em cima.
+	# Com 5 armas (ADR-63) os botões encolhem um pouco.
 	var gap := WEAPON_GAP if count <= 4 else 3.0
-	var h := WEAPON_H if count <= 4 else minf(20.0, (bottom - 30.0) / count - gap)
+	var h := WEAPON_H if count <= 4 else 20.0
 	var y := bottom - (count - i) * (h + gap) + gap
 	return Rect2(view.x - EDGE - WEAPON_W, y, WEAPON_W, h)
 
 
 static func weapon_at(pos: Vector2, count: int, view: Vector2) -> int:
 	for i in count:
-		if weapon_rect(i, count, view).grow(3.0).has_point(pos):
+		if weapon_rect(i, count, view).grow(1.5).has_point(pos):
 			return i
 	return -1
 
@@ -145,27 +145,26 @@ func take_tap() -> bool:
 	return t
 
 
-## Dedo do gesto parado na tela: lança baixada ou fogo contínuo.
+## Quanto o olhar gira desde a última leitura (guinada e arfagem, rad).
+func take_look() -> Vector2:
+	var turn := _look
+	_look = Vector2.ZERO
+	return turn
+
+
 func attack_held() -> bool:
-	return _gesture != -1 and not _swiped and _now() - _gesture_time >= HOLD_TIME
+	return _holds(&"attack")
 
 
-## Aparada do deslize para cima, por um instante; com o escudo de choque, até o dedo sair.
 func shield_held() -> bool:
-	return _now() < _parry_until or (guard_in_hand and _gesture != -1 and _swiped)
+	return _holds(&"guard")
 
 
-## Marca capacete (1) ou peito (0) tocando no rival na câmera lenta (ADR-56).
-func mark_aim(height: float) -> void:
-	_mark = height
-	_mark_until = Time.get_ticks_msec() / 1000.0 + MARK_TIME
-
-
-## Altura marcada, enquanto vale; null sem marca.
-func marked_aim() -> Variant:
-	if _mark != null and Time.get_ticks_msec() / 1000.0 > _mark_until:
-		_mark = null
-	return _mark
+func _holds(what: StringName) -> bool:
+	for f: Dictionary in _fingers.values():
+		if f.on == what:
+			return true
+	return false
 
 
 func _now() -> float:
@@ -199,6 +198,9 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
+			if weapon_at(touch.position, weapon_count, view) >= 0:  # antes da faixa de cima: no treino elas sobem até lá
+				_select = weapon_at(touch.position, weapon_count, view)
+				return
 			if touch.position.y < view.y * ZONE_TOP:
 				return
 			if touch.position.x < view.x * 0.5:
@@ -208,23 +210,22 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 					_steer_finger = touch.position
 			elif slow_available and touch.position.distance_to(slow_center(view)) < SLOW_RADIUS * 1.4:
 				_slow_requested = true
-			elif weapon_at(touch.position, weapon_count, view) >= 0:
-				_select = weapon_at(touch.position, weapon_count, view)
-			elif _gesture == -1:
-				_gesture = touch.index
-				_gesture_start = touch.position
-				_gesture_pos = touch.position
-				_gesture_time = now
-				_swiped = false
-				_moved_at = INF
+			else:
+				var on := &"look"
+				if touch.position.distance_to(attack_center(view)) < ATTACK_RADIUS * 1.15:
+					on = &"attack"
+				elif touch.position.distance_to(guard_center(view)) < GUARD_RADIUS * 1.25:
+					on = &"guard"
+				_fingers[touch.index] = {"on": on, "at": touch.position, "from": touch.position, "since": now, "moved": false}
 		else:
 			if touch.index == _steer_touch:
 				_steer_touch = -1
-			if touch.index == _gesture:
-				if not _swiped and now - _gesture_time < HOLD_TIME:
+			if _fingers.has(touch.index):
+				var f: Dictionary = _fingers[touch.index]
+				# No botão de atacar, soltar depressa também é um toque: arrastar enquanto isso não o desfaz.
+				if now - float(f.since) < TAP_TIME and (f.on == &"attack" or f.on == &"look" and not f.moved):
 					tap_pending = true
-					tap_position = _gesture_start
-				_gesture = -1
+				_fingers.erase(touch.index)
 	else:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _steer_touch:
@@ -236,15 +237,15 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 			var dy := _steer_finger.y - _steer_origin.y
 			if absf(dy) > PEDAL_RANGE:
 				_steer_origin.y = _steer_finger.y - signf(dy) * PEDAL_RANGE
-		elif drag.index == _gesture:
-			_gesture_pos = drag.position
-			var up := _gesture_start.y - drag.position.y
-			if _moved_at == INF and drag.position.distance_to(_gesture_start) > AIM_DEAD:
-				_moved_at = now
-			# Dedo que já parou para segurar está mirando: subir dali não é aparar.
-			if not _swiped and _moved_at - _gesture_time < HOLD_TIME and up > SWIPE_UP and up > absf(drag.position.x - _gesture_start.x) and now - _gesture_time < SWIPE_TIME:
-				_swiped = true
-				_parry_until = now + PARRY_TIME
+		elif _fingers.has(drag.index):
+			var f: Dictionary = _fingers[drag.index]
+			if not f.moved and drag.position.distance_to(f.from) > TAP_MOVE:
+				f.moved = true
+				_aimed = true
+				f.at = f.from.move_toward(drag.position, TAP_MOVE)  # sem pulo ao sair do lugar
+			if f.moved:
+				_look += Vector2(f.at.x - drag.position.x, f.at.y - drag.position.y) * LOOK
+				f.at = drag.position
 	_update()
 
 
@@ -255,7 +256,6 @@ func _process(_delta: float) -> void:
 
 func _update() -> void:
 	steer = steer_from_drag(_steer_finger.x - _steer_origin.x) if _steer_touch != -1 else 0.0
-	aim = aim_from_drag(_gesture_start.y - _gesture_pos.y) if attack_held() else 0.0
 	var now := _now()
 	var was := _pedal
 	_pedal = pedal(was, _steer_origin.y - _steer_finger.y) if _steer_touch != -1 else 0
@@ -271,34 +271,38 @@ func _update() -> void:
 
 func _draw() -> void:
 	var view := get_viewport_rect().size
-	_draw_gesture(view)
+	_draw_fight(view)
 	if slow_available:
 		_draw_slow(view)
 	_draw_wheel(view)
 
 
-## Polegar direito: anel onde o dedo está (vermelho segurando), seta ciano ao aparar.
-## Parado, uma dica discreta no lugar do polegar: ponto (toque) e seta para cima (aparar).
-func _draw_gesture(view: Vector2) -> void:
-	var now := _now()
-	if shield_held():
-		var k := maxf((_parry_until - now) / PARRY_TIME, 0.5 if guard_in_hand else 0.0)
-		var c := _gesture_pos if _gesture != -1 else Vector2(view.x * 0.72, view.y * 0.6)
-		_chevron(c + Vector2(0, -18.0 - 20.0 * (1.0 - k)), 16.0, Color(CYAN, 0.9 * k))
-	if _gesture != -1:
-		var holding := attack_held()
-		draw_arc(_gesture_pos, 26.0, 0.0, TAU, 28, Color(RED, 0.9) if holding else Color(1, 1, 1, 0.6), 3.0)
-		if holding:
-			draw_circle(_gesture_pos, 22.0, Color(RED, 0.3))
-			# Altura da lança: losango em cima (capacete), traço embaixo (moto).
-			_diamond(_gesture_start + Vector2(0, -AIM_RANGE - 34), 7.0, GOLD if aim > 0.4 else Color(GOLD, 0.4))
-			var low := _gesture_start + Vector2(0, AIM_RANGE + 34)
-			draw_line(low + Vector2(-7, 0), low + Vector2(7, 0), Color(1, 1, 1, 0.8 if aim < -0.4 else 0.35), 3.0)
-		return
-	var hint := Vector2(view.x * 0.72, view.y * 0.72)
-	draw_arc(hint, 22.0, 0.0, TAU, 24, Color(1, 1, 1, 0.18), 2.0)
-	draw_circle(hint, 4.0, Color(RED, 0.4))
-	_chevron(hint + Vector2(0, -34), 9.0, Color(CYAN, 0.3))
+## Os dois botões do polegar direito e, até a primeira vez, a dica de arrastar para mirar.
+func _draw_fight(view: Vector2) -> void:
+	var hit := attack_held()
+	var c := attack_center(view)
+	draw_circle(c, ATTACK_RADIUS, Color(RED, 0.5) if hit else IDLE)
+	draw_arc(c, ATTACK_RADIUS, 0.0, TAU, 36, Color(RED, 1.0 if hit else 0.75), 3.0)
+	for k in 4:  # uma mira: quatro traços e o ponto
+		var out := Vector2.from_angle(k * PI / 2.0)
+		draw_line(c + out * 8.0, c + out * 17.0, Color(1, 1, 1, 0.95 if hit else 0.7), 3.0)
+	draw_circle(c, 2.5, Color(1, 1, 1, 0.95 if hit else 0.7))
+	var up := shield_held()
+	var g := guard_center(view)
+	draw_circle(g, GUARD_RADIUS, Color(CYAN, 0.45) if up else IDLE)
+	draw_arc(g, GUARD_RADIUS, 0.0, TAU, 28, Color(CYAN, 1.0 if up else 0.7), 2.5)
+	var plate := PackedVector2Array([g + Vector2(-8, -9), g + Vector2(8, -9), g + Vector2(8, 1), g + Vector2(0, 11), g + Vector2(-8, 1), g + Vector2(-8, -9)])
+	draw_polyline(plate, Color(CYAN.lerp(Color.WHITE, 0.4), 1.0 if up else 0.8), 2.0)
+	for f: Dictionary in _fingers.values():
+		if f.on == &"look" and f.moved:
+			draw_arc(f.at, 20.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
+	if not _aimed and _fingers.is_empty():
+		var hint := Vector2(view.x * (0.68 if weapon_count <= ONE_COLUMN else 0.6), view.y * 0.47)
+		var dim := Color(1, 1, 1, 0.5)
+		draw_arc(hint, 14.0, 0.0, TAU, 24, dim, 2.0)
+		_arrow(hint + Vector2(-26, 0), -1.0, dim)
+		_arrow(hint + Vector2(26, 0), 1.0, dim)
+		_word("ARRASTE PARA MIRAR", hint + Vector2(0, 32), dim)
 
 
 func _chevron(c: Vector2, r: float, color: Color) -> void:
@@ -350,10 +354,6 @@ func _bars(c: Vector2, color: Color) -> void:
 
 func _word(text: String, at: Vector2, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font, at + Vector2(-50, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 100.0, 9, color)
-
-
-func _diamond(c: Vector2, r: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), color)
 
 
 func _arrow(tip_base: Vector2, side: float, color: Color) -> void:

@@ -136,7 +136,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Todo tick: o árbitro roda depois, então o que ele aplicar neste passo não machuca. O muro tira
-## vida da moto direto e o celular (ADR-57) reescreve os `assist_*`, por isso repete.
+## vida da moto direto, por isso repete.
 func _protect_player() -> void:
 	var me: Object = referee.get("fighters")[0]
 	me.set("dmg_in", 0.0)

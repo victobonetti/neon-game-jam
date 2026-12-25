@@ -50,7 +50,6 @@ func _ready() -> void:
 	orb_enabled = false
 	local_pickups = false
 	slow_speeds_lance = false  # a lança do servidor anda no relógio de todos
-	mobile_assisted = true  # sem ajuda de dano: no duelo os dois jogam com os mesmos números
 	super()
 	bike.set("outside_palette", PLAYER_PALETTES[client.slots[0] % PLAYER_PALETTES.size()])
 	_place_bike()

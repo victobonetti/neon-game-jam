@@ -10,6 +10,7 @@ const SHOT_TIME := 0.09
 
 var referee: Node
 var _cans: Array[FlashModel] = []
+var _trails: Array[FlashTrail] = []  ## um por granada no ar
 var _drones: Dictionary = {}  ## dono → os modelos dele, já na forma certa (ADR-146); −1 = só para o aquecimento
 var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
@@ -50,6 +51,10 @@ func _can() -> FlashModel:
 	node.visible = false
 	add_child(node)
 	_cans.append(node)
+	var trail := FlashTrail.new()
+	trail.visible = false
+	add_child(trail)
+	_trails.append(trail)
 	return node
 
 
@@ -120,10 +125,15 @@ func _process(delta: float) -> void:
 	var gadgets: Gadgets = referee.call("gadgets")
 	if gadgets.flashes.is_empty():
 		_hops.clear()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye := camera.global_position if camera != null else Vector3.ZERO
 	while _cans.size() < gadgets.flashes.size():
 		_can()
 	for i in _cans.size():
 		_cans[i].visible = i < gadgets.flashes.size()
+		_trails[i].visible = _cans[i].visible
+		if not _cans[i].visible:
+			_trails[i].clear()
 		if _cans[i].visible:
 			var g: Dictionary = gadgets.flashes[i]
 			_cans[i].kind = _flash_kind(int(g.owner))
@@ -132,7 +142,10 @@ func _process(delta: float) -> void:
 				Sfx.play_at(self, &"ricochet", g.pos, -3.0, 1.5)
 				ImpactFx.streaks(self, g.pos, FlashKind.color_of(_cans[i].shown()), 8, 7.0, 0.15)
 			_hops[g.id] = g.hops
-			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
+			# Depois de bater ela incha e gira mais: vai estourar.
+			var about := 1.0 + (0.35 + 0.15 * sin(_time * 70.0) if int(g.hops) > 0 else 0.0)
+			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 * about + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE * about), g.pos)
+			_trails[i].step(g.pos, FlashKind.color_of(_cans[i].shown()), eye, delta)
 	while _holes.size() < gadgets.holes.size():
 		_hole()
 	for i in _holes.size():
@@ -226,12 +239,17 @@ func _on_burst(owner: int, point: Vector3) -> void:
 	var dark := ViewMode.dark_flash
 	var tint := Color(0.5, 0.45, 0.6) if dark else Color(1.0, 0.96, 0.82)
 	if not dark:
-		ImpactFx.light_flash(self, point, tint, 14.0, 45.0, 0.3)
-		ImpactFx.star(self, point, tint, 5.0, 0.2)
+		ImpactFx.light_flash(self, point, tint, 14.0, 45.0, 0.45)
+		ImpactFx.star(self, point, tint, 6.0, 0.22)
 	var kind := _flash_kind(owner)
 	var own := tint if dark else FlashKind.color_of(kind)  # o rastro do estouro na cor das linhas dela
-	ImpactFx.ring(self, point, Vector3.UP, own, 7.0, 0.35)
-	ImpactFx.streaks(self, point, own, 26, 20.0, 0.35)
+	ImpactFx.star(self, point, own, 3.4, 0.55)  # o miolo na cor dela fica um pouco mais: é o que se vê ao voltar a enxergar
+	ImpactFx.ring(self, point, Vector3.UP, own, 7.0, 0.45)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.global_position.distance_to(point) > 0.5:
+		ImpactFx.ring(self, point, (camera.global_position - point).normalized(), own, 5.0, 0.6)  # a onda de frente para quem olha
+	ImpactFx.streaks(self, point, own, 26, 20.0, 0.4)
+	ImpactFx.burst(self, point, own, 18, 6.0, 0.06, 0.9, 4.0)  # brasas que caem devagar
 	if kind == FlashKind.BLAST:
 		Sfx.play_at(self, &"boom", point, -2.0, 1.3)
 		ImpactFx.star(self, point, own, 8.0, 0.25)

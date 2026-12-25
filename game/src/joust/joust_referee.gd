@@ -141,8 +141,6 @@ class Fighter:
 	var parry_bonus := 0.0  ## s a mais na janela da aparada perfeita
 	## Ajuda do celular (ADR-57), à parte dos modificadores da campanha.
 	var assist_in := 1.0
-	var assist_out := 1.0
-	var assist_parry := 0.0
 	var assist_unseat := 1.0
 	var aim_help := false  ## gente jogando: ímã da bala e lança que pega quem vai no mesmo sentido (ADR-98)
 	var assist_reach := 0.0  ## m que as zonas do adversário crescem para a lança deste lutador (ADR-58)
@@ -179,6 +177,7 @@ class Fighter:
 	var next_touch := -1.0
 	var blind_until := -1.0  ## cego pelo clarão (ADR-142)
 	var blind_total := 0.0
+	var blind_rest := -1.0  ## até quando outra granada de um rival não o cega (ADR-154)
 	var blind_bonus := 0.0  ## dano a mais de cada golpe que ele levar cego
 
 	func blinded(clock: float) -> bool:
@@ -223,7 +222,7 @@ class Fighter:
 			return 0.0
 		if has_perk(&"reflexo_total"):
 			return 0.0001
-		return maxf(0.0001, t - parry_bonus - assist_parry) if parry_bonus + assist_parry > 0.0 else t
+		return maxf(0.0001, t - parry_bonus) if parry_bonus > 0.0 else t
 
 	## Força do escudo aberto agora (ADR-136); 0 = fechado, ou de guarda aberta pelo PULSO.
 	func holo(clock: float, base: JoustRules) -> float:
@@ -1319,7 +1318,7 @@ func _blocked(index: int, owner: int, kind: StringName, by: StringName = &"", fr
 
 ## O escudo acabou de abrir? A mesma janela da aparada perfeita, com as melhorias dela.
 func _in_time(f: Fighter) -> bool:
-	return f.guard.open_for <= rules.perfect_parry_window + f.parry_bonus + f.assist_parry
+	return f.guard.open_for <= rules.perfect_parry_window + f.parry_bonus
 
 
 ## O escudo segurou `amount` de dano: gasta a reserva e avisa.
@@ -1561,7 +1560,7 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 			extra += me.blind_bonus
 		if clock < atk.edge_until:
 			extra += SkillCatalog.ghost_edge(atk.perks, kind == &"fire" or by == WeaponCatalog.SHIELD)
-		mult *= atk.out_mult(clock, extra) * atk.assist_out
+		mult *= atk.out_mult(clock, extra)
 		rider_mult = atk.rider_dmg_out
 	var r := rider_damage * mult * rider_mult
 	var m := machine_damage * mult

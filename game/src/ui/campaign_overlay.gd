@@ -122,7 +122,7 @@ func _draw() -> void:
 
 ## `{parry}` vira o comando de aparar de quem está jogando.
 static func _spell(text: String) -> String:
-	return text.replace("{parry}", "deslize para cima" if MobileMode.active() else KeyBindings.spoken(&"parry"))
+	return text.replace("{parry}", "toque no botão ciano" if MobileMode.active() else KeyBindings.spoken(&"parry"))
 
 
 func _center(font: Font, text: String, y: float, size: int, color: Color) -> void:
