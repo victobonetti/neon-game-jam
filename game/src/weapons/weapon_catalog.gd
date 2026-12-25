@@ -37,7 +37,7 @@ const DATA := {
 	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. Aparar: mira. Recarrega sozinha, munição sem fim."},
 	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "color": Color(0.95, 0.5, 0.35),
-		"desc": "Dois tiros colados, arrasadores de perto. Aparar: mira. Recarrega com um malabarismo."},
+		"desc": "Dois tiros colados, arrasadores de perto. Aparar: mira."},
 	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
 		"desc": "Segure o clique: o escapamento cospe fogo para trás e deixa um rastro na pista."},
 	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "color": Color(0.95, 0.85, 0.55),
@@ -48,7 +48,7 @@ const DATA := {
 		"desc": "Só um botão. O círculo mostra onde: aperte, e a maior explosão do jogo cai do céu e fura a couraça. Mais bombas nas caixas."},
 	## No fim: a rede manda o índice da arma.
 	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
-		"desc": "Clique: arremessa, ricocheteia e volta. Aparar: abre na frente e enfraquece; bata com a moto em alta velocidade."},
+		"desc": "Clique: arremessa e volta. Aparar: abre na frente; aberto, bata com a moto em alta."},
 }
 
 

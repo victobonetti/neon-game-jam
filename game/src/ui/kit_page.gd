@@ -1,97 +1,195 @@
 class_name KitPage
 extends Control
-## Primária e secundária antes da partida (ADR-140). A última escolha de cada classe já vem marcada; na
-## primeira vez, a recomendada. PRONTO nasce com o foco: quem não quer mudar nada só confirma.
+## Primária e depois secundária, antes da partida (ADR-140), nas mesmas cartas grandes da pesada: a arma em
+## 3D e os números. Clicar escolhe e segue. Cabem três cartas; as cinco primárias correm para os lados com as
+## setas, a roda, as pontas da tela ou os ícones do rodapé. O foco nasce na última escolha da classe (na
+## primeira vez, na recomendada): Enter duas vezes repete o kit.
 
 signal picked(kit: Array[StringName])
 
-const TILE := Vector2(96, 62)
-const TITLES: Array[String] = ["PRIMÁRIA", "SECUNDÁRIA"]
+const GAP := 8.0
+const EDGE := 18.0  ## respiro nas pontas: a próxima carta aparece um pouco
+const TITLES: Array[String] = ["ESCOLHA SUA ARMA PRIMÁRIA", "ESCOLHA SUA ARMA SECUNDÁRIA"]
 
 var skill: StringName
 var kit: Array[StringName]
-var tiles: Array[Tile] = []
-var _about: Label
+var step := 0
+var at := 0  ## carta apontada
+var cards: Array[ChoiceCard] = []
+var _run: CampaignRun  ## só para as contas das cartas
+var _on_back: Callable
+var _page: MenuPage
+var _arrows: Array[Arrow] = []
+var _tabs: Array[Tab] = []
+var _scroll := 0.0
+var _last_usec := 0
 
 
-func _init(p_skill: StringName, on_back: Callable) -> void:
+## `sample`: a corrida do modo que vem aí (no online o corpo a corpo fere menos).
+func _init(p_skill: StringName, on_back: Callable, sample: CampaignRun = null) -> void:
 	skill = p_skill
 	kit = SkillCatalog.kit_of(skill)
-	var page := MenuPage.new("ESCOLHA SUAS ARMAS", "%s   •   Ficam com você até o fim. A pesada você escolhe no meio da partida." % SkillCatalog.name_of(skill), on_back).with_gear()
-	add_child(page)
-	for k in SkillCatalog.KIT_SLOTS.size():
-		page.body.add_child(MenuPage.label(TITLES[k], 10, Color(TitleLogo.CREAM, 0.7)))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		page.body.add_child(row)
-		for id: StringName in WeaponCatalog.DATA:
-			if WeaponCatalog.slot_of(id) != SkillCatalog.KIT_SLOTS[k]:
-				continue
-			var tile := Tile.new()
-			tile.weapon = id
-			tile.tint = SkillCatalog.color_of(skill)
-			tile.best = SkillCatalog.recommends(skill, id)
-			tile.pressed.connect(choose.bind(k, id))
-			tile.mouse_entered.connect(_tell.bind(id))
-			tile.focus_entered.connect(_tell.bind(id))
-			tiles.append(tile)
-			row.add_child(tile)
-	_about = MenuPage.label("", 10, TitleLogo.CREAM)
-	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_about.custom_minimum_size = Vector2(MenuPage.WIDTH, 30)
-	page.body.add_child(_about)
-	var ready_button := MenuPage.button("PRONTO", 0.0, func() -> void: picked.emit(kit))
-	ready_button.name = "Ready"
-	ready_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	MenuPage.paint(ready_button, true)
-	page.foot.add_child(ready_button)
-	ready.connect(ready_button.grab_focus)
-	_mark()
-	_tell(kit[0])
+	_run = sample if sample != null else CampaignRun.new()
+	_run.skill = skill
+	_on_back = on_back
+	_open(0)
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_go(at, true)
 
 
-func choose(k: int, id: StringName) -> void:
-	kit[k] = id
-	_mark()
-	_tell(id)
+func _open(p_step: int) -> void:
+	step = p_step
+	if _page != null:
+		_page.queue_free()
+	cards.clear()
+	_tabs.clear()
+	_arrows.clear()
+	_run.weapons.assign(kit.slice(0, step))
+	var under := "%s   •   dica: %s" % [SkillCatalog.name_of(skill), str(SkillCatalog.DATA[skill].why)]
+	if step == 1:
+		under = "PRIMÁRIA: %s   •   %s" % [WeaponCatalog.name_of(kit[0]), under]
+	_page = MenuPage.new(TITLES[step], under, back).with_gear()
+	add_child(_page)
+	var ids := WeaponCatalog.DATA.keys().filter(func(id: StringName) -> bool: return WeaponCatalog.slot_of(id) == SkillCatalog.KIT_SLOTS[step])
+	at = maxi(0, ids.find(kit[step]))
+	for i in ids.size():
+		var card := ChoiceCard.make(i, {"weapon_id": ids[i]}, _run)
+		card.pressed.connect(func() -> void:
+			if not card.was_drag():
+				choose(ids[i]))
+		cards.append(card)
+		_page.add_child(card)
+		card.enter(0.05 * i)
+	if ids.size() > 3:
+		for way: int in [-1, 1]:
+			var arrow := Arrow.new()
+			arrow.way = way
+			arrow.pressed.connect(func() -> void: _go(at + way))
+			_arrows.append(arrow)
+			_page.add_child(arrow)
+		for i in ids.size():
+			var tab := Tab.new()
+			tab.weapon = ids[i]
+			tab.pressed.connect(_go.bind(i))
+			_tabs.append(tab)
+			_page.foot.add_child(tab)
+	if is_inside_tree():
+		_go(at, true)
 
 
-func _mark() -> void:
-	for tile in tiles:
-		tile.on = kit.has(tile.weapon)
-		tile.queue_redraw()
+func choose(id: StringName) -> void:
+	kit[step] = id
+	if step == 0:
+		_open(1)
+	else:
+		picked.emit(kit)
 
 
-func _tell(id: StringName) -> void:
-	_about.text = "%s: %s" % [WeaponCatalog.name_of(id), WeaponCatalog.desc_of(id)]
-	if SkillCatalog.recommends(skill, id):
-		_about.text += " Recomendada: " + str(SkillCatalog.DATA[skill].why)
+func back() -> void:
+	if step == 1:
+		_open(0)
+	else:
+		_on_back.call()
 
 
-class Tile extends Button:
+func _go(i: int, now: bool = false) -> void:
+	at = clampi(i, 0, cards.size() - 1)
+	if now:
+		_scroll = _want()
+	_place()
+	cards[at].show()
+	cards[at].grab_focus()
+	for k in _tabs.size():
+		_tabs[k].on = k == at
+		_tabs[k].queue_redraw()
+
+
+func _span() -> float:
+	return cards.size() * (ChoiceCard.SIZE.x + GAP) - GAP
+
+
+## Quanto a fileira anda para a carta apontada ficar no meio, sem sobrar vazio nas pontas.
+func _want() -> float:
+	var over := _span() + EDGE * 2.0 - size.x
+	if over <= EDGE * 2.0:
+		return 0.0
+	return clampf(EDGE + at * (ChoiceCard.SIZE.x + GAP) + ChoiceCard.SIZE.x * 0.5 - size.x * 0.5, 0.0, over)
+
+
+func _place() -> void:
+	var from := (size.x - _span()) * 0.5 if _span() <= size.x else EDGE - _scroll
+	for i in cards.size():
+		cards[i].rest = Vector2(from + i * (ChoiceCard.SIZE.x + GAP), MenuPage.TOP + 4.0)
+		cards[i].visible = cards[i].rest.x < size.x and cards[i].rest.x + ChoiceCard.SIZE.x > 0.0  # fora da tela não desenha o 3D
+	for arrow in _arrows:
+		arrow.position = Vector2(0.0 if arrow.way < 0 else size.x - Arrow.SIZE.x, MenuPage.TOP + 4.0 + (ChoiceCard.SIZE.y - Arrow.SIZE.y) * 0.5)
+		arrow.visible = _span() > size.x and (at > 0 if arrow.way < 0 else at < cards.size() - 1)
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()  # depois de uma luta o tempo pode estar devagar
+	var dt := clampf((now - _last_usec) / 1e6, 0.0, 0.05)
+	_last_usec = now
+	_scroll = lerpf(_scroll, _want(), 1.0 - exp(-14.0 * dt))
+	_place()
+
+
+func _input(event: InputEvent) -> void:
+	if SettingsPanel.is_open(get_tree()):
+		return
+	var on_card := cards.has(get_viewport().gui_get_focus_owner())
+	var wheel := event as InputEventMouseButton
+	var key := event as InputEventKey
+	if on_card and event.is_action_pressed(&"ui_left", true):
+		_take(at - 1)
+	elif on_card and event.is_action_pressed(&"ui_right", true):
+		_take(at + 1)
+	elif wheel != null and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_take(at + (1 if wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+	elif key != null and key.pressed and not key.echo:
+		var i := key.physical_keycode - KEY_1
+		if i >= 0 and i < cards.size():
+			get_viewport().set_input_as_handled()
+			choose(cards[i].weapon)
+
+
+func _take(i: int) -> void:
+	get_viewport().set_input_as_handled()
+	_go(i)
+
+
+## Seta na ponta da tela: há mais cartas para aquele lado.
+class Arrow extends Button:
+	const SIZE := Vector2(24, 64)
+	var way := 1
+
+	func _init() -> void:
+		size = SIZE
+		focus_mode = Control.FOCUS_NONE
+		z_index = 1
+		MenuPage.paint(self, false)
+
+	func _draw() -> void:
+		var c := SIZE * 0.5
+		draw_colored_polygon(PackedVector2Array([c + Vector2(5.0 * way, 0), c + Vector2(-4.0 * way, -8), c + Vector2(-4.0 * way, 8)]), TitleLogo.CREAM)
+
+
+## Ícone no rodapé: leva até a carta daquela arma.
+class Tab extends Button:
 	var weapon: StringName
-	var tint := Color.WHITE
-	var best := false
 	var on := false
 
 	func _init() -> void:
-		custom_minimum_size = TILE
-		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-			add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		for s: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
-			s.connect(queue_redraw)
+		custom_minimum_size = Vector2(70, 26)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		focus_mode = Control.FOCUS_NONE
+		MenuPage.paint(self, false)
 
 	func _draw() -> void:
-		var hot := has_focus() or is_hovered()
-		draw_rect(Rect2(Vector2.ZERO, size), TitleFrame.PANEL.lerp(tint, 0.24 if on else 0.05))
-		var edge := TitleLogo.CREAM if hot else (tint if on else Color(tint, 0.35))
-		draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), edge, false, 2.0 if on or hot else 1.0)
-		var font := ThemeDB.fallback_font
-		if best:
-			draw_string(font, Vector2(0, 11), "RECOMENDADA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 7, tint)
-		WeaponIcon.paint(self, weapon, Vector2(size.x * 0.5, 30.0), 46.0, WeaponCatalog.color_of(weapon) if on or hot else Color(WeaponCatalog.color_of(weapon), 0.6))
-		draw_string(font, Vector2(0, size.y - 7.0), WeaponCatalog.short_of(weapon), HORIZONTAL_ALIGNMENT_CENTER, size.x, 9, Color(TitleLogo.CREAM, 1.0 if on or hot else 0.65))
+		var ink := WeaponCatalog.color_of(weapon)
+		WeaponIcon.paint(self, weapon, size * 0.5, 34.0, ink if on else Color(ink, 0.5))
+		if on:
+			draw_rect(Rect2(0, size.y - 2.0, size.x, 2.0), ink)

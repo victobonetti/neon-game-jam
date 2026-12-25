@@ -16,6 +16,7 @@ var _status: Label
 var _cards: Array[Button] = []
 var _page: MenuPage
 var _kit: KitPage
+var sample: CampaignRun  ## a corrida do modo que vem aí, para os números das armas
 
 
 ## Abre por cima de `parent`; `done` roda depois da escolha (já guardada em SkillCatalog.chosen).
@@ -138,7 +139,7 @@ func _choose(id: StringName) -> void:
 
 func _show_kit(id: StringName) -> void:
 	_page.hide()
-	_kit = KitPage.new(id, _to_classes)
+	_kit = KitPage.new(id, _to_classes, sample)
 	_kit.picked.connect(func(kit: Array[StringName]) -> void:
 		SkillCatalog.choose_kit(id, kit)
 		Sfx.play(get_parent(), &"button", -6.0)
@@ -165,7 +166,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _kit != null:
-			_to_classes()
+			_kit.back()
 		else:
 			queue_free()
 		return
