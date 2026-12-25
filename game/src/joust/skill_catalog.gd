@@ -102,6 +102,17 @@ static func wish() -> Dictionary:
 	return {"skill": str(chosen), "kit": kit_of(chosen).map(func(w: StringName) -> String: return str(w))}
 
 
+## As armas de uma escolha, com a recomendada da classe na frente.
+static func best_first(id: StringName, list: Array[StringName]) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for w in list:
+		if recommends(id, w):
+			out.push_front(w)
+		else:
+			out.append(w)
+	return out
+
+
 static func recommends(id: StringName, weapon: StringName) -> bool:
 	var data: Dictionary = DATA[clean(id)]
 	return data.kit.has(weapon) or data.heavy == weapon

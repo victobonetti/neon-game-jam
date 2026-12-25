@@ -312,7 +312,7 @@ func deal() -> Array[Dictionary]:
 	cards = []
 	var tier := _roll_tier()
 	if heavy_open() and weapon_in(WeaponCatalog.HEAVY) == &"":
-		for id in weapon_options(WeaponCatalog.HEAVY):
+		for id in SkillCatalog.best_first(skill, weapon_options(WeaponCatalog.HEAVY)):
 			cards.append({"weapon_id": id})
 	while cards.size() < CARDS:
 		var next := pick_upgrade(tier, cards.is_empty())

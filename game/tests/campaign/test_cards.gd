@@ -20,6 +20,7 @@ func test_run_starts_with_the_chosen_weapons() -> void:
 func test_weapons_show_up_only_in_the_heavy_hand() -> void:
 	for k in 20:
 		var run := CampaignRun.start(k)
+		run.start_as(SkillCatalog.IDS[k % 3])
 		var heavy_hands := 0
 		for level in CampaignRun.LEVEL_COUNT - 1:
 			run.level = level
@@ -28,7 +29,10 @@ func test_weapons_show_up_only_in_the_heavy_hand() -> void:
 			if run.choosing_heavy():
 				heavy_hands += 1
 				assert_eq(level, CampaignRun.HEAVY_LEVEL)
-				assert_eq(hand.map(func(c: Dictionary) -> StringName: return c.weapon_id), [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE])
+				var ids := hand.map(func(c: Dictionary) -> StringName: return c.weapon_id)
+				assert_eq(ids[0], SkillCatalog.DATA[run.skill].heavy, "a recomendada é a primeira")
+				for id in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]:
+					assert_true(ids.has(id))
 				assert_false(run.reroll(0), "estão todas na mesa")
 			else:
 				assert_true(hand[0].id != hand[1].id and hand[1].id != hand[2].id and hand[0].id != hand[2].id, "diferentes")

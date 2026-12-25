@@ -2,8 +2,8 @@ class_name KitPage
 extends Control
 ## Primária e depois secundária, antes da partida (ADR-140), nas mesmas cartas grandes da pesada: a arma em
 ## 3D e os números. Clicar escolhe e segue. Cabem três cartas; as cinco primárias correm para os lados com as
-## setas, a roda, as pontas da tela ou os ícones do rodapé. O foco nasce na última escolha da classe (na
-## primeira vez, na recomendada): Enter duas vezes repete o kit.
+## setas, a roda, as pontas da tela ou os ícones do rodapé. A recomendada da classe
+## é sempre a primeira, em destaque e já com o foco; a última escolha leva uma etiqueta.
 
 signal picked(kit: Array[StringName])
 
@@ -53,13 +53,19 @@ func _open(p_step: int) -> void:
 		under = "PRIMÁRIA: %s   •   %s" % [WeaponCatalog.name_of(kit[0]), under]
 	_page = MenuPage.new(TITLES[step], under, back).with_gear()
 	add_child(_page)
-	var ids := WeaponCatalog.DATA.keys().filter(func(id: StringName) -> bool: return WeaponCatalog.slot_of(id) == SkillCatalog.KIT_SLOTS[step])
-	at = maxi(0, ids.find(kit[step]))
+	var ids: Array[StringName] = []
+	for id: StringName in WeaponCatalog.DATA:
+		if WeaponCatalog.slot_of(id) == SkillCatalog.KIT_SLOTS[step]:
+			ids.append(id)
+	ids = SkillCatalog.best_first(skill, ids)
+	at = 0
 	for i in ids.size():
 		var card := ChoiceCard.make(i, {"weapon_id": ids[i]}, _run)
 		card.pressed.connect(func() -> void:
 			if not card.was_drag():
 				choose(ids[i]))
+		if ids[i] == kit[step] and not card.best:
+			card.tag("SUA ÚLTIMA ESCOLHA", TitleFrame.PANEL, TitleLogo.CREAM)
 		cards.append(card)
 		_page.add_child(card)
 		card.enter(0.05 * i)
