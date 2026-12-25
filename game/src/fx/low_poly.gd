@@ -320,7 +320,7 @@ static func coil(a: Vector3, b: Vector3, radius: float, wire: float, turns: floa
 	return tube(points, radii, 4)
 
 
-enum Finish { AUTO = -1, PAINT, STEEL, RUBBER, WOOD, TYRE, CLOTH }
+enum Finish { AUTO = -1, PAINT, STEEL, RUBBER, WOOD, TYRE, CLOTH, PLAIN }
 
 const PAINT := preload("res://src/fx/paint.gdshader")
 const INK := preload("res://src/fx/ink.gdshader")

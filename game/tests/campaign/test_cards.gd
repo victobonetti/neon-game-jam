@@ -94,7 +94,7 @@ func test_reroll_is_free_and_never_repeats() -> void:
 ## raridade da rodada.
 func test_the_drone_evolves_card_by_card() -> void:
 	for u: Dictionary in UpgradeCatalog.ALL:
-		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s tem peça" % u.id)
+		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s conta nível" % u.id)
 	for k in 20:
 		var run := CampaignRun.start(k)
 		run.equip(WeaponCatalog.DRONE)
