@@ -90,7 +90,8 @@ func test_reroll_is_free_and_never_repeats() -> void:
 	CampaignRun.current = null
 
 
-## ADR-146: cada carta do drone é um nível, e até o máximo toda rodada traz uma.
+## ADR-146: cada carta do drone é um nível, e até o máximo toda rodada traz uma, enquanto houver dele na
+## raridade da rodada.
 func test_the_drone_evolves_card_by_card() -> void:
 	for u: Dictionary in UpgradeCatalog.ALL:
 		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s tem peça" % u.id)
@@ -102,8 +103,13 @@ func test_the_drone_evolves_card_by_card() -> void:
 		for level in range(2, DroneForm.TOP + 1):
 			run.level = 6 + level
 			var hand := run.deal()
+			var tier := int(hand[0].tier)
+			var left := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
+				return u.get("weapon", &"") == WeaponCatalog.DRONE and u.tier == tier and not run.taken.has(u.id))
+			if left.is_empty():
+				break  # acabaram as dele nesta raridade: vale o sorteio de sempre
 			var own := hand.filter(func(c: Dictionary) -> bool: return c.get("weapon", &"") == WeaponCatalog.DRONE)
-			assert_false(own.is_empty(), "tem carta dele no nível %d" % (level - 1))
+			assert_false(own.is_empty(), "tem carta dele no nível %d (raridade %d)" % [level - 1, tier])
 			if own.is_empty():
 				break
 			assert_eq(DroneForm.level(run.drone_parts(own[0])), level, "a carta mostra o próximo")
