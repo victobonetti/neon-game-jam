@@ -145,6 +145,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [136](ADR-136-escudo-de-choque.md) | Escudo de choque: força que cai com tempo e dano, batida pela velocidade | Aceito |
 | [137](ADR-137-arremesso-do-escudo.md) | Escudo arremessado: ricocheteia e volta; guarda abre, ataque arremessa | Aceito |
 | [138](ADR-138-equilibrio-e-skills.md) | Bônus somam, cartas revistas; Fantasma bate mais forte, Pulso prende a moto | Aceito |
+| [139](ADR-139-classes-com-kit.md) | Cada skill vira classe: estilo próprio e kit de primária + secundária | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

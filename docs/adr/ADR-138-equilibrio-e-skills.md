@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; Fantasma e Pulso ajustados pelo ADR-139 |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-73 (cartas), ADR-97 (Fantasma e Pulso), ADR-136 (defesa perfeita do escudo), ADR-137 (DISCO AFIADO), ADR-76 (rede: versão 12) |
 

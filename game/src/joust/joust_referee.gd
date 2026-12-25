@@ -242,8 +242,6 @@ class Fighter:
 			bonus += 0.4
 		if clock <= swap_until:
 			bonus += 0.35
-		if clock < edge_until:
-			bonus += SkillCatalog.ghost_edge(perks)
 		return dmg_out * (1.0 + bonus)
 
 	func _init(p_node: Node3D, p_team: Color) -> void:
@@ -485,9 +483,22 @@ func _free(f: Fighter) -> void:
 ## Um vagaroso mais forte não perde para um mais fraco.
 func _drag(index: int, rate: float, until: float) -> void:
 	var f := fighters[index]
+	if until <= clock:
+		_let_go(index)
+		return
 	f.drag_rate = minf(rate, f.drag_rate) if clock < f.drag_until else rate
 	f.drag_until = maxf(until, f.drag_until)
 	dragged.emit(index, f.drag_rate, f.drag_until)
+
+
+## Explosão ou nuke a caminho: a moto volta ao ritmo, para o Pulso não garantir a bomba (ADR-139).
+func _let_go(index: int) -> void:
+	var f := fighters[index]
+	if clock >= f.drag_until:
+		return
+	f.drag_until = -1.0
+	f.drag_rate = 1.0
+	dragged.emit(index, 1.0, 0.0)
 
 
 func _pulse(index: int) -> void:
@@ -502,7 +513,8 @@ func _pulse(index: int) -> void:
 		if allied(i, index) or f.down or f.sim.untouchable() or f.immune(clock) or f.sim.world_position().distance_to(at) > reach + f.body_reach:
 			continue
 		_open_guard(i, until, SkillCatalog.pulse_mult(me.perks))
-		_drag(i, SkillCatalog.PULSE_DRAG_BOSS if f.is_boss else SkillCatalog.PULSE_DRAG, clock + SkillCatalog.PULSE_TIME)
+		if not nukes.any(func(n: Dictionary) -> bool: return int(n.owner) == index):
+			_drag(i, SkillCatalog.PULSE_DRAG_BOSS if f.is_boss else SkillCatalog.PULSE_DRAG, clock + SkillCatalog.PULSE_TIME)
 		f.sim.apply_impact(0.0, 0.35, 0.35, 0.92)
 		if me.has_perk(&"descarga"):
 			_hurt(i, index, SkillCatalog.PULSE_SHOCK, SkillCatalog.PULSE_SHOCK, &"blast")
@@ -540,6 +552,7 @@ func _step_skills() -> void:
 			f.drag_until = -1.0
 			f.drag_rate = 1.0
 		f.sim.pace = move_toward(f.sim.pace, f.drag_rate, _dt * 5.0)  # entra e sai em 0,16 s, sem tranco
+		f.sim.brake_scale = SkillCatalog.PULSE_BRAKE if clock < f.pulse_until else 1.0
 
 
 ## ASSOMBRAÇÃO: atravessar um rival fere, uma vez por uso.
@@ -1110,7 +1123,7 @@ func _check_collisions(delta: float) -> void:
 			if fa.hull != Vector2.ZERO or fb.hull != Vector2.ZERO:
 				touching = hull_touches(fa, fb) if fa.hull != Vector2.ZERO else hull_touches(fb, fa)
 			if touching:
-				if fa.ghosted(clock) or fb.ghosted(clock):
+				if (fa.ghosted(clock) or fb.ghosted(clock)) and not (bash_a or bash_b):
 					_haunt(a, b)
 					_haunt(b, a)
 					continue
@@ -1118,7 +1131,7 @@ func _check_collisions(delta: float) -> void:
 				var point := (fa.sim.world_position() + fb.sim.world_position()) * 0.5 + fa.sim.world_up() * 0.8
 				if bash_a or bash_b:
 					_bash_pair(a, b, bash_a, bash_b, point)
-					if fa.crusher == fb.crusher:
+					if fa.crusher == fb.crusher or fa.ghosted(clock) or fb.ghosted(clock):
 						continue
 				if fa.crusher != fb.crusher:
 					_crush(a if fa.crusher else b, b if fa.crusher else a, point)
@@ -1137,11 +1150,11 @@ func _check_collisions(delta: float) -> void:
 				_hit_stop()
 
 
-## `a` está de escudo aberto, tem `b` pela frente e vai para cima dele?
+## No Fantasma ele bate em vez de atravessar (ADR-139). `a` está de escudo aberto, tem `b` pela frente e vai para cima dele?
 func _can_bash(a: int, b: int) -> bool:
 	var atk := fighters[a]
 	var def := fighters[b]
-	if atk.holo(clock, rules) <= 0.0 or atk.immune(clock) or def.immune(clock):
+	if atk.holo(clock, rules) <= 0.0 or atk.boosted(clock) or def.immune(clock):
 		return false
 	var ahead := atk.sim.forward_vector()
 	return ShieldState.faces(atk.sim.pose(), def.sim.world_position(), BASH_ARC) \
@@ -1460,7 +1473,10 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 	var rider_mult := 1.0
 	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
 	if atk != null:
-		mult *= atk.out_mult(clock, _perk_bonus(owner, atk, me, rider_damage + machine_damage)) * atk.assist_out
+		var extra := _perk_bonus(owner, atk, me, rider_damage + machine_damage)
+		if clock < atk.edge_until:
+			extra += SkillCatalog.ghost_edge(atk.perks, kind == &"fire" or by == WeaponCatalog.SHIELD)
+		mult *= atk.out_mult(clock, extra) * atk.assist_out
 		rider_mult = atk.rider_dmg_out
 	var r := rider_damage * mult * rider_mult
 	var m := machine_damage * mult
@@ -1974,6 +1990,9 @@ func call_nuke(owner: int, point: Vector3, age: float = 0.0) -> void:
 	var at := NukeState.ground(fighters[0].sim.track, point)
 	nukes.append({"owner": owner, "point": at, "left": maxf(0.05, delay - age), "delay": delay})
 	nuke_called.emit(owner, at)
+	for i in fighters.size():
+		if not allied(i, owner):
+			_let_go(i)
 
 
 ## Cai um pouco mais; devolve as que chegaram ao chão.
@@ -2077,6 +2096,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 			k = own.blast_direct
 		k = maxf(k, 0.15)
 		var from := point if i != direct else fighters[owner].sim.world_position()
+		_let_go(i)
 		var held := _blocked(i, owner, &"blast", weapon, from)
 		_hurt(i, owner, own.blast_rider * k * power, own.blast_machine * k * power, &"blast", weapon, from)
 		# Para longe do ponto e para cima. O lado conta menos (a moto não sai da pista voando).

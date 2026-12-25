@@ -169,7 +169,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"tempo_roubado", "tier": 1, "skill": &"tempo", "name": "TEMPO ROUBADO", "desc": "Cada golpe certeiro com o tempo parado cura 8 do piloto e da moto", "perk": true},
 	{"id": &"senhor_tempo", "tier": 2, "skill": &"tempo", "name": "SENHOR DO TEMPO", "desc": "A parada de tempo custa 40% menos e dá +30% de dano", "stats": [["skill_cost", "*", 0.6]], "perk": true},
 	{"id": &"vulto", "tier": 0, "skill": &"fantasma", "name": "VULTO", "desc": "O Fantasma dura 1 s a mais", "perk": true},
-	{"id": &"mundo_pesado", "tier": 1, "skill": &"fantasma", "name": "EMBOSCADA", "desc": "O Fantasma dá +60% de dano em vez de +40%, e vale 4 s depois dele", "perk": true},
+	{"id": &"mundo_pesado", "tier": 1, "skill": &"fantasma", "name": "EMBOSCADA", "desc": "O Fantasma dá mais 20% de dano, e o bônus vale 4 s depois dele em vez de 2", "perk": true},
 	{"id": &"assombracao", "tier": 2, "skill": &"fantasma", "name": "ASSOMBRAÇÃO", "desc": "Atravessar um rival causa 18 no piloto e na moto; de Fantasma, +25% de dano", "perk": true},
 	{"id": &"onda_larga", "tier": 0, "skill": &"pulso", "name": "ONDA LARGA", "desc": "O Pulso alcança 40% mais longe", "perk": true},
 	{"id": &"descarga", "tier": 1, "skill": &"pulso", "name": "DESCARGA", "desc": "O Pulso também causa 15 no piloto e na moto de quem ele pega", "perk": true},

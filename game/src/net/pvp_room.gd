@@ -198,7 +198,10 @@ func begin(p_now: float) -> void:
 	game = PvpMatch.new(best_of, -1, mode, seats.size(), rules_set)
 	for i in seats.size():
 		seats[i].rematch = false
-		game.runs[i].skill = seats[i].skill
+		if PvpRules.value(rules_set, &"skill"):
+			game.runs[i].start_as(seats[i].skill)
+		else:
+			game.runs[i].skill = seats[i].skill  # sem skills não há classe: todos só com o bastonete
 		_send_match(i)
 	_open_cards()
 

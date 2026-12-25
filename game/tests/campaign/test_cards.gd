@@ -3,10 +3,10 @@ extends "res://tests/test_case.gd"
 ## das armas num lugar só.
 
 
-func test_run_starts_with_only_the_medieval_stick() -> void:
+func test_run_starts_with_the_class_kit() -> void:
 	var run := CampaignRun.start(1)
-	assert_eq(run.weapons, [WeaponCatalog.LANCE] as Array[StringName])
-	assert_eq(run.missing_slots().size(), 3, "o bastonete padrão não conta como arma escolhida")
+	assert_eq(run.weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName])
+	assert_eq(run.missing_slots().size(), 3, "o kit não conta como arma escolhida")
 
 
 func test_each_hand_has_two_upgrades_of_the_same_tier_and_one_weapon() -> void:
