@@ -42,6 +42,8 @@ const PULSE_BRAKE := 2.0  ## × o freio de quem usou, para encostar em quem fico
 const PULSE_RADIUS := 20.0
 const PULSE_TIME := 3.0  ## s lentos e sem guarda
 const PULSE_SHOCK := 15.0  ## dano da onda com DESCARGA
+const PULL_MAX := 14.0  ## m/s do puxão do BURACO NEGRO, que cresce com a distância
+const GHOST_BURST := 9.0  ## m da VOLTA EXPLOSIVA; o dano é 0,6 do de um foguete
 
 static var chosen := _load()
 static var kits := _load_kits()  ## classe → [primária, secundária]
@@ -131,11 +133,11 @@ static func start_charge(perks: Array) -> float:
 
 
 static func slow_stretch(perks: Array) -> float:
-	return 1.35 if perks.has(&"ampulheta") else 1.0
+	return (1.35 if perks.has(&"ampulheta") else 1.0) * (0.5 if perks.has(&"tempo_picado") else 1.0)
 
 
 static func ghost_time(perks: Array) -> float:
-	return GHOST_TIME + (1.0 if perks.has(&"vulto") else 0.0)
+	return GHOST_TIME + (1.0 if perks.has(&"vulto") else 0.0) - (1.0 if perks.has(&"estouro") else 0.0)
 
 
 ## Dano a mais do Fantasma. EMBOSCADA guarda o id antigo, `mundo_pesado`: está em corridas salvas.

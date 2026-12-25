@@ -68,17 +68,73 @@ func test_upgrades_of_a_dropped_weapon_sleep_and_come_back() -> void:
 	CampaignRun.current = null
 
 
-func test_reroll_once_per_card_keeping_tier_and_type() -> void:
-	for k in 30:
-		var run := CampaignRun.start()
+## ADR-141: a troca dá qualquer assunto, e nada que a mão já mostrou volta em lugar nenhum.
+func test_reroll_is_free_and_never_repeats() -> void:
+	var became := {}
+	for k in 150:
+		var run := CampaignRun.start(k)
+		run.start_as(SkillCatalog.IDS[k % 3])
 		run.deal()
+		var all := run.cards.map(func(c: Dictionary) -> StringName: return c.id)
 		for i in 3:
-			var before: Dictionary = run.cards[i]
+			var was_weapon := UpgradeCatalog.is_for_weapon(run.cards[i])
+			var tier := int(run.cards[i].tier)
 			assert_true(run.reroll(i), "troca")
-			var after: Dictionary = run.cards[i]
-			assert_true(str(before) != str(after), "carta diferente")
+			assert_false(all.has(run.cards[i].id), "%s já tinha aparecido" % run.cards[i].id)
+			all.append(run.cards[i].id)
+			assert_eq(int(run.cards[i].tier), tier, "mesma raridade")
+			if was_weapon:
+				became[UpgradeCatalog.group(run.cards[i])] = true
 			assert_false(run.reroll(i), "só uma vez")
+	assert_eq(became.size(), 4, "carta de arma vira primária, secundária, skill ou piloto: %s" % [became.keys()])
 	CampaignRun.current = null
+
+
+## Alteração: um ganho e um preço, uma por arma, e nada que faça o dano por segundo disparar.
+func test_changes_have_a_price() -> void:
+	var rules := JoustRules.new()
+	for u: Dictionary in UpgradeCatalog.ALL:
+		for other: StringName in u.get("not_with", []):
+			assert_false(UpgradeCatalog.find(other).is_empty(), "%s: %s existe" % [u.id, other])
+			assert_true(UpgradeCatalog.clashes(u, [other]) and UpgradeCatalog.clashes(UpgradeCatalog.find(other), [u.id]), "vale para os dois lados")
+		if not u.get("alter", false):
+			continue
+		assert_true(u.id in [&"tempo_picado", &"estouro", &"buraco_negro", &"cano_serrado"] or u.desc.contains(" mas "), "%s diz o preço" % u.id)
+		if not u.has("weapon"):
+			continue
+		var after := WeaponStats.rules_for(rules, u.weapon, u.mods)
+		var diff := WeaponStats.compare(u.weapon, WeaponStats.rules_for(rules, u.weapon), after)
+		assert_true(diff.any(func(l: Dictionary) -> bool: return l.better), "%s melhora algo" % u.id)
+		if u.id != &"trilha":  # o que ela perde, o jato, está no texto
+			assert_true(diff.any(func(l: Dictionary) -> bool: return not l.better), "%s piora algo" % u.id)
+		var k := _pace(u.weapon, after) / _pace(u.weapon, WeaponStats.rules_for(rules, u.weapon))
+		assert_true(k > 0.6 and k < 1.45, "%s: %.2f× o dano por segundo" % [u.id, k])
+	for a: Dictionary in UpgradeCatalog.ALL:
+		for b: Dictionary in UpgradeCatalog.ALL:
+			if a.id != b.id and a.get("alter", false) and b.get("alter", false) and UpgradeCatalog.scope_name(a) == UpgradeCatalog.scope_name(b):
+				assert_true(UpgradeCatalog.clashes(a, [b.id]), "uma por assunto")
+
+
+## Dano por segundo no piloto, em alvo parado e perto.
+func _pace(id: StringName, r: JoustRules) -> float:
+	match id:
+		WeaponCatalog.LANCE:
+			return r.hit_base + r.hit_speed_bonus
+		WeaponCatalog.SHIELD:
+			return r.bash_rider + r.disc_rider
+		WeaponCatalog.GUN:
+			return r.gun_ammo * r.gun_damage_rider / (r.gun_ammo * r.gun_cooldown + r.gun_reload)
+		WeaponCatalog.SHOTGUN:
+			return r.sg_pellets * r.sg_damage
+		WeaponCatalog.FIRE:
+			return r.fire_spray_rider / r.fire_spray_cooldown + r.fire_touch_rider / r.fire_touch_cooldown + r.fire_burn_rider
+		WeaponCatalog.MACHINE_GUN:
+			return r.mg_damage * r.mg_rate
+		WeaponCatalog.BAZOOKA:
+			return r.blast_rider / r.bazooka_reload
+		WeaponCatalog.NUKE:
+			return r.blast_rider * (r.nuke_start + 60.0 / r.crate_every)
+	return r.sword_chest_rider * r.sword_charge_max_mult / (r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown)
 
 
 func test_bosses_give_gold_or_better() -> void:

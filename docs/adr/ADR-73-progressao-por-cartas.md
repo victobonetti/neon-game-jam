@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito; as armas saíram das cartas no ADR-140 |
+| **Status** | Aceito; as armas saíram das cartas no ADR-140; troca livre no ADR-141 |
 | **Data** | 2026-12-22 |
 | **Relacionados** | ADR-43 (aparada), ADR-45/64 (roguelike), ADR-54/72 (coldres), ADR-55 (caixas de munição), ADR-63 (espada), ADR-71 (bastão do Sahur). Substitui as partes de recompensa e de coldres do ADR-64 e do ADR-72 |
 

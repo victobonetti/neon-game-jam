@@ -11,6 +11,8 @@ extends RefCounted
 ## - `bike`: números da moto (BikeStats), mesma forma;
 ## - `perk`: comportamento novo; o código dele procura pelo id (Fighter.has_perk);
 ## - `instant`: acontece na hora da escolha (CampaignRun._instant).
+## `alter`: ALTERAÇÃO (ADR-141), muda o jeito da arma, da skill ou da moto e sempre cobra um preço. Só cabe uma
+## em cada. `not_with`: melhorias que não saem junto com esta.
 ## Melhoria nova = uma linha aqui; só `perk` e `instant` pedem código.
 
 const SILVER := 0
@@ -40,6 +42,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"colete", "tier": 0, "name": "COLETE À PROVA", "desc": "Balas causam 40% menos dano em você", "stats": [["in_bullet", "*", 0.6]]},
 	{"id": &"amianto", "tier": 0, "name": "JAQUETA DE AMIANTO", "desc": "Fogo e explosões causam 60% menos dano em você", "stats": [["in_fire", "*", 0.4], ["in_blast", "*", 0.4]]},
 	{"id": &"botas", "tier": 0, "name": "BOTAS DE ÍMÃ", "desc": "40% mais difícil ser arrancado da moto", "stats": [["unseat", "*", 0.6]]},
+	{"id": &"reforco", "tier": 0, "name": "REFORÇO", "desc": "+15 de vida máxima do piloto e da moto", "stats": [["max_rider", "+", 15.0], ["max_machine", "+", 15.0]]},
+	{"id": &"mao_pesada", "tier": 0, "name": "MÃO PESADA", "desc": "+10% de dano com qualquer arma", "stats": [["dmg_bonus", "+", 0.1]]},
 	# --- Piloto e moto: OURO ---
 	{"id": &"placas", "tier": 1, "name": "PLACAS REATIVAS", "desc": "-20% de dano recebido", "stats": [["dmg_in", "*", 0.8]]},
 	{"id": &"espinhos", "tier": 1, "name": "AURA ESPINHOSA", "desc": "Aparar causa 20 de dano em quem bateu", "stats": [["thorns", "+", 20.0]]},
@@ -61,6 +65,10 @@ const ALL: Array[Dictionary] = [
 	{"id": &"sobrevivente", "tier": 1, "name": "SOBREVIVENTE", "desc": "Nunca começa uma luta com menos de 70% de vida", "perk": true},
 	{"id": &"pacto", "tier": 1, "name": "PACTO DE NEON", "desc": "-20 de vida máxima. Ganha uma PRISMÁTICA sorteada", "stats": [["max_rider", "+", -20.0]], "instant": true},
 	{"id": &"intendente", "tier": 1, "name": "INTENDENTE", "desc": "Caixas de munição em dobro; cada uma conserta 10 da moto", "slot": &"pesada", "mods": [["crate_every", "*", 0.5], ["crate_max", "+", 1]], "perk": true},
+	{"id": &"coracao_aco", "tier": 1, "name": "CORAÇÃO DE AÇO", "desc": "+45 de vida máxima do piloto", "stats": [["max_rider", "+", 45.0]]},
+	{"id": &"tanque_guerra", "tier": 1, "name": "CASCO DE GUERRA", "desc": "+45 de vida máxima da moto", "stats": [["max_machine", "+", 45.0]]},
+	{"id": &"peso_pena", "tier": 1, "alter": true, "name": "PESO PENA", "desc": "+14% de velocidade e +30% de aceleração, mas -30 de vida máxima da moto", "stats": [["max_machine", "+", -30.0]], "bike": [["max_speed", "*", 1.14], ["acceleration", "*", 1.3]]},
+	{"id": &"lastro", "tier": 1, "alter": true, "name": "LASTRO", "desc": "-25% de dano recebido e difícil de arrancar da moto, mas -8% de velocidade", "stats": [["dmg_in", "*", 0.75], ["unseat", "*", 0.7]], "bike": [["max_speed", "*", 0.92]]},
 	# --- Piloto e moto: PRISMÁTICA ---
 	{"id": &"fenix", "tier": 2, "name": "FÊNIX", "desc": "Uma vez por luta: cair de vez vira levantar com 40% de vida, explodindo", "perk": true},
 	{"id": &"canhao", "tier": 2, "name": "CANHÃO DE VIDRO", "desc": "+50% de dano, -30 de vida máxima (piloto e moto)", "stats": [["dmg_bonus", "+", 0.5], ["max_rider", "+", -30.0], ["max_machine", "+", -30.0]]},
@@ -78,12 +86,18 @@ const ALL: Array[Dictionary] = [
 	{"id": &"quebra_elmo", "tier": 1, "weapon": &"lanca", "name": "QUEBRA-ELMO", "desc": "Capacete: dano ×2,5 em vez de ×1,8", "mods": [["crit_multiplier", "+", 0.7]]},
 	{"id": &"perfurante", "tier": 1, "weapon": &"lanca", "name": "PERFURA-AURA", "desc": "Aparado, o golpe ainda passa com 50% do dano", "perk": true},
 	{"id": &"explosiva", "tier": 2, "weapon": &"lanca", "name": "PONTA EXPLOSIVA", "desc": "Cada acerto do bastonete explode: 25 em área e todo mundo voa", "perk": true},
+	{"id": &"haste_longa", "tier": 0, "weapon": &"lanca", "alter": true, "name": "VARA DE JUSTA", "desc": "Estocada 1,6 m mais longa, mas -15% de dano", "mods": [["thrust_reach", "+", 1.6], ["hit_base", "*", 0.85], ["hit_speed_bonus", "*", 0.85]]},
 	# --- Bastão tung tung ---
 	{"id": &"pregos", "tier": 0, "weapon": &"bastao", "name": "PREGOS ENFERRUJADOS", "desc": "+25% de dano do bastão", "mods": [["sword_helmet_rider", "*", 1.25], ["sword_chest_rider", "*", 1.25], ["sword_chest_machine", "*", 1.25], ["sword_bike_machine", "*", 1.25]]},
 	{"id": &"madeira", "tier": 0, "weapon": &"bastao", "name": "MADEIRA DE LEI", "desc": "Carrega em metade do tempo", "mods": [["sword_charge_time", "*", 0.5]]},
 	{"id": &"nocaute", "tier": 1, "weapon": &"bastao", "name": "NOCAUTE", "desc": "Com carga cheia, derruba na hora rival com menos de 30% de vida", "perk": true},
 	{"id": &"homerun", "tier": 1, "weapon": &"bastao", "name": "HOME RUN", "desc": "Bastonada no ar rebate balas de volta em quem atirou", "perk": true},
 	{"id": &"tungtung", "tier": 2, "weapon": &"bastao", "name": "TUNG TUNG TUNG", "desc": "A cada 3 acertos, o terceiro causa ×2,5 e atordoa", "perk": true},
+	{"id": &"cabo_longo", "tier": 0, "weapon": &"bastao", "name": "CABO LONGO", "desc": "+80 cm de alcance", "mods": [["sword_reach_out", "+", 0.8], ["sword_reach_front", "+", 0.8]]},
+	{"id": &"braco_arena", "tier": 0, "weapon": &"bastao", "name": "BRAÇO DE ARENA", "desc": "O giro aguenta 3 voltas a mais", "mods": [["sword_spin_turns", "+", 3]]},
+	{"id": &"tacada", "tier": 0, "weapon": &"bastao", "name": "TACADA", "desc": "+80% de empurrão e +15% de dano", "mods": [["sword_push", "*", 1.8], ["sword_helmet_rider", "*", 1.15], ["sword_chest_rider", "*", 1.15], ["sword_chest_machine", "*", 1.15], ["sword_bike_machine", "*", 1.15]]},
+	{"id": &"taco_oco", "tier": 1, "weapon": &"bastao", "alter": true, "name": "TACO OCO", "desc": "Golpes bem mais rápidos, mas -25% de dano e metade do empurrão", "mods": [["sword_windup", "*", 0.6], ["sword_recover", "*", 0.6], ["sword_cooldown", "*", 0.6], ["sword_push", "*", 0.5], ["sword_helmet_rider", "*", 0.75], ["sword_chest_rider", "*", 0.75], ["sword_chest_machine", "*", 0.75], ["sword_bike_machine", "*", 0.75]]},
+	{"id": &"demolidor", "tier": 1, "weapon": &"bastao", "alter": true, "name": "DEMOLIDOR", "desc": "+60% de dano na moto, mas -25% no piloto", "mods": [["sword_helmet_rider", "*", 0.75], ["sword_chest_rider", "*", 0.75], ["sword_chest_machine", "*", 1.6], ["sword_bike_machine", "*", 1.6]]},
 	# --- Espada de luz ---
 	{"id": &"plasma", "tier": 0, "weapon": &"espada", "name": "FIO DE PLASMA", "desc": "+25% de dano da espada", "mods": [["sword_helmet_rider", "*", 1.25], ["sword_chest_rider", "*", 1.25], ["sword_chest_machine", "*", 1.25], ["sword_bike_machine", "*", 1.25]]},
 	{"id": &"lamina", "tier": 0, "weapon": &"espada", "name": "LÂMINA FAMINTA", "desc": "Carrega 2x mais rápido raspando", "mods": [["sword_charge_time", "*", 0.5]]},
@@ -92,6 +106,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"ladrao_luz", "tier": 1, "weapon": &"espada", "name": "LADRÃO DE LUZ", "desc": "Cada corte cura 7 do piloto", "perk": true},
 	{"id": &"eletrica", "tier": 1, "weapon": &"espada", "name": "LÂMINA ELÉTRICA", "desc": "O corte atordoa por 1 s e freia o rival", "perk": true},
 	{"id": &"onda", "tier": 2, "weapon": &"espada", "name": "ONDA CORTANTE", "desc": "Golpe com carga cheia lança um leque de luz à frente", "perk": true},
+	{"id": &"montante", "tier": 1, "weapon": &"espada", "alter": true, "name": "MONTANTE", "desc": "+40% de dano e +40 cm, mas o golpe fica bem mais lento", "mods": [["sword_windup", "*", 1.6], ["sword_recover", "*", 1.6], ["sword_cooldown", "*", 2.0], ["sword_length", "+", 0.3], ["sword_reach_out", "+", 0.4], ["sword_helmet_rider", "*", 1.4], ["sword_chest_rider", "*", 1.4], ["sword_chest_machine", "*", 1.4], ["sword_bike_machine", "*", 1.4]]},
+	{"id": &"bailarina", "tier": 1, "weapon": &"espada", "alter": true, "name": "BAILARINA", "desc": "O giro dá 5 voltas a mais e roda mais rápido, mas o golpe carregado perde 25%", "mods": [["sword_spin_turns", "+", 5], ["sword_spin_time", "*", 0.85], ["sword_charge_max_mult", "*", 0.75]]},
 	# --- Machado do vazio (ADR-89) ---
 	{"id": &"fio_nada", "tier": 0, "weapon": &"machado", "name": "FIO DO NADA", "desc": "+25% de dano do machado", "mods": [["sword_helmet_rider", "*", 1.25], ["sword_chest_rider", "*", 1.25], ["sword_chest_machine", "*", 1.25], ["sword_bike_machine", "*", 1.25]]},
 	{"id": &"nucleo", "tier": 0, "weapon": &"machado", "name": "NÚCLEO INSTÁVEL", "desc": "Carrega em metade do tempo", "mods": [["sword_charge_time", "*", 0.5]]},
@@ -101,6 +117,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"horizonte", "tier": 1, "weapon": &"machado", "name": "HORIZONTE DE EVENTOS", "desc": "Com o machado na mão, ele engole balas: 20% da carga cada", "perk": true},
 	{"id": &"eco", "tier": 2, "weapon": &"machado", "name": "ECO DO VAZIO", "desc": "Todo golpe se repete sozinho 0,6 s depois, com 60% do dano (30% girando)", "perk": true},
 	{"id": &"colapso", "tier": 2, "weapon": &"machado", "name": "COLAPSO", "desc": "Golpe com carga cheia implode: fere 18 e puxa todos a 9 m", "perk": true},
+	{"id": &"machadinha", "tier": 1, "weapon": &"machado", "alter": true, "name": "LUA MINGUANTE", "desc": "Golpes bem mais rápidos, mas -25% de dano", "mods": [["sword_windup", "*", 0.6], ["sword_recover", "*", 0.6], ["sword_cooldown", "*", 0.6], ["sword_helmet_rider", "*", 0.75], ["sword_chest_rider", "*", 0.75], ["sword_chest_machine", "*", 0.75], ["sword_bike_machine", "*", 0.75]]},
 	# --- Escudo de choque (ADR-136) ---
 	{"id": &"luz_densa", "tier": 0, "weapon": &"escudo", "name": "LUZ DENSA", "desc": "O escudo dura 1 s a mais aberto", "mods": [["holo_time", "+", 1.0]]},
 	{"id": &"celula_fria", "tier": 0, "weapon": &"escudo", "name": "CÉLULA FRIA", "desc": "A força volta em metade do tempo", "mods": [["holo_regen", "*", 0.5]]},
@@ -112,6 +129,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"tabela", "tier": 1, "weapon": &"escudo", "name": "TABELA", "desc": "O disco ricocheteia 3 vezes a mais e ganha 25% de dano a cada uma", "mods": [["disc_bounces", "+", 3], ["disc_gain", "+", 0.25], ["disc_range", "+", 90.0]]},
 	{"id": &"espelho", "tier": 2, "weapon": &"escudo", "name": "ESPELHO", "desc": "Com a força cheia, as balas voltam para quem atirou, sem gastar nada", "perk": true},
 	{"id": &"estilhaco", "tier": 2, "weapon": &"escudo", "name": "ESTILHAÇO", "desc": "Quando um golpe zera o escudo, ele estoura e fere todos a 10 m", "perk": true},
+	{"id": &"lancador", "tier": 1, "weapon": &"escudo", "alter": true, "name": "LANÇADOR", "desc": "Arremesso 60% mais forte e mais rápido, mas a batida perde 40%", "mods": [["disc_rider", "*", 1.6], ["disc_bike", "*", 1.6], ["disc_speed", "*", 1.2], ["bash_rider", "*", 0.6], ["bash_bike", "*", 0.6]]},
+	{"id": &"broquel", "tier": 1, "weapon": &"escudo", "alter": true, "name": "BROQUEL", "desc": "+35% na batida e força de volta mais rápido, mas o escudo cobre só 72°", "mods": [["holo_arc", "*", 0.6], ["holo_regen", "*", 0.7], ["bash_rider", "*", 1.35], ["bash_bike", "*", 1.35]], "not_with": [&"muralha"]},
 	# --- Pistola ---
 	{"id": &"pente", "tier": 0, "weapon": &"pistola", "name": "PENTE ESTENDIDO", "desc": "+4 balas no pente", "mods": [["gun_ammo", "+", 4]]},
 	{"id": &"saque", "tier": 0, "weapon": &"pistola", "name": "MÃO LEVE", "desc": "Recarrega 45% mais rápido", "mods": [["gun_reload", "*", 0.55]]},
@@ -122,6 +141,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"ricochete", "tier": 1, "weapon": &"pistola", "name": "RICOCHETE", "desc": "A bala que acerta salta para outro rival com 80% do dano", "perk": true},
 	{"id": &"incendiaria", "tier": 1, "weapon": &"pistola", "name": "BALA INCENDIÁRIA", "desc": "Quem leva tiro pega fogo por 3 s", "perk": true},
 	{"id": &"tiro_duplo", "tier": 2, "weapon": &"pistola", "name": "CANO DUPLO", "desc": "Cada disparo solta duas balas pelo preço de uma", "perk": true},
+	{"id": &"tiro_unico", "tier": 1, "weapon": &"pistola", "alter": true, "name": "TIRO ÚNICO", "desc": "+80% de dano por bala, mas metade do pente e cadência bem menor", "mods": [["gun_damage_rider", "*", 1.8], ["gun_damage_bike", "*", 1.8], ["gun_ammo", "*", 0.5], ["gun_cooldown", "*", 1.6]], "not_with": [&"ultima_bala"]},
+	{"id": &"rajada", "tier": 1, "weapon": &"pistola", "alter": true, "name": "RAJADA", "desc": "O dobro de balas e de cadência, mas cada uma fere 45% menos e erra mais", "mods": [["gun_damage_rider", "*", 0.55], ["gun_damage_bike", "*", 0.55], ["gun_ammo", "*", 2.0], ["gun_cooldown", "*", 0.5], ["player_gun_spread", "*", 4.0]], "not_with": [&"gatilho_leve"]},
 	# --- Escopeta remendada (ADR-91) ---
 	{"id": &"chumbo_grosso", "tier": 0, "weapon": &"escopeta", "name": "CHUMBO GROSSO", "desc": "+3 chumbos por tiro", "mods": [["sg_pellets", "+", 3]]},
 	{"id": &"estrangulador", "tier": 0, "weapon": &"escopeta", "name": "ESTRANGULADOR", "desc": "Cone 45% mais fechado e +40% de alcance", "mods": [["sg_spread", "*", 0.55], ["sg_range", "*", 1.4], ["sg_near", "*", 1.4]]},
@@ -131,6 +152,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"segunda_dose", "tier": 1, "weapon": &"escopeta", "name": "SEGUNDA DOSE", "desc": "O segundo tiro seguido no mesmo rival causa +60%", "perk": true},
 	{"id": &"quatro_canos", "tier": 2, "weapon": &"escopeta", "name": "QUATRO CANOS", "desc": "Quatro tiros antes de recarregar", "mods": [["sg_ammo", "+", 2]]},
 	{"id": &"disparo_ar", "tier": 2, "weapon": &"escopeta", "name": "DISPARO NO AR", "desc": "Girando no ar, a escopeta atira sozinha no rival mais perto", "perk": true},
+	{"id": &"cano_serrado", "tier": 1, "weapon": &"escopeta", "alter": true, "name": "CANO SERRADO", "desc": "+4 chumbos, mas o cone dobra e o alcance cai 40%", "mods": [["sg_pellets", "+", 4], ["sg_spread", "*", 2.0], ["sg_range", "*", 0.6], ["sg_near", "*", 0.6]], "not_with": [&"estrangulador"]},
+	{"id": &"balote", "tier": 1, "weapon": &"escopeta", "alter": true, "name": "BALOTE", "desc": "Só 3 chumbos, retos e longe, mas -15% de dano no total", "mods": [["sg_pellets", "+", -6], ["sg_damage", "*", 2.55], ["sg_spread", "*", 0.25], ["sg_range", "*", 1.8], ["sg_near", "*", 1.8]], "not_with": [&"chumbo_grosso"]},
 	# --- Chamas ---
 	{"id": &"tanque", "tier": 0, "weapon": &"rastro", "name": "TANQUE RESERVA", "desc": "+60% de tanque e enche 50% mais rápido", "mods": [["fire_fuel_time", "*", 1.6], ["fire_regen", "*", 1.5]]},
 	{"id": &"mistura", "tier": 0, "weapon": &"rastro", "name": "MISTURA RICA", "desc": "+40% de dano do jato e do rastro", "mods": [["fire_spray_rider", "*", 1.4], ["fire_spray_machine", "*", 1.4], ["fire_touch_rider", "*", 1.4], ["fire_touch_machine", "*", 1.4]]},
@@ -139,6 +162,9 @@ const ALL: Array[Dictionary] = [
 	{"id": &"napalm", "tier": 1, "weapon": &"rastro", "name": "NAPALM", "desc": "Queimadura dura o dobro e dói 60% mais", "mods": [["fire_burn_time", "*", 2.0], ["fire_burn_rider", "*", 1.6], ["fire_burn_machine", "*", 1.6]]},
 	{"id": &"nitro", "tier": 1, "weapon": &"rastro", "name": "NITRO", "desc": "Soltando fogo: +18% de velocidade e aceleração dobrada", "perk": true},
 	{"id": &"dragao", "tier": 2, "weapon": &"rastro", "name": "SANGUE DE DRAGÃO", "desc": "Soltando fogo você se cura 5 por segundo", "perk": true},
+	{"id": &"combustao", "tier": 0, "weapon": &"rastro", "name": "COMBUSTÃO LENTA", "desc": "A queimadura dura 2 s a mais", "mods": [["fire_burn_time", "+", 2.0]]},
+	{"id": &"macarico", "tier": 1, "weapon": &"rastro", "alter": true, "name": "MAÇARICO", "desc": "Jato 60% mais forte, mas 40% mais curto, e o rastro some logo", "mods": [["fire_spray_rider", "*", 1.6], ["fire_spray_machine", "*", 1.6], ["fire_spray_range", "*", 0.6], ["fire_life", "*", 0.4]]},
+	{"id": &"trilha", "tier": 1, "weapon": &"rastro", "alter": true, "name": "TRILHA DE FOGO", "desc": "O rastro fere 80% mais e dura mais, mas o jato perde metade do dano", "mods": [["fire_touch_rider", "*", 1.8], ["fire_touch_machine", "*", 1.8], ["fire_life", "*", 1.4], ["fire_spray_rider", "*", 0.5], ["fire_spray_machine", "*", 0.5]]},
 	# --- Metralhadora ---
 	{"id": &"tambor", "tier": 0, "weapon": &"metralhadora", "name": "TAMBOR DUPLO", "desc": "+30 balas por pente", "mods": [["mg_ammo", "+", 30]]},
 	{"id": &"maos", "tier": 0, "weapon": &"metralhadora", "name": "MÃOS LIGEIRAS", "desc": "Recarrega 45% mais rápido", "mods": [["mg_reload", "*", 0.55]]},
@@ -148,6 +174,8 @@ const ALL: Array[Dictionary] = [
 	{"id": &"giro", "tier": 1, "weapon": &"metralhadora", "name": "GIRO RÁPIDO", "desc": "+40% de cadência", "mods": [["mg_rate", "*", 1.4]]},
 	{"id": &"atravessa", "tier": 1, "weapon": &"metralhadora", "name": "BALA PERFURANTE", "desc": "As balas atravessam o rival e acertam quem vem atrás", "perk": true},
 	{"id": &"moedor", "tier": 2, "weapon": &"metralhadora", "name": "MOEDOR", "desc": "Quanto mais quente o cano, mais dano: até ×2", "perk": true},
+	{"id": &"fuzil", "tier": 1, "weapon": &"metralhadora", "alter": true, "name": "FUZIL", "desc": "+80% de dano por bala e mira firme, mas metade da cadência", "mods": [["mg_damage", "*", 1.8], ["mg_rate", "*", 0.5], ["mg_spread", "*", 0.35], ["mg_heat_spread", "*", 0.35]]},
+	{"id": &"picotador", "tier": 1, "weapon": &"metralhadora", "alter": true, "name": "PICOTADOR", "desc": "+60% de cadência e +30 balas, mas -20% de dano e o dobro do erro", "mods": [["mg_rate", "*", 1.6], ["mg_ammo", "+", 30], ["mg_damage", "*", 0.8], ["mg_spread", "*", 2.0]]},
 	# --- Bazuca ---
 	{"id": &"porta_foguetes", "tier": 0, "weapon": &"bazuca", "name": "PORTA-FOGUETES", "desc": "Começa com +1 foguete de reserva; cabe +1", "mods": [["bazooka_reserve_start", "+", 1], ["bazooka_reserve_max", "+", 1]]},
 	{"id": &"carregador", "tier": 0, "weapon": &"bazuca", "name": "CARREGADOR VELOZ", "desc": "Recarrega 45% mais rápido", "mods": [["bazooka_reload", "*", 0.55]]},
@@ -156,6 +184,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"terra_arrasada", "tier": 1, "weapon": &"bazuca", "name": "TERRA ARRASADA", "desc": "A explosão deixa um círculo de fogo na pista", "perk": true},
 	{"id": &"teleguiado", "tier": 2, "weapon": &"bazuca", "name": "FOGUETE TELEGUIADO", "desc": "O foguete persegue o rival mais próximo do rumo dele", "perk": true},
 	{"id": &"cacho", "tier": 2, "weapon": &"bazuca", "name": "FOGUETE DE CACHO", "desc": "A explosão solta mais 4 explosões menores em volta", "perk": true},
+	{"id": &"granadas", "tier": 1, "weapon": &"bazuca", "alter": true, "name": "LANÇA-GRANADAS", "desc": "Recarga veloz e +2 foguetes, mas a explosão é bem menor", "mods": [["bazooka_reload", "*", 0.45], ["bazooka_reserve_start", "+", 2], ["bazooka_reserve_max", "+", 2], ["blast_rider", "*", 0.6], ["blast_machine", "*", 0.6], ["blast_radius", "*", 0.7]]},
 	# --- Nuke (ADR-92) ---
 	{"id": &"paiol", "tier": 0, "weapon": &"nuke", "name": "PAIOL", "desc": "Começa com +1 bomba; cabe +1", "mods": [["nuke_start", "+", 1], ["nuke_max", "+", 1]]},
 	{"id": &"gravidade", "tier": 0, "weapon": &"nuke", "name": "GRAVIDADE DOBRADA", "desc": "A bomba cai em metade do tempo", "mods": [["nuke_delay", "*", 0.5]]},
@@ -164,6 +193,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"inverno", "tier": 1, "weapon": &"nuke", "name": "CHÃO RADIOATIVO", "desc": "A cratera fica em chamas depois da explosão", "perk": true},
 	{"id": &"bomba_viva", "tier": 1, "weapon": &"nuke", "name": "BOMBA VIVA", "desc": "Caindo, o círculo persegue o rival mais perto dele", "perk": true},
 	{"id": &"mirv", "tier": 2, "weapon": &"nuke", "name": "OGIVA MÚLTIPLA", "desc": "Depois da grande, mais 5 explosões em volta", "perk": true},
+	{"id": &"tatica", "tier": 1, "weapon": &"nuke", "alter": true, "name": "OGIVA TÁTICA", "desc": "Mais bombas e mais rápidas, mas -45% de dano e raio", "mods": [["nuke_start", "+", 1], ["nuke_max", "+", 1], ["nuke_delay", "*", 0.7], ["crate_every", "*", 0.7], ["blast_rider", "*", 0.55], ["blast_machine", "*", 0.55], ["blast_radius", "*", 0.55]]},
 	# --- Skills (ADR-97): só aparecem para quem escolheu aquela ---
 	{"id": &"ampulheta", "tier": 0, "skill": &"tempo", "name": "AMPULHETA", "desc": "A parada de tempo dura 35% mais", "perk": true},
 	{"id": &"tempo_roubado", "tier": 1, "skill": &"tempo", "name": "TEMPO ROUBADO", "desc": "Cada golpe certeiro com o tempo parado cura 8 do piloto e da moto", "perk": true},
@@ -174,6 +204,9 @@ const ALL: Array[Dictionary] = [
 	{"id": &"onda_larga", "tier": 0, "skill": &"pulso", "name": "ONDA LARGA", "desc": "O Pulso alcança 40% mais longe", "perk": true},
 	{"id": &"descarga", "tier": 1, "skill": &"pulso", "name": "DESCARGA", "desc": "O Pulso também causa 15 no piloto e na moto de quem ele pega", "perk": true},
 	{"id": &"ponto_fraco", "tier": 2, "skill": &"pulso", "name": "PONTO FRACO", "desc": "Quem o Pulso pega fica 5 s sem guarda e recebe +50% de dano", "perk": true},
+	{"id": &"tempo_picado", "tier": 1, "skill": &"tempo", "alter": true, "name": "TEMPO PICADO", "desc": "A parada custa metade da carga, mas dura metade", "stats": [["skill_cost", "*", 0.5]], "perk": true},
+	{"id": &"estouro", "tier": 1, "skill": &"fantasma", "alter": true, "name": "VOLTA EXPLOSIVA", "desc": "Quando o Fantasma acaba, você explode e joga longe quem está perto. Ele dura 1 s a menos", "perk": true},
+	{"id": &"buraco_negro", "tier": 1, "skill": &"pulso", "alter": true, "name": "BURACO NEGRO", "desc": "O Pulso puxa os rivais para perto de você, em vez de deixar as motos lentas", "perk": true},
 ]
 
 
@@ -193,6 +226,28 @@ static func scope_name(u: Dictionary) -> String:
 	if u.has("slot"):
 		return "ARMA %s" % WeaponCatalog.category_name(u.slot)
 	return "PILOTO E MOTO"
+
+
+## Assunto da carta: primaria, secundaria, pesada, skill ou piloto.
+static func group(u: Dictionary) -> StringName:
+	if u.has("skill"):
+		return &"skill"
+	if u.has("weapon"):
+		return WeaponCatalog.slot_of(u.weapon)
+	return u.get("slot", &"piloto")
+
+
+## `u` briga com alguma das que o jogador já tem? Duas alterações no mesmo assunto, ou um par que não combina.
+static func clashes(u: Dictionary, taken: Array) -> bool:
+	for id: StringName in taken:
+		var had := find(id)
+		if had.is_empty():
+			continue
+		if u.get("alter", false) and had.get("alter", false) and scope_name(u) == scope_name(had):
+			return true
+		if (u.get("not_with", []) as Array).has(id) or (had.get("not_with", []) as Array).has(u.id):
+			return true
+	return false
 
 
 static func is_for_weapon(u: Dictionary) -> bool:

@@ -213,7 +213,7 @@ func test_cards_only_help_the_chosen_skill() -> void:
 	var seen := {}
 	for k in 400:
 		run.cards = []
-		var u := run.pick_upgrade(k % 3, false)
+		var u := run.pick_upgrade(k % 3, CampaignRun.Want.SELF)
 		if u.has("skill"):
 			seen[u.id] = true
 	assert_true(seen.has(&"onda_larga") and seen.has(&"descarga") and seen.has(&"ponto_fraco") and seen.has(&"celula"), "as cartas aparecem: %s" % [seen.keys()])
@@ -267,3 +267,38 @@ func test_choosing_starts_the_run_with_it() -> void:
 	assert_eq(CampaignRun.start(3).skill, SkillCatalog.FANTASMA, "a corrida nasce com ela")
 	SkillCatalog.choose(before)
 	CampaignRun.current = null
+
+
+## ADR-141: as alterações de skill.
+func test_changed_skills() -> void:
+	var run := CampaignRun.new()
+	run.apply(&"tempo_picado")
+	assert_almost_eq(run.stats.skill_cost, 0.5, 0.001)
+	assert_almost_eq(SkillCatalog.slow_stretch([&"tempo_picado"]), 0.5, 0.001, "metade da carga, metade do tempo")
+	# VOLTA EXPLOSIVA: 1 s a menos, e o fim fere quem está perto, uma vez.
+	_arena(SkillCatalog.FANTASMA, [&"estouro"] as Array[StringName], 5.0)
+	for b in bikes:
+		b.sim.speed = 0.0
+	var had: float = f[1].rider
+	ref._start_ghost(0, ref.clock + SkillCatalog.ghost_time(f[0].perks))
+	assert_almost_eq(f[0].ghost_until - ref.clock, SkillCatalog.GHOST_TIME - 1.0, 0.001)
+	ref.clock = f[0].ghost_until + 0.01
+	ref._step_skills()
+	var hurt: float = had - f[1].rider
+	assert_true(hurt > 1.0 and hurt < 30.0, "explodiu: %.1f" % hurt)
+	assert_eq(f[0].rider, f[0].max_rider, "quem explode não se fere")
+	ref._step_skills()
+	assert_almost_eq(had - f[1].rider, hurt, 0.001, "uma vez só")
+	_done()
+	# BURACO NEGRO: puxa, abre a guarda e não deixa lento.
+	_arena(SkillCatalog.PULSO, [&"buraco_negro"] as Array[StringName], 14.0)
+	for b in bikes:
+		b.sim.speed = 0.0
+	var far: float = bikes[1].sim.world_position().distance_to(bikes[0].sim.world_position())
+	ref.use_skill()
+	assert_true(f[1].opened(ref.clock), "sem guarda")
+	assert_eq(f[1].drag_rate, 1.0, "não fica lento")
+	assert_eq(bikes[1].sim.mode, BikeSim.Mode.AIR)
+	assert_true(bikes[1].sim.air_vel.dot(bikes[0].sim.world_position() - bikes[1].sim.world_position()) > 0.0, "vem na direção de quem usou")
+	assert_true(far > 5.0)
+	_done()

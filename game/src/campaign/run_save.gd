@@ -17,6 +17,7 @@ static func store(run: CampaignRun) -> void:
 	# Só o nome da carta: o que ela faz é o da versão do jogo que está rodando.
 	file.set_value("run", "cards", run.cards.map(func(c: Dictionary) -> Dictionary:
 		return {"weapon_id": c.weapon_id} if c.has("weapon_id") else {"id": c.id}))
+	file.set_value("run", "shown", run.shown)
 	file.set_value("run", "stats", run.stats)
 	file.set_value("run", "rng", [run.rng.seed, run.rng.state])
 	var rare := []
@@ -72,6 +73,7 @@ static func read() -> CampaignRun:
 	run.rng.seed = dice[0]
 	run.rng.state = dice[1]
 	_read_cards(run, file.get_value("run", "cards"), file.get_value("run", "rerolled"))
+	run.shown.assign(file.get_value("run", "shown", []))
 	return run
 
 
