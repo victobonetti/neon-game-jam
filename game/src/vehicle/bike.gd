@@ -191,7 +191,6 @@ var free_aim := false  ## modo mouse ativo neste tick
 var _soft_id := -1
 var _soft_chest := Vector3.ZERO
 var _soft_seen := Vector2.INF  ## onde o alvo estava no passo anterior (guinada e arfagem)
-var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 const MELEE_BOOST := 3.0  ## na parada de tempo, golpe e escudo só vão até 3× o mundo: dá um golpe, não dez (ADR-139)
 var lance_time_boost := 1.0
@@ -230,8 +229,6 @@ const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cad
 const LOOK_PITCH_UP := deg_to_rad(50.0)
 const LOOK_PITCH_DOWN := deg_to_rad(55.0)
 const MOBILE_FAR := 420.0  ## m de alcance da câmera no celular (a névoa esconde o corte)
-const HINT_YAW_SHARE := 0.6  ## fração do ângulo até o rival que a câmera gira sozinha
-const HINT_YAW_LIMIT := deg_to_rad(22.0)
 const LOOK_RECENTER_RATE := 3.0  ## 1/s: sem o mouse preso, o olhar volta para a frente
 const CHASE_PIVOT := Vector3(0.0, 1.35, 0.0)  ## a câmera de fora gira em volta daqui
 ## Por cima do ombro (ADR-122, da Véspera): mais perto e baixa, com a moto à esquerda da tela.
@@ -787,7 +784,9 @@ func _fire_shotgun(air: bool = false) -> void:
 func _step_gadgets(dt: float) -> void:
 	flash.step(dt, rules_of(WeaponCatalog.FLASH))
 	drone.step(dt)
-	_toss = maxf(0.0, _toss - dt * 2.4)
+	_toss = maxf(0.0, _toss - dt * (1.0 / FlashAnim.TIME if loadout.holding(WeaponCatalog.FLASH) else 2.4))
+	if flash.leaves(dt):
+		_release_flash()
 	if not loadout.holding(WeaponCatalog.CROSSBOW) or boosting or _fallen:
 		crossbow.charge = 0.0
 	var own := rules_of(WeaponCatalog.CROSSBOW)
@@ -829,12 +828,22 @@ func _throw_flash() -> void:
 		return
 	_toss = 1.0
 	if is_inside_tree():
+		Sfx.play_at(self, &"mag_out", origin, -4.0, 1.2)
+		motion.view_kick(Vector3(0.18, -0.12, -0.12))
+
+
+## O fim do golpe: ela sai para onde a mira está agora.
+func _release_flash() -> void:
+	if _fallen:
+		return
+	var origin := _muzzle_of(WeaponCatalog.FLASH, global_transform * (RiderArmsModel.GUN_HAND + Vector3(0.05, 0.2, -0.35)))
+	if is_inside_tree():
 		_flash_model.kick()
 		_kick_outside(WeaponCatalog.FLASH)
-		Sfx.play_at(self, &"mag_out", origin, -4.0, 1.2)
-		Sfx.play_at(self, &"whoosh", origin, -7.0, 1.1)
-		_arms.call("impulse", Vector3(-3.0, -2.0, 1.0))
-		motion.view_kick(Vector3(-0.15, 0.1, 0.1))
+		Sfx.play_at(self, &"whoosh", origin, -4.0, 1.15)
+		ImpactFx.light_flash(_inside, _flash_model.global_position, FlashKind.color_of(_flash_model.shown()), 2.0, 1.4, 0.16)
+		_arms.call("impulse", Vector3(-4.0, -2.5, 1.5))
+		motion.view_kick(Vector3(-0.42, 0.2, 0.22))
 	flash_thrown.emit(origin, (_aim_point(origin) - origin).normalized())
 
 
@@ -842,7 +851,7 @@ func _throw_flash() -> void:
 func _on_flash_lit() -> void:
 	var tint := FlashKind.color_of(_flash_model.shown())
 	var at := _flash_model.global_position
-	Sfx.play_at(self, &"flash_on", at, -4.0, 0.94 + 0.05 * _flash_model.level)
+	Sfx.play_at(self, &"flash_on", at, -4.0, 0.94 + 0.05 * int(FlashKind.LIST[_flash_model.shown()].lines))
 	ImpactFx.light_flash(_inside, at, tint, 2.6, 1.6, 0.28)
 	motion.view_kick(Vector3(0.12, 0.0, 0.05))
 
@@ -1056,7 +1065,7 @@ func _update_look(intent: BikeIntent, delta: float) -> void:
 		look += intent.look
 		_stick(delta)
 	else:
-		look = look.lerp(hint_look(), 1.0 - exp(-LOOK_RECENTER_RATE * delta))
+		look = look.lerp(Vector2.ZERO, 1.0 - exp(-LOOK_RECENTER_RATE * delta))
 	look.x = clampf(look.x, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
 	look.y = clampf(look.y, -LOOK_PITCH_DOWN, LOOK_PITCH_UP)
 
@@ -1090,22 +1099,6 @@ func _line_help(intent: BikeIntent) -> void:
 			or sim.mode != BikeSim.Mode.TRACK:
 		return
 	intent.steer = AimHelp.line_steer(aim_lateral, rules.ideal_distance)
-
-
-## Olhar pedido pelo `look_hint` (celular, ADR-56): uma parte da guinada até o ponto, limitada,
-## só para o que está à frente.
-func hint_look() -> Vector2:
-	if not (look_hint is Vector3) or sim == null:
-		return Vector2.ZERO
-	var forward := sim.forward_vector()
-	var up := sim.surface_up()
-	var to := (look_hint as Vector3) - sim.world_position()
-	var ahead := to.dot(forward)
-	if ahead < 2.0:
-		return Vector2.ZERO
-	var left := up.cross(forward).normalized()
-	var yaw := atan2(to.dot(left), ahead)
-	return Vector2(clampf(yaw * HINT_YAW_SHARE, -HINT_YAW_LIMIT, HINT_YAW_LIMIT), 0.0)
 
 
 ## Para onde o piloto olha, no espaço da moto.
@@ -1706,7 +1699,7 @@ func _update_lance_sway(dt: float) -> void:
 			gun_want.origin += Vector3(0.21, 0.02, 0.12) * lean * (1.0 - k) + Vector3(sin(_sway_time * 47.0), sin(_sway_time * 61.0), 0.0) * strain * (1.0 - 0.7 * k)
 			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.3 * dip) * Basis(Vector3.BACK, 0.22 * lean * (1.0 - k)), Vector3.ZERO)
 		else:
-			_flash_model.loaded = flash.ammo > 0
+			_flash_model.loaded = flash.ammo > 0 or flash.armed()
 			if _toss <= 0.0:
 				_flash_model.dark = dark_flash
 			_ball_low = 1.0 if _toss > 0.0 else lerpf(_ball_low, 0.0 if _flash_model.here() else 1.0, 1.0 - exp(-9.0 * real_dt))  # a mão desce para buscar a próxima

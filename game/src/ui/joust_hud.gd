@@ -383,6 +383,8 @@ func _draw_outside_panel() -> void:
 	var view := get_viewport_rect().size
 	const W := 116.0
 	var origin := Vector2(view.x * 0.5 + 46.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
+	if MobileMode.active():
+		origin.x = minf(origin.x, view.x - 336.0)  # antes do botão de atacar (ADR-160)
 	# No ombro esquerdo (rente ao muro, ADR-122) a moto passa para a direita da tela, e as barras saem dali: para cima
 	# das armas ou, no celular (sem legenda dos comandos), para a esquerda.
 	var arm: Variant = camera_owner.get("_arm")

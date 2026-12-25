@@ -128,21 +128,17 @@ func get_intent() -> BikeIntent:
 			throttle = maxf(throttle, float(touch_controls.get("gas")))
 		if absf(steer) < 0.01:
 			steer = float(touch_controls.get("steer"))
-		if absf(aim) < 0.01:
-			aim = float(touch_controls.get("aim"))
-		if absf(aim) < 0.01:
-			var marked: Variant = touch_controls.call("marked_aim")
-			if marked != null:
-				aim = float(marked)
 	_intent.throttle = throttle
 	_intent.brake = brake
 	_intent.steer = steer
 	_intent.aim = aim
 	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
-	_intent.free_aim = mouse_captured()
+	if mobile:
+		_look += touch_controls.call("take_look") as Vector2
+	_intent.free_aim = mouse_captured() or mobile  # no toque a mira é sua, como no mouse (ADR-160)
 	_intent.look = _look
 	# A lança só baixa no clique (ADR-35): botão esquerdo com o mouse preso, RB no gamepad e, no
-	# celular, o polegar direito parado na tela; um toque rápido estoca ou dá um tiro (ADR-56).
+	# celular, o botão vermelho; um toque rápido estoca ou dá um tiro (ADR-160).
 	var tap := false
 	var touch_hold := false
 	var touch_shield := false
@@ -154,7 +150,7 @@ func get_intent() -> BikeIntent:
 		touch_select = int(touch_controls.call("take_select"))
 	_intent.attack = (_left_down and _intent.free_aim) or Input.is_action_pressed(&"attack") or touch_hold or tap
 	_intent.thrust = (_thrust and _intent.free_aim) or Input.is_action_just_released(&"attack") and _attack_tap() or tap
-	# Aparar (ADR-43): de fábrica, clique direito com o mouse preso, F ou LB; no celular, deslizar para cima.
+	# Aparar (ADR-43): de fábrica, clique direito com o mouse preso, F ou LB; no celular, o botão ciano.
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry") or touch_shield
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
 	_intent.swap_dir = _swap_dir if _swap else 1

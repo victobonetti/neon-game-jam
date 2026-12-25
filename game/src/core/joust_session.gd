@@ -54,7 +54,6 @@ var rival_styles: Array[StringName] = []  ## visual de chefe por rival (ADR-69)
 
 var rules := JoustRules.new()
 var feedback: CombatFeedback
-var mobile_assisted := false  ## a ajuda do celular já foi aplicada nesta luta (ADR-57)
 var rivals: Array[Node3D] = []
 var referee: Node
 var racks: Array[Node3D] = []
@@ -72,7 +71,7 @@ func _ready() -> void:
 	referee.rules = rules
 	referee.call("add_fighter", bike, PLAYER_TEAM)
 	_spawn_rivals()
-	AimHelp.apply(referee.get("fighters")[0])  # antes do celular, que troca por números próprios (ADR-98)
+	AimHelp.apply(referee.get("fighters")[0])  # igual no PC e no celular (ADR-98, ADR-160)
 	add_child(referee)
 	bullet_fx = BulletFx.new()
 	bullet_fx.referee = referee
@@ -336,11 +335,6 @@ var slow_speeds_lance := true  ## na câmera lenta a sua lança anda no tempo de
 func _process(_delta: float) -> void:
 	if referee == null:
 		return
-	if not mobile_assisted and MobileMode.active():
-		# Ajuda do celular (ADR-57): na primeira vez que o modo celular aparece nesta luta.
-		mobile_assisted = true
-		MobileAssist.apply(rules, referee.get("fighters")[0])
-		bike.call("build_weapon_rules")  # as cópias de cada arma pegam a ajuda
 	if controller.call("take_slow_request"):
 		referee.call("use_skill")
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
@@ -359,7 +353,6 @@ func _process(_delta: float) -> void:
 	touch.set("slow_min", me.get("skill_cost"))
 	touch.set("slow_active", slow or bool(referee.call("skill_active", 0)))
 	touch.set("weapon_count", (bike.get("loadout") as Loadout).order().size())
-	touch.set("guard_in_hand", (bike.get("loadout") as Loadout).holding(WeaponCatalog.SHIELD))
 	bike.call("set_energy", referee.get("energy"))
 
 
@@ -380,9 +373,6 @@ func _physics_process(_delta: float) -> void:
 			strength = rules.magnet_decision if rules.in_decision(d, p.speed + other.speed) else rules.magnet_warning
 			if bool(referee.get("slow_active")):
 				strength = rules.magnet_focus
-	_mark_target_by_touch(next)
-	# Celular: a câmera vira um pouco sozinha para o rival que vem de frente (ADR-56).
-	bike.set("look_hint", referee.call("chest_of", fighters_index_of(next)) if aim != null and MobileMode.active() else null)
 	# Mira automática da pistola sem o mouse preso: peito do rival de frente (ADR-46).
 	bike.set("gun_target", referee.call("chest_of", fighters_index_of(next)) if next != null else null)
 	# Sem o mouse, o círculo da NUKE (ADR-92) vai para onde o rival estará quando a bomba chegar.
@@ -422,29 +412,6 @@ func _mark_soft_target() -> void:
 			best_angle = ahead.angle_to(to)
 			best = i
 	bike.call("follow_target", best, referee.call("chest_of", best) if best > 0 else Vector3.ZERO)
-
-
-## Câmera lenta no celular (ADR-56): tocar no capacete do rival marca o capacete; no corpo, o
-## peito. O toque vira marca e não estocada.
-func _mark_target_by_touch(next: Object) -> void:
-	var touch: Control = controller.get("touch_controls")
-	if next == null or not bool(touch.get("tap_pending")) or not bool(referee.get("slow_active")):
-		return
-	var camera: Camera3D = bike.get("camera")
-	if camera == null or not camera.is_inside_tree():
-		return
-	var chest: Vector3 = referee.call("chest_of", fighters_index_of(next))
-	var head := chest + (next.get("sim") as BikeSim).surface_up() * 0.55
-	if camera.is_position_behind(chest):
-		return
-	var tap: Vector2 = touch.get("tap_position")
-	var to_head := tap.distance_to(camera.unproject_position(head))
-	var to_chest := tap.distance_to(camera.unproject_position(chest))
-	if minf(to_head, to_chest) > 70.0:
-		return
-	touch.call("take_tap")
-	touch.call("mark_aim", 1.0 if to_head < to_chest else 0.0)
-	Sfx.play(self, &"locked", -12.0)
 
 
 ## Esfera de boost (ADR-48): aparece longe do jogador, em ponto sorteado do anel; passar por

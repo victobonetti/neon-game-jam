@@ -25,6 +25,8 @@ const NUKE_HAND := Vector3(-0.16, 1.2, -0.5)
 var model: Node3D  ## RivalModel
 var _host: Node3D
 var _kick := {}  ## arma → coice que falta (0 a 1)
+var _led := false  ## `_toss` vem de fora
+var _toss := 1.0  ## 0 a 1: o arremesso da granada, visto de fora (ADR-159)
 var swords := {}  ## arma → modelo
 var heavies := {}
 var _rules_of: Callable
@@ -114,6 +116,10 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			_kick[id] = move_toward(_kick.get(id, 0.0), 0.0, _host.get_process_delta_time() * 5.0)
 			gun.transform = aimed(aim, id, _kick[id])
 			gun.basis = gun.basis.scaled(size)
+			if id == WeaponCatalog.FLASH:
+				if not _led:
+					_toss = minf(1.0, _toss + _host.get_process_delta_time() / FlashAnim.TIME)
+				gun.position += FlashAnim.outside(_toss)
 			if id == WeaponCatalog.SHIELD and guard != null:
 				gun.set("lit", 0.0 if guard.away else guard.reserve)
 			model.call("hold", gun.transform, size.x, Vector3(-0.55, -0.8, 0.25))
@@ -154,12 +160,23 @@ func _juggle(gun: Node3D, p: float) -> void:
 	gun.position = center - gun.basis * ShotgunAnim.MASS
 
 
+## Onde o arremesso está (0 a 1): o do jogador é o mesmo da moto dele, na primeira pessoa e aqui.
+func swing_at(u: float) -> void:
+	_toss = u
+	_led = true
+
+
 ## Tranco de um tiro.
 func kick(id: StringName) -> void:
 	if id == WeaponCatalog.GUN:
 		model.call("gun_kick")
 	elif heavies.has(id) and is_instance_valid(heavies[id]):
 		(heavies[id] as Node).call("kick")
+		if id == WeaponCatalog.FLASH:
+			if not _led and _toss >= 1.0:  # dos outros só se sabe quando ela já saiu
+				_toss = FlashAnim.RELEASE
+			model.call("kick_body", 1.2)
+			return
 		_kick[id] = 0.35 if id == WeaponCatalog.MACHINE_GUN else 1.0
 		model.call("kick_body", 0.35 if id == WeaponCatalog.MACHINE_GUN else 2.5)
 

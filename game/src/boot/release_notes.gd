@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.14", "title": "MIRA NA SUA MÃO", "lines": [
+		"Celular: a mira automática acabou. Arraste o polegar direito para mirar, como no mouse.",
+		"Celular: botão vermelho ataca, botão ciano apara e mira. Deslizar para cima não apara mais.",
+		"Celular: os números da campanha agora são os mesmos do PC. Ficou mais difícil.",
+		"Celular: no treino, todas as armas podem ser escolhidas, em duas colunas.",
+		"Granada: arremesso novo, rastro de luz no ar e estouro mais forte. Olhar para a sua própria cega por um instante.",
+	]},
 	{"v": "0.7.13", "title": "GRANADA QUE MUDA DE TIPO", "lines": [
 		"Cada carta da granada muda o tipo e a cor dela, e o que cada carta dá continua valendo. São 9 tipos.",
 		"A granada agora quica e estoura logo depois da primeira batida. Jogue no chão ou na parede perto do rival.",
