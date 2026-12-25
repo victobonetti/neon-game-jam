@@ -23,6 +23,7 @@ var weapon: StringName  ## a arma do palco; vazia nas melhorias gerais
 var showcase: WeaponShowcase
 var rest := Vector2.ZERO  ## lugar na mesa
 var art := ART
+var best := false  ## a recomendada da classe: borda na cor dela, acesa (ADR-140)
 var _changes: Array[Dictionary] = []  ## antes → depois da melhoria
 var _lit := 0.0
 var _enter := 0.0
@@ -84,15 +85,9 @@ func _setup() -> void:
 		var icon := UpgradeIcon.make(data.id, color, side)
 		icon.position = Vector2(SIZE.x - side - 6.0, art - side - 2.0) if weapon != &"" else Vector2((SIZE.x - side) * 0.5, 28)
 		add_child(icon)
-	if is_weapon() and SkillCatalog.recommends(run.skill, weapon):
-		var tag := MenuPage.label("RECOMENDADA", 8, SkillCatalog.color_of(run.skill))
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(TitleFrame.PANEL, 0.85)
-		plate.content_margin_left = 4.0
-		plate.content_margin_right = 4.0
-		tag.add_theme_stylebox_override("normal", plate)
-		tag.position = Vector2(PAD - 4.0, art - 13.0)
-		add_child(tag)
+	best = is_weapon() and SkillCatalog.recommends(run.skill, weapon)
+	if best:
+		tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.position = Vector2(PAD, art + 3.0)
@@ -105,6 +100,18 @@ func _setup() -> void:
 		_weapon_body(body)
 	else:
 		_upgrade_body(body)
+
+
+## Etiqueta sobre o palco, encostada no nome da arma.
+func tag(text: String, fill: Color, ink: Color) -> void:
+	var l := MenuPage.label(text, 8, ink)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = fill
+	plate.content_margin_left = PAD
+	plate.content_margin_right = 6.0
+	l.add_theme_stylebox_override("normal", plate)
+	l.position = Vector2(0, art - 12.0)
+	add_child(l)
 
 
 func _weapon_body(body: VBoxContainer) -> void:
@@ -215,6 +222,8 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 	if int(data.get("tier", 0)) == UpgradeCatalog.PRISMATIC and not is_weapon():
 		queue_redraw()  # a borda corre as cores
+	if best:
+		queue_redraw()  # a borda pulsa
 	var k := _enter / ENTER_TIME
 	position = rest + Vector2(0, 46.0 * k * k - 4.0 * _lit)
 
@@ -245,6 +254,12 @@ func _draw() -> void:
 	var edge := shape.duplicate()
 	edge.append(shape[0])
 	var wide := 1.0 + 1.2 * _lit
+	if best:
+		var own := SkillCatalog.color_of(run.skill)
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 380.0)
+		draw_polyline(edge, Color(own, 0.12 + 0.16 * beat), 9.0, true)
+		draw_polyline(edge, own, 2.4 + 0.8 * _lit, true)
+		return
 	if not is_weapon() and data.tier == UpgradeCatalog.PRISMATIC:
 		var colors := PackedColorArray()
 		for k in edge.size():
