@@ -175,6 +175,7 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 				var fresh := _new_room(_mode(msg), at)
 				fresh.configure(msg)
 				fresh.by_hand = msg.has("rules")
+				fresh.set_bots(PvpRoom._int(msg.get("bots")))
 				_enter(c, fresh, at)
 		"join":
 			if c.room == null:

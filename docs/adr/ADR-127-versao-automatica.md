@@ -20,3 +20,4 @@ O jogo ficou em 0.2.0 por muitas publicações. O responsável pediu para sempre
 - Rodando pelo editor, aparece a versão do arquivo, sem build.
 - Um merge só de documentação não publica, mas conta: a versão pode pular um número.
 - A regra está em `tools/desktop/stamp.sh`.
+- Toda versão tem notas para quem joga (ADR-157).

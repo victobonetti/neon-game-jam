@@ -30,6 +30,7 @@ var nick := ""
 var online := 0
 var code := ""
 var best_of := 5
+var bots := 0  ## quantos dos rivais são bots (ADR-155)
 var can_spin := false  ## o servidor conhece o giro das armas de golpe (ADR-106)
 var rules := PvpRules.defaults()  ## regras da sala (ADR-104)
 var token := ""
@@ -268,7 +269,8 @@ func shut_down() -> void:
 func _forget_match() -> void:
 	if state == State.MATCH and not _ended:  # saiu ou caiu no meio (ADR-134)
 		_ended = true
-		History.add_match(mode, nicks, scores)
+		if bots == 0:  # treino não entra no histórico
+			History.add_match(mode, nicks, scores)
 	token = ""
 	code = ""
 	t0 = INF
@@ -377,6 +379,7 @@ func _handle(msg: Dictionary) -> void:
 			online_flags.assign(msg.online)
 			best_of = int(msg.best_of)
 			can_spin = msg.has("spin")
+			bots = int(msg.get("bots", 0))
 			rules = PvpRules.clean(msg.get("rules"))
 			_lost_at = -1.0
 			_ended = false
@@ -423,7 +426,8 @@ func _handle(msg: Dictionary) -> void:
 			_read_scores(msg)
 			save_pref("token", "")
 			_ended = true
-			History.add_match(mode, nicks, scores, msg)
+			if bots == 0:
+				History.add_match(mode, nicks, scores, msg)
 			overlay.call("show_match_end", msg)
 		"rival_offline":
 			online_flags[int(msg.i)] = false

@@ -123,9 +123,11 @@ func _build_menu() -> void:
 		tabs.add_child(b)
 	var saved := StringName(str(PvpClient.load_pref("mode", "")))
 	_set_mode(saved if PvpMatch.MODES.has(saved) else PvpMatch.DUEL)
-	var list := _items(_menu, 171.0)
+	var list := _items(_menu, 161.0)
+	list.add_theme_constant_override("separation", 0)  # cinco itens até o campo do nome
 	_quick = _item(list, "PARTIDA RÁPIDA", func() -> void: _ask({"m": "quick", "mode": str(_mode)}))
 	_item(list, "SALA COM AMIGOS", func() -> void: _ask({"m": "create", "mode": str(_mode), "best_of": 5, "rules": RoomRules.saved()}))
+	_item(list, "CONTRA BOTS", func() -> void: _ask({"m": "create", "mode": str(_mode), "best_of": 5, "rules": RoomRules.saved(), "bots": int(PvpMatch.MODES[_mode].max) - 1}))
 	var join_row := _row(list)
 	join_row.add_theme_constant_override("separation", 26)
 	var enter := _item(join_row, "ENTRAR", _join)
@@ -171,6 +173,7 @@ func _build_room() -> void:
 	_seats = SeatRow.new()
 	_seats.position = Vector2(MenuPage.ON_FRAME, 49)
 	_seats.size = Vector2(MenuPage.WIDTH, 20)
+	_seats.bots_wanted.connect(func(n: int) -> void: client.send({"m": "bots", "n": n}))
 	_page.add_child(_seats)
 	_rounds = _row(_page.body)
 	var hint := MenuPage.label("ROUNDS", 10, Color(TitleLogo.CREAM, 0.7))
@@ -299,7 +302,7 @@ func _show_room() -> void:
 	var by_hand := int(room.most) > 2 or bool(room.get("by_hand", false))
 	var custom := room.has("rules")  # o servidor já conhece as regras da sala (ADR-104)
 	_page.title.text = "%s  %s" % [PvpMatch.MODES[client.mode].name, client.code]
-	_seats.show_seats(names, int(room.most))
+	_seats.show_seats(names, int(room.most), int(room.get("bots", 0)), host and room.has("bots"))
 	_start.visible = host and by_hand
 	_start.disabled = not enough
 	MenuPage.paint(_start, enough)
@@ -313,7 +316,7 @@ func _show_room() -> void:
 	if not by_hand:
 		_note.text = "Mande o convite: começa quando o rival entrar."
 	elif host:
-		_note.text = "Comece quando todos chegarem." if enough else "Mande o convite: precisa de mais gente para começar."
+		_note.text = "Comece quando todos chegarem." if enough else "Mande o convite ou toque num lugar vazio para pôr um bot."
 	else:
 		_note.text = "Esperando %s começar." % names[0]
 
@@ -408,13 +411,33 @@ func _edit(hint: String, width: float, longest: int) -> LineEdit:
 
 ## Os lugares da sala, inclinados como o painel: cheios com o nome, vazios só no contorno.
 class SeatRow extends Control:
+	signal bots_wanted(count: int)
 	var _names: Array = []
 	var _most := 2
+	var _bots := 0
+	var _open := false  ## o dono põe e tira bots tocando nos lugares (ADR-155)
 
-	func show_seats(names: Array, most: int) -> void:
+	func show_seats(names: Array, most: int, bots: int = 0, open: bool = false) -> void:
 		_names = names
 		_most = most
+		_bots = bots
+		_open = open
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if open else CURSOR_ARROW
 		queue_redraw()
+
+	## Um pouco mais alto que o desenho, para o dedo.
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(0.0, -7.0, _most * 130.0, size.y + 14.0).has_point(p)
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if not _open or click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+			return
+		var i := int(click.position.x / 130.0)
+		if i >= _names.size():
+			bots_wanted.emit(_bots + 1)
+		elif i >= _names.size() - _bots:
+			bots_wanted.emit(_bots - 1)
 
 	func _draw() -> void:
 		var font := get_theme_default_font()
@@ -427,5 +450,5 @@ class SeatRow extends Control:
 			else:
 				shape.append(shape[0])
 				draw_polyline(shape, TitleFrame.LINE, 1.0)
-			draw_string(font, a + Vector2(8, size.y * 0.5 + 4.0), str(_names[i]) if here else "VAZIO", HORIZONTAL_ALIGNMENT_CENTER, 106.0, 11,
+			draw_string(font, a + Vector2(8, size.y * 0.5 + 4.0), (str(_names[i]) + ("  ×" if _open and i >= _names.size() - _bots else "")) if here else ("+ BOT" if _open else "VAZIO"), HORIZONTAL_ALIGNMENT_CENTER, 106.0, 11,
 					TitleFrame.PANEL if here else Color(TitleLogo.CREAM, 0.45))

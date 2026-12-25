@@ -479,3 +479,26 @@ func test_no_endless_blindness() -> void:
 	g.burst(0, ahead)
 	assert_true(f[1].blinded(ref.clock), "de novo, só depois")
 	_done()
+
+
+## ADR-156: o clarão aparece em cima do rival cego e some quando ele volta a enxergar; nunca no jogador.
+func test_blind_rival_wears_a_glow() -> void:
+	_arena([0.0, 40.0])
+	var fx := GadgetFx.new()
+	fx.referee = ref
+	fx._ready()
+	fx._process(0.016)
+	assert_false(fx._dazed[0].visible)
+	f[0].blind_total = 2.0
+	f[0].blind_until = ref.clock + 2.0
+	fx._process(0.016)
+	assert_false(fx._dazed[0].visible, "a sua é a tela branca")
+	f[1].blind_total = 2.0
+	f[1].blind_until = ref.clock + 2.0
+	fx._process(0.016)
+	assert_true(fx._dazed[0].visible)
+	ref.clock += 2.1
+	fx._process(0.016)
+	assert_false(fx._dazed[0].visible)
+	fx.free()
+	_done()
