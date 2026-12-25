@@ -187,16 +187,16 @@ func test_pulse_brakes_and_lets_go_of_the_nuke() -> void:
 	_done()
 
 
-func test_each_class_starts_with_its_kit() -> void:
-	var run := CampaignRun.new()
-	for pair: Array in [[SkillCatalog.TEMPO, [WeaponCatalog.LANCE, WeaponCatalog.GUN]], [SkillCatalog.FANTASMA, [WeaponCatalog.SHIELD, WeaponCatalog.FIRE]], [SkillCatalog.PULSO, [WeaponCatalog.SWORD, WeaponCatalog.SHOTGUN]]]:
-		run.start_as(pair[0])
-		assert_eq(run.skill, pair[0])
-		assert_eq(run.missing_slots().size(), 3, "o kit não conta como arma escolhida")
-		assert_eq(run.weapons, Array(pair[1], TYPE_STRING_NAME, &"", null))
-	run.banned_weapons = PvpRules.banned_weapons({"arsenal": 1})
-	run.start_as(SkillCatalog.TEMPO)
-	assert_eq(run.weapons, [WeaponCatalog.LANCE] as Array[StringName], "sala só de corpo a corpo")
+func test_kit_is_always_valid() -> void:
+	for id in SkillCatalog.IDS:
+		assert_eq(SkillCatalog.clean_kit(id), Array(SkillCatalog.DATA[id].kit, TYPE_STRING_NAME, &"", null), "sem escolha, a recomendada")
+		assert_eq(WeaponCatalog.slot_of(SkillCatalog.DATA[id].heavy), WeaponCatalog.HEAVY)
+	var odd := SkillCatalog.clean_kit(SkillCatalog.PULSO, [WeaponCatalog.NUKE, 7, "x"])
+	assert_eq(odd, [WeaponCatalog.SWORD, WeaponCatalog.SHOTGUN] as Array[StringName], "pedido estranho pela rede")
+	assert_eq(SkillCatalog.clean_kit(SkillCatalog.TEMPO, "nada").size(), 2)
+	assert_eq(SkillCatalog.clean_kit(SkillCatalog.TEMPO, ["machado", "rastro"]), [WeaponCatalog.AXE, WeaponCatalog.FIRE] as Array[StringName])
+	assert_eq(SkillCatalog.clean_kit(SkillCatalog.PULSO, ["espada", "pistola"], PvpRules.banned_weapons({"arsenal": 1})), [WeaponCatalog.SWORD] as Array[StringName], "sala só de corpo a corpo")
+	assert_eq(SkillCatalog.clean_kit(SkillCatalog.PULSO, ["espada", "pistola"], PvpRules.banned_weapons({"arsenal": 4})), [WeaponCatalog.LANCE] as Array[StringName], "sala só de bastonete")
 
 
 func test_cards_only_help_the_chosen_skill() -> void:
@@ -245,8 +245,16 @@ func test_choosing_starts_the_run_with_it() -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var picked := []
 	var screen := SkillSelect.open(root, func() -> void: picked.append(SkillCatalog.chosen))
+	if screen.get_child_count() == 0:
+		screen._ready()
 	screen._choose(SkillCatalog.FANTASMA)
+	assert_eq(picked, [], "faltam as armas")
+	var had := SkillCatalog.kit_of(SkillCatalog.FANTASMA)
+	screen._kit.choose(0, WeaponCatalog.BAT)
+	screen._kit.picked.emit(screen._kit.kit)
 	assert_eq(picked, [SkillCatalog.FANTASMA])
+	assert_eq(SkillCatalog.kit_of(SkillCatalog.FANTASMA)[0], WeaponCatalog.BAT)
+	SkillCatalog.choose_kit(SkillCatalog.FANTASMA, had)
 	assert_eq(CampaignRun.start(3).skill, SkillCatalog.FANTASMA, "a corrida nasce com ela")
 	SkillCatalog.choose(before)
 	CampaignRun.current = null

@@ -6,6 +6,8 @@ extends Control
 signal continue_pressed
 signal restart_pressed
 signal menu_pressed
+const HEAVY_TITLE := "ESCOLHA SUA ARMA PESADA"
+
 signal cards_changed  ## trocou uma carta: a corrida guardada muda (ADR-134)
 
 const RED := Color(1.0, 0.34, 0.24)
@@ -131,7 +133,7 @@ func _center(font: Font, text: String, y: float, size: int, color: Color) -> voi
 
 # --- Telas de fim de luta -----------------------------------------------------------------------
 
-## Três cartas: duas melhorias e uma arma, com os números de `WeaponStats` (ADR-73, ADR-101).
+## Três melhorias ou, no meio da partida, as três pesadas (ADR-140), com os números de `WeaponStats` (ADR-73, ADR-101).
 func show_cards() -> void:
 	var before := _on_table if _choosing else []
 	_choosing = true
@@ -157,6 +159,8 @@ func show_cards() -> void:
 				on.connect(_strip.set_leaving.bind(WeaponCatalog.slot_of(card.weapon)))
 			for off: Signal in [card.mouse_exited, card.focus_exited]:
 				off.connect(_strip.set_leaving.bind(&""))
+		if card.is_weapon():
+			continue
 		var again := _swap_button("TROCADA" if run.rerolled[i] else "%s   TROCAR" % ["Q", "W", "E"][i], _reroll.bind(i))
 		again.disabled = run.rerolled[i]
 		again.position = card.rest + Vector2(0, ChoiceCard.SIZE.y + 3.0)
@@ -192,10 +196,12 @@ func _taken_row(wide: float) -> Control:
 
 ## Textos que o PvP troca (ADR-77).
 func _cards_title() -> String:
-	return "ESCOLHA UMA CARTA"
+	return HEAVY_TITLE if run.choosing_heavy() else "ESCOLHA UMA CARTA"
 
 
 func _cards_help() -> String:
+	if run.choosing_heavy():
+		return "1, 2, 3 ou toque escolhem   •   arraste a arma para girar   •   ela fica com você até o fim"
 	return "1, 2, 3 ou toque escolhem   •   Q, W, E trocam (uma vez cada)   •   arraste a arma para girar"
 
 

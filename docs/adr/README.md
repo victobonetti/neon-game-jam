@@ -146,6 +146,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [137](ADR-137-arremesso-do-escudo.md) | Escudo arremessado: ricocheteia e volta; guarda abre, ataque arremessa | Aceito |
 | [138](ADR-138-equilibrio-e-skills.md) | Bônus somam, cartas revistas; Fantasma bate mais forte, Pulso prende a moto | Aceito |
 | [139](ADR-139-classes-com-kit.md) | Cada skill vira classe: estilo próprio e kit de primária + secundária | Aceito |
+| [140](ADR-140-armas-escolhidas-no-comeco.md) | Primária e secundária escolhidas antes de começar; a pesada no meio; cartas só de melhoria | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

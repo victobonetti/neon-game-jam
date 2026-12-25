@@ -41,6 +41,7 @@ enum Phase { WAITING, CARDS, LOADING, PLAYING, RESULT, DONE }
 class Seat:
 	var nick := "PILOTO"
 	var skill := SkillCatalog.TEMPO
+	var kit := []  ## primária e secundária escolhidas (ADR-140)
 	var token := ""
 	var peer: Object = null  ## tem send_json(Dictionary) e send_bytes(PackedByteArray)
 	var gone := false  ## não volta mais nesta partida
@@ -119,9 +120,10 @@ func has_place() -> bool:
 	return phase == Phase.WAITING and not dead and seats.size() < most()
 
 
-func add_seat(nick: String, token: String, peer: Object, skill: StringName = SkillCatalog.TEMPO) -> Seat:
+func add_seat(nick: String, token: String, peer: Object, skill: StringName = SkillCatalog.TEMPO, kit: Array = []) -> Seat:
 	var seat := Seat.new()
 	seat.skill = skill
+	seat.kit = kit
 	seat.nick = _free_nick(nick)
 	seat.token = token
 	seat.peer = peer
@@ -198,10 +200,7 @@ func begin(p_now: float) -> void:
 	game = PvpMatch.new(best_of, -1, mode, seats.size(), rules_set)
 	for i in seats.size():
 		seats[i].rematch = false
-		if PvpRules.value(rules_set, &"skill"):
-			game.runs[i].start_as(seats[i].skill)
-		else:
-			game.runs[i].skill = seats[i].skill  # sem skills não há classe: todos só com o bastonete
+		game.runs[i].start_as(seats[i].skill, seats[i].kit)
 		_send_match(i)
 	_open_cards()
 
@@ -327,6 +326,7 @@ func handle(i: int, msg: Dictionary, p_now: float) -> void:
 		"skill":
 			if phase == Phase.WAITING:
 				seats[i].skill = SkillCatalog.clean(msg.get("skill", ""))
+				seats[i].kit = SkillCatalog.clean_kit(seats[i].skill, msg.get("kit"))
 			else:
 				_use_skill(i)
 		"rematch":

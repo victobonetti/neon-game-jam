@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; o kit virou recomendação no ADR-140 |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-138 (Fantasma e Pulso), ADR-97 (parada de tempo), ADR-73 (começar só com o bastonete), ADR-136 (escudo no Fantasma), ADR-76 (rede: versão 13) |
 

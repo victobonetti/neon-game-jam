@@ -2,28 +2,29 @@ class_name SkillCatalog
 extends RefCounted
 ## As três skills (ADR-97): uma por partida, escolhida antes de começar, com a mesma recarga no
 ## roguelike e no online. Enche com o tempo, acertando e aparando; cheia, um botão gasta tudo.
-## Cada uma é uma classe, com o kit com que se começa (ADR-139). Todos os números moram aqui. As melhorias de cada uma estão no UpgradeCatalog (`skill`).
+## Cada uma é uma classe, com as armas que combinam com ela (ADR-139). Todos os números moram aqui. As melhorias de cada uma estão no UpgradeCatalog (`skill`).
 
 const TEMPO := &"tempo"  ## parada de tempo: o mundo quase para
 const FANTASMA := &"fantasma"  ## você mais rápido, intocável e batendo mais forte (ADR-138)
 const PULSO := &"pulso"  ## onda que quase para as motos de quem está perto e derruba a guarda (ADR-138)
 const IDS: Array[StringName] = [TEMPO, FANTASMA, PULSO]
 
+const KIT_SLOTS: Array[StringName] = [WeaponCatalog.PHYSICAL, WeaponCatalog.LIGHT]  ## escolhidas antes de começar
 const START_CHARGE := 0.5  ## carga no começo de cada luta
 const SETTINGS_PATH := "user://settings.cfg"
 
 ## `recharge`: s (de verdade) do zero ao cheio, sem acertar ninguém.
 const DATA := {
 	TEMPO: {"name": "PARADA DE TEMPO", "short": "TEMPO", "recharge": 28.0, "color": Color(1.0, 0.82, 0.32),
-		"kit": [WeaponCatalog.LANCE, WeaponCatalog.GUN],
+		"kit": [WeaponCatalog.LANCE, WeaponCatalog.GUN], "heavy": WeaponCatalog.MACHINE_GUN, "why": "com o mundo parado, todo tiro tem tempo de mira.",
 		"desc": "O mundo quase para. Você mira com calma e acerta de longe.",
 		"lines": [["Duração", "3 s"], ["Para todos", "sim"], ["Melhor com", "tiros"]]},
 	FANTASMA: {"name": "FANTASMA", "short": "FANTASMA", "recharge": 22.0, "color": Color(0.62, 0.8, 1.0),
-		"kit": [WeaponCatalog.SHIELD, WeaponCatalog.FIRE],
+		"kit": [WeaponCatalog.SHIELD, WeaponCatalog.FIRE], "heavy": WeaponCatalog.NUKE, "why": "no Fantasma, fogo e escudo ganham +40% de dano.",
 		"desc": "Nada te fere e você atravessa motos. Com o escudo aberto, bate nelas.",
 		"lines": [["Duração", "3 s"], ["Sua velocidade", "+30%"], ["Fogo e escudo", "+40%"], ["Outras armas", "+20%"]]},
 	PULSO: {"name": "PULSO", "short": "PULSO", "recharge": 18.0, "color": Color(1.0, 0.36, 0.56),
-		"kit": [WeaponCatalog.SWORD, WeaponCatalog.SHOTGUN],
+		"kit": [WeaponCatalog.SWORD, WeaponCatalog.SHOTGUN], "heavy": WeaponCatalog.BAZOOKA, "why": "o Pulso prende o rival perto de você.",
 		"desc": "Uma onda quase para as motos em volta. Freie e cole nelas: ainda podem atacar.",
 		"lines": [["Raio", "20 m"], ["Motos deles", "-80%"], ["Lentos e sem guarda", "3 s"], ["Seu freio", "×2"]]},
 }
@@ -43,6 +44,7 @@ const PULSE_TIME := 3.0  ## s lentos e sem guarda
 const PULSE_SHOCK := 15.0  ## dano da onda com DESCARGA
 
 static var chosen := _load()
+static var kits := _load_kits()  ## classe → [primária, secundária]
 
 
 static func choose(id: StringName) -> void:
@@ -64,13 +66,45 @@ static func name_of(id: StringName) -> String:
 	return DATA[clean(id)].name
 
 
-## O kit com que a classe começa: primária e secundária. O que as regras da sala barram fica de fora.
-static func start_weapons(id: StringName, banned: Array[StringName] = []) -> Array[StringName]:
+## Primária e secundária de `raw` (o que o jogador escolheu ou o que veio pela rede), sempre válidas: o que
+## faltar ou as regras da sala barrarem vira a recomendada da classe, ou outra do mesmo tipo.
+static func clean_kit(id: StringName, raw: Variant = [], banned: Array[StringName] = []) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for w: StringName in DATA[clean(id)].kit:
-		if not banned.has(w):
-			out.append(w)
+	var asked: Array = raw if raw is Array else []
+	for k in KIT_SLOTS.size():
+		var options: Array[StringName] = []
+		if k < asked.size():
+			options.append(StringName(str(asked[k]).left(20)))
+		options.append(DATA[clean(id)].kit[k])
+		options.append_array(WeaponCatalog.DATA.keys())
+		for w in options:
+			if WeaponCatalog.DATA.has(w) and WeaponCatalog.slot_of(w) == KIT_SLOTS[k] and not banned.has(w):
+				out.append(w)
+				break
 	return out
+
+
+## O kit que o jogador escolheu por último para esta classe; sem escolha, o recomendado.
+static func kit_of(id: StringName) -> Array[StringName]:
+	return clean_kit(id, kits.get(clean(id), []))
+
+
+static func choose_kit(id: StringName, kit: Array) -> void:
+	kits[clean(id)] = clean_kit(id, kit)
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value("kit", str(clean(id)), kits[clean(id)].map(func(w: StringName) -> String: return str(w)))
+	config.save(SETTINGS_PATH)
+
+
+## A classe e as armas escolhidas, como vão para o servidor.
+static func wish() -> Dictionary:
+	return {"skill": str(chosen), "kit": kit_of(chosen).map(func(w: StringName) -> String: return str(w))}
+
+
+static func recommends(id: StringName, weapon: StringName) -> bool:
+	var data: Dictionary = DATA[clean(id)]
+	return data.kit.has(weapon) or data.heavy == weapon
 
 
 static func color_of(id: StringName) -> Color:
@@ -118,3 +152,13 @@ static func pulse_mult(perks: Array) -> float:
 static func _load() -> StringName:
 	var config := ConfigFile.new()
 	return clean(config.get_value("skill", "chosen", TEMPO)) if config.load(SETTINGS_PATH) == OK else TEMPO
+
+
+static func _load_kits() -> Dictionary:
+	var out := {}
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) == OK:
+		for id in IDS:
+			if config.has_section_key("kit", str(id)):
+				out[id] = clean_kit(id, config.get_value("kit", str(id)))
+	return out

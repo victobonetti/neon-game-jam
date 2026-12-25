@@ -1,6 +1,7 @@
 class_name SkillSelect
 extends Control
-## Escolha da skill antes da partida (ADR-97): roguelike, online, arena e sandbox passam por aqui.
+## Escolha da classe (ADR-97) e, em seguida, da primária e da secundária (ADR-140): roguelike e online passam
+## por aqui; o sandbox, que já tem todas as armas, só pela classe.
 ## Mouse, toque, 1/2/3, setas e Enter ou controle; Esc volta. A última escolha já vem apontada.
 
 const CREAM := TitleLogo.CREAM
@@ -8,17 +9,21 @@ const CARD := Vector2(164, 232)
 
 var on_done: Callable
 var ask_code := false
+var arms := true  ## depois da classe, escolher as armas
 var code := {}  ## o código digitado, já lido (CampaignRun.parse_code); vazio = corrida nova
 var _edit: LineEdit
 var _status: Label
 var _cards: Array[Button] = []
+var _page: MenuPage
+var _kit: KitPage
 
 
 ## Abre por cima de `parent`; `done` roda depois da escolha (já guardada em SkillCatalog.chosen).
 ## `ask_code`: o rodapé aceita um código de luta (ADR-47), lido de `code` no `done`.
-static func open(parent: Node, done: Callable, ask_code: bool = false) -> SkillSelect:
+static func open(parent: Node, done: Callable, ask_code: bool = false, arms: bool = true) -> SkillSelect:
 	var screen := SkillSelect.new()
 	screen.ask_code = ask_code
+	screen.arms = arms
 	screen.on_done = done
 	parent.add_child(screen)
 	return screen
@@ -30,8 +35,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var page := MenuPage.new("ESCOLHA SUA CLASSE", "A skill vale a partida inteira e enche com o tempo e com acertos. As armas trocam nas cartas.", queue_free).with_gear()
+	var page := MenuPage.new("ESCOLHA SUA CLASSE", "A skill vale a partida inteira e enche com o tempo e com acertos." + (" Depois você escolhe as armas." if arms else ""), queue_free).with_gear()
 	add_child(page)
+	_page = page
 	if ask_code:
 		_add_code(page)
 	var row := HBoxContainer.new()
@@ -76,7 +82,7 @@ func _card(i: int, id: StringName) -> Button:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(CARD.x - 20.0, 48)
 	body.add_child(text)
-	for line: Array in [["Armas", " + ".join(data.kit.map(WeaponCatalog.short_of))]] + data.lines + [["Recarga", "%d s" % roundi(data.recharge)]]:
+	for line: Array in [["Ideal", " + ".join(data.kit.map(WeaponCatalog.short_of))]] + data.lines + [["Recarga", "%d s" % roundi(data.recharge)]]:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(row)
@@ -124,6 +130,30 @@ func _choose(id: StringName) -> void:
 		return
 	SkillCatalog.choose(id)
 	Sfx.play(get_parent(), &"button", -6.0)
+	if arms:
+		_show_kit(id)
+	else:
+		_finish()
+
+
+func _show_kit(id: StringName) -> void:
+	_page.hide()
+	_kit = KitPage.new(id, _to_classes)
+	_kit.picked.connect(func(kit: Array[StringName]) -> void:
+		SkillCatalog.choose_kit(id, kit)
+		Sfx.play(get_parent(), &"button", -6.0)
+		_finish())
+	add_child(_kit)
+
+
+func _to_classes() -> void:
+	_kit.queue_free()
+	_kit = null
+	_page.show()
+	_cards[maxi(0, SkillCatalog.IDS.find(SkillCatalog.chosen))].grab_focus()
+
+
+func _finish() -> void:
 	queue_free()
 	if on_done.is_valid():
 		on_done.call()
@@ -134,7 +164,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
-		queue_free()
+		if _kit != null:
+			_to_classes()
+		else:
+			queue_free()
+		return
+	if _kit != null:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and not (_edit != null and _edit.has_focus()):

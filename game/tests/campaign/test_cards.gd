@@ -1,62 +1,43 @@
 extends "res://tests/test_case.gd"
-## ADR-73: cartas entre as lutas (duas melhorias e uma arma), catálogo de melhorias e métricas
+## ADR-73: cartas entre as lutas (três melhorias; a pesada no meio, ADR-140), catálogo de melhorias e métricas
 ## das armas num lugar só.
 
 
-func test_run_starts_with_the_class_kit() -> void:
+func test_run_starts_with_the_chosen_weapons() -> void:
+	var before := SkillCatalog.chosen
+	var had: Array = SkillCatalog.kit_of(SkillCatalog.PULSO)
+	SkillCatalog.choose(SkillCatalog.PULSO)
+	SkillCatalog.choose_kit(SkillCatalog.PULSO, [WeaponCatalog.AXE, WeaponCatalog.FIRE])
 	var run := CampaignRun.start(1)
-	assert_eq(run.weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName])
-	assert_eq(run.missing_slots().size(), 3, "o kit não conta como arma escolhida")
-
-
-func test_each_hand_has_two_upgrades_of_the_same_tier_and_one_weapon() -> void:
-	for k in 60:
-		var run := CampaignRun.start_at(k % 11)
-		run.deal()
-		var weapons := run.cards.filter(func(c: Dictionary) -> bool: return c.has("weapon_id"))
-		var upgrades := run.cards.filter(func(c: Dictionary) -> bool: return not c.has("weapon_id"))
-		assert_eq(weapons.size(), 1, "uma arma")
-		assert_eq(upgrades.size(), 2, "duas melhorias")
-		assert_true(upgrades[0].id != upgrades[1].id, "diferentes")
-		assert_false(run.weapons.has(weapons[0].weapon_id), "arma que ainda não tem")
-		for u: Dictionary in upgrades:
-			assert_false(run.taken.has(u.id), "%s não repete" % u.id)
-			assert_true(UpgradeCatalog.fits(u, run.weapons), "%s serve para as armas de agora" % u.id)
+	assert_eq(run.weapons, [WeaponCatalog.AXE, WeaponCatalog.FIRE] as Array[StringName])
+	assert_eq(SkillCatalog._load_kits()[SkillCatalog.PULSO], run.weapons, "fica guardado no aparelho")
+	SkillCatalog.choose_kit(SkillCatalog.PULSO, had)
+	SkillCatalog.choose(before)
 	CampaignRun.current = null
 
 
-## O exemplo do pedido: mostrou secundária, depois primária: a terceira tem de ser pesada.
-func test_weapon_types_do_not_repeat_until_all_were_shown() -> void:
-	for k in 40:
-		for take_it: bool in [true, false]:
-			var run := CampaignRun.start()
-			var seen: Array[StringName] = []
-			for i in 3:
-				run.deal()
-				var id: StringName = run.cards.filter(func(c: Dictionary) -> bool: return c.has("weapon_id"))[0].weapon_id
-				var slot := WeaponCatalog.slot_of(id)
-				assert_false(seen.has(slot), "tipo %s repetido na carta %d" % [slot, i + 1])
-				seen.append(slot)
-				if take_it:
-					run.equip(id)
-			if take_it:
-				assert_true(run.missing_slots().is_empty(), "uma de cada tipo")
-				assert_eq(run.weapons.size(), 3)
-	CampaignRun.current = null
-
-
-## Com os três tipos na mão, as cartas viram trocas e não insistem no mesmo tipo.
-func test_full_holsters_alternate_types() -> void:
+## ADR-140: só melhorias, menos uma vez, no meio da corrida: as três pesadas.
+func test_weapons_show_up_only_in_the_heavy_hand() -> void:
 	for k in 20:
-		var run := CampaignRun.start()
-		for id in [WeaponCatalog.SWORD, WeaponCatalog.GUN, WeaponCatalog.BAZOOKA]:
-			run.equip(id)
-		var last := &""
-		for i in 8:
-			var id := run.next_weapon()
-			assert_true(id != &"" and not run.weapons.has(id), "arma que não tem")
-			assert_true(WeaponCatalog.slot_of(id) != last, "outro tipo")
-			last = WeaponCatalog.slot_of(id)
+		var run := CampaignRun.start(k)
+		var heavy_hands := 0
+		for level in CampaignRun.LEVEL_COUNT - 1:
+			run.level = level
+			var hand := run.deal()
+			assert_eq(hand.size(), 3)
+			if run.choosing_heavy():
+				heavy_hands += 1
+				assert_eq(level, CampaignRun.HEAVY_LEVEL)
+				assert_eq(hand.map(func(c: Dictionary) -> StringName: return c.weapon_id), [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE])
+				assert_false(run.reroll(0), "estão todas na mesa")
+			else:
+				assert_true(hand[0].id != hand[1].id and hand[1].id != hand[2].id and hand[0].id != hand[2].id, "diferentes")
+				for u in hand:
+					assert_false(run.taken.has(u.id), "%s não repete" % u.id)
+					assert_true(UpgradeCatalog.fits(u, run.weapons, run.skill), "%s serve para as armas de agora" % u.id)
+			run.take(hand[k % 3])
+		assert_eq(heavy_hands, 1)
+		assert_eq(run.weapons.size(), 3)
 	CampaignRun.current = null
 
 
@@ -92,8 +73,6 @@ func test_reroll_once_per_card_keeping_tier_and_type() -> void:
 			assert_true(run.reroll(i), "troca")
 			var after: Dictionary = run.cards[i]
 			assert_true(str(before) != str(after), "carta diferente")
-			if before.has("weapon_id"):
-				assert_eq(WeaponCatalog.slot_of(after.weapon_id), WeaponCatalog.slot_of(before.weapon_id), "mesmo tipo de arma")
 			assert_false(run.reroll(i), "só uma vez")
 	CampaignRun.current = null
 

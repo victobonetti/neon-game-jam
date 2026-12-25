@@ -65,7 +65,7 @@ func test_broken_or_old_file_does_not_break_the_game() -> void:
 	file.save(RunSave.path)
 	var back := RunSave.read()
 	assert_eq(back.taken.size(), 0)
-	assert_eq(back.weapons, [WeaponCatalog.LANCE] as Array[StringName])
+	assert_eq(back.weapons, [WeaponCatalog.LANCE, SkillCatalog.kit_of(back.skill)[1]] as Array[StringName], "corrida antiga ganha a secundária")
 	assert_true(back.cards.size() > 0, "outra mão no lugar da que sumiu")
 	CampaignRun.current = before
 	_done()

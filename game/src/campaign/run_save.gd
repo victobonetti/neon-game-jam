@@ -4,7 +4,7 @@ extends RefCounted
 ## mesa; cair ou vencer apaga. Sair no meio de uma luta volta ao começo dela.
 
 const FORMAT := 1
-const FIELDS := ["skill", "level", "seed_value", "rider", "machine", "taken", "weapons", "cards", "rerolled", "shown_slots", "dealt"]
+const FIELDS := ["skill", "level", "seed_value", "rider", "machine", "taken", "weapons", "cards", "rerolled", "dealt"]
 
 static var path := "user://corrida.cfg"
 
@@ -59,7 +59,8 @@ static func read() -> CampaignRun:
 			run.weapons.append(StringName(id))
 	if run.weapons.is_empty():
 		run.weapons.append(WeaponCatalog.LANCE)
-	run.shown_slots.assign(file.get_value("run", "shown_slots"))
+	if run.weapon_in(WeaponCatalog.LIGHT) == &"":  # corrida de antes do ADR-140: as cartas não dão mais secundária
+		run.weapons.append(SkillCatalog.kit_of(run.skill)[1])
 	var stats: Dictionary = file.get_value("run", "stats")
 	for key: String in run.stats:
 		if stats.has(key):
