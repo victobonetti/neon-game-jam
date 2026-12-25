@@ -61,6 +61,7 @@ var air_time := 0.0
 var fall_time := 0.0
 var flip_up := Vector3.ZERO  ## virando a própria gravidade (o Antípoda, ADR-115): o "para cima" dele no salto; zero = não está
 var slip := 0.0  ## rad: o corpo atravessado em relação ao rumo, + = nariz para a direita (o Blindado derrapando, ADR-116)
+var brake_scale := 1.0  ## × o freio: quem usou o Pulso para mais depressa (ADR-139)
 var pace := 1.0  ## ritmo da moto: < 1 presa no Pulso de alguém (ADR-138)
 var ghost := 0.0  ## s de imunidade depois de voltar da queda
 var landing_impact := 0.0  ## m/s verticais no último pouso
@@ -284,7 +285,7 @@ func _step_ride(intent: BikeIntent, dt: float, free: bool = false) -> void:
 		accel += stats.acceleration * intent.throttle * (1.0 - ratio * ratio) * lerpf(1.0, stats.regrip_accel, loose)
 	elif intent.throttle <= 0.0:
 		accel -= stats.coast_drag * speed
-	accel -= stats.brake_deceleration * intent.brake
+	accel -= stats.brake_deceleration * brake_scale * intent.brake
 	if speed > stats.max_speed:
 		accel -= stats.overspeed_decay * (speed - stats.max_speed)
 	if boost_speed > 0.0:

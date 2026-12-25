@@ -110,7 +110,7 @@ func test_start_at_grants_skipped_choices() -> void:
 	for i in 40:  # as cartas são sorteadas de novo a cada vez
 		assert_true(CampaignRun.start_at(8, i).missing_slots().is_empty(), "no terceiro ato, uma arma de cada tipo")
 	var first := CampaignRun.start_at(0)
-	assert_eq(first.weapons, [WeaponCatalog.LANCE] as Array[StringName], "luta 1: só o bastonete")
+	assert_eq(first.weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName], "luta 1: só o kit")
 	assert_true(first.taken.is_empty(), "e sem melhorias")
 
 

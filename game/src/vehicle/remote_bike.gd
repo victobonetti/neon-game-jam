@@ -76,6 +76,7 @@ func receive(p: BikeSample, clock: float) -> void:
 	p.apply_sim(_probe)
 	_probe.respawn = false
 	_probe.pace = sim.pace
+	_probe.brake_scale = sim.brake_scale
 	var left := clampf(clock - p.t, 0.0, MAX_AHEAD)
 	var want := p.intent()
 	while left > 0.001:

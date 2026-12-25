@@ -56,7 +56,10 @@ func test_ghost_hits_harder_and_nothing_hurts() -> void:
 	assert_false(f[0].opened(ref.clock), "solta do Pulso")
 	assert_true(bikes[0].sim.boost_speed > bikes[0].sim.stats.max_speed, "mais rápido")
 	assert_eq(_hit(0, 1), 0.0, "intocável")
-	assert_almost_eq(_hit(1, 0), 14.0, 0.01, "e bate mais forte")
+	assert_almost_eq(_hit(1, 0), 12.0, 0.01, "e bate mais forte")
+	var had: float = f[1].rider
+	ref._hurt(1, 0, 10.0, 0.0, &"fire")
+	assert_almost_eq(had - f[1].rider, 14.0, 0.01, "fogo ganha mais")
 	ref.energy = 1.0
 	ref.use_skill()
 	assert_eq(ref.energy, 1.0, "não usa duas de uma vez")
@@ -66,7 +69,7 @@ func test_ghost_hits_harder_and_nothing_hurts() -> void:
 	_wait(SkillCatalog.GHOST_TIME - 0.25)
 	assert_eq(bikes[0].sim.boost_speed, 0.0)
 	assert_true(_hit(0, 1) > 0.0, "acabou")
-	assert_almost_eq(_hit(1, 0), 14.0, 0.01, "o golpe forte ainda vale")
+	assert_almost_eq(_hit(1, 0), 12.0, 0.01, "o golpe forte ainda vale")
 	_wait(SkillCatalog.GHOST_LINGER)
 	assert_almost_eq(_hit(1, 0), 10.0, 0.01, "por 2 s")
 	_done()
@@ -84,14 +87,14 @@ func test_ghost_passes_through_bikes() -> void:
 			ref._check_collisions(DT)
 		assert_eq(f[0].rider, 100.0, "não bate")
 		if haunts:
-			assert_almost_eq(f[1].rider, 100.0 - SkillCatalog.GHOST_TOUCH * 1.65, 0.01, "fere uma vez só")
+			assert_almost_eq(f[1].rider, 100.0 - SkillCatalog.GHOST_TOUCH * 1.45, 0.01, "fere uma vez só")
 		else:
 			assert_eq(f[1].rider, 100.0)
 		_done()
 
 
 func test_pulse_drops_the_guard_of_who_is_near() -> void:
-	_arena(SkillCatalog.PULSO, [], 25.0)
+	_arena(SkillCatalog.PULSO, [], 15.0)
 	bikes[1].lance_state.shielding = true
 	ref.use_skill()
 	assert_false(bikes[1].lance_state.shielding, "aura apagada")
@@ -106,9 +109,9 @@ func test_pulse_drops_the_guard_of_who_is_near() -> void:
 	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "passou")
 	bikes[1].lance_state.guard_lock = 0.0
 	_done()
-	_arena(SkillCatalog.PULSO, [&"onda_larga", &"ponto_fraco", &"descarga"] as Array[StringName], 20.0)
+	_arena(SkillCatalog.PULSO, [&"onda_larga", &"ponto_fraco", &"descarga"] as Array[StringName], 13.0)
 	ref.use_skill()
-	assert_almost_eq(f[2].rider, 100.0 - SkillCatalog.PULSE_SHOCK * 1.5, 0.01, "alcança 40 m e dá choque")
+	assert_almost_eq(f[2].rider, 100.0 - SkillCatalog.PULSE_SHOCK * 1.5, 0.01, "alcança 28 m e dá choque")
 	assert_almost_eq(_hit(2, 0), 15.0, 0.01, "+50%")
 	_done()
 
@@ -130,7 +133,7 @@ func test_pulse_slows_only_the_bike() -> void:
 		assert_almost_eq(sim.stagger, 0.0, 0.001, "o controle volta na hora de sempre")
 	assert_almost_eq(moved[1] / moved[0], 0.2, 0.03, "%.1f m contra %.1f m" % [moved[1], moved[0]])
 	_done()
-	_arena(SkillCatalog.PULSO, [], 20.0)
+	_arena(SkillCatalog.PULSO, [], 15.0)
 	f[1].is_boss = true
 	ref.use_skill()
 	_wait(0.3)
@@ -138,6 +141,62 @@ func test_pulse_slows_only_the_bike() -> void:
 	ref.grant_boost(1)
 	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "o boost solta")
 	_done()
+
+
+## ADR-139: no Fantasma, escudo aberto bate; fechado, atravessa.
+func test_ghost_bashes_with_the_shield_open() -> void:
+	for open: bool in [false, true]:
+		_arena(SkillCatalog.FANTASMA, [], 30.0)
+		var g := ShieldState.new()
+		g.open = open
+		f[0].guard = g
+		bikes[0].sim.speed = 58.0
+		bikes[1].sim.speed = 20.0
+		bikes[1].sim.s = bikes[0].sim.track.wrap_s(bikes[0].sim.s + bikes[0].sim.direction * 1.2)
+		ref.use_skill()
+		ref._check_collisions(DT)
+		assert_eq(f[1].rider < 90.0, open, "aberto %s: %.0f" % [open, f[1].rider])
+		assert_eq(f[0].rider, 100.0)
+		_done()
+
+
+## ADR-139: o Pulso ajuda a colar, não a acertar a bomba.
+func test_pulse_brakes_and_lets_go_of_the_nuke() -> void:
+	_arena(SkillCatalog.PULSO, [], 15.0)
+	ref.use_skill()
+	_wait(0.3)
+	assert_eq(bikes[0].sim.brake_scale, SkillCatalog.PULSE_BRAKE)
+	assert_eq(bikes[1].sim.brake_scale, 1.0)
+	assert_almost_eq(bikes[1].sim.pace, SkillCatalog.PULSE_DRAG, 0.001)
+	ref.call_nuke(0, bikes[2].sim.world_position())
+	_wait(0.3)
+	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "a bomba solta")
+	assert_true(f[1].opened(ref.clock), "mas segue sem guarda")
+	ref.energy = 1.0
+	ref.use_skill()
+	_wait(0.3)
+	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "com a bomba no ar não prende")
+	_done()
+	_arena(SkillCatalog.PULSO, [], 15.0)
+	ref.use_skill()
+	ref.explode(0, bikes[1].sim.world_position())
+	_wait(0.3)
+	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "explosão solta")
+	_wait(SkillCatalog.PULSE_TIME)
+	assert_eq(bikes[0].sim.brake_scale, 1.0, "o freio volta")
+	_done()
+
+
+func test_each_class_starts_with_its_kit() -> void:
+	var run := CampaignRun.new()
+	for pair: Array in [[SkillCatalog.TEMPO, [WeaponCatalog.LANCE, WeaponCatalog.GUN]], [SkillCatalog.FANTASMA, [WeaponCatalog.SHIELD, WeaponCatalog.FIRE]], [SkillCatalog.PULSO, [WeaponCatalog.SWORD, WeaponCatalog.SHOTGUN]]]:
+		run.start_as(pair[0])
+		assert_eq(run.skill, pair[0])
+		assert_eq(run.missing_slots().size(), 3, "o kit não conta como arma escolhida")
+		assert_eq(run.weapons, Array(pair[1], TYPE_STRING_NAME, &"", null))
+	run.banned_weapons = PvpRules.banned_weapons({"arsenal": 1})
+	run.start_as(SkillCatalog.TEMPO)
+	assert_eq(run.weapons, [WeaponCatalog.LANCE] as Array[StringName], "sala só de corpo a corpo")
 
 
 func test_cards_only_help_the_chosen_skill() -> void:

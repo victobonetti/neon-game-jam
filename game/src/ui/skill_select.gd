@@ -4,7 +4,7 @@ extends Control
 ## Mouse, toque, 1/2/3, setas e Enter ou controle; Esc volta. A última escolha já vem apontada.
 
 const CREAM := TitleLogo.CREAM
-const CARD := Vector2(164, 206)
+const CARD := Vector2(164, 232)
 
 var on_done: Callable
 var ask_code := false
@@ -30,7 +30,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var page := MenuPage.new("ESCOLHA SUA SKILL", "Vale a partida inteira. Enche com o tempo, e mais rápido quando você acerta ou apara.", queue_free).with_gear()
+	var page := MenuPage.new("ESCOLHA SUA CLASSE", "A skill vale a partida inteira e enche com o tempo e com acertos. As armas trocam nas cartas.", queue_free).with_gear()
 	add_child(page)
 	if ask_code:
 		_add_code(page)
@@ -76,7 +76,7 @@ func _card(i: int, id: StringName) -> Button:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(CARD.x - 20.0, 48)
 	body.add_child(text)
-	for line: Array in data.lines + [["Recarga", "%d s" % roundi(data.recharge)]]:
+	for line: Array in [["Armas", " + ".join(data.kit.map(WeaponCatalog.short_of))]] + data.lines + [["Recarga", "%d s" % roundi(data.recharge)]]:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(row)
@@ -112,7 +112,7 @@ func _read_code() -> bool:
 	if _edit == null or _edit.text.strip_edges() == "":
 		return true
 	code = CampaignRun.parse_code(_edit.text)
-	_status.text = "CÓDIGO INVÁLIDO" if code.is_empty() else "CÓDIGO CERTO: ESCOLHA A SKILL"
+	_status.text = "CÓDIGO INVÁLIDO" if code.is_empty() else "CÓDIGO CERTO: ESCOLHA A CLASSE"
 	_status.add_theme_color_override("font_color", TitleLogo.RED if code.is_empty() else Color(1.0, 0.82, 0.32))
 	return not code.is_empty()
 

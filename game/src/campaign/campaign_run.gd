@@ -118,7 +118,7 @@ var levels: Array[Dictionary] = []  ## as 16 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
-## Armas nos coldres, uma por categoria. Começa só com o bastonete medieval (ADR-73).
+## Armas nos coldres, uma por categoria. Começa com o kit da classe (`start_as`, ADR-139).
 var weapons: Array[StringName] = [WeaponCatalog.LANCE]
 ## Cartas da rodada atual e quais já foram trocadas (cada carta troca uma vez, como no TFT).
 var cards: Array[Dictionary] = []
@@ -137,9 +137,15 @@ var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
 var banned_weapons: Array[StringName] = []  ## armas fora das cartas (regras da sala, ADR-104)
 
 
+## A classe da partida: a skill e o kit com que se começa.
+func start_as(id: StringName) -> void:
+	skill = SkillCatalog.clean(id)
+	weapons = SkillCatalog.start_weapons(skill, banned_weapons)
+
+
 static func start(p_seed: int = -1) -> CampaignRun:
 	current = CampaignRun.new()
-	current.skill = SkillCatalog.chosen
+	current.start_as(SkillCatalog.chosen)
 	current.rng.randomize()
 	current.seed_value = p_seed if p_seed >= 0 else current.rng.randi() % 10000
 	current.levels = generate(current.seed_value)
@@ -390,26 +396,27 @@ func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
 	return {}
 
 
-## Categorias ainda sem arma escolhida (o bastonete padrão não conta como escolha).
+## Categorias ainda sem arma escolhida (o bastonete e o kit da classe não contam como escolha).
 func missing_slots() -> Array[StringName]:
+	var kit := SkillCatalog.start_weapons(skill)
 	var out: Array[StringName] = []
 	for slot in WeaponCatalog.CATEGORIES:
 		var held := weapon_in(slot)
-		if held == &"" or held == WeaponCatalog.LANCE:
+		if held == &"" or held == WeaponCatalog.LANCE or kit.has(held):
 			out.append(slot)
 	return out
 
 
 ## Arma da próxima carta. Enquanto faltar uma arma de cada tipo, só mostra tipos que faltam e não
-## repete um tipo antes de mostrar os outros. Com os três (ou se só falta trocar o bastonete e o
-## jogador já recusou uma primária), qualquer arma não equipada, sem repetir o tipo anterior.
+## repete um tipo antes de mostrar os outros. Com os três (ou se só falta trocar o kit e o jogador
+## já recusou outras), qualquer arma não equipada, sem repetir o tipo anterior.
 func next_weapon() -> StringName:
 	var stocked := func(c: StringName) -> bool: return not weapon_options(c).is_empty()
 	var missing := missing_slots().filter(stocked)
 	var fresh := missing.filter(func(c: StringName) -> bool: return not shown_slots.has(c))
 	if fresh.is_empty():
 		var last: StringName = shown_slots.back() if not shown_slots.is_empty() else &""
-		var free := missing.is_empty() or (missing.size() == 1 and weapon_in(missing[0]) != &"")
+		var free := missing.all(func(c: StringName) -> bool: return weapon_in(c) != &"")
 		var base: Array[StringName] = (WeaponCatalog.CATEGORIES.filter(stocked) as Array[StringName]) if free else missing
 		shown_slots.clear()
 		fresh = base.filter(func(c: StringName) -> bool: return c != last or base.size() == 1)

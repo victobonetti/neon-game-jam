@@ -173,6 +173,7 @@ var _soft_chest := Vector3.ZERO
 var _soft_seen := Vector2.INF  ## onde o alvo estava no passo anterior (guinada e arfagem)
 var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
+const MELEE_BOOST := 3.0  ## na parada de tempo, golpe e escudo só vão até 3× o mundo: dá um golpe, não dez (ADR-139)
 var lance_time_boost := 1.0
 var spectral := false  ## o Fantasma é seu
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
@@ -273,8 +274,8 @@ func _physics_process(delta: float) -> void:
 		bazooka.step(lance_dt, rules_of(WeaponCatalog.BAZOOKA), loadout.holding(WeaponCatalog.BAZOOKA) and not boosting and not _fallen)
 		_step_shotgun(lance_dt)
 		_step_nuke(lance_dt)
-		_step_sword(lance_dt)
-		_step_guard(lance_dt)
+		_step_sword(delta * minf(lance_time_boost, MELEE_BOOST))
+		_step_guard(delta * minf(lance_time_boost, MELEE_BOOST))
 		_step_machine_gun(lance_dt, intent.attack and not boosting and not _fallen)
 		gun.step(lance_dt, rules_of(WeaponCatalog.GUN))
 		if gun.drawn:
