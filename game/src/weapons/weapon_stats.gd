@@ -213,9 +213,9 @@ const TABLE := {
 		"flash_regen": 7.0,  ## s até cada uma voltar
 		"flash_fuse": 0.8,  ## s até estourar sozinha
 		"flash_throw": 34.0,  ## m/s, somados aos da moto
-		"flash_time": 2.0,  ## s cego olhando direto para ela
+		"flash_time": 4.0,  ## s cego olhando direto para ela
 		"flash_radius": 60.0,  ## m
-		"flash_bonus": 0.4,  ## dano a mais do primeiro golpe em quem está cego
+		"flash_bonus": 0.3,  ## dano a mais de todo golpe em quem está cego
 		"flash_damage": 12.0,  ## só em quem está colado no estouro
 	},
 	## BESTA DE NEON (ADR-142): uma bala com peso. O dano é gun_damage_* × xb_min a 1, pela carga.
@@ -378,7 +378,7 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("CAIXAS", "1 a cada %s s" % num(r.crate_every), r.crate_every, -1))
 		&"granada":
 			out.append(_line("CEGA POR", "até %s s" % num(r.flash_time), r.flash_time))
-			out.append(_line("GOLPE EM CEGO", "+%d%%" % roundi(r.flash_bonus * 100.0), r.flash_bonus))
+			out.append(_line("DANO EM CEGO", "+%d%%" % roundi(r.flash_bonus * 100.0), r.flash_bonus))
 			out.append(_line("DANO", "%s colado" % num(r.flash_damage), r.flash_damage))
 			out.append(_line("GRANADAS", "%d" % r.flash_ammo, r.flash_ammo))
 			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.flash_regen), r.flash_regen, -1))

@@ -54,7 +54,7 @@ const DATA := {
 	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
 		"desc": "Clique: arremessa e volta. Aparar: abre na frente; aberto, bata com a moto em alta."},
 	&"granada": {"name": "GRANADA DE LUZ", "short": "GRANADA", "slot": &"leve", "color": Color(1.0, 0.95, 0.78),
-		"desc": "Clique: joga à frente. O clarão cega quem olha para ele, até você."},
+		"desc": "Clique: joga à frente. O clarão cega os rivais, nunca você, e cego leva +30% de dano."},
 	&"besta": {"name": "BESTA DE NEON", "short": "BESTA", "slot": &"leve", "color": Color(1.0, 0.25, 0.5),
 		"desc": "Segure para carregar, solte para atirar. Cheia, dói muito. Aparar: mira."},
 	&"drone": {"name": "DRONE CAÇADOR", "short": "DRONE", "slot": &"pesada", "color": Color(1.0, 0.42, 0.22),

@@ -2,7 +2,7 @@ class_name FlashState
 extends RefCounted
 ## As granadas de luz no cinto (ADR-142): quantas restam e quanto falta para a próxima voltar.
 
-const BETWEEN := 0.45  ## s entre dois arremessos
+const BETWEEN := 0.9  ## s entre dois arremessos
 
 var ammo := 2
 var back_in := 0.0  ## s até uma voltar; 0 = cinto cheio

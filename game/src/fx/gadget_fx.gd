@@ -3,9 +3,9 @@ extends Node3D
 ## Granadas de luz no ar, estouros, drones e os tiros deles (ADR-142), lidos do árbitro. Um nó de cada já
 ## nasce pronto, para o aquecimento desenhar antes do primeiro uso.
 
-const FLASH_SIZE := 2.6  ## × o da mão: uma lata de 20 cm não se vê a 60 m
+const FLASH_SIZE := 4.0  ## × a da mão: uma bola de 9 cm não se vê a 60 m
 const DRONE_SIZE := 1.7
-const MINE := Color(0.3, 0.95, 1.0)
+const MINE := Color(0.1, 0.85, 1.0)
 const THEIRS := Color(1.0, 0.13, 0.1)
 const SHOT_TIME := 0.09
 
@@ -112,7 +112,7 @@ func _place(node: Node3D, d: Dictionary) -> void:
 	node.global_transform = Transform3D((Basis.looking_at(dir, up) * Basis.from_euler(Vector3(lean, 0.0, sway))).scaled_local(Vector3.ONE * DRONE_SIZE), d.pos)
 
 
-## O zumbido dos rotores: só o de um drone que está em cima de você, ou o que você acabou de soltar.
+## O zumbido das placas: só o de um drone que está em cima de você, ou o que você acabou de soltar.
 func _buzz(d: Dictionary, delta: float) -> void:
 	var left := float(_hum.get(d.id, 0.0)) - delta
 	if left <= 0.0 and int(d.target) == 0:

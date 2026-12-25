@@ -197,9 +197,9 @@ const ALL: Array[Dictionary] = [
 	# --- Granada de luz (ADR-142) ---
 	{"id": &"bolsa", "tier": 0, "weapon": &"granada", "name": "CINTO CHEIO", "desc": "+1 granada no cinto", "mods": [["flash_ammo", "+", 1]]},
 	{"id": &"pavio_curto", "tier": 0, "weapon": &"granada", "name": "FÁBRICA DE LUZ", "desc": "As granadas voltam 35% mais rápido", "mods": [["flash_regen", "*", 0.65]]},
-	{"id": &"visor", "tier": 0, "weapon": &"granada", "name": "VISOR DE SOLDA", "desc": "Sua própria granada não cega você", "perk": true},
+	{"id": &"sugador", "tier": 0, "weapon": &"granada", "name": "SUGADOR DE LUZ", "desc": "Cada rival que você cega cura 8 do piloto e da moto", "perk": true},
 	{"id": &"magnesio", "tier": 1, "weapon": &"granada", "name": "MAGNÉSIO PURO", "desc": "Cega 35% mais tempo e 30% mais longe", "mods": [["flash_time", "*", 1.35], ["flash_radius", "*", 1.3]]},
-	{"id": &"presa_facil", "tier": 1, "weapon": &"granada", "name": "PRESA FÁCIL", "desc": "O 1º golpe num rival cego vale +80% em vez de +40%", "mods": [["flash_bonus", "+", 0.4]]},
+	{"id": &"presa_facil", "tier": 1, "weapon": &"granada", "name": "PRESA FÁCIL", "desc": "Rival cego leva +60% de dano em vez de +30%", "mods": [["flash_bonus", "+", 0.3]]},
 	{"id": &"curto", "tier": 2, "weapon": &"granada", "name": "CURTO-CIRCUITO", "desc": "O clarão também trava o motor: o rival cego perde quase metade da velocidade", "perk": true},
 	{"id": &"estrondo", "tier": 1, "weapon": &"granada", "alter": true, "name": "ESTRONDO", "desc": "Fere bem mais quem está perto, mas cega metade do tempo", "mods": [["flash_damage", "+", 20.0], ["flash_time", "*", 0.5]]},
 	# --- Besta de neon (ADR-142) ---

@@ -31,6 +31,8 @@ var _rules_of: Callable
 var guard: ShieldState  ## de quem segura: abre o painel (ADR-136)
 var pace := 0.0  ## m/s da moto
 var holo: HoloShield
+var _xb_anim := CrossbowAnim.new()
+var _xb_now := [0.0, 1.0]  ## carga e rearme da besta
 
 
 func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cloth: Color) -> void:
@@ -113,6 +115,8 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			if id == WeaponCatalog.SHIELD and guard != null:
 				gun.set("lit", 0.0 if guard.away else guard.reserve)
 			model.call("hold", gun.transform, size.x, Vector3(-0.55, -0.8, 0.25))
+			if id == WeaponCatalog.CROSSBOW:
+				_draw_string(gun, size.x)
 			if id == WeaponCatalog.SHOTGUN and shotgun.reload_left > 0.0:
 				_juggle(gun, shotgun.reload_progress(_rules_of.call(id)))
 
@@ -128,6 +132,15 @@ static func aimed(aim: Vector3, id: StringName, kick := 0.0) -> Transform3D:
 	if side.length() > 0.01:
 		dir = dir.rotated(side.normalized(), 0.22 * up)
 	return Transform3D(Basis.looking_at(dir, Vector3.UP if side.length() > 0.01 else Vector3.BACK), RiderBody.aim_hand(dir, float(arm[0]) - 0.08 * up, arm[1]))
+
+
+## A segunda mão estica a corda e traz o virote (ADR-143).
+func _draw_string(gun: Node3D, size: float) -> void:
+	var hand := _xb_anim.step(_host.get_process_delta_time(), _xb_now[0], _xb_now[1], gun.transform, size)
+	gun.set("pull", CrossbowAnim.pull(_xb_now[0]))
+	gun.set("armed", _xb_now[1] >= CrossbowAnim.PUSHED)
+	gun.set("carried", hand.bolt)
+	model.call("reach_right", hand.xf, hand.blend)
 
 
 ## O malabarismo visto de fora: a escopeta voa por cima da cabeça dele, girando.
@@ -166,8 +179,7 @@ func feed(flash_ready: bool, crossbow: CrossbowState, drone_ready: bool) -> void
 		if heavies.has(id) and is_instance_valid(heavies[id]):
 			(heavies[id] as Node).set("loaded", flash_ready if id == WeaponCatalog.FLASH else drone_ready)
 	if heavies.has(WeaponCatalog.CROSSBOW) and is_instance_valid(heavies[WeaponCatalog.CROSSBOW]):
-		(heavies[WeaponCatalog.CROSSBOW] as Node).set("charge", crossbow.charge)
-		(heavies[WeaponCatalog.CROSSBOW] as Node).set("armed", crossbow.cooldown <= 0.0)
+		_xb_now = [crossbow.charge, crossbow.progress(_rules_of.call(WeaponCatalog.CROSSBOW))]
 
 
 func hide() -> void:

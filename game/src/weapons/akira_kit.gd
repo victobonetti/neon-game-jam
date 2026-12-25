@@ -1,7 +1,8 @@
 class_name AkiraKit
 extends RefCounted
-## A paleta e os adesivos das armas do ADR-142: vermelho-cápsula, metal industrial gasto, borracha e néon.
+## A paleta, os adesivos e o néon das armas do ADR-142 e do ADR-143: vermelho-cápsula, metal, borracha e luz.
 
+const HALO := preload("res://src/fx/neon_halo.gdshader")
 const INK := Color(0.02, 0.015, 0.03)
 const CAPSULE := Color(0.82, 0.045, 0.05)
 
@@ -72,3 +73,66 @@ static func cable(parent: Node3D, a: Vector3, b: Vector3, sag: Vector3, radius: 
 		points.append(a.lerp(b, u) + sag * 4.0 * u * (1.0 - u))
 		radii.append(Vector2(radius, radius))
 	LowPoly.part(parent, LowPoly.tube(points, radii, 6), mat)
+
+
+## Tubo de néon: miolo quase branco na cor da luz. `keep` ele fora do `fuse` se for mudar de brilho.
+static func tubes(paths: Array, radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for path: PackedVector3Array in paths:
+		var radii := PackedVector2Array()
+		radii.resize(path.size())
+		radii.fill(Vector2(radius, radius))
+		st.append_from(LowPoly.tube(path, radii, 6), 0, Transform3D.IDENTITY)
+	return st.commit()
+
+
+## A luz em volta: uma casca somada à cor de trás.
+static func halo(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = HALO
+	m.set_shader_parameter("tint", color)
+	return m
+
+
+static func light(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
+
+
+## Linhas de néon com a névoa em volta. Devolve [miolo, névoa].
+static func neon_lines(parent: Node3D, paths: Array, radius: float, color: Color, spread: float = 4.0) -> Array[MeshInstance3D]:
+	return [light(parent, tubes(paths, radius), neon(color.lerp(Color.WHITE, 0.3), 1.1)), light(parent, tubes(paths, radius * spread), halo(color))]
+
+
+## Anel fechado de centro `c` no plano de `x` e `y`.
+static func ring(c: Vector3, x: Vector3, y: Vector3, sides: int = 28) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in sides + 1:
+		out.append(c + x * cos(TAU * k / sides) + y * sin(TAU * k / sides))
+	return out
+
+
+## Casco de faces planas e quinas vivas. Cada face lista os vértices em volta; o lado de fora é o que se afasta
+## da origem.
+static func facets(parent: Node3D, points: PackedVector3Array, faces: Array, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face: Array in faces:
+		var a := points[face[0]]
+		var n := (points[face[1]] - a).cross(points[face[2]] - a).normalized()
+		var mid := Vector3.ZERO
+		for i: int in face:
+			mid += points[i] / face.size()
+		var out := n if n.dot(mid) > 0.0 else -n
+		for k in range(1, face.size() - 1):
+			var b: int = face[k + 1] if n.dot(mid) > 0.0 else face[k]
+			var c: int = face[k] if n.dot(mid) > 0.0 else face[k + 1]
+			for i: int in [face[0], b, c]:
+				st.set_normal(out)
+				st.set_color(Color.WHITE)
+				st.add_vertex(points[i])
+	return LowPoly.part(parent, st.commit(), mat)
