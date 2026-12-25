@@ -156,6 +156,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [147](ADR-147-deploy-compara-com-a-ultima-publicacao.md) | O deploy do servidor compara com a última publicação que deu certo | Aceito |
 | [148](ADR-148-drone-minimalista.md) | Drone minimalista: aço, preto e uma linha de luz; a evolução é a forma | Aceito |
 | [149](ADR-149-ordem-das-cartas.md) | A ordem das cartas não muda os números, e o drone evolui em silêncio | Aceito |
+| [150](ADR-150-sandbox-com-aprimoramentos.md) | Sandbox com aprimoramentos à vontade, no mapa do tutorial | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

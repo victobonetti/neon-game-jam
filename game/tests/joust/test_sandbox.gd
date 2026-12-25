@@ -29,3 +29,50 @@ func test_endless_fight_replaces_downed_rival() -> void:
 	ref.free()
 	for bike in bikes:
 		bike.free()
+
+
+## ADR-150: qualquer aprimoramento, quantos quiser, até os que na corrida não combinam; desligar desfaz tudo.
+func test_any_number_of_upgrades() -> void:
+	var run := SandboxRun.new()
+	run.skill = SkillCatalog.TEMPO
+	run.weapons.assign(WeaponCatalog.DATA.keys())
+	var all := SandboxRun.options(run.skill).map(func(u: Dictionary) -> StringName: return u.id)
+	run.set_taken(all)
+	assert_eq(run.taken.size(), all.size(), "todos juntos")
+	assert_true(run.taken.has(&"fogo_cerrado") and run.taken.has(&"dupla"), "até os que não combinam")
+	assert_true(run.perks().has(&"reflexo_total"), "a aura vale mesmo com o escudo no coldre")
+	for u: Dictionary in UpgradeCatalog.ALL:
+		if u.get("instant", false) or (u.has("skill") and u.skill != &"" and u.skill != run.skill):
+			assert_false(run.taken.has(u.id), "%s não serve aqui" % u.id)
+	run.set_taken([&"couraca"])
+	assert_eq(run.stats.max_rider, CampaignRun.BASE_HEALTH + 25.0, "uma vez só, mesmo mexendo de novo")
+	run.set_taken([])
+	assert_eq(run.stats, CampaignRun.new().stats, "vazio: como veio")
+	for id in run.weapons:
+		var plain := WeaponStats.rules_for(JoustRules.new(), id)
+		var now := WeaponStats.rules_for(JoustRules.new(), id, run.weapon_mods(id))
+		for field: String in WeaponStats.TABLE[id]:
+			assert_eq(now.get(field), plain.get(field), "%s %s" % [id, field])
+
+
+func test_the_panel_turns_cards_on_and_off() -> void:
+	var run := SandboxRun.new()
+	run.skill = SkillCatalog.TEMPO
+	run.weapons.assign(WeaponCatalog.DATA.keys())
+	var panel := SandboxPanel.new(run)
+	var got := []
+	panel.closed.connect(func(ids: Array) -> void: got.assign(ids))
+	var drone := WeaponCatalog.name_of(WeaponCatalog.DRONE)
+	panel.show_group(drone)
+	assert_eq(panel.rows.size(), DroneForm.PARTS.size(), "todas as do drone na tela")
+	(panel.rows[&"faro"] as Button).pressed.emit()
+	(panel.rows[&"dupla"] as Button).pressed.emit()
+	(panel.rows[&"faro"] as Button).pressed.emit()
+	assert_eq(panel.on, [&"dupla"] as Array[StringName])
+	panel._toggle_these()
+	assert_eq(panel.on.size(), DroneForm.PARTS.size(), "todas deste assunto")
+	panel._toggle_these()
+	assert_eq(panel.on.size(), 0)
+	panel._set_many(panel._all(), true)
+	assert_eq(panel.on.size(), SandboxRun.options(run.skill).size(), "nenhuma fica sem lugar na tela")
+	panel.free()

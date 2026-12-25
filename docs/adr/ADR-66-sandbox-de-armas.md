@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; mapa e melhorias no ADR-150 |
 | **Data** | 2026-12-21 |
 | **Revisa** | ADR-38 (o menu ganha mais um modo) |
 | **Relacionados** | ADR-54 (arsenal), ADR-61 (arena com arsenal completo) |

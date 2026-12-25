@@ -29,7 +29,7 @@ func _ready() -> void:
 	KeyBindings.load_saved()  # ADR-133
 	_campaign_button.pressed.connect(_open_campaign)
 	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134
-	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel"), false, false))
+	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"treino"), false, false))
 	_pvp_button.pressed.connect(_open_pvp)
 	_tutorial_button.pressed.connect(func() -> void: MatchLoader.go(get_tree(), "res://src/core/tutorial_session.tscn", &"treino"))  # ADR-114
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:

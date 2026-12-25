@@ -250,7 +250,7 @@ func show_end() -> void:
 	center.add_child(col)
 	for line: Array in [["PRONTO PARA A JUSTA", 26, CREAM], [("Você passou nas %d lições, na prova e no duelo." % TutorialCourse.LESSONS.size()) if course.jumped == 0
 			else "Você pulou %d. Dá para refazer quando quiser." % course.jumped, 12, Color.WHITE],
-			["No SANDBOX estão as outras armas: bastão, machado, escopeta, metralhadora e nuke.\nNo ROGUELIKE você ganha armas e melhorias a cada luta.", 10, Color(CREAM, 0.8)]]:
+			["No SANDBOX estão as outras armas, com os aprimoramentos que você quiser.\nNo ROGUELIKE você ganha armas e melhorias a cada luta.", 10, Color(CREAM, 0.8)]]:
 		var l := _label(line[1], line[2])
 		l.text = line[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
