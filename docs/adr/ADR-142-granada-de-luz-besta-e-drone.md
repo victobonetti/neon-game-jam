@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito, revisado em parte pelo ADR-143 (visual das três, animação da besta e regras da granada) |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-140 (a mão de pesadas tem quatro cartas), ADR-76 (rede: versão 16), ADR-117 (ícones) |
 

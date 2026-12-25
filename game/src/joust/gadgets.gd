@@ -7,9 +7,9 @@ extends RefCounted
 const GRAVITY := 14.0
 const MIN_BLIND := 0.15  ## s: menos que isso nem conta
 const LOOKING := 0.8  ## cosseno: daqui para cima está olhando para ela
-const SIDE_SHARE := 0.25  ## da cegueira cheia, com ela de lado
+const SIDE_SHARE := 0.4  ## da cegueira cheia, com ela de lado
 const BOSS_SHARE := 0.5
-const TOUCH := 6.0  ## m em que o estouro também machuca
+const TOUCH := 6.0  ## m em que o estouro também machuca e cega até de costas
 const CRUISE_UP := 2.4  ## m do chão em que o drone voa
 const ORBIT := 3.8  ## m em volta do alvo
 const ORBIT_UP := 1.1  ## m acima do peito
@@ -72,26 +72,27 @@ func _step_flashes(delta: float) -> void:
 	flashes = alive
 
 
-## Estoura: um clarão só. Cega quem olha para ela, inclusive quem jogou.
+## Estoura: um clarão só. Cega os rivais que olham para ela; quem jogou nunca (ADR-143).
 func burst(owner: int, point: Vector3) -> void:
 	var own := _rules(owner, WeaponCatalog.FLASH)
 	var atk: Object = _ref.fighters[owner]
 	_ref.flash_burst.emit(owner, point)
 	for i: int in _ref.fighters.size():
 		var f: Object = _ref.fighters[i]
-		if f.down or f.immune(_ref.clock) or (i != owner and _ref.allied(i, owner)) or (i == owner and atk.has_perk(&"visor")):
+		if f.down or f.immune(_ref.clock) or _ref.allied(i, owner):
 			continue
 		var d: float = _ref.chest_of(i).distance_to(point)
-		if i != owner and d < TOUCH:
+		if d < TOUCH:
 			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / TOUCH), 0.0, &"blast", WeaponCatalog.FLASH, point)
-		var seconds := exposure(i, point, own.flash_radius) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
+		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < TOUCH else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
 		if seconds < MIN_BLIND:
 			continue
 		blind(i, owner, seconds)
-		if i != owner:
-			f.blind_bonus = own.flash_bonus  # o próximo golpe de verdade nele vale mais
-			if atk.has_perk(&"curto"):
-				_ref._drag(i, 0.55, _ref.clock + 1.8)
+		f.blind_bonus = own.flash_bonus
+		if atk.has_perk(&"curto"):
+			_ref._drag(i, 0.55, _ref.clock + 1.8)
+		if atk.has_perk(&"sugador"):
+			atk.heal(8.0, 8.0)
 
 
 ## Quanto da luz entra nos olhos de `i`: 1 olhando para ela, pouco de lado, nada de costas ou longe.

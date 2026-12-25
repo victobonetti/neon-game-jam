@@ -1,65 +1,80 @@
 class_name FlashModel
 extends Node3D
-## A granada de luz (ADR-142): uma lata de metal gasto com tampas vermelhas, janelas de vidro aceso, alavanca,
-## argola e adesivos. O corpo segue o cabo das outras armas de fogo, e a mão fecha em volta dele.
-## `loaded` falso: a mão está vazia. `flying`: sem alavanca nem argola, com o vidro mais forte.
+## A granada de luz (ADR-143): uma esfera vermelha com duas linhas que se cruzam, uma deitada e uma em pé.
+## Ao pegar, a mão aperta e as linhas acendem. `loaded` falso: a mão está vazia. `flying`: já acesa e mais forte.
 
-const GRIP_CENTER := Vector3(0.0, -0.05, 0.03)
-const GRIP_TILT := -0.26
-const MUZZLE := Vector3(0.0, 0.05, -0.02)
-const LIGHT := Color(1.0, 0.94, 0.72)
+const RADIUS := 0.044
+const CENTER := Vector3(0.0, 0.0, 0.0)
+const MUZZLE := Vector3(0.0, 0.03, -0.04)
+const LIGHT := Color(1.0, 0.86, 0.42)
+const SQUEEZE_AT := 0.34  ## s depois de pegar
+const AWAY := 0.75  ## s até a próxima chegar à mão
 
-var loaded := true:
-	set(value):
-		loaded = value
-		if _body != null:
-			_body.visible = value
+signal lit_up
+
+var loaded := true
 var flying := false
-var _body: Node3D
+var lit := 0.0  ## 0 a 1: as linhas
+var _ball: Node3D
+var _lines: Array[MeshInstance3D] = []
+var _groove: StandardMaterial3D
+var _halo: ShaderMaterial
+var _t := 0.0  ## s com ela na mão
 var _away := 0.0
 
 
 func _ready() -> void:
-	_body = Node3D.new()
-	add_child(_body)
-	var steel := AkiraKit.steel()
-	var worn := AkiraKit.worn()
-	var red := AkiraKit.red()
-	var glass := AkiraKit.neon(LIGHT, 3.4 if flying else 2.0)
-	var up := Vector3.UP
-	LowPoly.part(_body, LowPoly.lathe(Vector3(0, -0.078, 0), up, PackedVector2Array([Vector2(0, 0), Vector2(0, 0.024), Vector2(0.006, 0.029), Vector2(0.022, 0.029), Vector2(0.026, 0.025)]), 12), red)
-	LowPoly.part(_body, LowPoly.lathe(Vector3(0, -0.054, 0), up, PackedVector2Array([Vector2(0, 0.0245), Vector2(0.1, 0.0245)]), 12), worn)
-	LowPoly.part(_body, LowPoly.lathe(Vector3(0, 0.03, 0), up, PackedVector2Array([Vector2(0, 0.021), Vector2(0.052, 0.021)]), 12), glass)
-	for k in 6:  # grade em volta do vidro
-		var a := TAU * k / 6.0
-		LowPoly.part(_body, LowPoly.box(Vector3(cos(a) * 0.0255, 0.056, sin(a) * 0.0255), Vector3(0.006, 0.056, 0.007), Basis(up, -a)), steel)
-	LowPoly.part(_body, LowPoly.lathe(Vector3(0, 0.028, 0), up, PackedVector2Array([Vector2(0, 0.0245), Vector2(0.001, 0.0295), Vector2(0.007, 0.0295), Vector2(0.008, 0.021)]), 12), steel)
-	LowPoly.part(_body, LowPoly.lathe(Vector3(0, 0.08, 0), up, PackedVector2Array([Vector2(0, 0.021), Vector2(0, 0.03), Vector2(0.012, 0.03), Vector2(0.018, 0.024), Vector2(0.019, 0.012), Vector2(0.03, 0.011), Vector2(0.031, 0)]), 12), red)
-	AkiraKit.hazard(_body, Transform3D(Basis.IDENTITY, Vector3(0, 0.014, 0.0248)), Vector2(0.03, 0.011), 4)
-	AkiraKit.label(_body, Transform3D(Basis(up, PI), Vector3(0, -0.012, -0.0248)), Vector2(0.028, 0.034), 4)
-	AkiraKit.pill(_body, Transform3D(Basis(up, PI * 0.5), Vector3(0.0252, -0.01, 0)), 0.024)
-	if not flying:
-		LowPoly.part(_body, LowPoly.tube(PackedVector3Array([Vector3(0, 0.1, 0.004), Vector3(0, 0.104, 0.026), Vector3(0, 0.09, 0.037), Vector3(0, 0.0, 0.036)]),
-				PackedVector2Array([Vector2(0.008, 0.0025), Vector2(0.008, 0.0025), Vector2(0.008, 0.0025), Vector2(0.006, 0.002)]), 6, 3.0, Vector3.RIGHT), steel)
-		var ring := PackedVector3Array()
-		var thin := PackedVector2Array()
-		for k in 13:
-			var a := TAU * k / 12.0
-			ring.append(Vector3(-0.022 + cos(a) * 0.014, 0.1 + sin(a) * 0.014, 0.0))
-			thin.append(Vector2(0.0018, 0.0018))
-		LowPoly.part(_body, LowPoly.tube(ring, thin, 5), AkiraKit.yellow())
-	LowPoly.fuse(_body, [], AkiraKit.INK)
-	if not flying:
-		_body.transform = Transform3D(Basis(Vector3.RIGHT, GRIP_TILT), GRIP_CENTER)
-	_body.visible = loaded
+	_ball = Node3D.new()
+	_ball.position = CENTER
+	_ball.rotation = Vector3(-0.55, 0.3, 0.0)  # o cruzamento virado para quem segura
+	add_child(_ball)
+	var arc := PackedVector2Array()
+	for k in 13:
+		var a := PI * k / 12.0
+		arc.append(Vector2(-cos(a) * RADIUS, sin(a) * RADIUS))
+	LowPoly.part(_ball, LowPoly.lathe(Vector3.ZERO, Vector3.RIGHT, arc, 24), AkiraKit.red())
+	var flat := AkiraKit.ring(Vector3.ZERO, Vector3.RIGHT * RADIUS, Vector3.BACK * RADIUS)
+	var tall := AkiraKit.ring(Vector3.ZERO, Vector3.UP * RADIUS, Vector3.BACK * RADIUS)
+	LowPoly.fuse(_ball, [], AkiraKit.INK)
+	_groove = StandardMaterial3D.new()
+	_groove.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_halo = AkiraKit.halo(LIGHT)
+	_lines = [AkiraKit.light(_ball, AkiraKit.tubes([flat, tall], 0.0036), _groove), AkiraKit.light(_ball, AkiraKit.tubes([flat, tall], 0.013), _halo)]
+	_show()
+
+
+## 0 a 1: quanto a mão aperta agora.
+func squeeze() -> float:
+	return smoothstep(SQUEEZE_AT - 0.16, SQUEEZE_AT, _t) * (1.0 - 0.6 * smoothstep(SQUEEZE_AT + 0.08, SQUEEZE_AT + 0.3, _t))
+
+
+## A mão já tem uma?
+func here() -> bool:
+	return loaded and _away <= 0.0
 
 
 func kick() -> void:
-	_away = 0.8
-	_body.visible = false
+	_away = AWAY
+	_t = 0.0
+	_show()
 
 
 func _process(delta: float) -> void:
-	if _away > 0.0:
-		_away -= delta
-		_body.visible = loaded and _away <= 0.0
+	_away = maxf(0.0, _away - delta)
+	var was := _t
+	_t = _t + delta if is_visible_in_tree() and here() else 0.0
+	if was < SQUEEZE_AT and _t >= SQUEEZE_AT:
+		lit_up.emit()
+	_show()
+
+
+func _show() -> void:
+	if _ball == null:
+		return
+	_ball.visible = flying or here()
+	# Acende de uma vez, passa do ponto e assenta.
+	var on := smoothstep(SQUEEZE_AT, SQUEEZE_AT + 0.07, _t)
+	lit = 1.5 if flying else on * (1.0 + 0.9 * exp(-maxf(0.0, _t - SQUEEZE_AT) * 5.0))
+	_groove.albedo_color = Color(0.05, 0.03, 0.04).lerp(LIGHT.lerp(Color.WHITE, 0.55), minf(1.0, lit))
+	_halo.set_shader_parameter("level", lit)
+	_lines[1].visible = lit > 0.01

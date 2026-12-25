@@ -103,19 +103,23 @@ func test_flash_blinds_by_where_you_look() -> void:
 	bikes[1].look = there.cross(Vector3.UP).normalized()
 	bikes[0].look = (mid - ref.chest_of(0)).normalized()
 	ref.gadgets().burst(0, mid)
-	assert_true(f[1].blind_until - ref.clock < r.flash_time * 0.3, "de lado: pouco")
-	assert_true(f[0].blinded(ref.clock), "cega quem jogou também")
+	assert_true(f[1].blind_until - ref.clock < r.flash_time * 0.45, "de lado: pouco")
+	assert_false(f[0].blinded(ref.clock), "quem jogou nunca fica cego")
 	_run(3.0)
 	assert_false(bikes[1].blind, "passa")
+	bikes[1].look = -there
+	ref.gadgets().burst(0, ref.chest_of(1) + there * 3.0)
+	assert_true(f[1].blinded(ref.clock), "colada, cega até de costas")
 	_done()
-	_arena([0.0, 30.0], [&"visor"] as Array[StringName])
-	bikes[0].look = (ref.chest_of(1) - ref.chest_of(0)).normalized()
-	ref.gadgets().burst(0, ref.chest_of(1))
-	assert_false(f[0].blinded(ref.clock), "o visor protege")
+	_arena([0.0, 30.0], [&"sugador"] as Array[StringName])
+	f[0].rider = 50.0
+	bikes[1].look = there
+	ref.gadgets().burst(0, mid)
+	assert_almost_eq(f[0].rider, 58.0, 0.01, "cegar cura")
 	_done()
 
 
-func test_first_real_hit_on_the_blind_hurts_more() -> void:
+func test_the_blind_take_more_from_every_hit() -> void:
 	_arena([0.0, 30.0])
 	bikes[1].look = (ref.chest_of(0) - ref.chest_of(1)).normalized()
 	var had := _hp(1)
@@ -127,8 +131,8 @@ func test_first_real_hit_on_the_blind_hurts_more() -> void:
 	var first := had - _hp(1)
 	had = _hp(1)
 	ref._hurt(1, 0, 10.0, 0.0, &"bullet", WeaponCatalog.GUN, ref.chest_of(0))
-	assert_almost_eq(first / plain, 1.4, 0.05)
-	assert_almost_eq((had - _hp(1)) / plain, 1.0, 0.05, "só o primeiro")
+	assert_almost_eq(first / plain, 1.3, 0.05)
+	assert_almost_eq((had - _hp(1)) / plain, 1.3, 0.05, "todos, enquanto durar")
 	_done()
 
 

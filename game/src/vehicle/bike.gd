@@ -101,9 +101,10 @@ var _xb_pivot: Node3D
 var _xb: CrossbowModel
 var _drone_pivot: Node3D
 var _drone_model: DroneHandModel
+var _ball_low := 0.0
 var _toss := 0.0  ## 1 ao jogar a granada ou soltar o drone, volta a 0
 var _xb_held := false
-var _xb_hum := 0.0
+var _xb_anim := CrossbowAnim.new()  ## a segunda mão na corda (ADR-143)
 var _knuckle_pivot: Node3D
 var _knuckle: KnuckleModel
 var _holo: HoloShield
@@ -1285,6 +1286,7 @@ func _build_view_model() -> void:
 	_nuke_pivot.add_child(_nuke_box)
 	# Granada de luz, besta de neon e drone (ADR-142): mesma mão.
 	_flash_model = FlashModel.new()
+	_flash_model.lit_up.connect(func() -> void: Sfx.play_at(self, &"flash_on", global_position + Vector3.UP * 1.2, -8.0))
 	_flash_pivot = _hold(_flash_model, "FlashPivot", RiderArmsModel.GUN_HAND)
 	_xb = CrossbowModel.new()
 	_xb_pivot = _hold(_xb, "CrossbowPivot", RiderArmsModel.GUN_HAND)
@@ -1659,8 +1661,9 @@ func _update_lance_sway(dt: float) -> void:
 	var can := loadout.holding(WeaponCatalog.FLASH)
 	var perch := loadout.holding(WeaponCatalog.DRONE)
 	if (xb or can) and camera != null:
-		# Besta (ADR-142): no quadril; mirando, o aro sobe para o olho. A granada fica no punho, pronta.
-		var hand := RiderArmsModel.GUN_HAND + (Vector3(-0.03, -0.01, 0.0) if xb else Vector3(-0.02, 0.05, 0.04))
+		# Besta (ADR-143): no quadril; ao esticar, vem para o peito e a direita puxa a corda; mirando, o aro sobe
+		# para o olho. A granada fica na palma: a mão aperta e as linhas acendem.
+		var hand := RiderArmsModel.GUN_HAND + (Vector3(-0.03, -0.01, 0.0) if xb else Vector3(0.03, 0.05, 0.07))
 		var hip_basis := Basis.looking_at((_aim_target_local(hand) - hand).normalized(), Vector3.UP)
 		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(hip_basis, 1.0 - exp(-20.0 * dt))
 		var ads_basis := camera.basis.orthonormalized()
@@ -1668,15 +1671,23 @@ func _update_lance_sway(dt: float) -> void:
 		var k := smoothstep(0.0, 1.0, _ads) if xb else 0.0
 		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.aim_hand(hand, _gun_aim_basis).lerp(ads_origin, k))
 		if xb:
-			_xb.charge = crossbow.charge
-			_xb.armed = crossbow.cooldown <= 0.0
 			var load := crossbow.progress(rules_of(WeaponCatalog.CROSSBOW))
-			var dip := smoothstep(0.1, 0.35, load) * (1.0 - smoothstep(0.7, 0.98, load)) * (1.0 - k)
-			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.35 * dip) * Basis(Vector3.BACK, 0.5 * dip), Vector3(0.03, -0.03, 0.05) * dip)
+			right_hand = _xb_anim.step(real_dt, crossbow.charge, load, _xb_pivot.transform if _xb_pivot.visible else gun_want)
+			_xb.pull = CrossbowAnim.pull(crossbow.charge)
+			_xb.armed = load >= CrossbowAnim.PUSHED
+			_xb.carried = right_hand.bolt
+			var lean: float = right_hand.lean
+			var dip := smoothstep(0.08, 0.3, load) * (1.0 - smoothstep(CrossbowAnim.LAID, 0.95, load)) * (1.0 - k)
+			var strain := 0.0035 * smoothstep(0.75, 1.0, crossbow.charge)  # no fim da corda os braços tremem
+			gun_want.origin += Vector3(0.21, 0.02, 0.12) * lean * (1.0 - k) + Vector3(sin(_sway_time * 47.0), sin(_sway_time * 61.0), 0.0) * strain * (1.0 - 0.7 * k)
+			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.3 * dip) * Basis(Vector3.BACK, 0.22 * lean * (1.0 - k)), Vector3.ZERO)
 		else:
 			_flash_model.loaded = flash.ammo > 0
 			var swing := sin(PI * _toss) * _toss
-			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, -0.9 * swing), Vector3(0.05, 0.12, -0.28) * swing)
+			var away := 0.0 if _flash_model.here() else 1.0 - smoothstep(0.0, 0.5, _toss)
+			_ball_low = lerpf(_ball_low, away, 1.0 - exp(-9.0 * real_dt))  # a mão desce para buscar a próxima
+			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, -0.9 * swing - 0.5 * _ball_low), Vector3(0.05, 0.12, -0.28) * swing + Vector3(-0.05, -0.2, 0.1) * _ball_low)
+			right_hand = {"left": gun_want * RiderArmsModel.ball_frame(FlashModel.RADIUS), "left_grip": 0.5 + 0.22 * _flash_model.squeeze() - 0.4 * swing}
 	if perch:
 		# O drone pousado no berço, na frente do peito; ao soltar, a mão empurra para cima.
 		_drone_model.loaded = drone.charges > 0

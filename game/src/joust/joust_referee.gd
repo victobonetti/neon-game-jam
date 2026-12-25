@@ -178,7 +178,7 @@ class Fighter:
 	var next_touch := -1.0
 	var blind_until := -1.0  ## cego pelo clarão (ADR-142)
 	var blind_total := 0.0
-	var blind_bonus := 0.0  ## dano a mais do próximo golpe que ele levar cego
+	var blind_bonus := 0.0  ## dano a mais de cada golpe que ele levar cego
 
 	func blinded(clock: float) -> bool:
 		return clock < blind_until
@@ -1556,9 +1556,8 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
 	if atk != null:
 		var extra := _perk_bonus(owner, atk, me, rider_damage + machine_damage)
-		if me.blind_bonus > 0.0 and me.blinded(clock) and by != WeaponCatalog.DRONE and by != WeaponCatalog.FLASH and rider_damage + machine_damage >= 2.0:
+		if me.blind_bonus > 0.0 and me.blinded(clock) and by != WeaponCatalog.FLASH:
 			extra += me.blind_bonus
-			me.blind_bonus = 0.0
 		if clock < atk.edge_until:
 			extra += SkillCatalog.ghost_edge(atk.perks, kind == &"fire" or by == WeaponCatalog.SHIELD)
 		mult *= atk.out_mult(clock, extra) * atk.assist_out

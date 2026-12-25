@@ -64,7 +64,7 @@ func _joint(name: StringName) -> Vector3:
 ## Um quadro montado. `p`: speed (m/s), accel (m/s²), yaw_rate (rad/s, + = esquerda), grip
 ## (Transform3D: punho esquerdo; ausente = no guidão), elbow (Vector3: para onde o cotovelo aponta),
 ## look (Vector3: para onde olha), bars (Transform3D: guidão virado), air (bool), still (0 a 1: parado, pé no
-## chão), dip (m: quanto a suspensão afundou).
+## chão), dip (m: quanto a suspensão afundou), right e right_blend (o punho direito fora do guidão).
 func animate(dt: float, p: Dictionary) -> void:
 	_t += dt
 	var speed: float = p.get("speed", 0.0)
@@ -114,6 +114,9 @@ func animate(dt: float, p: Dictionary) -> void:
 	# A direita não larga o guidão: se o tronco girou demais, ele cede.
 	var right := bars * _bar(true, -0.35 * clampf(accel * 0.12, 0.0, 1.0))
 	right.origin += Vector3(0.0, 0.035, 0.02) * sin(PI * clampf(_fidget / 0.6, 0.0, 1.0)) * (1.0 - brake)
+	var busy: float = p.get("right_blend", 0.0)
+	if busy > 0.0:  # a segunda mão na arma (a corda da besta, ADR-143)
+		right = right.interpolate_with(p.right, busy)
 	var far := chest * _joint(&"arm_r")
 	short = (right.origin - far).length() - (UPPER + FORE) * 0.985
 	if short > 0.0:

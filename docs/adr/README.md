@@ -149,6 +149,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [140](ADR-140-armas-escolhidas-no-comeco.md) | Primária e secundária escolhidas antes de começar; a pesada no meio; cartas só de melhoria | Aceito |
 | [141](ADR-141-melhorias-mais-variadas.md) | Troca de carta livre e sem repetição; 23 alterações que dão e cobram; mais cartas de número | Aceito |
 | [142](ADR-142-granada-de-luz-besta-e-drone.md) | Granada de luz, besta de neon e drone caçador, no visual Akira; mesa com quatro pesadas | Aceito |
+| [143](ADR-143-besta-a-duas-maos-granada-esfera-drone-cunha.md) | Besta a duas mãos, granada em esfera e drone em cunha | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

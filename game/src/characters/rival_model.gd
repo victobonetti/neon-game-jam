@@ -80,6 +80,7 @@ var _look_at: Variant = null  ## ponto do mundo que o piloto acompanha com a cab
 var _elbow := RiderBody.ELBOW
 var _gun_dir := Vector3.FORWARD
 var _gun_kick := 0.0
+var _right := []
 var _hold: Variant = null  ## punho da arma pedido por quem a segura (espada, bastão, metralhadora)
 var _last_heading := NAN
 var _speed := 0.0
@@ -316,6 +317,11 @@ func hold(weapon: Transform3D, size: float = 1.0, elbow: Vector3 = RiderBody.ELB
 	_elbow = elbow
 
 
+## A mão direita fora do guidão neste quadro: `wrist` no espaço da moto, `blend` 0 a 1.
+func reach_right(wrist: Transform3D, blend: float) -> void:
+	_right = [_level() * wrist, blend]
+
+
 static func _grip_on(weapon: Transform3D, size: float) -> Transform3D:
 	var grip := RiderArms.gun_hand_frame()
 	return weapon.orthonormalized() * Transform3D(grip.basis, grip.origin * size)
@@ -479,6 +485,10 @@ func _ride(delta: float) -> void:
 	elif lance_pivot.visible:
 		p.grip = lance_pivot.transform * RiderArms.lance_hand_frame()
 	_hold = null
+	if not _right.is_empty():
+		p.right = _right[0]
+		p.right_blend = _right[1]
+		_right = []
 	if _look_at is Vector3 and is_inside_tree():
 		var to := global_transform.affine_inverse() * (_look_at as Vector3) - RiderBody.HEAD
 		if to.length() > 0.5 and to.z < to.length() * 0.35:  # quem ficou para trás não é seguido

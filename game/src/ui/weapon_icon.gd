@@ -80,28 +80,23 @@ static func paint(on: CanvasItem, id: StringName, c: Vector2, w: float, ink: Col
 					fan.append(c + Vector2.from_angle(TAU * k / 3.0 - PI * 0.5 + 0.5 - j / 3.0) * r * 0.13)
 				on.draw_colored_polygon(fan, ink)
 			on.draw_circle(c, r * 0.08, ink)
-		WeaponCatalog.FLASH:  # lata deitada com as janelas acesas e raios saindo
-			_poly(on, c, r, [-0.72, -0.2, -0.6, -0.27, -0.42, -0.27, -0.42, 0.27, -0.6, 0.27, -0.72, 0.2], ink)
-			_ring(on, c, r, [-0.38, -0.2, 0.12, -0.2, 0.12, 0.2, -0.38, 0.2], ink)
-			_poly(on, c, r, [-0.28, -0.1, 0.02, -0.1, 0.02, 0.1, -0.28, 0.1], ink)
-			_poly(on, c, r, [0.16, -0.27, 0.32, -0.27, 0.4, -0.12, 0.4, 0.12, 0.32, 0.27, 0.16, 0.27], ink)
-			for ray: Array in [[0.54, 0.0, 0.98, 0.0], [0.5, -0.2, 0.84, -0.42], [0.5, 0.2, 0.84, 0.42]]:
-				_line(on, c, r, ray, ink, 0.08)
+		WeaponCatalog.FLASH:  # esfera com as duas linhas cruzadas e o brilho em volta
+			on.draw_circle(c, r * 0.36, ink)
+			_line(on, c, r, [-0.36, 0.06, -0.2, 0.12, 0.0, 0.14, 0.2, 0.12, 0.36, 0.06], dark, 0.08)
+			_line(on, c, r, [-0.06, -0.36, -0.12, -0.18, -0.14, 0.0, -0.12, 0.18, -0.06, 0.36], dark, 0.08)
+			for a: float in [0.0, 0.62, -0.62, PI, PI + 0.62, PI - 0.62]:
+				on.draw_line(c + Vector2.from_angle(a) * r * 0.5, c + Vector2.from_angle(a) * r * (0.92 if absf(sin(a)) < 0.1 else 0.76), ink, maxf(1.0, 0.07 * r))
 		WeaponCatalog.CROSSBOW:  # de cima: arco varrido, corda em V e o virote
 			_poly(on, c, r, [-1.0, -0.09, 0.34, -0.06, 0.34, 0.06, -1.0, 0.09], ink)
 			_poly(on, c, r, [0.36, -0.05, 0.78, -0.05, 0.76, -0.15, 1.0, 0.0, 0.76, 0.15, 0.78, 0.05, 0.36, 0.05], ink)
 			for s: float in [-1.0, 1.0]:
 				_poly(on, c, r, [0.3, s * 0.02, 0.44, s * 0.02, 0.4, s * 0.24, 0.06, s * 0.46, 0.02, s * 0.4, 0.26, s * 0.2], ink)
 				_line(on, c, r, [0.04, s * 0.43, -0.42, s * 0.05], ink, 0.045)
-		WeaponCatalog.DRONE:  # de frente: olho, braços e rotores
-			_poly(on, c, r, [-0.34, -0.06, -0.2, -0.24, 0.2, -0.24, 0.34, -0.06, 0.2, 0.2, -0.2, 0.2], ink)
-			on.draw_circle(c + Vector2(0, -0.02) * r, r * 0.12, dark)
-			on.draw_circle(c + Vector2(0, -0.02) * r, r * 0.06, ink)
-			_poly(on, c, r, [-0.05, 0.22, 0.05, 0.22, 0.04, 0.44, -0.04, 0.44], ink)
-			for s: float in [-1.0, 1.0]:
-				_line(on, c, r, [s * 0.3, -0.1, s * 0.68, -0.18], ink, 0.08)
-				_line(on, c, r, [s * 0.68, -0.18, s * 0.68, -0.32], ink, 0.08)
-				_line(on, c, r, [s * 0.38, -0.33, s * 0.98, -0.33], ink, 0.08)
+		WeaponCatalog.DRONE:  # cunha de lado, com a barra de luz no nariz e as placas embaixo
+			_poly(on, c, r, [0.92, 0.06, 0.06, -0.34, -0.86, -0.14, -0.9, 0.1, -0.5, 0.24, 0.5, 0.24, 0.9, 0.14], ink)
+			_poly(on, c, r, [0.72, 0.0, 0.1, -0.26, -0.02, -0.02], dark)
+			_line(on, c, r, [-0.82, 0.08, 0.6, 0.08], dark, 0.05)
+			_line(on, c, r, [-0.42, 0.38, 0.4, 0.38], ink, 0.08)
 		_:
 			on.draw_circle(c, r * 0.2, ink)
 
