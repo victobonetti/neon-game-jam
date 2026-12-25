@@ -40,6 +40,8 @@ func test_weapons_show_up_only_in_the_heavy_hand() -> void:
 					assert_false(run.taken.has(u.id), "%s não repete" % u.id)
 					assert_true(UpgradeCatalog.fits(u, run.weapons, run.skill), "%s serve para as armas de agora" % u.id)
 			run.take(hand[k % 3])
+			while not run.hands.is_empty():
+				run.take(run.deal()[k % 3])
 		assert_eq(heavy_hands, 1)
 		assert_eq(run.weapons.size(), 3)
 	CampaignRun.current = null
@@ -68,25 +70,50 @@ func test_upgrades_of_a_dropped_weapon_sleep_and_come_back() -> void:
 	CampaignRun.current = null
 
 
-## ADR-141: a troca dá qualquer assunto, e nada que a mão já mostrou volta em lugar nenhum.
-func test_reroll_is_free_and_never_repeats() -> void:
-	var became := {}
-	for k in 150:
+## ADR-154: a mão tem um assunto só; a troca fica nele, na mesma raridade, e nada que ela já mostrou volta.
+func test_a_hand_keeps_its_theme() -> void:
+	for k in 120:
 		var run := CampaignRun.start(k)
 		run.start_as(SkillCatalog.IDS[k % 3])
+		var theme: StringName = [WeaponCatalog.PHYSICAL, WeaponCatalog.LIGHT, CampaignRun.ARMS, CampaignRun.GENERAL][k % 4]
+		run.hands = [theme]
 		run.deal()
 		var all := run.cards.map(func(c: Dictionary) -> StringName: return c.id)
+		var groups := {}
+		for c in run.cards:
+			groups[UpgradeCatalog.group(c)] = true
+			assert_eq(UpgradeCatalog.is_for_weapon(c), theme != CampaignRun.GENERAL, "%s na mão %s" % [c.id, theme])
+			assert_true(theme in [CampaignRun.ARMS, CampaignRun.GENERAL] or UpgradeCatalog.group(c) == theme)
+		if theme == CampaignRun.ARMS:
+			assert_true(groups.size() >= 2, "uma de cada arma")
 		for i in 3:
-			var was_weapon := UpgradeCatalog.is_for_weapon(run.cards[i])
 			var tier := int(run.cards[i].tier)
 			assert_true(run.reroll(i), "troca")
 			assert_false(all.has(run.cards[i].id), "%s já tinha aparecido" % run.cards[i].id)
 			all.append(run.cards[i].id)
 			assert_eq(int(run.cards[i].tier), tier, "mesma raridade")
-			if was_weapon:
-				became[UpgradeCatalog.group(run.cards[i])] = true
+			if theme == CampaignRun.GENERAL:
+				assert_false(UpgradeCatalog.is_for_weapon(run.cards[i]))
 			assert_false(run.reroll(i), "só uma vez")
-	assert_eq(became.size(), 4, "carta de arma vira primária, secundária, skill ou piloto: %s" % [became.keys()])
+	CampaignRun.current = null
+
+
+## No roguelike arma e geral se alternam, e vencer um chefe dá as duas.
+func test_run_alternates_and_bosses_give_both() -> void:
+	var run := CampaignRun.start(2)
+	var count := {}
+	for level in CampaignRun.LEVEL_COUNT - 1:
+		run.level = level
+		run.deal()
+		assert_eq(run.hands.size(), 2 if run.is_boss() else 1)
+		while true:
+			count[run.theme()] = int(count.get(run.theme(), 0)) + 1
+			run.take(run.cards[0])
+			if run.hands.is_empty():
+				break
+			run.deal()
+	assert_eq(count[CampaignRun.CHOICE], 1)
+	assert_true(absi(count[CampaignRun.ARMS] - count[CampaignRun.GENERAL]) <= 2, "%s" % count)
 	CampaignRun.current = null
 
 
@@ -347,12 +374,12 @@ func test_drag_turns_instead_of_picking() -> void:
 	card.free()
 
 
-## ADR-152: a antimatéria só entra no sorteio depois de duas cartas da granada.
-func test_antimatter_waits_for_two_grenade_cards() -> void:
+## ADR-152: a antimatéria só entra no sorteio depois de outra carta da granada.
+func test_antimatter_waits_for_a_grenade_card() -> void:
 	var u := UpgradeCatalog.find(&"antimateria")
 	assert_false(UpgradeCatalog.ready(u, []))
-	assert_false(UpgradeCatalog.ready(u, [&"bolsa", &"faro"]), "a do drone não conta")
-	assert_true(UpgradeCatalog.ready(u, [&"bolsa", &"magnesio"]))
+	assert_false(UpgradeCatalog.ready(u, [&"faro"]), "a do drone não conta")
+	assert_true(UpgradeCatalog.ready(u, [&"bolsa"]))
 	assert_true(UpgradeCatalog.ready(UpgradeCatalog.find(&"couraca"), []))
 	var seen := false
 	for k in 200:
@@ -361,6 +388,17 @@ func test_antimatter_waits_for_two_grenade_cards() -> void:
 		run.weapons = [WeaponCatalog.FLASH] as Array[StringName]
 		assert_true(run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") != &"antimateria", "cedo demais")
 		run.apply(&"bolsa")
-		run.apply(&"magnesio")
 		seen = seen or run.pick_upgrade(UpgradeCatalog.PRISMATIC, CampaignRun.Want.WEAPON).get("id", &"") == &"antimateria"
-	assert_true(seen, "depois delas, aparece")
+	assert_true(seen, "depois dela, aparece")
+
+
+## ADR-154: quanto mais rara a carta de dano do drone, mais ela rende por lançamento.
+func test_drone_damage_cards_follow_rarity() -> void:
+	var base := JoustRules.new()
+	var gain := {}
+	for id: StringName in [&"bateria_extra", &"bala_pesada", &"nucleo_guerra", &"dupla"]:
+		var u := UpgradeCatalog.find(id)
+		var r := WeaponStats.rules_for(base, WeaponCatalog.DRONE, u.mods)
+		gain[id] = r.drone_rider * floorf(r.drone_time / r.drone_rate + 0.01) * r.drone_count
+	assert_true(gain[&"bateria_extra"] < gain[&"bala_pesada"], "prata < ouro: %s" % gain)
+	assert_true(gain[&"bala_pesada"] < minf(gain[&"nucleo_guerra"], gain[&"dupla"]), "ouro < prismática: %s" % gain)

@@ -211,10 +211,10 @@ const TABLE := {
 	&"granada": {
 		"flash_ammo": 2,
 		"flash_level": 1,  ## quantas cartas ela já tem, de 1 a 5: só a cor e as linhas (FlashModel, ADR-151)
-		"flash_regen": 7.0,  ## s até cada uma voltar
+		"flash_regen": 9.0,  ## s até cada uma voltar
 		"flash_fuse": 0.8,  ## s até estourar sozinha
 		"flash_throw": 34.0,  ## m/s, somados aos da moto
-		"flash_time": 4.0,  ## s cego olhando direto para ela
+		"flash_time": 2.5,  ## s cego olhando direto para ela
 		"flash_radius": 60.0,  ## m
 		"flash_bonus": 0.3,  ## dano a mais de todo golpe em quem está cego
 		"flash_damage": 12.0,  ## só em quem está colado no estouro
@@ -241,7 +241,7 @@ const TABLE := {
 		"drone_speed": 95.0,  ## m/s: mais que qualquer moto
 		"drone_find": 25.0,  ## m em que gruda
 		"drone_search": 5.0,  ## s voando sem achar ninguém
-		"drone_time": 8.0,  ## s atirando
+		"drone_time": 6.0,  ## s atirando
 		"drone_rate": 0.4,  ## s entre tiros
 		"drone_rider": 2.1,
 		"drone_machine": 0.9,

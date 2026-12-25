@@ -16,7 +16,7 @@ const STATS := preload("res://src/vehicle/bike_stats_default.tres")
 const DT_DUEL := 1.0 / 120.0
 const DT_CROWD := 1.0 / 60.0  ## com mais gente, metade dos passos: o servidor é pequeno e os golpes são varridos entre um passo e outro
 const MAX_STEPS := 30  ## passos por quadro, para o servidor atrasado não travar
-const CARD_TIME := 20.0  ## ADR-98: esperas menores entre as lutas
+const CARD_TIME := 15.0  ## s por carta a escolher; duas por round (ADR-154)
 const OPENING_TIME := 35.0
 const LOAD_TIME := 75.0
 const COUNTDOWN := 3.0
@@ -430,7 +430,7 @@ func tick(p_now: float, real_dt: float) -> void:
 func _open_cards() -> void:
 	_clear_round()
 	phase = Phase.CARDS
-	deadline = now + (OPENING_TIME if game.picks_after_open() > 1 else CARD_TIME)
+	deadline = now + maxf(OPENING_TIME if game.round_index == 0 else 20.0, CARD_TIME * game.picks_after_open())
 	game.open_cards()
 	for i in seats.size():
 		_send_cards(i)

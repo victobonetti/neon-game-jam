@@ -14,15 +14,16 @@ const CRUISE_UP := 2.4  ## m do chão em que o drone voa
 const ORBIT := 3.8  ## m em volta do alvo
 const ORBIT_UP := 1.1  ## m acima do peito
 const HIT_SIZE := 0.9  ## m em volta do drone que uma bala pega, no tamanho que for
-const LINK_HEAL := 1.0  ## ELO VITAL: por tiro certo
+const LINK_HEAL := 0.5  ## ELO VITAL: por tiro certo
 const MELEE_REACH := 5.2  ## m: um golpe de quem ele persegue o derruba
 const PARRY_HURT := 10.0  ## a aura devolve o tiro no próprio drone
 
 const WELL_REACH := 26.0  ## m: POÇO DE GRAVIDADE
 ## ANTIMATÉRIA (ADR-152): 1 s de aviso, 3 s puxando.
-const HOLE_WARN := 1.0
-const HOLE_TIME := 3.0
-const HOLE_REACH := 24.0  ## m
+const REST := 3.0  ## s em que quem voltou a enxergar não pode ser cegado (ADR-154)
+const HOLE_WARN := 1.3
+const HOLE_TIME := 2.0
+const HOLE_REACH := 16.0  ## m
 const HOLE_CORE := 2.6  ## m: quem chega aqui some
 const HOLE_PULL := 16.0  ## m/s que ele arrasta no centro; menos longe
 const HOLE_BOSS := 50.0  ## no piloto e na moto de um chefe, uma vez
@@ -108,7 +109,7 @@ func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 		if d < TOUCH:
 			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / TOUCH), 0.0, &"blast", WeaponCatalog.FLASH, point)
 		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < TOUCH else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
-		if seconds < MIN_BLIND:
+		if seconds < MIN_BLIND or f.blind_until > 0.0 and _ref.clock < f.blind_until + REST:
 			continue
 		blind(i, owner, seconds)
 		f.blind_bonus = own.flash_bonus
@@ -139,7 +140,7 @@ func exposure(i: int, point: Vector3, radius: float) -> float:
 	return clampf(seen, 0.0, 1.0) * (1.0 - 0.6 * smoothstep(0.6, 1.0, d / radius))
 
 
-## `i` fica cego por `seconds`. Uma segunda granada só estica: a tela não pisca.
+## `i` fica cego por `seconds`. A tela não pisca: o que já corria não encurta.
 func blind(i: int, owner: int, seconds: float) -> void:
 	var f: Object = _ref.fighters[i]
 	var until: float = _ref.clock + seconds

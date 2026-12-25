@@ -936,7 +936,7 @@ func _fire_gun() -> void:
 	var damage := 3.0 if perks.has(&"ultima_bala") and gun.ammo <= 0 else 1.0
 	fired.emit(muzzle, dir, damage)
 	if perks.has(&"tiro_duplo"):
-		fired.emit(muzzle + global_transform.basis.x * 0.12, dir.rotated(Vector3.UP, deg_to_rad(0.35)), damage)
+		fired.emit(muzzle + global_transform.basis.x * 0.12, dir.rotated(Vector3.UP, deg_to_rad(0.35)), damage * GunState.TWIN)
 
 
 ## Ponto (espaço da moto) para onde a arma na mão aponta: o olhar, o rival à frente ou reto.

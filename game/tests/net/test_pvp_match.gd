@@ -33,7 +33,7 @@ func test_maps_rotate_through_all() -> void:
 	assert_eq(seen.size(), 3)
 
 
-func test_opening_gives_two_picks_and_then_one() -> void:
+func test_every_round_gives_a_weapon_and_a_general_card() -> void:
 	var m := PvpMatch.new(5, 3)
 	m.open_cards()
 	assert_eq(m.runs[0].cards.size(), 3)
@@ -46,7 +46,45 @@ func test_opening_gives_two_picks_and_then_one() -> void:
 	assert_true(m.cards_done())
 	m.finish_round(0)
 	m.open_cards()
-	assert_eq(m.picks_left[0], 1)
+	assert_eq(m.picks_left[0], 2)
+
+
+## ADR-154: a carta de arma gira, nenhuma arma passa de duas e a raridade de cada mão é igual para todos.
+func test_weapon_cards_rotate_and_are_capped() -> void:
+	var A := CampaignRun.ARMS
+	var G := CampaignRun.GENERAL
+	for plan: Array in [[1, [[CampaignRun.CHOICE, G]]], [3, [[&"fisica", G], [CampaignRun.CHOICE, G], [A, G]]],
+			[5, [[&"fisica", G], [&"leve", G], [CampaignRun.CHOICE, G], [&"pesada", G], [A, G]]]]:
+		var m := PvpMatch.new(plan[0], 8, PvpMatch.ARENA, 3)
+		for run in m.runs:
+			run.start_as(SkillCatalog.TEMPO)
+		for r: Array in plan[1]:
+			m.open_cards()
+			assert_eq(m.runs[0].hands.map(func(h: StringName) -> String: return str(h)), r.map(func(h: StringName) -> String: return str(h)), "melhor de %d" % plan[0])
+			m.pick_for_absent()
+			m.round_index += 1
+	for s in 25:
+		var m := PvpMatch.new(7, s, PvpMatch.ARENA, 3)
+		for run in m.runs:
+			run.start_as(SkillCatalog.IDS[s % 3])
+		for r in 7:
+			m.open_cards()
+			while not m.cards_done():
+				for slot in 3:
+					assert_eq(m.runs[slot].forced_tier, m.runs[0].forced_tier)
+				for slot in 3:
+					for i in 3:
+						m.reroll(slot, i)
+					m.pick(slot, (s + slot) % 3)
+			m.round_index += 1
+		for run in m.runs:
+			var by := {}
+			for id in run.taken:
+				var u := UpgradeCatalog.find(id)
+				if UpgradeCatalog.is_for_weapon(u):
+					by[UpgradeCatalog.group(u)] = int(by.get(UpgradeCatalog.group(u), 0)) + 1
+			for g: StringName in by:
+				assert_true(by[g] <= PvpMatch.WEAPON_CAP, "%s com %d" % [g, by[g]])
 
 
 ## A raridade é a mesma dos dois lados; quem perdeu troca cada carta duas vezes.
@@ -166,7 +204,7 @@ func test_hunt_stages_lives_and_growth() -> void:
 	solo.open_cards()
 	assert_eq(solo.picks_left[0], 2)
 	solo.finish_hunt(false, [], [10.0])
-	assert_eq([solo.stage, solo.lives, solo.picks_after_open()], [0, 2, 1])
+	assert_eq([solo.stage, solo.lives, solo.picks_after_open()], [0, 2, 1], "repetir a etapa dá só a geral")
 	for i in 5:
 		assert_false(solo.is_over())
 		solo.finish_hunt(true, [0], [10.0])

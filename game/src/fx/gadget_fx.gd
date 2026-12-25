@@ -124,7 +124,7 @@ func _process(delta: float) -> void:
 			var h: Dictionary = gadgets.holes[i]
 			var track: RingTrack = (referee.get("fighters") as Array)[0].sim.track
 			var q := track.project(h.pos)
-			var growl := float(_hum.get(-1 - i, 0.0)) - delta if h.age > Gadgets.HOLE_WARN + 0.7 else 0.0
+			var growl := float(_hum.get(-1 - i, 0.0)) - delta if h.age > Gadgets.HOLE_WARN + 0.45 else 0.0
 			if growl < 0.0:  # o ronco fica enquanto ele puxa
 				growl = 0.45
 				Sfx.play_at(self, &"hum", h.pos, 2.0, 0.4)

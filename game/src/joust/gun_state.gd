@@ -4,6 +4,7 @@ extends RefCounted
 ## atira (bike.gd, rival_bike.gd) leem e mexem aqui; as balas vivem no árbitro.
 ## A pistola ocupa a mão da lança: com ela na mão, a lança fica no coldre e não golpeia.
 
+const TWIN := 0.5  ## dano da segunda bala do CANO DUPLO, × o da primeira (ADR-154)
 const IDLE_RELOAD := 2.0  ## s sem atirar até completar o pente sozinha (ADR-135)
 
 var tops_up := false  ## completa o pente parado; ligado nas armas de quem joga
