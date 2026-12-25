@@ -31,6 +31,13 @@ var level := 1:
 			if _ball != null:
 				_draw_lines()
 				_show()
+var dark := false:  ## carregada de antimatéria (ADR-152): luz violeta e um anel que gira em volta
+	set(value):
+		if value != dark:
+			dark = value
+			if _ball != null:
+				_draw_lines()
+				_show()
 var lit := 0.0  ## 0 a 1: as linhas
 var _ball: Node3D
 var _halves: Array[Node3D] = []
@@ -131,6 +138,12 @@ func _show() -> void:
 	if _wave.visible:
 		_wave.scale = Vector3.ONE * (1.0 + 1.5 * sqrt(wave))
 		_wave_mat.set_shader_parameter("level", 1.8 * (1.0 - wave))
+		_wave.rotation = Vector3.ZERO
+	elif dark and lit > 0.01:
+		_wave.visible = true
+		_wave.scale = Vector3.ONE * (1.22 + 0.04 * sin(_clock * 7.0))
+		_wave.rotation = Vector3(0.5 + 0.35 * sin(_clock * 1.7), _clock * 2.0, 0.4)
+		_wave_mat.set_shader_parameter("level", 1.5)
 
 
 ## Mais cartas: outra cor e mais linhas. 1: o cinto. 2 e 3: os meridianos. 4: os dois anéis. 5: o fecho também.
@@ -151,7 +164,7 @@ func _draw_lines() -> void:
 	_lines.mesh = AkiraKit.tubes(thin, 0.0021)
 	_mist.mesh = AkiraKit.tubes(thin, 0.0085)
 	for m: ShaderMaterial in [_line_mat, _halo, _wave_mat]:
-		m.set_shader_parameter("tint", color_of(level))
+		m.set_shader_parameter("tint", color_of(TOP if dark else level))
 
 
 ## Anel em volta da esfera: na latitude `lat`, ou no plano de `x` e `y`. `r`: × o raio.

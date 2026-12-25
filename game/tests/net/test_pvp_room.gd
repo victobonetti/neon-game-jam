@@ -320,3 +320,20 @@ func test_cards_time_out() -> void:
 	room.tick(now, 0.02)
 	assert_eq(int(a.last("match_end").winner), 0, "quem não carregou perde")
 	_end()
+
+
+## ADR-152: com ANTIMATÉRIA só a primeira granada vira buraco, e as duas telas sabem de quem é.
+func test_antimatter_opens_one_hole_on_both_screens() -> void:
+	_start(WeaponCatalog.FLASH)
+	room.referee.get("fighters")[0].perks.append(&"antimateria")
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.FLASH
+		if p.t > 0.3:
+			p.shots = [{"kind": BikeSample.Shot.FLASH, "t": p.t, "origin": room.bikes[0].sim.world_position() + Vector3.UP * 1.4, "dir": room.bikes[0].sim.forward_vector()}]
+	_run(PvpRoom.COUNTDOWN + 4.5)
+	assert_eq(a.events("hole_opened").size(), 1, "uma vez por luta")
+	assert_eq(b.events("hole_opened").size(), 1)
+	assert_eq(int(a.events("hole_opened")[0][1]), 0, "ANA vê como dela")
+	assert_eq(int(b.events("hole_opened")[0][1]), 1, "BIA vê como do rival")
+	assert_eq(a.events("flash_burst").size(), 2)
+	_end()

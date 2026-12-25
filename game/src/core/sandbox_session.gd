@@ -1,15 +1,22 @@
 extends "res://src/core/joust_session.gd"
-## Sandbox (ADR-66, ADR-150): o mapa do tutorial com todas as armas do catálogo, bonecos que não atacam e renascem,
+## Sandbox (ADR-66, ADR-150): o mapa do tutorial com todas as armas do catálogo, motos que não atacam, bonecos parados
+## para testar golpes (ADR-153), todos renascem,
 ## jogador invulnerável e munição sem fim. U abre os aprimoramentos: qualquer um, quantos quiser.
 
 const TreinoArena := preload("res://src/tracks/treino_arena.gd")
 const MAP := &"treino"
 
-const REVIVE_DELAY := 4.0  ## s de jogo com o boneco caído antes de voltar
+const REVIVE_DELAY := 4.0  ## s de jogo com a moto caída antes de voltar
+const DOLL_DELAY := 1.5  ## o mesmo para um boneco parado
+## Bonecos parados: [m à frente da largada, x]. Três lado a lado, um sozinho e dois em fila; o meio da pista fica livre.
+const DOLLS := [[90.0, -8.0], [90.0, -4.0], [90.0, 4.0], [170.0, -3.5], [280.0, 4.0], [286.0, 4.0]]
 
 var run := SandboxRun.new()
 var panel: SandboxPanel
 var _down_time: Array[float] = []
+var _movers := 0  ## quantos dos `rivals` andam; os outros são bonecos parados
+var _start_s := 0.0
+var _way := 1
 var _open_button: Button
 
 
@@ -24,8 +31,9 @@ func _ready() -> void:
 	super()
 	referee.set("endless", true)
 	for i in rivals.size():
-		_make_dummy(i + 1)
 		_down_time.append(0.0)
+		if i < _movers:
+			_make_dummy(i + 1)
 	var label := Label.new()
 	label.text = "SANDBOX  •  invulnerável, munição infinita"
 	label.add_theme_font_size_override("font_size", 10)
@@ -48,6 +56,28 @@ func _ready() -> void:
 		if id == &"colapso":
 			_collapse_fx(point))
 	use_upgrades(SandboxRun.kept)
+
+
+func _spawn_rivals() -> void:
+	super()
+	_movers = rivals.size()
+	_start_s = (bike.get("sim") as BikeSim).s
+	for k in DOLLS.size():
+		_stand_doll(k)
+	for i in rivals.size():
+		_team(i + 1)
+
+
+## Todos do mesmo lado: as motos não batem nos bonecos nem brigam entre si.
+func _team(index: int) -> void:
+	referee.get("fighters")[index].set("side", 1)
+
+
+## O boneco `k` no lugar dele, de frente para quem sai da largada.
+func _stand_doll(k: int, slot: int = -1) -> void:
+	var way := (bike.get("sim") as BikeSim).direction if slot < 0 else _way
+	_way = way
+	spawn_rival(track.wrap_s(_start_s + float(DOLLS[k][0]) * way), DOLLS[k][1], -way, RivalModel.PALETTES[0], 91 + k, slot, &"boneco")
 
 
 func map_id() -> StringName:
@@ -100,7 +130,7 @@ func _physics_process(delta: float) -> void:
 		if not fighters[i + 1].get("down"):
 			continue
 		_down_time[i] += delta
-		if _down_time[i] >= REVIVE_DELAY:
+		if _down_time[i] >= (REVIVE_DELAY if i < _movers else DOLL_DELAY):
 			_down_time[i] = 0.0
 			_revive(i + 1)
 
@@ -119,6 +149,7 @@ func _protect_player() -> void:
 	(bike.get("machine_gun") as MachineGunState).reserve = rules.mg_reserve_max
 	(bike.get("nuke") as NukeState).charges = maxi(1, (bike.get("nuke") as NukeState).charges)
 	(bike.get("drone") as DroneState).charges = maxi(1, (bike.get("drone") as DroneState).charges)
+	(referee.call("gadgets") as Gadgets).spent.erase(0)  # antimatéria à vontade
 	var lance := bike.get("lance_state") as LanceState
 	if lance.broken:
 		lance.rearm()
@@ -137,12 +168,18 @@ func _make_dummy(index: int) -> void:
 	node.set("target_chooser", func() -> Array: return [bike.get("sim"), bike.get("lance_state")])
 
 
-## O boneco caído volta do outro lado do anel, vindo de frente.
+## Quem caiu volta: a moto do outro lado do anel, vindo de frente; o boneco, no lugar dele.
 func _revive(index: int) -> void:
 	var old := rivals[index - 1]
+	if index > _movers:
+		_stand_doll(index - 1 - _movers, index)
+		_team(index)
+		old.queue_free()
+		return
 	var p := bike.get("sim") as BikeSim
 	var s := track.wrap_s(p.s + track.length() * (0.4 + 0.1 * index))
 	var palette: Dictionary = RivalModel.PALETTES[(index - 1) % RivalModel.PALETTES.size()]
 	spawn_rival(s, -3.0 + 3.0 * (index - 1), -p.direction, palette, 7 + index * 13, index)
 	_make_dummy(index)
+	_team(index)
 	old.queue_free()

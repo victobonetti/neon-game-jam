@@ -13,6 +13,7 @@ var _cans: Array[FlashModel] = []
 var _drones: Dictionary = {}  ## dono → os modelos dele, já na forma certa (ADR-146); −1 = só para o aquecimento
 var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
+var _holes: Array[BlackHoleFx] = []
 var _wrecks: Array[Dictionary] = []
 var _hum: Dictionary = {}  ## id do drone → s até o próximo zumbido
 var _time := 0.0
@@ -26,10 +27,13 @@ func _ready() -> void:
 	_drone(0, 0)
 	_drone(-1, 0)
 	_beam()
+	_hole()
 	if referee == null:
 		return
 	referee.connect("flash_burst", _on_burst)
 	referee.connect("blinded", _on_blinded)
+	referee.connect("hole_opened", _on_hole)
+	referee.connect("perk_fired", _on_perk)
 	referee.connect("drone_locked", _on_locked)
 	referee.connect("drone_shot", _on_shot)
 	referee.connect("drone_struck", _on_struck)
@@ -43,6 +47,14 @@ func _can() -> FlashModel:
 	node.visible = false
 	add_child(node)
 	_cans.append(node)
+	return node
+
+
+func _hole() -> BlackHoleFx:
+	var node := BlackHoleFx.new()
+	node.visible = false
+	add_child(node)
+	_holes.append(node)
 	return node
 
 
@@ -102,7 +114,28 @@ func _process(delta: float) -> void:
 		if _cans[i].visible:
 			var g: Dictionary = gadgets.flashes[i]
 			_cans[i].level = _flash_level(int(g.owner))
+			_cans[i].dark = g.dark
 			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
+	while _holes.size() < gadgets.holes.size():
+		_hole()
+	for i in _holes.size():
+		var on := i < gadgets.holes.size()
+		if on:
+			var h: Dictionary = gadgets.holes[i]
+			var track: RingTrack = (referee.get("fighters") as Array)[0].sim.track
+			var q := track.project(h.pos)
+			var growl := float(_hum.get(-1 - i, 0.0)) - delta if h.age > Gadgets.HOLE_WARN + 0.7 else 0.0
+			if growl < 0.0:  # o ronco fica enquanto ele puxa
+				growl = 0.45
+				Sfx.play_at(self, &"hum", h.pos, 2.0, 0.4)
+			_hum[-1 - i] = growl
+			_holes[i].show_at(h.pos, track.surface_normal(q.x, clampf(q.y, -track.half_width, track.half_width)), h.age)
+		elif _holes[i].visible:
+			var at := _holes[i].global_position
+			Sfx.play_at(self, &"hole_shut", at, 2.0)
+			ImpactFx.star(self, at, FlashModel.color_of(FlashModel.TOP), 4.0, 0.2)
+			ImpactFx.light_flash(self, at, FlashModel.color_of(FlashModel.TOP), 8.0, 16.0, 0.2)
+		_holes[i].visible = on
 	var used := {}
 	for d in gadgets.drones:
 		var owner := int(d.owner)
@@ -156,6 +189,22 @@ func _on_burst(owner: int, point: Vector3) -> void:
 	var own := tint if dark else FlashModel.color_of(_flash_level(owner))  # o rastro do estouro na cor das linhas dela
 	ImpactFx.ring(self, point, Vector3.UP, own, 7.0, 0.35)
 	ImpactFx.streaks(self, point, own, 26, 20.0, 0.35)
+
+
+## O anel no chão mostra até onde ele puxa.
+func _on_hole(owner: int, point: Vector3, _since: float) -> void:
+	var tint := FlashModel.color_of(FlashModel.TOP)
+	Sfx.play_at(self, &"hole", point, 5.0)
+	ImpactFx.ring(self, point, Vector3.UP, tint, (referee.call("gadgets") as Gadgets).hole_reach(owner), Gadgets.HOLE_WARN)
+
+
+## GRAVIDADE: o ar corre para dentro.
+func _on_perk(id: StringName, point: Vector3) -> void:
+	if id != &"poco":
+		return
+	Sfx.play_at(self, &"hole_shut", point, 1.0, 0.8)
+	ImpactFx.star(self, point, FlashModel.color_of(FlashModel.TOP), 3.0, 0.25)
+	ImpactFx.ring(self, point, Vector3.UP, FlashModel.color_of(FlashModel.TOP), Gadgets.WELL_REACH * 0.5, 0.3)
 
 
 ## Quem ficou cego solta faíscas claras em volta da cabeça: dá para ver que ele não vê.

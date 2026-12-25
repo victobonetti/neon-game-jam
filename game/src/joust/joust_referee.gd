@@ -64,6 +64,7 @@ signal guard_opened(index: int, until: float, mult: float)
 ## Granada de luz e drone (ADR-142), avisados por `Gadgets`.
 signal flash_thrown(owner: int, origin: Vector3)
 signal flash_burst(owner: int, point: Vector3)
+signal hole_opened(owner: int, point: Vector3, since: float)  ## ANTIMATÉRIA (ADR-152); `since`: relógio em que abriu
 signal blinded(index: int, owner: int, seconds: float)
 signal drone_launched(owner: int, id: int, s: float, x: float, high: float, way: int)
 signal drone_locked(target: int, id: int)  ## −1: voltou a procurar

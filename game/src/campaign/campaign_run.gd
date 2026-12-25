@@ -384,7 +384,7 @@ func _roll_tier() -> int:
 func pick_upgrade(tier: int, want: Want) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) and not UpgradeCatalog.clashes(u, taken))
+			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) and UpgradeCatalog.ready(u, taken) and not UpgradeCatalog.clashes(u, taken))
 		if want == Want.ANY and not pool.is_empty():
 			var groups := {}
 			for u: Dictionary in pool:

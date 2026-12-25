@@ -158,6 +158,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [149](ADR-149-ordem-das-cartas.md) | A ordem das cartas não muda os números, e o drone evolui em silêncio | Aceito |
 | [150](ADR-150-sandbox-com-aprimoramentos.md) | Sandbox com aprimoramentos à vontade, no mapa do tutorial | Aceito |
 | [151](ADR-151-granada-de-aco-que-acende-no-aperto.md) | Granada de aço que acende no aperto da mão | Aceito |
+| [152](ADR-152-gravidade-e-antimateria.md) | GRAVIDADE e ANTIMATÉRIA: a granada que puxa e a que destrói | Aceito |
+| [153](ADR-153-bonecos-parados-no-sandbox.md) | Bonecos parados no sandbox | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

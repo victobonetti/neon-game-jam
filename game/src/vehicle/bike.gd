@@ -102,6 +102,7 @@ var _xb: CrossbowModel
 var _drone_pivot: Node3D
 var _drone_model: DroneHandModel
 var _ball_low := 0.0
+var dark_flash := false  ## a próxima granada é a da antimatéria (posto por `Gadgets`)
 var _ball_grip := 0.5
 var _toss := 0.0  ## 1 ao jogar a granada ou soltar o drone, volta a 0
 var _xb_held := false
@@ -839,7 +840,7 @@ func _throw_flash() -> void:
 
 ## A mão apertou e a granada acendeu: som, clarão na cor dela e faíscas nas frestas.
 func _on_flash_lit() -> void:
-	var tint := FlashModel.color_of(_flash_model.level)
+	var tint := FlashModel.color_of(FlashModel.TOP if _flash_model.dark else _flash_model.level)
 	var at := _flash_model.global_position
 	Sfx.play_at(self, &"flash_on", at, -4.0, 0.94 + 0.05 * _flash_model.level)
 	ImpactFx.light_flash(_inside, at, tint, 2.6, 1.6, 0.28)
@@ -1706,6 +1707,8 @@ func _update_lance_sway(dt: float) -> void:
 			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.3 * dip) * Basis(Vector3.BACK, 0.22 * lean * (1.0 - k)), Vector3.ZERO)
 		else:
 			_flash_model.loaded = flash.ammo > 0
+			if _toss <= 0.0:
+				_flash_model.dark = dark_flash
 			_ball_low = 1.0 if _toss > 0.0 else lerpf(_ball_low, 0.0 if _flash_model.here() else 1.0, 1.0 - exp(-9.0 * real_dt))  # a mão desce para buscar a próxima
 			var now := FlashAnim.pose(_toss, _ball_low, _flash_model.squeeze(), _flash_model.surge(), _sway_time)
 			gun_want = gun_want * (now.xf as Transform3D)

@@ -361,3 +361,99 @@ func test_the_grenade_changes_its_lights_with_the_cards() -> void:
 		assert_eq((g._halves[0].get_child(0) as MeshInstance3D).mesh, metal)
 	assert_eq(seen.size(), FlashModel.TOP, "uma cor para cada")
 	g.free()
+
+
+## ADR-152: a primeira granada abre o buraco negro; avisa, arrasta e destrói; a segunda é comum.
+func test_antimatter_opens_once_warns_and_destroys() -> void:
+	_arena([0.0, 60.0], [&"antimateria"] as Array[StringName])
+	var g: Gadgets = ref.gadgets()
+	var opened := []
+	ref.hole_opened.connect(func(o: int, _p: Vector3, _t: float) -> void: opened.append(o))
+	for d in bikes:
+		d.sim.speed = 0.0
+	assert_true(g.dark_ready(0) and not g.dark_ready(1))
+	g.throw_flash(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	assert_false(g.dark_ready(0), "uma por luta")
+	assert_true(g.flashes[0].dark)
+	g.throw_flash(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	assert_false(g.flashes[1].dark, "a segunda é comum")
+	g.flashes.clear()
+	g.open_hole(0, bikes[1].sim.world_position() + bikes[1].sim.track.tangent(bikes[1].sim.s) * 9.0)
+	assert_eq(opened, [0])
+	var from: float = bikes[1].sim.s
+	for i in 50:
+		g.step(DT)
+	assert_eq(bikes[1].sim.s, from, "no aviso não puxa")
+	assert_true(f[1].rider > 0.0)
+	for i in 110:
+		g.step(DT)
+	assert_true(bikes[1].sim.s != from, "arrastou")
+	assert_true(f[1].rider <= 0.0, "caiu dentro")
+	assert_eq(f[1].last_hit_by, 0, "a derrubada é de quem jogou")
+	for i in 100:
+		g.step(DT)
+	assert_true(g.holes.is_empty(), "fecha")
+	_done()
+
+
+## Quem está de boost escapa, chefe só se machuca e quem jogou também, uma vez cada.
+func test_antimatter_spares_boost_bosses_and_the_thrower() -> void:
+	_arena([0.0, 60.0], [&"antimateria"] as Array[StringName])
+	var g: Gadgets = ref.gadgets()
+	f[1].boost_until = ref.clock + 99.0
+	var had := _hp(1)
+	g.hole_at(0, ref.chest_of(1), Gadgets.HOLE_WARN)
+	for i in 30:
+		g.step(DT)
+	assert_eq(_hp(1), had, "de boost, nada")
+	f[1].boost_until = -1.0
+	f[1].is_boss = true
+	f[1].max_rider = 300.0
+	f[1].rider = 300.0
+	f[1].machine = 300.0
+	for i in 30:
+		g.step(DT)
+	assert_true(f[1].rider < 300.0 and f[1].rider > 200.0, "chefe se machuca: %s" % f[1].rider)
+	var mine := _hp(0)
+	g.holes.clear()
+	g.hole_at(0, ref.chest_of(0), Gadgets.HOLE_WARN)
+	for i in 30:
+		g.step(DT)
+	assert_true(_hp(0) < mine and f[0].rider > 0.0, "quem jogou paga, mas não morre inteiro")
+	_done()
+
+
+func test_gravity_pulls_rivals_once_and_never_the_thrower() -> void:
+	_arena([0.0, 30.0], [&"poco"] as Array[StringName])
+	var at: Vector3 = ref.chest_of(1) - (ref.chest_of(1) - ref.chest_of(0)).normalized() * 12.0
+	ref.gadgets().burst(0, at)
+	assert_eq(bikes[1].sim.mode, BikeSim.Mode.AIR, "puxado")
+	assert_true(bikes[1].sim.air_vel.dot(at - ref.chest_of(1)) > 0.0, "na direção do estouro")
+	assert_eq(bikes[0].sim.mode, BikeSim.Mode.TRACK, "quem jogou fica")
+	_done()
+	_arena([0.0, 90.0], [&"poco"] as Array[StringName])
+	ref.gadgets().burst(0, ref.chest_of(0))
+	assert_eq(bikes[1].sim.mode, BikeSim.Mode.TRACK, "longe demais")
+	_done()
+
+
+## ADR-152: na tela do online cada um arrasta só a própria moto; quem cai é o servidor que diz.
+func test_online_screen_drags_only_its_own_bike() -> void:
+	_arena([0.0, 12.0])
+	ref = load("res://src/net/net_referee.gd").new()
+	ref.rules = JoustRules.new()
+	for d in bikes:
+		ref.add_fighter(d, Color.RED)
+	f = ref.get("fighters")
+	var g: Gadgets = ref.gadgets()
+	var mine: float = bikes[0].sim.s
+	var theirs: float = bikes[1].sim.s
+	var had := _hp(0)
+	var at: Vector3 = bikes[0].sim.track.to_world(8.0, 0.0) + Vector3.UP
+	ref._apply_event(["hole_opened", 1, [at.x, at.y, at.z], ref.clock - Gadgets.HOLE_WARN])
+	assert_eq(g.holes.size(), 1)
+	for k in 90:
+		g.step(DT)
+	assert_true(bikes[0].sim.s > mine + 1.0, "a minha é puxada")
+	assert_almost_eq(bikes[1].sim.s, theirs, 0.001, "a dele vem do servidor")
+	assert_almost_eq(_hp(0), had, 0.001)
