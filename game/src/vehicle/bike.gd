@@ -517,7 +517,7 @@ func build_weapon_rules(mods_of: Callable = Callable()) -> void:
 		if own != rules:
 			weapon_rules[id] = own
 	if _flash_model != null:
-		_flash_model.level = rules_of(WeaponCatalog.FLASH).flash_level
+		_flash_model.kind = rules_of(WeaponCatalog.FLASH).flash_rest
 	if _drone_model != null:
 		_drone_model.parts = rules_of(WeaponCatalog.DRONE).drone_parts
 	if _axe != null:  # ABISMO FUNDO: a energia do tamanho do alcance
@@ -840,7 +840,7 @@ func _throw_flash() -> void:
 
 ## A mão apertou e a granada acendeu: som, clarão na cor dela e faíscas nas frestas.
 func _on_flash_lit() -> void:
-	var tint := FlashModel.color_of(FlashModel.TOP if _flash_model.dark else _flash_model.level)
+	var tint := FlashKind.color_of(_flash_model.shown())
 	var at := _flash_model.global_position
 	Sfx.play_at(self, &"flash_on", at, -4.0, 0.94 + 0.05 * _flash_model.level)
 	ImpactFx.light_flash(_inside, at, tint, 2.6, 1.6, 0.28)

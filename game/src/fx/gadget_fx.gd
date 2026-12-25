@@ -14,6 +14,7 @@ var _drones: Dictionary = {}  ## dono → os modelos dele, já na forma certa (A
 var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
 var _beam_left: Array[float] = []
 var _holes: Array[BlackHoleFx] = []
+var _hops := {}  ## id da granada → batidas que já soaram
 var _wrecks: Array[Dictionary] = []
 var _dazed: Array[DazedFx] = []  ## um por lutador que já ficou cego; o primeiro nasce para o aquecimento
 var _hum: Dictionary = {}  ## id do drone → s até o próximo zumbido
@@ -95,9 +96,9 @@ func _parts_of(owner: int) -> int:
 	return (fighter.call("rules_for", WeaponCatalog.DRONE, referee.get("rules")) as JoustRules).drone_parts
 
 
-func _flash_level(owner: int) -> int:
+func _flash_kind(owner: int) -> int:
 	var fighter: Object = (referee.get("fighters") as Array)[owner]
-	return (fighter.call("rules_for", WeaponCatalog.FLASH, referee.get("rules")) as JoustRules).flash_level
+	return (fighter.call("rules_for", WeaponCatalog.FLASH, referee.get("rules")) as JoustRules).flash_rest
 
 
 func _beam() -> int:
@@ -117,14 +118,20 @@ func _process(delta: float) -> void:
 	if referee == null:
 		return
 	var gadgets: Gadgets = referee.call("gadgets")
+	if gadgets.flashes.is_empty():
+		_hops.clear()
 	while _cans.size() < gadgets.flashes.size():
 		_can()
 	for i in _cans.size():
 		_cans[i].visible = i < gadgets.flashes.size()
 		if _cans[i].visible:
 			var g: Dictionary = gadgets.flashes[i]
-			_cans[i].level = _flash_level(int(g.owner))
+			_cans[i].kind = _flash_kind(int(g.owner))
 			_cans[i].dark = g.dark
+			if int(g.hops) > int(_hops.get(g.id, 0)):  # o quique avisa que vai estourar
+				Sfx.play_at(self, &"ricochet", g.pos, -3.0, 1.5)
+				ImpactFx.streaks(self, g.pos, FlashKind.color_of(_cans[i].shown()), 8, 7.0, 0.15)
+			_hops[g.id] = g.hops
 			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
 	while _holes.size() < gadgets.holes.size():
 		_hole()
@@ -139,12 +146,12 @@ func _process(delta: float) -> void:
 				growl = 0.45
 				Sfx.play_at(self, &"hum", h.pos, 2.0, 0.4)
 			_hum[-1 - i] = growl
-			_holes[i].show_at(h.pos, track.surface_normal(q.x, clampf(q.y, -track.half_width, track.half_width)), h.age)
+			_holes[i].show_at(h.pos, track.surface_normal(q.x, clampf(q.y, -track.half_width, track.half_width)), h.age, gadgets.hole_power(int(h.owner)))
 		elif _holes[i].visible:
 			var at := _holes[i].global_position
 			Sfx.play_at(self, &"hole_shut", at, 2.0)
-			ImpactFx.star(self, at, FlashModel.color_of(FlashModel.TOP), 4.0, 0.2)
-			ImpactFx.light_flash(self, at, FlashModel.color_of(FlashModel.TOP), 8.0, 16.0, 0.2)
+			ImpactFx.star(self, at, FlashKind.color_of(FlashKind.DARK), 4.0, 0.2)
+			ImpactFx.light_flash(self, at, FlashKind.color_of(FlashKind.DARK), 8.0, 16.0, 0.2)
 		_holes[i].visible = on
 	_show_dazed()
 	var used := {}
@@ -221,14 +228,20 @@ func _on_burst(owner: int, point: Vector3) -> void:
 	if not dark:
 		ImpactFx.light_flash(self, point, tint, 14.0, 45.0, 0.3)
 		ImpactFx.star(self, point, tint, 5.0, 0.2)
-	var own := tint if dark else FlashModel.color_of(_flash_level(owner))  # o rastro do estouro na cor das linhas dela
+	var kind := _flash_kind(owner)
+	var own := tint if dark else FlashKind.color_of(kind)  # o rastro do estouro na cor das linhas dela
 	ImpactFx.ring(self, point, Vector3.UP, own, 7.0, 0.35)
 	ImpactFx.streaks(self, point, own, 26, 20.0, 0.35)
+	if kind == FlashKind.BLAST:
+		Sfx.play_at(self, &"boom", point, -2.0, 1.3)
+		ImpactFx.star(self, point, own, 8.0, 0.25)
+	elif kind == FlashKind.SHORT:
+		Sfx.play_at(self, &"zap", point, 1.0, 0.9)
 
 
 ## O anel no chão mostra até onde ele puxa.
 func _on_hole(owner: int, point: Vector3, _since: float) -> void:
-	var tint := FlashModel.color_of(FlashModel.TOP)
+	var tint := FlashKind.color_of(FlashKind.DARK)
 	Sfx.play_at(self, &"hole", point, 5.0)
 	ImpactFx.ring(self, point, Vector3.UP, tint, (referee.call("gadgets") as Gadgets).hole_reach(owner), Gadgets.HOLE_WARN)
 
@@ -238,8 +251,8 @@ func _on_perk(id: StringName, point: Vector3) -> void:
 	if id != &"poco":
 		return
 	Sfx.play_at(self, &"hole_shut", point, 1.0, 0.8)
-	ImpactFx.star(self, point, FlashModel.color_of(FlashModel.TOP), 3.0, 0.25)
-	ImpactFx.ring(self, point, Vector3.UP, FlashModel.color_of(FlashModel.TOP), Gadgets.WELL_REACH * 0.5, 0.3)
+	ImpactFx.star(self, point, FlashKind.color_of(FlashKind.GRAVITY), 3.0, 0.25)
+	ImpactFx.ring(self, point, Vector3.UP, FlashKind.color_of(FlashKind.GRAVITY), Gadgets.WELL_REACH * 0.5, 0.3)
 
 
 ## Quem ficou cego solta faíscas claras em volta da cabeça: dá para ver que ele não vê.

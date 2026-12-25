@@ -210,14 +210,17 @@ const TABLE := {
 	## GRANADA DE LUZ (ADR-142)
 	&"granada": {
 		"flash_ammo": 2,
-		"flash_level": 1,  ## quantas cartas ela já tem, de 1 a 5: só a cor e as linhas (FlashModel, ADR-151)
+		"flash_kind": 0,  ## o tipo dela (FlashKind, ADR-158)
+		"flash_rest": 0,  ## o tipo das que não são a da antimatéria
+		"hole_power": 0,  ## força do buraco negro, de 1 a 3; 0 = não tem
 		"flash_regen": 9.0,  ## s até cada uma voltar
-		"flash_fuse": 0.8,  ## s até estourar sozinha
+		"flash_fuse": 0.15,  ## s entre a primeira batida e o estouro
 		"flash_throw": 34.0,  ## m/s, somados aos da moto
 		"flash_time": 2.5,  ## s cego olhando direto para ela
 		"flash_radius": 60.0,  ## m
 		"flash_bonus": 0.3,  ## dano a mais de todo golpe em quem está cego
-		"flash_damage": 12.0,  ## só em quem está colado no estouro
+		"flash_damage": 12.0,  ## só em quem está perto do estouro
+		"flash_touch": 6.0,  ## m: esse perto; aí ela cega até de costas
 	},
 	## BESTA DE NEON (ADR-142): uma bala com peso. O dano é gun_damage_* × xb_min a 1, pela carga.
 	&"besta": {
@@ -297,7 +300,7 @@ static func apply_op(value: Variant, op: String, amount: Variant) -> Variant:
 
 
 ## Linhas da ficha: [{label, text, value, better}]. `value` serve para comparar; `better` = +1 se
-## mais é melhor, −1 se menos é melhor.
+## mais é melhor, −1 se menos é melhor, 0 se é só diferente.
 static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match id:
@@ -397,9 +400,11 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("BOMBAS", "%d de %d" % [r.nuke_start, r.nuke_max], r.nuke_start * 10 + r.nuke_max))
 			out.append(_line("CAIXAS", "1 a cada %s s" % num(r.crate_every), r.crate_every, -1))
 		&"granada":
+			out.append(_line("TIPO", FlashKind.LIST[r.flash_kind].name, 1.0, 0))
+			out.append(_line("BURACO NEGRO", ["–", "fere %d" % roundi(Gadgets.HOLE_HURT[0]), "fere %d" % roundi(Gadgets.HOLE_HURT[1]), "destrói"][r.hole_power], r.hole_power))
 			out.append(_line("CEGA POR", "até %s s" % num(r.flash_time), r.flash_time))
 			out.append(_line("DANO EM CEGO", "+%d%%" % roundi(r.flash_bonus * 100.0), r.flash_bonus))
-			out.append(_line("DANO", "%s colado" % num(r.flash_damage), r.flash_damage))
+			out.append(_line("DANO", "%s a %s m" % [num(r.flash_damage), num(r.flash_touch)], r.flash_damage))
 			out.append(_line("GRANADAS", "%d" % r.flash_ammo, r.flash_ammo))
 			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.flash_regen), r.flash_regen, -1))
 			out.append(_line("ALCANCE", "%s m" % num(r.flash_radius), r.flash_radius))
@@ -434,7 +439,7 @@ static func compare(id: StringName, before: Resource, after: Resource) -> Array[
 	for i in mini(a.size(), b.size()):
 		if a[i].text != b[i].text:
 			var gain: float = (float(b[i].value) - float(a[i].value)) * int(a[i].better)
-			out.append({"label": a[i].label, "before": a[i].text, "after": b[i].text, "better": gain > 0.0})
+			out.append({"label": a[i].label, "before": a[i].text, "after": b[i].text, "better": gain > 0.0 or int(a[i].better) == 0})
 	return out
 
 

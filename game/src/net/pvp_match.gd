@@ -16,8 +16,8 @@ const MODES := {
 }
 const BEST_OF: Array[int] = [1, 3, 5, 7]
 const WEAPON_CAP := 2  ## cartas que uma arma pode ter na partida (× a regra CARTAS); sem limite na caçada (ADR-154)
-## Raridade das cartas por round (a mesma para todos): [PRATA, OURO, PRISMÁTICA].
-const TIERS := [[70.0, 27.0, 3.0], [55.0, 38.0, 7.0], [35.0, 48.0, 17.0], [15.0, 55.0, 30.0]]
+## Raridade das cartas (a mesma para todos), igual do primeiro round ao penúltimo (ADR-158): [PRATA, OURO, PRISMÁTICA].
+const TIERS := [40.0, 42.0, 18.0]
 const MATCH_POINT_TIERS := [0.0, 65.0, 35.0]  ## o próximo round pode decidir
 const MAX_ROUNDS_OVER := 3  ## empates do duelo: depois disso, quem está na frente leva
 
@@ -133,7 +133,7 @@ func is_match_point() -> bool:
 # --- Cartas -------------------------------------------------------------------------------------
 
 ## As mãos desta fase, iguais para todos (ADR-154): uma de arma e uma geral por round (a regra CARTAS tira ou dobra).
-## A de arma gira: primária, secundária, a escolha da pesada, a pesada, e daí uma opção de cada arma.
+## A de arma traz sempre uma opção de cada arma que se tem (ADR-158); na metade, ela dá lugar à escolha da pesada.
 func hands_now() -> Array[StringName]:
 	var out: Array[StringName] = []
 	var each := int(PvpRules.value(rules, &"cards")) if mode != HUNT else 1
@@ -141,22 +141,10 @@ func hands_now() -> Array[StringName]:
 		out.append(CampaignRun.CHOICE)  # mesmo sem cartas, a pesada vem
 	elif mode != HUNT or _won_stage or round_index == 0:  # na caçada, repetir a etapa dá só a geral
 		for k in each:
-			out.append(_arm_now())
+			out.append(CampaignRun.ARMS)
 	for k in each:
 		out.append(CampaignRun.GENERAL)
 	return out
-
-
-func _arm_now() -> StringName:
-	var step := stage if mode == HUNT else round_index
-	var heavy_step := stages.size() / 2 if mode == HUNT else best_of / 2
-	if step == 0:
-		return WeaponCatalog.PHYSICAL
-	if step == 1 and heavy_step > 1:
-		return WeaponCatalog.LIGHT
-	if step == heavy_step + 1 and heavy_step > 1 and runs[0].weapon_in(WeaponCatalog.HEAVY) != &"":
-		return WeaponCatalog.HEAVY
-	return CampaignRun.ARMS
 
 
 func picks_after_open() -> int:
@@ -192,8 +180,7 @@ func _deal(slot: int) -> void:
 
 
 func _roll_tier() -> int:
-	var step := round_index if mode != HUNT else stage
-	var weights: Array = MATCH_POINT_TIERS if is_match_point() else TIERS[mini(step, TIERS.size() - 1)]
+	var weights: Array = MATCH_POINT_TIERS if is_match_point() else TIERS
 	var roll := rng.randf() * 100.0
 	for t in weights.size():
 		roll -= weights[t]

@@ -12,7 +12,7 @@ extends RefCounted
 ## - `perk`: comportamento novo; o código dele procura pelo id (Fighter.has_perk);
 ## - `instant`: acontece na hora da escolha (CampaignRun._instant).
 ## `alter`: ALTERAÇÃO (ADR-141), muda o jeito da arma, da skill ou da moto e sempre cobra um preço. Só cabe uma
-## em cada. `needs`: só entra no sorteio depois de tantas cartas da mesma arma. `not_with`: melhorias que não saem junto com esta.
+## em cada. `not_with`: melhorias que não saem junto com esta.
 ## Melhoria nova = uma linha aqui; só `perk` e `instant` pedem código.
 
 const SILVER := 0
@@ -194,16 +194,15 @@ const ALL: Array[Dictionary] = [
 	{"id": &"bomba_viva", "tier": 1, "weapon": &"nuke", "name": "BOMBA VIVA", "desc": "Caindo, o círculo persegue o rival mais perto dele", "perk": true},
 	{"id": &"mirv", "tier": 2, "weapon": &"nuke", "name": "OGIVA MÚLTIPLA", "desc": "Depois da grande, mais 5 explosões em volta", "perk": true},
 	{"id": &"tatica", "tier": 1, "weapon": &"nuke", "alter": true, "name": "OGIVA TÁTICA", "desc": "Mais bombas e mais rápidas, mas -45% de dano e raio", "mods": [["nuke_start", "+", 1], ["nuke_max", "+", 1], ["nuke_delay", "*", 0.7], ["crate_every", "*", 0.7], ["blast_rider", "*", 0.55], ["blast_machine", "*", 0.55], ["blast_radius", "*", 0.55]]},
-	# --- Granada de luz (ADR-142) ---
-	{"id": &"bolsa", "tier": 0, "weapon": &"granada", "name": "CINTO CHEIO", "desc": "+1 granada no cinto", "mods": [["flash_ammo", "+", 1]]},
-	{"id": &"pavio_curto", "tier": 0, "weapon": &"granada", "name": "FÁBRICA DE LUZ", "desc": "As granadas voltam 35% mais rápido", "mods": [["flash_regen", "*", 0.65]]},
-	{"id": &"sugador", "tier": 0, "weapon": &"granada", "name": "SUGADOR DE LUZ", "desc": "Cada rival que você cega cura 8 do piloto e da moto", "perk": true},
-	{"id": &"magnesio", "tier": 1, "weapon": &"granada", "name": "MAGNÉSIO PURO", "desc": "Cega 35% mais tempo e 30% mais longe", "mods": [["flash_time", "*", 1.35], ["flash_radius", "*", 1.3]]},
-	{"id": &"presa_facil", "tier": 1, "weapon": &"granada", "name": "PRESA FÁCIL", "desc": "Rival cego leva +60% de dano em vez de +30%", "mods": [["flash_bonus", "+", 0.3]]},
-	{"id": &"curto", "tier": 2, "weapon": &"granada", "name": "CURTO-CIRCUITO", "desc": "O clarão também trava o motor: o rival cego perde quase metade da velocidade", "perk": true},
-	{"id": &"poco", "tier": 1, "weapon": &"granada", "name": "GRAVIDADE", "desc": "Depois do clarão, puxa os rivais a até 26 m para o ponto do estouro", "perk": true},
-	{"id": &"antimateria", "tier": 2, "weapon": &"granada", "needs": 1, "name": "ANTIMATÉRIA", "desc": "A 1ª granada de cada luta abre um buraco negro: arrasta todos, até você, e destrói quem cair nele. O boost escapa", "perk": true},
-	{"id": &"estrondo", "tier": 1, "weapon": &"granada", "alter": true, "name": "ESTRONDO", "desc": "Fere bem mais quem está perto, mas cega metade do tempo", "mods": [["flash_damage", "+", 20.0], ["flash_time", "*", 0.5]]},
+	# --- Granada (ADR-142): cada carta muda o tipo dela e soma um atributo que fica (FlashKind, ADR-158) ---
+	{"id": &"rapida", "tier": 0, "weapon": &"granada", "name": "GRANADA RÁPIDA", "desc": "Mais uma no cinto, e todas voltam 20% mais rápido", "mods": [["flash_ammo", "+", 1], ["flash_regen", "*", 0.8]]},
+	{"id": &"sugador", "tier": 0, "weapon": &"granada", "name": "GRANADA DRENO", "desc": "Cada rival que você cega cura 8 do piloto e da moto", "perk": true},
+	{"id": &"magnesio", "tier": 1, "weapon": &"granada", "name": "GRANADA DE MAGNÉSIO", "desc": "Cega 35% mais tempo e 30% mais longe", "mods": [["flash_time", "*", 1.35], ["flash_radius", "*", 1.3]]},
+	{"id": &"presa_facil", "tier": 1, "weapon": &"granada", "name": "GRANADA ALVO", "desc": "Rival cego leva +60% de dano em vez de +30%", "mods": [["flash_bonus", "+", 0.3]]},
+	{"id": &"estrondo", "tier": 1, "weapon": &"granada", "name": "GRANADA ESTRONDO", "desc": "Fere bem mais e a até 9 m. Enquanto for deste tipo, cega metade do tempo", "mods": [["flash_damage", "+", 20.0], ["flash_touch", "+", 3.0]]},
+	{"id": &"poco", "tier": 1, "weapon": &"granada", "name": "GRANADA GRAVIDADE", "desc": "O estouro puxa os rivais a até 26 m. O buraco negro também alcança mais", "perk": true},
+	{"id": &"curto", "tier": 2, "weapon": &"granada", "name": "GRANADA CURTO", "desc": "O clarão trava o motor: o rival cego perde quase metade da velocidade", "perk": true},
+	{"id": &"antimateria", "tier": 2, "weapon": &"granada", "name": "GRANADA ANTIMATÉRIA", "desc": "A 1ª de cada luta abre um buraco negro. Sozinha ela só fere; com mais cartas da granada, cresce até destruir", "perk": true},
 	# --- Besta de neon (ADR-142) ---
 	{"id": &"corda_tensa", "tier": 0, "weapon": &"besta", "name": "CORDA TENSA", "desc": "Carrega 35% mais rápido", "mods": [["xb_charge", "*", 0.65]]},
 	{"id": &"trilho_longo", "tier": 0, "weapon": &"besta", "name": "TRILHO LONGO", "desc": "O virote voa 45% mais rápido e quase não cai", "mods": [["xb_speed", "*", 1.45], ["xb_drop", "*", 0.4]]},
@@ -279,11 +278,6 @@ static func clashes(u: Dictionary, taken: Array) -> bool:
 		if (u.get("not_with", []) as Array).has(id) or (had.get("not_with", []) as Array).has(u.id):
 			return true
 	return false
-
-
-## Já dá para sortear? Algumas pedem outras cartas da mesma arma antes (ADR-152).
-static func ready(u: Dictionary, taken: Array) -> bool:
-	return taken.filter(func(id: StringName) -> bool: return find(id).get("weapon", &"") == u.get("weapon", &"-")).size() >= int(u.get("needs", 0))
 
 
 static func is_for_weapon(u: Dictionary) -> bool:

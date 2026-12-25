@@ -442,7 +442,7 @@ func _draw(tier: int, want: Want, slot: StringName = &"") -> Dictionary:
 		if u.tier != tier or (want != Want.ANY and UpgradeCatalog.is_for_weapon(u) != (want == Want.WEAPON)) or (slot != &"" and UpgradeCatalog.group(u) != slot):
 			return false
 		return not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) \
-				and UpgradeCatalog.ready(u, taken) and not UpgradeCatalog.clashes(u, taken) and not _full(u))
+				and not UpgradeCatalog.clashes(u, taken) and not _full(u))
 	if want == Want.SELF and rng.randf() < SKILL_CARD_CHANCE:
 		var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
 		if not own.is_empty():
@@ -541,16 +541,17 @@ func weapon_mods(id: StringName, extra: Dictionary = {}) -> Array:
 	if id == WeaponCatalog.DRONE:
 		out.append(["drone_parts", "=", drone_parts(extra)])
 	elif id == WeaponCatalog.FLASH:
-		out.append(["flash_level", "=", flash_level(extra)])
+		var rest := flash_kind(extra, false)
+		out.append(["flash_kind", "=", flash_kind(extra)])
+		out.append(["flash_rest", "=", rest])
+		out.append(["hole_power", "=", FlashKind.hole_power(taken + [extra.get("id", &"")])])
+		out.append_array(FlashKind.LIST[rest].get("mods", []))
 	return out
 
 
-## A forma da granada (ADR-151): mais uma a cada carta dela, não importa quais.
-func flash_level(extra: Dictionary = {}) -> int:
-	var n := 1 + int(extra.get("weapon", &"") == WeaponCatalog.FLASH)
-	for id in taken:
-		n += int(UpgradeCatalog.find(id).get("weapon", &"") == WeaponCatalog.FLASH)
-	return mini(n, FlashModel.TOP)
+## O tipo da granada (ADR-158). `dark` falso: o das que não são a da antimatéria.
+func flash_kind(extra: Dictionary = {}, dark: bool = true) -> int:
+	return FlashKind.of(taken + [extra.get("id", &"")], dark)
 
 
 ## As cartas do drone que já saíram (ADR-146).

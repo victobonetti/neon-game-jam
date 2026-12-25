@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.13", "title": "GRANADA QUE MUDA DE TIPO", "lines": [
+		"Cada carta da granada muda o tipo e a cor dela, e o que cada carta dá continua valendo. São 9 tipos.",
+		"A granada agora quica e estoura logo depois da primeira batida. Jogue no chão ou na parede perto do rival.",
+		"ANTIMATÉRIA pode sair no primeiro round. Sozinha ela fere; com mais uma carta de ouro, ou duas de prata, destrói.",
+		"Online: a chance de prismática é a mesma em todo round, e a carta de arma traz sempre uma de cada arma sua.",
+		"O drone muda de forma pela raridade das cartas dele. Uma prismática já traz o drone completo.",
+	]},
 	{"v": "0.7.12", "title": "BOTS NO ONLINE", "lines": [
 		"CONTRA BOTS, no menu online: duelo, arena ou caçada com bots que jogam com as mesmas regras que você.",
 		"Na sua sala, toque num lugar vazio para pôr um bot e no nome dele para tirar.",

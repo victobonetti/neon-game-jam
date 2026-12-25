@@ -2,13 +2,11 @@ class_name FlashModel
 extends Node3D
 ## A granada de luz (ADR-151): uma esfera de aço em duas metades de placas parafusadas, com um fecho no topo e
 ## sulcos por onde a luz corre. Chega à mão apagada e entreaberta; a mão aperta, as metades travam e ela acende.
-## `level` (1 a 5, quantas cartas dela há) muda só a cor e o desenho das linhas: o metal é sempre o mesmo.
+## `kind` (FlashKind, ADR-158) muda só a cor e o desenho das linhas: o metal é sempre o mesmo.
 ## `loaded` falso: a mão está vazia. `flying`: já acesa e mais forte.
 
 const RADIUS := 0.048
 const MUZZLE := Vector3(0.0, 0.03, -0.04)
-const TOP := 5
-const LIGHTS: Array[Color] = [Color(1.0, 0.72, 0.24), Color(0.36, 1.0, 0.5), Color(0.2, 0.82, 1.0), Color(1.0, 0.24, 0.55), Color(0.62, 0.3, 1.0)]
 const LINE := preload("res://src/fx/arming_line.gdshader")
 
 const PRESS_AT := 0.48  ## s depois de pegar: a mão começa a apertar
@@ -23,11 +21,10 @@ signal lit_up
 
 var loaded := true
 var flying := false
-var level := 1:
+var kind := FlashKind.LIGHT:
 	set(value):
-		value = clampi(value, 1, TOP)
-		if value != level:
-			level = value
+		if value != kind:
+			kind = value
 			if _ball != null:
 				_draw_lines()
 				_show()
@@ -73,8 +70,9 @@ func _ready() -> void:
 	_show()
 
 
-static func color_of(p_level: int) -> Color:
-	return LIGHTS[clampi(p_level, 1, TOP) - 1]
+## O tipo que se vê nela agora.
+func shown() -> int:
+	return FlashKind.DARK if dark else kind
 
 
 ## 0 a 1: quanto a mão aperta agora.
@@ -146,8 +144,9 @@ func _show() -> void:
 		_wave_mat.set_shader_parameter("level", 1.5)
 
 
-## Mais cartas: outra cor e mais linhas. 1: o cinto. 2 e 3: os meridianos. 4: os dois anéis. 5: o fecho também.
+## Cada tipo tem sua cor; quanto mais raro, mais linhas. 1: o cinto. 2 e 3: os meridianos. 4: os dois anéis. 5: o fecho também.
 func _draw_lines() -> void:
+	var level: int = FlashKind.LIST[shown()].lines
 	var r := 0.962
 	var thin := [_ring(0.0, r)]
 	if level >= 2:
@@ -164,7 +163,7 @@ func _draw_lines() -> void:
 	_lines.mesh = AkiraKit.tubes(thin, 0.0021)
 	_mist.mesh = AkiraKit.tubes(thin, 0.0085)
 	for m: ShaderMaterial in [_line_mat, _halo, _wave_mat]:
-		m.set_shader_parameter("tint", color_of(TOP if dark else level))
+		m.set_shader_parameter("tint", FlashKind.color_of(shown()))
 
 
 ## Anel em volta da esfera: na latitude `lat`, ou no plano de `x` e `y`. `r`: × o raio.
