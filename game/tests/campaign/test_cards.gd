@@ -90,34 +90,45 @@ func test_reroll_is_free_and_never_repeats() -> void:
 	CampaignRun.current = null
 
 
-## ADR-146: cada carta do drone é um nível, e até o máximo toda rodada traz uma, enquanto houver dele na
-## raridade da rodada.
-func test_the_drone_evolves_card_by_card() -> void:
+## ADR-149: o drone cresce com o número de cartas dele, em qualquer ordem, e isso não mexe nos números.
+func test_the_drone_grows_with_its_cards_in_any_order() -> void:
 	for u: Dictionary in UpgradeCatalog.ALL:
-		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s conta nível" % u.id)
-	for k in 20:
-		var run := CampaignRun.start(k)
-		run.equip(WeaponCatalog.DRONE)
-		var base := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
-		assert_eq(DroneForm.level(base.drone_parts), 1, "nasce micro")
-		for level in range(2, DroneForm.TOP + 1):
-			run.level = 6 + level
-			var hand := run.deal()
-			var tier := int(hand[0].tier)
-			var left := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-				return u.get("weapon", &"") == WeaponCatalog.DRONE and u.tier == tier and not run.taken.has(u.id))
-			if left.is_empty():
-				break  # acabaram as dele nesta raridade: vale o sorteio de sempre
-			var own := hand.filter(func(c: Dictionary) -> bool: return c.get("weapon", &"") == WeaponCatalog.DRONE)
-			assert_false(own.is_empty(), "tem carta dele no nível %d (raridade %d)" % [level - 1, tier])
-			if own.is_empty():
-				break
-			assert_eq(DroneForm.level(run.drone_parts(own[0])), level, "a carta mostra o próximo")
-			run.take(own[0])
-			var now := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
-			assert_eq(DroneForm.level(now.drone_parts), level)
-			assert_true(now.drone_health >= base.drone_health * (1.0 + 0.2 * (level - 1)) - 0.01 and now.drone_rider > base.drone_rider, "mais forte")
-	CampaignRun.current = null
+		assert_eq(DroneForm.bit(u.id) != 0, u.get("weapon", &"") == WeaponCatalog.DRONE, "%s conta" % u.id)
+	assert_eq(DroneForm.level(0), 1)
+	for first: StringName in DroneForm.PARTS:
+		assert_eq(DroneForm.level(DroneForm.bit(first)), 2, "qualquer carta conta igual")
+	assert_eq(DroneForm.level(DroneForm.parts_of(DroneForm.PARTS)), DroneForm.TOP)
+	var run := CampaignRun.new()
+	run.weapons = [WeaponCatalog.DRONE] as Array[StringName]
+	run.apply(&"cacador")
+	var grown := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.DRONE, run.weapon_mods(WeaponCatalog.DRONE))
+	assert_eq(DroneForm.level(grown.drone_parts), 2)
+	assert_almost_eq(grown.drone_rider, float(WeaponStats.TABLE.drone.drone_rider), 0.001, "crescer não dá dano")
+	assert_almost_eq(grown.drone_health, float(WeaponStats.TABLE.drone.drone_health), 0.001, "nem resistência")
+
+
+## As mesmas cartas em outra ordem dão exatamente os mesmos números, em toda arma (ADR-149).
+func test_card_order_never_changes_the_numbers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for id: StringName in WeaponCatalog.DATA:
+		var own: Array = UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
+			return u.has("mods") and (u.get("weapon", &"") == id or u.get("slot", &"") == WeaponCatalog.slot_of(id)))
+		var first := {}
+		for k in 6:
+			var mods := []
+			for u: Dictionary in own:
+				mods.append_array(u.mods)
+			var r := WeaponStats.rules_for(JoustRules.new(), id, mods)
+			for m: Array in mods:
+				if k == 0:
+					first[m[0]] = r.get(m[0])
+				assert_eq(r.get(m[0]), first[m[0]], "%s: %s" % [id, m[0]])
+			for i in range(own.size() - 1, 0, -1):
+				var j := rng.randi() % (i + 1)
+				var kept: Dictionary = own[i]
+				own[i] = own[j]
+				own[j] = kept
 
 
 ## Alteração: um ganho e um preço, uma por arma, e nada que faça o dano por segundo disparar.

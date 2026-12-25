@@ -232,7 +232,7 @@ const TABLE := {
 	},
 	## DRONE CAÇADOR (ADR-142)
 	&"drone": {
-		"drone_parts": 0,  ## as cartas que ele já tem: nível e visual (DroneForm, ADR-146)
+		"drone_parts": 0,  ## as cartas que ele já tem: só o visual (DroneForm, ADR-149)
 		"drone_start": 1,
 		"drone_max": 2,
 		"drone_cooldown": 0.8,
@@ -242,8 +242,8 @@ const TABLE := {
 		"drone_search": 5.0,  ## s voando sem achar ninguém
 		"drone_time": 8.0,  ## s atirando
 		"drone_rate": 0.4,  ## s entre tiros
-		"drone_rider": 1.9,
-		"drone_machine": 0.8,
+		"drone_rider": 2.1,
+		"drone_machine": 0.9,
 		"drone_health": 20.0,  ## duas balas de pistola
 		"crate_every": 16.0,
 	},
@@ -252,6 +252,9 @@ const TABLE := {
 
 ## Armas que trocam números de outra pelos seus.
 const VARIANTS: Array[StringName] = [&"bastao", &"machado", &"nuke", &"besta", &"drone"]
+
+
+const OPS: Array[String] = ["=", "+", "*"]
 
 
 ## Regras da arma `id` com as próprias diferenças (`VARIANTS`) e os `mods` [[campo, op, valor], …].
@@ -263,9 +266,24 @@ static func rules_for(base: Resource, id: StringName, mods: Array = []) -> Resou
 	var r := base.duplicate()
 	for field: String in own:
 		r.set(field, own[field])
-	for m: Array in mods:
+	for m: Array in in_order(mods):
 		r.set(m[0], apply_op(r.get(m[0]), m[1], m[2]))
 	return r
+
+
+## As mesmas cartas dão sempre os mesmos números, em qualquer ordem (ADR-149): trocas primeiro, depois somas,
+## depois multiplicações, da menor para a maior.
+static func in_order(mods: Array) -> Array:
+	if mods.size() < 2:
+		return mods
+	var out := mods.duplicate()
+	out.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[1] != b[1]:
+			return OPS.find(a[1]) < OPS.find(b[1])
+		if a[0] != b[0]:
+			return str(a[0]) < str(b[0])
+		return float(a[2]) < float(b[2]))
+	return out
 
 
 static func apply_op(value: Variant, op: String, amount: Variant) -> Variant:
@@ -393,7 +411,6 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
 			out.append(_line("VELOCIDADE", "%s m/s" % num(r.xb_speed), r.xb_speed))
 		&"drone":
-			out.append(_line("NÍVEL", "%d de %d" % [DroneForm.level(r.drone_parts), DroneForm.TOP], DroneForm.level(r.drone_parts)))
 			var burst: float = r.drone_rider + r.drone_machine
 			var total: float = burst * floorf(r.drone_time / r.drone_rate + 0.01) * r.drone_count
 			out.append(_line("DANO", "%s no total" % num(total), total))

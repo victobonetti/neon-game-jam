@@ -155,6 +155,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [146](ADR-146-drone-que-evolui.md) | O drone evolui a cada carta: cinco formas, peças visíveis e uma carta dele por rodada | Aceito |
 | [147](ADR-147-deploy-compara-com-a-ultima-publicacao.md) | O deploy do servidor compara com a última publicação que deu certo | Aceito |
 | [148](ADR-148-drone-minimalista.md) | Drone minimalista: aço, preto e uma linha de luz; a evolução é a forma | Aceito |
+| [149](ADR-149-ordem-das-cartas.md) | A ordem das cartas não muda os números, e o drone evolui em silêncio | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

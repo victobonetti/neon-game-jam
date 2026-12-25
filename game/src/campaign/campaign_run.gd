@@ -100,6 +100,7 @@ const RIVALS := {
 }
 
 enum Want { WEAPON, SELF, ANY }  ## carta de arma equipada; de skill, piloto ou moto; qualquer uma
+const DRONE_CARD_CHANCE := 0.5  ## a carta de arma ser do drone, para quem o tem (ADR-149)
 const SKILL_CARD_CHANCE := 0.35  ## a carta que não é de arma sair da skill escolhida (ADR-97)
 
 static var current: CampaignRun
@@ -378,8 +379,8 @@ func _roll_tier() -> int:
 
 ## Uma melhoria que ainda não saiu, não está na mesa e serve para as armas de agora. Sem nenhuma
 ## da raridade pedida, procura nas vizinhas. Em ANY, cada assunto (primária, secundária, pesada, skill, piloto e
-## moto) tem a mesma chance, tenha ele muitas cartas ou poucas. Com o drone no coldre, a carta de arma é dele até o
-## nível máximo (ADR-146).
+## moto) tem a mesma chance, tenha ele muitas cartas ou poucas. Com o drone no coldre, metade das cartas de arma
+## é dele, e a outra metade sai do sorteio de sempre (ADR-149).
 func pick_upgrade(tier: int, want: Want) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
@@ -394,7 +395,7 @@ func pick_upgrade(tier: int, want: Want) -> Dictionary:
 		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == (want == Want.WEAPON))
 		if not same.is_empty():
 			pool = same
-		if want == Want.WEAPON and weapons.has(WeaponCatalog.DRONE) and DroneForm.level(drone_parts()) < DroneForm.TOP:
+		if want == Want.WEAPON and weapons.has(WeaponCatalog.DRONE) and rng.randf() < DRONE_CARD_CHANCE:
 			var evolve := pool.filter(func(u: Dictionary) -> bool: return u.get("weapon", &"") == WeaponCatalog.DRONE)
 			if not evolve.is_empty():
 				pool = evolve
@@ -488,7 +489,7 @@ func weapon_mods(id: StringName, extra: Dictionary = {}) -> Array:
 		if u.get("weapon", &"") == id or (u.has("slot") and u.slot == WeaponCatalog.slot_of(id)):
 			out.append_array(u.get("mods", []))
 	if id == WeaponCatalog.DRONE:
-		out.append_array(DroneForm.mods(drone_parts(extra)))
+		out.append(["drone_parts", "=", drone_parts(extra)])
 	return out
 
 
