@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (números revistos no ADR-154) |
 | **Data** | 2026-12-25 |
 | **Relacionados** | ADR-142 (granada de luz), ADR-149 (evolução só visual), ADR-151 (granada de aço) |
 

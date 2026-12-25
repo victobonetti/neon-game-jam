@@ -6,7 +6,9 @@ extends Control
 signal continue_pressed
 signal restart_pressed
 signal menu_pressed
-const HEAVY_TITLE := "ESCOLHA SUA ARMA PESADA"
+## O assunto da mão (ADR-154).
+const HAND_TITLES := {&"escolha": "ESCOLHA SUA ARMA PESADA", &"fisica": "MELHORIA DA PRIMÁRIA", &"leve": "MELHORIA DA SECUNDÁRIA",
+	&"pesada": "MELHORIA DA PESADA", &"arma": "MELHORIA DE ARMA", &"geral": "MELHORIA GERAL"}
 
 signal cards_changed  ## trocou uma carta: a corrida guardada muda (ADR-134)
 
@@ -191,7 +193,8 @@ func _taken_row(wide: float) -> Control:
 
 ## Textos que o PvP troca (ADR-77).
 func _cards_title() -> String:
-	return HEAVY_TITLE if run.choosing_heavy() else "ESCOLHA UMA CARTA"
+	var title: String = HAND_TITLES.get(run.theme(), "ESCOLHA UMA CARTA")
+	return title if run.hands_total < 2 else "%s   (%d DE %d)" % [title, run.hands_total - run.hands.size() + 1, run.hands_total]
 
 
 func _cards_help() -> String:
@@ -260,7 +263,12 @@ func _pick(i: int) -> void:
 		return
 	_choosing = false
 	run.take(run.cards[i])
-	continue_pressed.emit()
+	if run.hands.is_empty():
+		continue_pressed.emit()
+	else:
+		run.deal()
+		cards_changed.emit()
+		show_cards()
 
 
 func _open_panel(title: String, subtitle: String, color: Color, size: int = 28) -> VBoxContainer:

@@ -285,7 +285,7 @@ func _spend(kind: int, at: float, power: float = 1.0) -> float:
 			if absf(at - _last_gun) > 0.02 or not run.perks().has(&"tiro_duplo"):
 				return 0.0
 			_last_gun = -1.0
-			return _last_damage
+			return _last_damage * GunState.TWIN
 		BikeSample.Shot.MACHINE_GUN:
 			var own := rules_of(WeaponCatalog.MACHINE_GUN)
 			if weapon != WeaponCatalog.MACHINE_GUN or _tokens < 1.0:

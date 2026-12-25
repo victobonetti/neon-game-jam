@@ -192,7 +192,7 @@ func test_double_cards_and_dead_upgrades() -> void:
 	var game := PvpMatch.new(5, 3, PvpMatch.ARENA, 3, _rules({"cards": 2, "skill": 1, "boost": 0}))
 	assert_eq(game.picks_after_open(), 4)
 	game.round_index = 1
-	assert_eq(game.picks_after_open(), 2)
+	assert_eq(game.picks_after_open(), 4)
 	for id: StringName in [&"celula", &"ampulheta", &"ima"]:
 		assert_true(game.runs[0].banned.has(id), "%s não serve com estas regras" % id)
 

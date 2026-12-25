@@ -160,6 +160,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [151](ADR-151-granada-de-aco-que-acende-no-aperto.md) | Granada de aço que acende no aperto da mão | Aceito |
 | [152](ADR-152-gravidade-e-antimateria.md) | GRAVIDADE e ANTIMATÉRIA: a granada que puxa e a que destrói | Aceito |
 | [153](ADR-153-bonecos-parados-no-sandbox.md) | Bonecos parados no sandbox | Aceito |
+| [154](ADR-154-rodadas-de-arma-e-gerais.md) | Duas escolhas por round (arma e geral) e ajuste das armas novas | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

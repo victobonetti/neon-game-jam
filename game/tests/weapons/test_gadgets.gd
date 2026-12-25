@@ -107,6 +107,7 @@ func test_flash_blinds_by_where_you_look() -> void:
 	assert_false(f[0].blinded(ref.clock), "quem jogou nunca fica cego")
 	_run(3.0)
 	assert_false(bikes[1].blind, "passa")
+	f[1].blind_until = -1.0
 	bikes[1].look = -there
 	ref.gadgets().burst(0, ref.chest_of(1) + there * 3.0)
 	assert_true(f[1].blinded(ref.clock), "colada, cega até de costas")
@@ -201,7 +202,7 @@ func test_drone_finds_the_first_rival_and_shoots() -> void:
 	_run(9.0)
 	assert_eq(log.down, 1, "acabou a bateria")
 	var total := had - _hp(1)
-	assert_true(total > 45.0 and total < 70.0, "dano total: %.1f" % total)
+	assert_true(total > 36.0 and total < 52.0, "dano total: %.1f" % total)
 	assert_almost_eq(_hp(2), f[2].max_rider + f[2].max_machine, 0.01)
 	_done()
 
@@ -251,7 +252,7 @@ func test_drone_upgrades() -> void:
 	f[0].rider = 50.0
 	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
 	_run(3.0)
-	assert_almost_eq(f[0].rider, 50.0 + log.hit, 0.01, "cada tiro certo cura 1")
+	assert_almost_eq(f[0].rider, 50.0 + log.hit * Gadgets.LINK_HEAL, 0.01, "cada tiro certo cura")
 	_done()
 
 
@@ -457,3 +458,24 @@ func test_online_screen_drags_only_its_own_bike() -> void:
 	assert_true(bikes[0].sim.s > mine + 1.0, "a minha é puxada")
 	assert_almost_eq(bikes[1].sim.s, theirs, 0.001, "a dele vem do servidor")
 	assert_almost_eq(_hp(0), had, 0.001)
+
+
+## ADR-154: quem está cego, ou acabou de voltar a enxergar, não é cegado de novo.
+func test_no_endless_blindness() -> void:
+	_arena([0.0, 40.0])
+	var r := JoustRules.new()
+	var g: Gadgets = ref.gadgets()
+	var ahead: Vector3 = ref.chest_of(1) + bikes[1].sim.forward_vector() * 6.0
+	g.burst(0, ahead)
+	var until: float = f[1].blind_until
+	assert_true(until > r.flash_time * 0.9)
+	ref.clock = until - 0.2
+	g.burst(0, ahead)
+	assert_almost_eq(f[1].blind_until, until, 0.001, "não estica")
+	ref.clock = until + Gadgets.REST - 0.1
+	g.burst(0, ahead)
+	assert_false(f[1].blinded(ref.clock), "ainda protegido")
+	ref.clock = until + Gadgets.REST + 0.1
+	g.burst(0, ahead)
+	assert_true(f[1].blinded(ref.clock), "de novo, só depois")
+	_done()

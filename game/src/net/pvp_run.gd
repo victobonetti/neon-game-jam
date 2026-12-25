@@ -16,7 +16,6 @@ var forced_tier := UpgradeCatalog.SILVER
 var health := HEALTH  ## vida de cada um, pela regra da sala (ADR-104)
 var melee := MELEE  ## × dano corpo a corpo deste modo, para as fichas (ADR-124)
 var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
-var heavy_ready := false  ## chegou o round de escolher a pesada (PvpMatch)
 var _extra: Array[int] = []
 
 
@@ -61,8 +60,9 @@ func _roll_tier() -> int:
 	return forced_tier
 
 
-func heavy_open() -> bool:
-	return heavy_ready
+## Quem monta a fila de mãos é a partida (PvpMatch).
+func plan() -> Array[StringName]:
+	return [GENERAL]
 
 
 func deal() -> Array[Dictionary]:
@@ -89,6 +89,8 @@ func state(with_cards: bool) -> Dictionary:
 	if with_cards:
 		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
 		d["rerolled"] = rerolled.duplicate()
+		d["hands"] = hands.map(func(h: StringName) -> String: return str(h))
+		d["hands_total"] = hands_total
 	return d
 
 
@@ -123,6 +125,8 @@ func load_state(d: Dictionary) -> void:
 			cards.append(card)
 	for r: Variant in d.get("rerolled", []):
 		rerolled.append(bool(r))
+	hands.assign((d.get("hands", []) as Array).map(func(h: Variant) -> StringName: return StringName(str(h))))
+	hands_total = int(d.get("hands_total", 0))
 	while rerolled.size() < cards.size():
 		rerolled.append(true)
 

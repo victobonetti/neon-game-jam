@@ -15,7 +15,7 @@ const MODES := {
 	HUNT: {"name": "CAÇADA", "min": 1, "max": 4, "desc": "De 1 a 4 juntos contra chefes reforçados."},
 }
 const BEST_OF: Array[int] = [1, 3, 5, 7]
-const OPENING_PICKS := 2  ## antes do 1º round cada um escolhe duas vezes (com a regra CARTAS, ADR-104, × 0, 1 ou 2)
+const WEAPON_CAP := 2  ## cartas que uma arma pode ter na partida (× a regra CARTAS); sem limite na caçada (ADR-154)
 ## Raridade das cartas por round (a mesma para todos): [PRATA, OURO, PRISMÁTICA].
 const TIERS := [[70.0, 27.0, 3.0], [55.0, 38.0, 7.0], [35.0, 48.0, 17.0], [15.0, 55.0, 30.0]]
 const MATCH_POINT_TIERS := [0.0, 65.0, 35.0]  ## o próximo round pode decidir
@@ -43,6 +43,7 @@ var firsts: Array[int] = []  ## rounds em que ficou em primeiro (desempate da ar
 var round_index := 0
 var runs: Array[PvpRun] = []
 var picks_left: Array[int] = []
+var tiers: Array[int] = []  ## raridade de cada mão desta fase, a mesma para todos
 var bonus: Array[int] = []  ## trocas a mais por carta nesta rodada
 var last_gain: Array[int] = []
 var maps: Array[StringName] = []
@@ -66,6 +67,7 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 	for i in players:
 		var run := PvpRun.new()
 		run.use_rules(rules if mode != HUNT else PvpRules.defaults(), mode, players)
+		run.weapon_cap = WEAPON_CAP * maxi(1, int(PvpRules.value(rules, &"cards"))) if mode != HUNT else 0
 		run.rng.seed = rng.randi()
 		runs.append(run)
 		firsts.append(0)
@@ -130,12 +132,35 @@ func is_match_point() -> bool:
 
 # --- Cartas -------------------------------------------------------------------------------------
 
-## Quantas escolhas a próxima fase dá: duas no arsenal inicial e depois de cada chefe vencido.
-func picks_after_open() -> int:
+## As mãos desta fase, iguais para todos (ADR-154): uma de arma e uma geral por round (a regra CARTAS tira ou dobra).
+## A de arma gira: primária, secundária, a escolha da pesada, a pesada, e daí uma opção de cada arma.
+func hands_now() -> Array[StringName]:
+	var out: Array[StringName] = []
 	var each := int(PvpRules.value(rules, &"cards")) if mode != HUNT else 1
 	if heavy_time() and runs[0].weapon_in(WeaponCatalog.HEAVY) == &"" and not runs[0].weapon_options(WeaponCatalog.HEAVY).is_empty():
-		each = maxi(each, 1)  # mesmo sem cartas, a pesada vem
-	return each * (OPENING_PICKS if round_index == 0 or (mode == HUNT and _won_stage) else 1)
+		out.append(CampaignRun.CHOICE)  # mesmo sem cartas, a pesada vem
+	elif mode != HUNT or _won_stage or round_index == 0:  # na caçada, repetir a etapa dá só a geral
+		for k in each:
+			out.append(_arm_now())
+	for k in each:
+		out.append(CampaignRun.GENERAL)
+	return out
+
+
+func _arm_now() -> StringName:
+	var step := stage if mode == HUNT else round_index
+	var heavy_step := stages.size() / 2 if mode == HUNT else best_of / 2
+	if step == 0:
+		return WeaponCatalog.PHYSICAL
+	if step == 1 and heavy_step > 1:
+		return WeaponCatalog.LIGHT
+	if step == heavy_step + 1 and heavy_step > 1 and runs[0].weapon_in(WeaponCatalog.HEAVY) != &"":
+		return WeaponCatalog.HEAVY
+	return CampaignRun.ARMS
+
+
+func picks_after_open() -> int:
+	return hands_now().size()
 
 
 ## Da metade em diante cada um escolhe a pesada: 2º round na melhor de 3, 3º na de 5, 4º na de 7; na
@@ -144,19 +169,26 @@ func heavy_time() -> bool:
 	return stage >= stages.size() / 2 if mode == HUNT else round_index >= best_of / 2
 
 
-## Começa a fase de cartas do round atual.
+## Começa a fase de cartas do round atual. A raridade de cada mão sai uma vez, para todos.
 func open_cards() -> void:
-	picks_left.fill(picks_after_open())
-	_deal(range(players))
+	var hands := hands_now()
+	tiers.clear()
+	for h in hands:
+		tiers.append(_roll_tier())
+	picks_left.fill(hands.size())
+	for run in runs:
+		run.hands = hands.duplicate()
+		run.hands_total = hands.size()
+	if not hands.is_empty():
+		for slot in players:
+			_deal(slot)
 
 
-func _deal(slots: Array) -> void:
-	var tier := _roll_tier()
-	for slot: int in slots:
-		runs[slot].forced_tier = tier
-		runs[slot].heavy_ready = heavy_time()
-		runs[slot].extra_rerolls = bonus[slot]
-		runs[slot].deal()
+func _deal(slot: int) -> void:
+	var at := clampi(tiers.size() - picks_left[slot], 0, tiers.size() - 1)
+	runs[slot].forced_tier = tiers[at] if not tiers.is_empty() else UpgradeCatalog.GOLD
+	runs[slot].extra_rerolls = bonus[slot]
+	runs[slot].deal()
 
 
 func _roll_tier() -> int:
@@ -178,7 +210,7 @@ func pick(slot: int, i: int) -> bool:
 	run.take(run.cards[i])
 	picks_left[slot] -= 1
 	if picks_left[slot] > 0:
-		_deal([slot])
+		_deal(slot)
 	return true
 
 

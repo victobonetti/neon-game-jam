@@ -18,6 +18,8 @@ static func store(run: CampaignRun) -> void:
 	file.set_value("run", "cards", run.cards.map(func(c: Dictionary) -> Dictionary:
 		return {"weapon_id": c.weapon_id} if c.has("weapon_id") else {"id": c.id}))
 	file.set_value("run", "shown", run.shown)
+	file.set_value("run", "hands", run.hands)
+	file.set_value("run", "hands_total", run.hands_total)
 	file.set_value("run", "stats", run.stats)
 	file.set_value("run", "rng", [run.rng.seed, run.rng.state])
 	var rare := []
@@ -72,6 +74,8 @@ static func read() -> CampaignRun:
 	var dice: Array = file.get_value("run", "rng")
 	run.rng.seed = dice[0]
 	run.rng.state = dice[1]
+	run.hands.assign(file.get_value("run", "hands", []))
+	run.hands_total = int(file.get_value("run", "hands_total", run.hands.size()))
 	_read_cards(run, file.get_value("run", "cards"), file.get_value("run", "rerolled"))
 	run.shown.assign(file.get_value("run", "shown", []))
 	return run

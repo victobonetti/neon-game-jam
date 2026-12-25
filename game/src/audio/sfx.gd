@@ -121,8 +121,8 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_bell([1200.0, 1900.0], 0.08, 45.0), _noise(rng, 0.02, 120.0, 0.5), _delay(_bell([900.0], 0.06, 60.0), 0.07)])
 		&"flash":  # granada de luz (ADR-142): estalo seco e o apito que fica no ouvido
 			return _mix([_noise(rng, 0.12, 26.0, 1.0), _thump(95.0, 0.3, 10.0, 0.9), _bell([3150.0, 3172.0], 1.5, 2.2)])
-		&"hole":  # o buraco negro abre (ADR-152): sucção de 1 s que sobe e um ronco grave
-			return _mix([_lowpass(_noise(rng, 1.0, 0.2, 1.0, true), 0.16), _crush(_sweep(60.0, 420.0, 1.0, 0.4, true), 5), _delay(_mix([_thump(38.0, 0.9, 1.5, 1.0), _thump(57.0, 0.9, 1.8, 0.5), _lowpass(_noise(rng, 0.9, 1.0, 0.7), 0.06)]), 1.0)])
+		&"hole":  # o buraco negro abre (ADR-152): sucção de 1,3 s que sobe e um ronco grave
+			return _mix([_lowpass(_noise(rng, 1.3, 0.2, 1.0, true), 0.16), _crush(_sweep(60.0, 420.0, 1.3, 0.4, true), 5), _delay(_mix([_thump(38.0, 0.65, 1.9, 1.0), _thump(57.0, 0.65, 2.2, 0.5), _lowpass(_noise(rng, 0.65, 1.2, 0.7), 0.06)]), 1.3)])
 		&"hole_shut":  # fecha para dentro: tudo desce e um estalo
 			return _mix([_sweep(900.0, 45.0, 0.35, 3.0, false), _delay(_mix([_thump(60.0, 0.4, 9.0, 1.0), _noise(rng, 0.05, 60.0, 0.7)]), 0.3)])
 		&"flash_grip":  # a mão aperta a granada (ADR-151): três dentes de catraca, cada um mais fechado

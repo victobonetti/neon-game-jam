@@ -100,7 +100,10 @@ const RIVALS := {
 }
 
 enum Want { WEAPON, SELF, ANY }  ## carta de arma equipada; de skill, piloto ou moto; qualquer uma
-const DRONE_CARD_CHANCE := 0.5  ## a carta de arma ser do drone, para quem o tem (ADR-149)
+## Assunto de uma mão (ADR-154): a primária, a secundária ou a pesada (`WeaponCatalog.CATEGORIES`), ou um destes.
+const ARMS := &"arma"  ## uma carta de cada arma do coldre
+const GENERAL := &"geral"  ## piloto, moto e skill
+const CHOICE := &"escolha"  ## qual vai ser a pesada
 const SKILL_CARD_CHANCE := 0.35  ## a carta que não é de arma sair da skill escolhida (ADR-97)
 
 static var current: CampaignRun
@@ -126,6 +129,9 @@ var weapons: Array[StringName] = [WeaponCatalog.LANCE]
 ## Cartas da rodada atual e quais já foram trocadas (cada carta troca uma vez, como no TFT).
 var cards: Array[Dictionary] = []
 var rerolled: Array[bool] = []
+var hands: Array[StringName] = []  ## assunto da mão na mesa e das que ainda vêm nesta rodada
+var hands_total := 0
+var weapon_cap := 0  ## máximo de cartas por arma; 0 = sem limite
 var shown: Array[StringName] = []  ## tudo que esta mão já mostrou: carta trocada não volta em outro lugar (ADR-141)
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
@@ -277,13 +283,16 @@ static func level_for_code(text: String) -> int:
 
 
 ## Começa uma corrida já na luta `target` (ADR-47). Cada luta pulada conta como vencida e dá uma
-## escolha: enquanto faltar arma, uma rodada sim e outra não leva a arma; no resto, uma melhoria.
+## ou duas escolhas, como na corrida de verdade.
 static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 	var run := start(p_seed)
 	target = clampi(target, 0, LEVEL_COUNT - 1)
 	while run.level < target:
 		run.deal()
 		run.take(run.cards[run.rng.randi() % run.cards.size()])
+		while not run.hands.is_empty():
+			run.deal()
+			run.take(run.cards[run.rng.randi() % run.cards.size()])
 		run.level += 1
 	run.rider = run.stats.max_rider
 	run.machine = run.stats.max_machine
@@ -308,32 +317,62 @@ func heavy_open() -> bool:
 	return level >= HEAVY_LEVEL
 
 
-## Dá as cartas depois de uma vitória: três melhorias da mesma raridade, uma delas de arma equipada quando
-## há. Uma vez por partida, no meio dela, a mão é a escolha da pesada. Uma carta de arma é
+## As mãos depois da luta de agora (ADR-154): uma por luta, arma e geral se alternando; vencido um chefe, as duas.
+## No lugar de uma delas, uma vez por corrida, a escolha da pesada.
+func plan() -> Array[StringName]:
+	if heavy_open() and weapon_in(WeaponCatalog.HEAVY) == &"" and not weapon_options(WeaponCatalog.HEAVY).is_empty():
+		return [CHOICE]
+	if is_boss():
+		return [ARMS, GENERAL]
+	if (level - level / PER_MAP) % 2 == 0:
+		return [ARMS]
+	return [GENERAL]
+
+
+## Dá a próxima mão da fila (`hands`): três melhorias do assunto dela, ou as armas pesadas. Uma carta de arma é
 ## {"weapon_id": id}; uma de melhoria é a entrada do UpgradeCatalog.
 func deal() -> Array[Dictionary]:
+	if hands.is_empty():
+		hands = plan()
+		hands_total = hands.size()
 	cards = []
 	shown = []
-	var tier := _roll_tier()
-	if heavy_open() and weapon_in(WeaponCatalog.HEAVY) == &"":
+	if theme() == CHOICE:
 		for id in SkillCatalog.best_first(skill, weapon_options(WeaponCatalog.HEAVY)):
 			cards.append({"weapon_id": id})
-	while cards.size() < CARDS:
-		var next := pick_upgrade(tier, [Want.WEAPON, Want.SELF, Want.ANY][mini(cards.size(), 2)])
-		if next.is_empty():
-			break
-		cards.append(next)
-		shown.append(next.id)
-	if not choosing_heavy():
-		for i in range(cards.size() - 1, 0, -1):
-			var j := rng.randi() % (i + 1)
-			var c := cards[i]
-			cards[i] = cards[j]
-			cards[j] = c
+	else:
+		var tier := _roll_tier()
+		# Na mão de arma, uma carta para cada arma do coldre; a que sobra é de qualquer uma delas.
+		var slots: Array[StringName] = []
+		if theme() == ARMS:
+			for w in weapons:
+				slots.append(WeaponCatalog.slot_of(w))
+			_shuffle(slots)
+		while cards.size() < CARDS:
+			var slot := theme() if theme() != ARMS else (slots[cards.size()] if cards.size() < slots.size() else &"")
+			var next := pick_upgrade(tier, Want.SELF if theme() == GENERAL else Want.WEAPON, slot if theme() != GENERAL else &"")
+			if next.is_empty():
+				break
+			cards.append(next)
+			shown.append(next.id)
+		_shuffle(cards)
 	rerolled = []
 	for c in cards:
 		rerolled.append(c.has("weapon_id"))
 	return cards
+
+
+func _shuffle(list: Array) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var c: Variant = list[i]
+		list[i] = list[j]
+		list[j] = c
+
+
+## O assunto da mão na mesa.
+func theme() -> StringName:
+	return hands[0] if not hands.is_empty() else GENERAL
 
 
 ## A mão de agora é a da pesada?
@@ -341,14 +380,21 @@ func choosing_heavy() -> bool:
 	return cards.any(func(c: Dictionary) -> bool: return c.has("weapon_id"))
 
 
-## Troca a carta `i` por qualquer outra da mesma raridade (uma vez por carta): a de uma arma pode virar de outra
-## arma, da skill ou da moto (ADR-141). As armas não trocam: estão todas na mesa.
+## Troca a carta `i` por outra da mesma raridade e do mesmo assunto (uma vez por carta). Se a arma da vez não tem
+## mais nenhuma, vem a de outra arma (ADR-154). As armas não trocam: estão todas na mesa.
 func reroll(i: int) -> bool:
-	if i < 0 or i >= cards.size() or rerolled[i]:
+	if i < 0 or i >= cards.size() or rerolled[i] or cards[i].has("weapon_id"):
 		return false
-	if cards[i].has("weapon_id"):
-		return false
-	var fresh := pick_upgrade(int(cards[i].tier), Want.ANY)
+	var tier := int(cards[i].tier)
+	var fresh := {}
+	if UpgradeCatalog.is_for_weapon(cards[i]):
+		fresh = _draw(tier, Want.WEAPON, theme() if theme() in WeaponCatalog.CATEGORIES else &"")
+		if fresh.is_empty():
+			fresh = _draw(tier, Want.WEAPON)
+	if fresh.is_empty():
+		fresh = _draw(tier, Want.SELF)
+	if fresh.is_empty():
+		fresh = _draw(tier, Want.ANY)
 	if fresh.is_empty():
 		return false
 	shown.append(cards[i].id)
@@ -365,6 +411,7 @@ func take(card: Dictionary) -> void:
 	else:
 		apply(card.id)
 	cards = []
+	hands.pop_front()
 
 
 func _roll_tier() -> int:
@@ -377,35 +424,38 @@ func _roll_tier() -> int:
 	return UpgradeCatalog.GOLD
 
 
-## Uma melhoria que ainda não saiu, não está na mesa e serve para as armas de agora. Sem nenhuma
-## da raridade pedida, procura nas vizinhas. Em ANY, cada assunto (primária, secundária, pesada, skill, piloto e
-## moto) tem a mesma chance, tenha ele muitas cartas ou poucas. Com o drone no coldre, metade das cartas de arma
-## é dele, e a outra metade sai do sorteio de sempre (ADR-149).
-func pick_upgrade(tier: int, want: Want) -> Dictionary:
+## Uma melhoria que ainda não saiu e serve para as armas de agora, de arma (`slot` diz qual) ou geral. Sem nenhuma
+## da raridade pedida, procura nas vizinhas; sem nenhuma do assunto, em qualquer um.
+func pick_upgrade(tier: int, want: Want, slot: StringName = &"") -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
-		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) and UpgradeCatalog.ready(u, taken) and not UpgradeCatalog.clashes(u, taken))
-		if want == Want.ANY and not pool.is_empty():
-			var groups := {}
-			for u: Dictionary in pool:
-				groups[UpgradeCatalog.group(u)] = true
-			var g: StringName = groups.keys()[rng.randi() % groups.size()]
-			pool = pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.group(u) == g)
-			return pool[rng.randi() % pool.size()]
-		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == (want == Want.WEAPON))
-		if not same.is_empty():
-			pool = same
-		if want == Want.WEAPON and weapons.has(WeaponCatalog.DRONE) and rng.randf() < DRONE_CARD_CHANCE:
-			var evolve := pool.filter(func(u: Dictionary) -> bool: return u.get("weapon", &"") == WeaponCatalog.DRONE)
-			if not evolve.is_empty():
-				pool = evolve
-		if want == Want.SELF and rng.randf() < SKILL_CARD_CHANCE:
-			var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
-			if not own.is_empty():
-				pool = own
-		if not pool.is_empty():
-			return pool[rng.randi() % pool.size()]
-	return {}
+		var u := _draw(t, want, slot)
+		if not u.is_empty():
+			return u
+	if slot != &"":
+		return pick_upgrade(tier, want)
+	return pick_upgrade(tier, Want.ANY) if want != Want.ANY else {}
+
+
+## Uma carta exatamente dessa raridade e desse assunto; {} se não há.
+func _draw(tier: int, want: Want, slot: StringName = &"") -> Dictionary:
+	var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
+		if u.tier != tier or (want != Want.ANY and UpgradeCatalog.is_for_weapon(u) != (want == Want.WEAPON)) or (slot != &"" and UpgradeCatalog.group(u) != slot):
+			return false
+		return not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) \
+				and UpgradeCatalog.ready(u, taken) and not UpgradeCatalog.clashes(u, taken) and not _full(u))
+	if want == Want.SELF and rng.randf() < SKILL_CARD_CHANCE:
+		var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
+		if not own.is_empty():
+			pool = own
+	return pool[rng.randi() % pool.size()] if not pool.is_empty() else {}
+
+
+## A arma desta carta já tem todas as que pode ter nesta partida?
+func _full(u: Dictionary) -> bool:
+	if weapon_cap <= 0 or not UpgradeCatalog.is_for_weapon(u):
+		return false
+	var g := UpgradeCatalog.group(u)
+	return taken.filter(func(id: StringName) -> bool: return UpgradeCatalog.group(UpgradeCatalog.find(id)) == g).size() >= weapon_cap
 
 
 ## Armas não equipadas da categoria (vazia = todas).
@@ -464,7 +514,7 @@ func _instant(id: StringName) -> void:
 
 
 func _grant(tier: int) -> void:
-	var u := pick_upgrade(tier, Want.ANY)
+	var u := pick_upgrade(tier, Want.SELF)
 	if not u.is_empty():
 		apply(u.id)
 
