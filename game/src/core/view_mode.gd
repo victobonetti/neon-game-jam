@@ -10,6 +10,8 @@ static var third: bool = _load("outside", true)  ## por cima do ombro, o padrão
 static var hints: bool = _load("hints", true)  ## legenda dos comandos durante a luta
 
 
+static var dark_flash: bool = _load("dark_flash", false)  ## o clarão da granada escurece em vez de clarear (ADR-142)
+
 const STEERS := ["SUAVE", "NORMAL", "ÁGIL"]
 const AGILITY: Array[float] = [0.75, 1.0, 1.35]
 static var steer: int = clampi(int(_value("steer", 1)), 0, 2)  ## sensibilidade da direção (ADR-125)
@@ -32,6 +34,11 @@ static func toggle() -> void:
 static func toggle_hints() -> void:
 	hints = not hints
 	_save("hints", hints)
+
+
+static func toggle_dark_flash() -> void:
+	dark_flash = not dark_flash
+	_save("dark_flash", dark_flash)
 
 
 static func _save(key: String, value: Variant) -> void:

@@ -149,6 +149,25 @@ func _draw_state(id: StringName, rect: Rect2, font: Font, fs: int, color: Color,
 			var nuke: NukeState = bike.get("nuke")
 			for k in rules.nuke_max:
 				draw_circle(Vector2(right - 3.0 - (rules.nuke_max - 1 - k) * 9.0, mid), 3.0, color if k < nuke.charges else none)
+		WeaponCatalog.FLASH:
+			var cans: FlashState = bike.get("flash")
+			for k in rules.flash_ammo:
+				draw_circle(Vector2(right - 3.0 - (rules.flash_ammo - 1 - k) * 8.0, mid), 3.0, color if k < cans.ammo else none)
+			if cans.ammo < rules.flash_ammo:
+				_bar(rect, cans.progress(rules), color)
+		WeaponCatalog.CROSSBOW:
+			var xb: CrossbowState = bike.get("crossbow")
+			_diamond(Vector2(right - 6.0, mid), 4.0, color if xb.cooldown <= 0.0 else none)
+			if xb.cooldown > 0.0 or xb.charge > 0.0:
+				_bar(rect, xb.charge if xb.cooldown <= 0.0 else xb.progress(rules), color)
+		WeaponCatalog.DRONE:
+			var ready: DroneState = bike.get("drone")
+			for k in rules.drone_max:
+				_diamond(Vector2(right - 4.0 - (rules.drone_max - 1 - k) * 10.0, mid), 4.0, color if k < ready.charges else none)
+			if referee != null:  # quanto resta do que está no ar
+				for d: Dictionary in (referee.call("gadgets") as Gadgets).drones:
+					if int(d.owner) == 0 and int(d.target) >= 0:
+						_bar(rect, 1.0 - fposmod(float(d.age), rules.drone_time) / rules.drone_time if bool(referee.get("_mirror")) else float(d.left) / rules.drone_time, color)
 		WeaponCatalog.BAZOOKA:
 			# O foguete no tubo e um losango por foguete de reserva.
 			var baz: BazookaState = bike.get("bazooka")

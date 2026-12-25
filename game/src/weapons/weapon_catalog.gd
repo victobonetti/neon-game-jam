@@ -2,7 +2,8 @@ class_name WeaponCatalog
 extends RefCounted
 ## Catálogo das armas (ADR-54; categorias no ADR-72, revistas no ADR-73). Cada arma tem uma
 ## CATEGORIA, e cada categoria é um coldre (`Loadout`): PRIMÁRIA (bastonete medieval, bastão
-## tung tung, espada de luz, machado do vazio, escudo de choque), SECUNDÁRIA (pistola, escopeta, chamas) e PESADA (metralhadora, bazuca, nuke).
+## tung tung, espada de luz, machado do vazio, escudo de choque), SECUNDÁRIA (pistola, escopeta, chamas, granada
+## de luz, besta) e PESADA (metralhadora, bazuca, nuke, drone).
 ## O bastonete é a primária padrão: outra primária entra no lugar dele. Os números das armas
 ## ficam em `WeaponStats`. Arma nova = uma entrada aqui, outra lá + o que ela faz em `bike.gd`.
 
@@ -17,6 +18,9 @@ const SHIELD := &"escudo"  ## Escudo de choque (ADR-136)
 const MACHINE_GUN := &"metralhadora"
 const SHOTGUN := &"escopeta"  ## ADR-91
 const NUKE := &"nuke"  ## ADR-92
+const FLASH := &"granada"  ## Granada de luz (ADR-142)
+const CROSSBOW := &"besta"  ## Besta de neon (ADR-142)
+const DRONE := &"drone"  ## ADR-142
 
 const PHYSICAL := &"fisica"
 const LIGHT := &"leve"
@@ -49,6 +53,12 @@ const DATA := {
 	## No fim: a rede manda o índice da arma.
 	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
 		"desc": "Clique: arremessa e volta. Aparar: abre na frente; aberto, bata com a moto em alta."},
+	&"granada": {"name": "GRANADA DE LUZ", "short": "GRANADA", "slot": &"leve", "color": Color(1.0, 0.95, 0.78),
+		"desc": "Clique: joga à frente. O clarão cega quem olha para ele, até você."},
+	&"besta": {"name": "BESTA DE NEON", "short": "BESTA", "slot": &"leve", "color": Color(1.0, 0.25, 0.5),
+		"desc": "Segure para carregar, solte para atirar. Cheia, dói muito. Aparar: mira."},
+	&"drone": {"name": "DRONE CAÇADOR", "short": "DRONE", "slot": &"pesada", "color": Color(1.0, 0.42, 0.22),
+		"desc": "Clique: ele voa reto, gruda no primeiro rival e atira por 8 s. Suas mãos ficam livres. Mais drones nas caixas."},
 }
 
 

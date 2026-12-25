@@ -60,6 +60,7 @@ func test_match_shows_a_single_button() -> void:
 func test_every_weapon_has_an_icon() -> void:
 	var source := FileAccess.get_file_as_string("res://src/ui/weapon_icon.gd")
 	var names := {WeaponCatalog.LANCE: "LANCE", WeaponCatalog.BAT: "BAT", WeaponCatalog.SWORD: "SWORD", WeaponCatalog.AXE: "AXE", WeaponCatalog.GUN: "GUN",
-			WeaponCatalog.SHOTGUN: "SHOTGUN", WeaponCatalog.FIRE: "FIRE", WeaponCatalog.MACHINE_GUN: "MACHINE_GUN", WeaponCatalog.BAZOOKA: "BAZOOKA", WeaponCatalog.NUKE: "NUKE", WeaponCatalog.SHIELD: "SHIELD"}
+			WeaponCatalog.SHOTGUN: "SHOTGUN", WeaponCatalog.FIRE: "FIRE", WeaponCatalog.MACHINE_GUN: "MACHINE_GUN", WeaponCatalog.BAZOOKA: "BAZOOKA", WeaponCatalog.NUKE: "NUKE", WeaponCatalog.SHIELD: "SHIELD",
+			WeaponCatalog.FLASH: "FLASH", WeaponCatalog.CROSSBOW: "CROSSBOW", WeaponCatalog.DRONE: "DRONE"}
 	for id: StringName in WeaponCatalog.DATA:
 		assert_true(names.has(id) and source.contains("WeaponCatalog.%s:" % names.get(id, "?")), "ícone de %s" % id)

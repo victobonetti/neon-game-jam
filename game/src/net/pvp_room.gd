@@ -517,6 +517,8 @@ func _open_round() -> void:
 	referee.connect("skill_used", func(i: int, id: StringName, until: float) -> void: _push(["skill", i, str(id), snappedf(until, 0.001)], 1))
 	referee.connect("dragged", func(i: int, rate: float, until: float) -> void: _push(["drag", i, rate, snappedf(until, 0.001)], 1))
 	referee.connect("guard_opened", func(i: int, until: float, mult: float) -> void: _push(["open", i, snappedf(until, 0.001), mult], 1))
+	referee.connect("drone_launched", func(i: int, id: int, s: float, x: float, high: float, way: int) -> void:
+		_push(["drone", i, id, snappedf(s, 0.01), snappedf(x, 0.01), snappedf(high, 0.01), way, snappedf(t, 0.001)], 1))
 	t = 0.0
 	dt = DT_DUEL if mode == PvpMatch.DUEL else DT_CROWD
 	delay = 0.08
@@ -762,11 +764,17 @@ func _fire(i: int, shot: Dictionary) -> void:
 			referee.call("throw_shield", i, origin, dir, shot.damage)
 		BikeSample.Shot.NUKE:
 			referee.call("call_nuke", i, origin)
+		BikeSample.Shot.FLASH:
+			(referee.call("gadgets") as Gadgets).throw_flash(i, origin, dir)
+		BikeSample.Shot.BOLT:
+			referee.call("fire", i, origin, dir, shot.damage, WeaponCatalog.CROSSBOW)
+		BikeSample.Shot.DRONE:
+			(referee.call("gadgets") as Gadgets).launch(i, origin, dir)
 		BikeSample.Shot.MACHINE_GUN:
 			referee.call("fire", i, origin, dir, shot.damage, WeaponCatalog.MACHINE_GUN)
 		_:
 			referee.call("fire", i, origin, dir, shot.damage)
-	_push(["shot", i, int(shot.kind), PvpWire.pack(origin), [snappedf(dir.x, 0.0001), snappedf(dir.y, 0.0001), snappedf(dir.z, 0.0001)], snappedf(t, 0.001)], 1, -1, i)
+	_push(["shot", i, int(shot.kind), PvpWire.pack(origin), [snappedf(dir.x, 0.0001), snappedf(dir.y, 0.0001), snappedf(dir.z, 0.0001)], snappedf(t, 0.001), snappedf(shot.damage, 0.01)], 1, -1, i)
 
 
 ## ONDA CORTANTE (ADR-73): 7 riscos de luz em leque.

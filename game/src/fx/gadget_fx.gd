@@ -1,0 +1,217 @@
+class_name GadgetFx
+extends Node3D
+## Granadas de luz no ar, estouros, drones e os tiros deles (ADR-142), lidos do árbitro. Um nó de cada já
+## nasce pronto, para o aquecimento desenhar antes do primeiro uso.
+
+const FLASH_SIZE := 2.6  ## × o da mão: uma lata de 20 cm não se vê a 60 m
+const DRONE_SIZE := 1.7
+const MINE := Color(0.3, 0.95, 1.0)
+const THEIRS := Color(1.0, 0.13, 0.1)
+const SHOT_TIME := 0.09
+
+var referee: Node
+var _cans: Array[Node3D] = []
+var _mine: Array[DroneModel] = []
+var _theirs: Array[DroneModel] = []
+var _beams: Array[MeshInstance3D] = []  ## um por tiro no ar
+var _beam_left: Array[float] = []
+var _wrecks: Array[Dictionary] = []
+var _hum: Dictionary = {}  ## id do drone → s até o próximo zumbido
+var _time := 0.0
+var _beam_mat: ShaderMaterial
+
+
+func _ready() -> void:
+	top_level = true
+	_beam_mat = ImpactFx.sprite_material(ImpactFx.Look.SPARK, THEIRS, false)
+	_can()
+	_drone(true)
+	_drone(false)
+	_beam()
+	if referee == null:
+		return
+	referee.connect("flash_burst", _on_burst)
+	referee.connect("blinded", _on_blinded)
+	referee.connect("drone_locked", _on_locked)
+	referee.connect("drone_shot", _on_shot)
+	referee.connect("drone_struck", _on_struck)
+	referee.connect("drone_down", _on_down)
+
+
+func _can() -> Node3D:
+	var node := FlashModel.new()
+	node.flying = true
+	node.scale = Vector3.ONE * FLASH_SIZE
+	node.visible = false
+	add_child(node)
+	_cans.append(node)
+	return node
+
+
+func _drone(mine: bool) -> DroneModel:
+	var node := DroneModel.new()
+	node.eye = MINE if mine else THEIRS
+	node.scale = Vector3.ONE * DRONE_SIZE
+	node.visible = false
+	add_child(node)
+	(_mine if mine else _theirs).append(node)
+	return node
+
+
+func _beam() -> int:
+	var m := MeshInstance3D.new()
+	m.mesh = ImpactFx.spark_mesh(0.5, 1.0, THEIRS)
+	m.material_override = _beam_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	add_child(m)
+	_beams.append(m)
+	_beam_left.append(0.0)
+	return _beams.size() - 1
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if referee == null:
+		return
+	var gadgets: Gadgets = referee.call("gadgets")
+	while _cans.size() < gadgets.flashes.size():
+		_can()
+	for i in _cans.size():
+		_cans[i].visible = i < gadgets.flashes.size()
+		if _cans[i].visible:
+			var g: Dictionary = gadgets.flashes[i]
+			_cans[i].global_transform = Transform3D(Basis.from_euler(Vector3(_time * 11.0 + i, _time * 5.0, 0.0)).scaled(Vector3.ONE * FLASH_SIZE), g.pos)
+	var used := [0, 0]
+	for d in gadgets.drones:
+		var mine: bool = int(d.owner) == 0 or referee.call("allied", 0, int(d.owner))
+		var pool := _mine if mine else _theirs
+		var k: int = used[0 if mine else 1]
+		used[0 if mine else 1] += 1
+		var node := pool[k] if k < pool.size() else _drone(mine)
+		node.visible = true
+		_place(node, d)
+		_buzz(d, delta)
+	for pool: Array in [[_mine, used[0]], [_theirs, used[1]]]:
+		for k in range(pool[1], (pool[0] as Array).size()):
+			(pool[0][k] as Node3D).visible = false
+	for i in _beams.size():
+		_beam_left[i] -= delta
+		_beams[i].visible = _beam_left[i] > 0.0
+	_step_wrecks(delta)
+
+
+## Inclina para onde vai e balança um pouco.
+func _place(node: Node3D, d: Dictionary) -> void:
+	var up: Vector3 = d.up
+	var dir: Vector3 = d.dir
+	if absf(dir.dot(up)) > 0.97:
+		return
+	var lean := -0.3 if int(d.target) < 0 else -0.05
+	var sway := sin(_time * 5.0 + int(d.id)) * 0.08
+	node.global_transform = Transform3D((Basis.looking_at(dir, up) * Basis.from_euler(Vector3(lean, 0.0, sway))).scaled_local(Vector3.ONE * DRONE_SIZE), d.pos)
+
+
+## O zumbido dos rotores: só o de um drone que está em cima de você, ou o que você acabou de soltar.
+func _buzz(d: Dictionary, delta: float) -> void:
+	var left := float(_hum.get(d.id, 0.0)) - delta
+	if left <= 0.0 and int(d.target) == 0:
+		left = 0.75
+		Sfx.play_at(self, &"drone_up", d.pos, -10.0, 1.7)
+	_hum[d.id] = left
+
+
+func _on_burst(_owner: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"flash", point, 2.0)
+	var dark := ViewMode.dark_flash
+	var tint := Color(0.5, 0.45, 0.6) if dark else Color(1.0, 0.96, 0.82)
+	if not dark:
+		ImpactFx.light_flash(self, point, tint, 14.0, 45.0, 0.3)
+		ImpactFx.star(self, point, tint, 5.0, 0.2)
+	ImpactFx.ring(self, point, Vector3.UP, tint, 7.0, 0.35)
+	ImpactFx.streaks(self, point, tint, 26, 20.0, 0.35)
+
+
+## Quem ficou cego solta faíscas claras em volta da cabeça: dá para ver que ele não vê.
+func _on_blinded(index: int, _owner: int, _seconds: float) -> void:
+	if index == 0:
+		Sfx.play(self, &"flash", -9.0, 1.15)
+		return
+	var f: Object = referee.get("fighters")[index]
+	ImpactFx.burst(self, (f.get("sim") as BikeSim).pose() * Vector3(0, 1.8, 0), Color(1.0, 0.95, 0.75), 16, 3.0)
+
+
+func _on_locked(target: int, id: int) -> void:
+	if target < 0:
+		return
+	for d: Dictionary in (referee.call("gadgets") as Gadgets).drones:
+		if int(d.id) == id:
+			Sfx.play_at(self, &"locked", d.pos, -2.0, 1.2)
+	if target == 0:
+		Sfx.play(self, &"lock", -6.0, 1.3)
+
+
+func _on_shot(target: int, id: int, hit: bool) -> void:
+	for d: Dictionary in (referee.call("gadgets") as Gadgets).drones:
+		if int(d.id) != id:
+			continue
+		var pose := Transform3D(Basis.looking_at(d.dir, d.up) if absf((d.dir as Vector3).dot(d.up)) < 0.97 else Basis.IDENTITY, d.pos)
+		var from := pose * (DroneModel.MUZZLE * DRONE_SIZE)
+		var to: Vector3 = referee.call("chest_of", target) + Vector3(sin(_time * 37.0), sin(_time * 53.0), 0.0) * 0.18
+		_draw_beam(from, to)
+		Sfx.play_at(self, &"drone_shot", from, -5.0 if target != 0 else 0.0, 0.95 + 0.1 * sin(_time * 91.0))
+		ImpactFx.streaks(self, to, ImpactFx.SPARK if hit else ImpactFx.PARRY_CYAN, 6, 6.0, 0.16)
+		return
+
+
+func _draw_beam(from: Vector3, to: Vector3) -> void:
+	var slot := -1
+	for i in _beams.size():
+		if _beam_left[i] <= 0.0:
+			slot = i
+			break
+	if slot < 0:
+		slot = _beam()
+	var gap := from.distance_to(to)
+	if gap < 0.3:
+		return
+	var dir := (to - from) / gap
+	var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI * 0.5)
+	_beams[slot].global_transform = Transform3D(basis.scaled_local(Vector3(0.16, gap, 0.16)), (from + to) * 0.5)
+	_beam_left[slot] = SHOT_TIME
+
+
+func _on_struck(_by: int, point: Vector3) -> void:
+	Sfx.play_at(self, &"clang", point, -3.0, 1.5)
+	ImpactFx.streaks(self, point, ImpactFx.SPARK, 14, 9.0, 0.25)
+
+
+## Caiu: o casco despenca girando, solta faíscas e some no chão.
+func _on_down(owner: int, id: int, point: Vector3, shot: bool) -> void:
+	_hum.erase(id)
+	Sfx.play_at(self, &"drone_down", point, 1.0 if shot else -5.0)
+	ImpactFx.streaks(self, point, AkiraKit.CAPSULE.lightened(0.3), 22 if shot else 8, 9.0, 0.4)
+	if shot:
+		ImpactFx.light_flash(self, point, Color(1.0, 0.5, 0.25), 5.0, 9.0, 0.15)
+		ImpactFx.burst(self, point, Color(1.0, 0.55, 0.25), 14, 5.0)
+	var mine: bool = owner == 0 or referee.call("allied", 0, owner)
+	var node := DroneModel.new()
+	node.eye = MINE if mine else THEIRS
+	node.spinning = false
+	node.scale = Vector3.ONE * DRONE_SIZE
+	add_child(node)
+	node.global_position = point
+	var up: Vector3 = (referee.get("fighters")[owner].get("sim") as BikeSim).world_up()
+	_wrecks.append({"node": node, "vel": up * 2.0, "up": up, "left": 1.3})
+
+
+func _step_wrecks(delta: float) -> void:
+	for w: Dictionary in _wrecks.duplicate():
+		w.left = float(w.left) - delta
+		w.vel = (w.vel as Vector3) - (w.up as Vector3) * 16.0 * delta
+		var node: Node3D = w.node
+		node.global_position += (w.vel as Vector3) * delta
+		node.rotate_object_local(Vector3(0.4, 0.2, 1.0).normalized(), delta * 9.0)
+		if float(w.left) <= 0.0:
+			node.queue_free()
+			_wrecks.erase(w)

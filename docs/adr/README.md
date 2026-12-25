@@ -148,6 +148,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [139](ADR-139-classes-com-kit.md) | Cada skill vira classe: estilo próprio e kit de primária + secundária | Aceito |
 | [140](ADR-140-armas-escolhidas-no-comeco.md) | Primária e secundária escolhidas antes de começar; a pesada no meio; cartas só de melhoria | Aceito |
 | [141](ADR-141-melhorias-mais-variadas.md) | Troca de carta livre e sem repetição; 23 alterações que dão e cobram; mais cartas de número | Aceito |
+| [142](ADR-142-granada-de-luz-besta-e-drone.md) | Granada de luz, besta de neon e drone caçador, no visual Akira; mesa com quatro pesadas | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

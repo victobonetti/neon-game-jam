@@ -18,7 +18,6 @@ const INTRO_TIME := 3.2
 const BANNER_TIME := 2.2
 const REROLL_KEYS := [KEY_Q, KEY_W, KEY_E]
 const CREAM := TitleLogo.CREAM
-const CARD_GAP := 8.0
 const NAMED_CHIPS := 8  ## até aqui as melhorias da fileira levam o nome
 
 var run: CampaignRun
@@ -133,7 +132,7 @@ func _center(font: Font, text: String, y: float, size: int, color: Color) -> voi
 
 # --- Telas de fim de luta -----------------------------------------------------------------------
 
-## Três melhorias ou, no meio da partida, as três pesadas (ADR-140), com os números de `WeaponStats` (ADR-73, ADR-101).
+## Três melhorias ou, no meio da partida, as pesadas (ADR-140), com os números de `WeaponStats` (ADR-73, ADR-101).
 func show_cards() -> void:
 	var before := _on_table if _choosing else []
 	_choosing = true
@@ -142,18 +141,13 @@ func show_cards() -> void:
 	(_panel as ColorRect).color = TitleFrame.PANEL
 	box.add_theme_constant_override("separation", 4)
 	(box.get_child(1) as Label).add_theme_font_size_override("font_size", 9)
-	var table := Control.new()
-	var wide := ChoiceCard.SIZE.x * run.cards.size() + CARD_GAP * (run.cards.size() - 1)
-	table.custom_minimum_size = Vector2(maxf(wide, ChoiceCard.SIZE.x * 3.0 + CARD_GAP * 2.0), ChoiceCard.SIZE.y + 21.0)
-	box.add_child(table)
+	var table := CardTable.new(ChoiceCard.SIZE.y + 21.0)
 	_strip = LoadoutStrip.make(run, table.custom_minimum_size.x)
 	for i in run.cards.size():
 		var card := _card(i, run.cards[i])
-		card.rest = Vector2((table.custom_minimum_size.x - wide) * 0.5 + (ChoiceCard.SIZE.x + CARD_GAP) * i, 2.0)
-		card.position = card.rest
+		table.put(card)
 		if i >= before.size() or before[i] != _on_table[i]:  # a que já estava na mesa não entra de novo
 			card.enter(0.0 if not before.is_empty() else 0.07 * i)
-		table.add_child(card)
 		if card.is_weapon():
 			for on: Signal in [card.mouse_entered, card.focus_entered]:
 				on.connect(_strip.set_leaving.bind(WeaponCatalog.slot_of(card.weapon)))
@@ -164,8 +158,9 @@ func show_cards() -> void:
 		var again := _swap_button("TROCADA" if run.rerolled[i] else "%s   TROCAR" % ["Q", "W", "E"][i], _reroll.bind(i))
 		again.disabled = run.rerolled[i]
 		again.position = card.rest + Vector2(0, ChoiceCard.SIZE.y + 3.0)
-		table.add_child(again)
+		table.row.add_child(again)
 		again.set_deferred(&"size", Vector2(ChoiceCard.SIZE.x, 15))
+	box.add_child(table)
 	box.add_child(_strip)
 	if not run.taken.is_empty():
 		box.add_child(_taken_row(table.custom_minimum_size.x))
@@ -201,7 +196,7 @@ func _cards_title() -> String:
 
 func _cards_help() -> String:
 	if run.choosing_heavy():
-		return "1, 2, 3 ou toque escolhem   •   arraste a arma para girar   •   ela fica com você até o fim"
+		return "1 a %d ou toque escolhem   •   setas ou roda: as outras   •   arraste a arma para girar   •   ela fica com você até o fim" % run.cards.size()
 	return "1, 2, 3 ou toque escolhem   •   Q, W, E trocam (uma vez cada)   •   arraste a arma para girar"
 
 

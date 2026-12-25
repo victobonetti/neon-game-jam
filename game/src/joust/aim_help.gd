@@ -22,6 +22,7 @@ const MAGNET := {
 	WeaponCatalog.MACHINE_GUN: [4.5, 2.4],
 	WeaponCatalog.SHOTGUN: [8.0, 5.0],
 	WeaponCatalog.BAZOOKA: [6.0, 4.0],
+	WeaponCatalog.CROSSBOW: [4.0, 2.4],
 }
 const NEAR_MISS := 0.7  ## m: de perto, errar por menos que isso também dobra
 

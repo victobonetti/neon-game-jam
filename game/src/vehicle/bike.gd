@@ -32,6 +32,10 @@ signal wave_fired(origin: Vector3, direction: Vector3)
 signal volley_fired(origin: Vector3, direction: Vector3, air: bool)
 ## Apertou o botão da NUKE (ADR-92): o ponto do chão onde ela cai.
 signal nuke_pressed(point: Vector3)
+## ADR-142: granada de luz, virote da besta (`damage`: parte do dano cheio) e drone.
+signal flash_thrown(origin: Vector3, direction: Vector3)
+signal bolt_fired(origin: Vector3, direction: Vector3, damage: float)
+signal drone_sent(origin: Vector3, direction: Vector3)
 signal swapped  ## trocou de arma (TROCA RÁPIDA)
 
 @export var stats: BikeStats
@@ -87,6 +91,19 @@ var nuke := NukeState.new()  ## ADR-92
 var nuke_target: Variant = null  ## sem o mouse preso: onde o rival vai estar (mundo), dado pela sessão
 var _nuke_pivot: Node3D
 var _nuke_box: NukeBoxModel
+var flash := FlashState.new()  ## ADR-142
+var crossbow := CrossbowState.new()
+var drone := DroneState.new()
+var blind := false  ## o árbitro diz: cego pelo clarão
+var _flash_pivot: Node3D
+var _flash_model: FlashModel
+var _xb_pivot: Node3D
+var _xb: CrossbowModel
+var _drone_pivot: Node3D
+var _drone_model: DroneHandModel
+var _toss := 0.0  ## 1 ao jogar a granada ou soltar o drone, volta a 0
+var _xb_held := false
+var _xb_hum := 0.0
 var _knuckle_pivot: Node3D
 var _knuckle: KnuckleModel
 var _holo: HoloShield
@@ -267,13 +284,14 @@ func _physics_process(delta: float) -> void:
 		attack = weapon_input(intent, attack)
 		# Mirar (F): pistola, metralhadora e bazuca (ADR-72).
 		var aims := gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.BAZOOKA) \
-				or (loadout.holding(WeaponCatalog.SHOTGUN) and shotgun.reload_left <= 0.0)
+				or (loadout.holding(WeaponCatalog.SHOTGUN) and shotgun.reload_left <= 0.0) or loadout.holding(WeaponCatalog.CROSSBOW)
 		aiming = aims and intent.shield and not boosting and not _fallen
 		if not loadout.holding_primary() or sword.is_swinging() or loadout.holding(WeaponCatalog.SHIELD):
 			shield = false  # só a primária apara (ADR-73), e não no meio do golpe; com tiro, aparar vira mirar (ADR-48)
 		bazooka.step(lance_dt, rules_of(WeaponCatalog.BAZOOKA), loadout.holding(WeaponCatalog.BAZOOKA) and not boosting and not _fallen)
 		_step_shotgun(lance_dt)
 		_step_nuke(lance_dt)
+		_step_gadgets(lance_dt)
 		_step_sword(delta * minf(lance_time_boost, MELEE_BOOST))
 		_step_guard(delta * minf(lance_time_boost, MELEE_BOOST))
 		_step_machine_gun(lance_dt, intent.attack and not boosting and not _fallen)
@@ -321,6 +339,7 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 	flame_wanted = false
 	swing_held = false
 	guard_held = false
+	_xb_held = false
 	if not _fallen and not boosting:
 		var changed := false
 		if intent.select_pos >= 0 and intent.select_pos < loadout.order().size():
@@ -356,6 +375,17 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 	if loadout.holding(WeaponCatalog.NUKE):
 		if attack and not _trigger_was and not _fallen and not boosting and _press < 0.0:
 			_press = 0.0
+		_trigger_was = attack
+		return false
+	if loadout.holding(WeaponCatalog.CROSSBOW):
+		_xb_held = attack and not _fallen and not boosting  # carrega e solta no passo da física
+		return false
+	if loadout.holding(WeaponCatalog.FLASH) or loadout.holding(WeaponCatalog.DRONE):
+		if attack and not _trigger_was and not _fallen and not boosting:
+			if loadout.holding(WeaponCatalog.FLASH):
+				_throw_flash()
+			else:
+				_send_drone()
 		_trigger_was = attack
 		return false
 	if loadout.holding(WeaponCatalog.MACHINE_GUN):
@@ -468,6 +498,9 @@ func refill_ammo() -> void:
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
 	shotgun.refill(rules_of(WeaponCatalog.SHOTGUN))
 	nuke.refill(rules_of(WeaponCatalog.NUKE))
+	flash.refill(rules_of(WeaponCatalog.FLASH))
+	crossbow.refill()
+	drone.refill(rules_of(WeaponCatalog.DRONE))
 
 
 ## Monta as regras de cada arma: diferenças próprias (bastão) e melhorias (`mods_of(id)` devolve
@@ -735,6 +768,81 @@ func _fire_shotgun(air: bool = false) -> void:
 	volley_fired.emit(muzzle, dir, air)
 
 
+## Granada, besta e drone (ADR-142): o tempo de cada uma e o gatilho da besta.
+func _step_gadgets(dt: float) -> void:
+	flash.step(dt, rules_of(WeaponCatalog.FLASH))
+	drone.step(dt)
+	_toss = maxf(0.0, _toss - dt * 2.4)
+	if not loadout.holding(WeaponCatalog.CROSSBOW) or boosting or _fallen:
+		crossbow.charge = 0.0
+	var own := rules_of(WeaponCatalog.CROSSBOW)
+	var was := crossbow.charge
+	var waiting := crossbow.cooldown
+	var charge := crossbow.step(dt, own, _xb_held)
+	if charge >= 0.0:
+		_fire_crossbow(CrossbowState.power(own, charge), charge)
+	if not is_inside_tree() or not loadout.holding(WeaponCatalog.CROSSBOW):
+		return
+	var at := global_position + Vector3.UP * 1.2
+	if was <= 0.0 and crossbow.charge > 0.0:
+		Sfx.play_at(self, &"xb_charge", at, -9.0, 0.8 / own.xb_charge)
+	elif was < 1.0 and crossbow.charge >= 1.0:
+		Sfx.play_at(self, &"locked", at, -18.0, 0.8)
+	if waiting > 0.0 and crossbow.cooldown <= 0.0:
+		Sfx.play_at(self, &"mag_in", at, -8.0, 1.25)
+
+
+func _fire_crossbow(damage: float, charge: float) -> void:
+	var muzzle := _muzzle_of(WeaponCatalog.CROSSBOW, _xb.to_global(CrossbowModel.MUZZLE) if _xb != null and _xb.is_inside_tree() else global_transform * (RiderArmsModel.GUN_HAND + Vector3(0, 0.05, -0.5)))
+	var dir := (_aim_point(muzzle) - muzzle).normalized()
+	if is_inside_tree():
+		_xb.kick()
+		_kick_outside(WeaponCatalog.CROSSBOW)
+		Sfx.play_at(self, &"xb_shot", muzzle, -5.0 + 5.0 * charge, lerpf(1.25, 0.95, charge))
+		ImpactFx.light_flash(get_parent(), muzzle, CrossbowModel.PINK, 2.0 + 4.0 * charge, 7.0, 0.08)
+		_recoil = 1.0
+		_arms.call("impulse", Vector3(0.6 + 1.6 * charge, _rng.randf_range(-0.4, 0.4), 0.0))
+		motion.recoil(Vector3(3.0 + 7.0 * charge, _rng.randf_range(-1.5, 1.5), 0.0), 1.0 + 2.4 * charge, Vector3(0.15 + 0.35 * charge, 0.0, 0.0))
+	bolt_fired.emit(muzzle, dir, damage)
+
+
+func _throw_flash() -> void:
+	var origin := _muzzle_of(WeaponCatalog.FLASH, global_transform * (RiderArmsModel.GUN_HAND + Vector3(0.05, 0.2, -0.35)))
+	if not flash.throw(rules_of(WeaponCatalog.FLASH)):
+		if is_inside_tree():
+			Sfx.play_at(self, &"crack", origin, -18.0, 1.6)
+		return
+	_toss = 1.0
+	if is_inside_tree():
+		_flash_model.kick()
+		_kick_outside(WeaponCatalog.FLASH)
+		Sfx.play_at(self, &"mag_out", origin, -4.0, 1.2)
+		Sfx.play_at(self, &"whoosh", origin, -7.0, 1.1)
+		_arms.call("impulse", Vector3(-3.0, -2.0, 1.0))
+		motion.view_kick(Vector3(-0.15, 0.1, 0.1))
+	flash_thrown.emit(origin, (_aim_point(origin) - origin).normalized())
+
+
+func _send_drone() -> void:
+	var origin := _muzzle_of(WeaponCatalog.DRONE, global_transform * (NUKE_HAND + Vector3(0.0, 0.3, -0.6)))
+	if not drone.launch(rules_of(WeaponCatalog.DRONE)):
+		if is_inside_tree():
+			Sfx.play_at(self, &"crack", origin, -18.0, 1.5)
+		return
+	_toss = 1.0
+	if is_inside_tree():
+		_drone_model.kick()
+		_kick_outside(WeaponCatalog.DRONE)
+		Sfx.play_at(self, &"drone_up", origin, -3.0)
+		_arms.call("impulse", Vector3(-1.5, 2.5, 0.0))
+	drone_sent.emit(origin, (_aim_point(origin) - origin).normalized())
+
+
+## Para onde os olhos apontam (mundo): decide quanto o clarão cega.
+func gaze() -> Vector3:
+	return sim.pose().basis * (look_direction() if free_aim else Vector3.FORWARD)
+
+
 ## NUKE (ADR-92): o clique levanta a mão direita; a bomba é chamada quando ela bate no botão.
 func _step_nuke(dt: float) -> void:
 	nuke.step(dt)
@@ -940,7 +1048,7 @@ func follow_target(id: int, chest: Vector3) -> void:
 ## A mira acompanha (ADR-98): com arma de fogo na mão, o olhar segue parte do movimento do alvo na tela e
 ## escorrega um pouco para ele. O mouse continua mandando: soma por cima.
 func _stick(delta: float) -> void:
-	if _soft_id < 0 or camera == null or boosting or not (gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.SHOTGUN)):
+	if _soft_id < 0 or camera == null or boosting or not (gun.drawn or loadout.holding(WeaponCatalog.MACHINE_GUN) or loadout.holding(WeaponCatalog.SHOTGUN) or loadout.holding(WeaponCatalog.CROSSBOW)):
 		_soft_seen = Vector2.INF
 		return
 	var to := global_transform.affine_inverse() * _soft_chest - camera.position
@@ -1175,6 +1283,13 @@ func _build_view_model() -> void:
 	_inside.add_child(_nuke_pivot)
 	_nuke_box = NukeBoxModel.new()
 	_nuke_pivot.add_child(_nuke_box)
+	# Granada de luz, besta de neon e drone (ADR-142): mesma mão.
+	_flash_model = FlashModel.new()
+	_flash_pivot = _hold(_flash_model, "FlashPivot", RiderArmsModel.GUN_HAND)
+	_xb = CrossbowModel.new()
+	_xb_pivot = _hold(_xb, "CrossbowPivot", RiderArmsModel.GUN_HAND)
+	_drone_model = DroneHandModel.new()
+	_drone_pivot = _hold(_drone_model, "DronePivot", NUKE_HAND)
 	# Escudo de choque (ADR-136): a soqueira na mão e o painel na frente da moto.
 	_knuckle_pivot = Node3D.new()
 	_knuckle_pivot.name = "KnucklePivot"
@@ -1233,6 +1348,16 @@ func _build_view_model() -> void:
 	_inside.add_child(_boost_aura)
 	_smoke = ImpactFx.smoke(self, Vector3(0, 0.95, -1.0))
 	_sparks = ImpactFx.sparks(self, Vector3(0.2, 0.7, -0.9))
+
+
+func _hold(model: Node3D, label: String, at: Vector3) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = label
+	pivot.position = at
+	pivot.visible = false
+	_inside.add_child(pivot)
+	pivot.add_child(model)
+	return pivot
 
 
 ## Impacto sofrido (ADR-27): câmera treme, piloto é jogado para trás, vibração no celular.
@@ -1396,7 +1521,8 @@ func _watch_fall(jitter: Vector3) -> void:
 ## Arma → nó que a leva.
 func _pivots() -> Dictionary:
 	return {WeaponCatalog.LANCE: _lance_pivot, WeaponCatalog.GUN: _gun_pivot, WeaponCatalog.MACHINE_GUN: _mg_pivot,
-			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SHOTGUN: _sg_pivot, WeaponCatalog.NUKE: _nuke_pivot, WeaponCatalog.SHIELD: _knuckle_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot, WeaponCatalog.AXE: _sword_pivot}
+			WeaponCatalog.BAZOOKA: _bazooka_pivot, WeaponCatalog.SHOTGUN: _sg_pivot, WeaponCatalog.NUKE: _nuke_pivot, WeaponCatalog.SHIELD: _knuckle_pivot,
+			WeaponCatalog.FLASH: _flash_pivot, WeaponCatalog.CROSSBOW: _xb_pivot, WeaponCatalog.DRONE: _drone_pivot, WeaponCatalog.SWORD: _sword_pivot, WeaponCatalog.BAT: _sword_pivot, WeaponCatalog.AXE: _sword_pivot}
 
 
 ## Balanço da lança: mola amortecida movida pela curva (guinada), aceleração (arfagem)
@@ -1529,6 +1655,33 @@ func _update_lance_sway(dt: float) -> void:
 			var lift := 0.11 * (1.0 - smoothstep(0.05, PRESS_AT, _press)) + 0.07 * smoothstep(0.2, 0.4, _press) - 0.012 * smoothstep(PRESS_AT - 0.01, PRESS_AT, _press) * (1.0 - smoothstep(0.18, 0.26, _press))
 			right_hand = {"xf": RiderArmsModel.grip_frame(top + up * (lift - 0.012), box.basis.x + Vector3(0, 0, -0.35), up, 0.012),
 					"blend": smoothstep(0.0, 0.07, _press) * (1.0 - smoothstep(0.24, 0.5, _press)), "grip": 0.15}
+	var xb := loadout.holding(WeaponCatalog.CROSSBOW)
+	var can := loadout.holding(WeaponCatalog.FLASH)
+	var perch := loadout.holding(WeaponCatalog.DRONE)
+	if (xb or can) and camera != null:
+		# Besta (ADR-142): no quadril; mirando, o aro sobe para o olho. A granada fica no punho, pronta.
+		var hand := RiderArmsModel.GUN_HAND + (Vector3(-0.03, -0.01, 0.0) if xb else Vector3(-0.02, 0.05, 0.04))
+		var hip_basis := Basis.looking_at((_aim_target_local(hand) - hand).normalized(), Vector3.UP)
+		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(hip_basis, 1.0 - exp(-20.0 * dt))
+		var ads_basis := camera.basis.orthonormalized()
+		var ads_origin := camera.position + ads_basis * Vector3(0.0, -CrossbowModel.SIGHT_Y, -0.36)
+		var k := smoothstep(0.0, 1.0, _ads) if xb else 0.0
+		gun_want = Transform3D(_gun_aim_basis.slerp(ads_basis, k), RiderArmsModel.aim_hand(hand, _gun_aim_basis).lerp(ads_origin, k))
+		if xb:
+			_xb.charge = crossbow.charge
+			_xb.armed = crossbow.cooldown <= 0.0
+			var load := crossbow.progress(rules_of(WeaponCatalog.CROSSBOW))
+			var dip := smoothstep(0.1, 0.35, load) * (1.0 - smoothstep(0.7, 0.98, load)) * (1.0 - k)
+			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.35 * dip) * Basis(Vector3.BACK, 0.5 * dip), Vector3(0.03, -0.03, 0.05) * dip)
+		else:
+			_flash_model.loaded = flash.ammo > 0
+			var swing := sin(PI * _toss) * _toss
+			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, -0.9 * swing), Vector3(0.05, 0.12, -0.28) * swing)
+	if perch:
+		# O drone pousado no berço, na frente do peito; ao soltar, a mão empurra para cima.
+		_drone_model.loaded = drone.charges > 0
+		var lift := sin(PI * _toss) * _toss
+		gun_want = Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.RIGHT, 0.12 + 0.3 * lift), NUKE_HAND + Vector3(-0.06, -0.03 + 0.13 * lift, -0.1 - 0.1 * lift))
 	if torch:
 		# Pós-combustor (ADR-72): as duas mãos no guidão; o fogo sai do escapamento, atrás.
 		pass
@@ -1555,7 +1708,7 @@ func _update_lance_sway(dt: float) -> void:
 	var mode := RiderArmsModel.Mode.LANCE
 	if boosting or torch:
 		mode = RiderArmsModel.Mode.BARS
-	elif gun.drawn or tube or mg or swung or sg or button or fist:
+	elif gun.drawn or tube or mg or swung or sg or button or fist or xb or can or perch:
 		mode = RiderArmsModel.Mode.GUN
 	# Peso, coice e troca de arma por cima da pose (ADR-86).
 	var key: StringName = &"guidao" if mode == RiderArmsModel.Mode.BARS else loadout.active
@@ -1579,7 +1732,7 @@ func _update_lance_sway(dt: float) -> void:
 		if pivots.has(key):
 			(pivots[key] as Node3D).transform = gun_want if key != WeaponCatalog.LANCE else lance_want
 	_steady = move_toward(_steady, 1.0 if sword.is_swinging() else 0.0, real_dt * 8.0)
-	var pivot := GunModel.GRIP_CENTER if gun.drawn or mg or sg or button else Vector3.ZERO
+	var pivot := GunModel.GRIP_CENTER if gun.drawn or mg or sg or button or xb or can or perch else Vector3.ZERO
 	if mode == RiderArmsModel.Mode.LANCE:
 		lance_want = (_held_want if _swapping else lance_want) * motion.pose(Vector3.ZERO, 0.3)
 	elif swung:

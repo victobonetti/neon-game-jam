@@ -7,10 +7,10 @@ extends RefCounted
 
 const TYPE := 1
 const EVENTS: Array[StringName] = [&"launch", &"land", &"hard_land", &"crooked_land", &"smash", &"fall", &"respawn", &"field_in"]
-enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD }  ## NUKE: `origin` é o alvo no chão
+enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD, FLASH, BOLT, DRONE }  ## NUKE: `origin` é o alvo no chão
 const MAX_SHOTS := 12
 const HEAD_BYTES := 118
-const SHOT_BYTES := 29
+const SHOT_BYTES := 30
 const FLAG_BACK := 1
 const FLAG_ATTACK := 2
 const FLAG_SHIELD := 4
@@ -55,7 +55,7 @@ var aim_dir := Vector3.FORWARD  ## mundo: para onde a arma de fogo aponta (visua
 var assist_yaw := 0.0
 var aim_pitch := 0.0
 var magnet := 0.0
-var shots: Array[Dictionary] = []  ## {kind, t, origin, dir}
+var shots: Array[Dictionary] = []  ## {kind, t, origin, dir, power (carga da besta, 0 a 1)}
 
 
 func capture_sim(sim: BikeSim) -> void:
@@ -158,6 +158,7 @@ func write() -> PackedByteArray:
 		b.put_float(shot.t)
 		_put_vector(b, shot.origin)
 		_put_vector(b, shot.dir)
+		b.put_u8(int(clampf(float(shot.get("power", 1.0)), 0.0, 1.0) * 255.0))
 	return b.data_array
 
 
@@ -233,9 +234,10 @@ static func read(data: PackedByteArray) -> BikeSample:
 		var at := b.get_float()
 		var origin := _get_vector(b)
 		var dir := _get_vector(b)
-		if kind > Shot.SHIELD or not is_finite(at) or not origin.is_finite() or not dir.is_finite() or dir.length() < 0.5:
+		var power := b.get_u8() / 255.0
+		if kind > Shot.DRONE or not is_finite(at) or not origin.is_finite() or not dir.is_finite() or dir.length() < 0.5:
 			return null
-		o.shots.append({"kind": kind, "t": at, "origin": origin, "dir": dir.normalized()})
+		o.shots.append({"kind": kind, "t": at, "origin": origin, "dir": dir.normalized(), "power": power})
 	return o
 
 

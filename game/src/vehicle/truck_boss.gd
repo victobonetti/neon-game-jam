@@ -142,7 +142,7 @@ func _update_turret(delta: float) -> void:
 	gun_aim_from = muzzle
 	gun_aim_to = lead
 	gun_miss = 0.0
-	if (brain as TruckBrain).busy() and turret_state != Turret.FIRE:
+	if blind or (brain as TruckBrain).busy() and turret_state != Turret.FIRE:
 		# Um perigo de cada vez: no cavalo de pau e na espremida a torre espera.
 		turret_state = Turret.COOL
 		_turret_t = maxf(_turret_t, 0.8)

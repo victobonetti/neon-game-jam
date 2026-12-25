@@ -44,6 +44,7 @@ var boosting := false:
 		if brain != null:
 			brain.boosting = value
 		_set_boost_look(value)
+var blind := false  ## cego pelo clarão (ADR-142): segue reto, sem atacar nem aparar
 var _boost_aura: Node3D
 var spectral := false  ## o Fantasma é dele: pisca
 ## Espada de neon (ADR-63): só o espadachim tem. `sword_chance`: chance de cortar em cada passada.
@@ -132,8 +133,13 @@ func _physics_process(delta: float) -> void:
 		lance_state.step(false, false, delta, rules)
 	else:
 		intent = brain.think(delta)
-		brain.update_gun(delta)
-		brain.update_fire(delta)
+		if blind:
+			brain.grope()
+			intent.steer = 0.0
+			intent.brake = 0.0
+		else:
+			brain.update_gun(delta)
+			brain.update_fire(delta)
 		flame_wanted = brain.flame_now
 		_update_gun(delta)
 		model.call("show_torch", false, false)  # o fogo sai do escapamento, não da mão (ADR-72)
@@ -200,7 +206,7 @@ func _update_sword(delta: float) -> void:
 	var grounded := sim.mode == BikeSim.Mode.TRACK or sim.mode == BikeSim.Mode.FIELD
 	sword.step(delta, rules, not boosting, grounded, sim.speed)
 	var t: BikeSim = brain.target
-	if t == null:
+	if t == null or blind:
 		return
 	var inv := sim.pose().affine_inverse()
 	var local := inv * t.world_position()

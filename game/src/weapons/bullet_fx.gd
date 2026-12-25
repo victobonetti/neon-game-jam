@@ -14,6 +14,7 @@ var _tracers: Array[MeshInstance3D] = []
 var _lasers: Array[MeshInstance3D] = []
 var _amber: ShaderMaterial
 var _cyan: ShaderMaterial
+var _pink: ShaderMaterial  ## virote da besta (ADR-142)
 var _laser: StandardMaterial3D
 var _box: BoxMesh
 var _streak: Mesh  ## risco de 1 m ao longo de Y, a cabeça na frente (ADR-85)
@@ -24,6 +25,7 @@ func _ready() -> void:
 	top_level = true
 	_amber = ImpactFx.sprite_material(ImpactFx.Look.SPARK, AMBER, false)
 	_cyan = ImpactFx.sprite_material(ImpactFx.Look.SPARK, CYAN, false)
+	_pink = ImpactFx.sprite_material(ImpactFx.Look.SPARK, Color(1.0, 0.25, 0.5), false)
 	_streak = ImpactFx.spark_mesh(0.5, 1.0, AMBER)
 	_laser = _glow(LASER, 3.0)
 	_laser.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -56,8 +58,10 @@ func _process(delta: float) -> void:
 		var vel: Vector3 = b.vel
 		var dir := vel.normalized()
 		var wave: bool = b.get("wave", false)  # leque de luz da espada (ADR-73): risco mais grosso
-		_stretch(t, b.pos - dir * TRACER_LENGTH * 0.5, dir, TRACER_LENGTH, 0.34 if wave else 0.13, true)
-		t.material_override = _cyan if b.reflected or wave else _amber
+		var bolt: bool = b.get("weapon", &"") == WeaponCatalog.CROSSBOW
+		var length := minf(6.0, 1.0 + float(b.traveled)) if bolt else TRACER_LENGTH
+		_stretch(t, b.pos - dir * length * 0.5, dir, length, 0.34 if wave else 0.24 if bolt else 0.13, true)
+		t.material_override = _cyan if b.reflected or wave else _pink if bolt else _amber
 	_grow(_lasers, shooters.size())
 	for i in _lasers.size():
 		var l := _lasers[i]

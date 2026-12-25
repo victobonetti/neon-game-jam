@@ -151,6 +151,33 @@ extends Resource
 @export var nuke_start: int = WeaponStats.TABLE.nuke.nuke_start
 @export var nuke_max: int = WeaponStats.TABLE.nuke.nuke_max
 @export var nuke_crate: int = WeaponStats.TABLE.nuke.nuke_crate
+@export_group("Granada de luz, besta e drone (ADR-142)")
+@export var flash_ammo: int = WeaponStats.TABLE.granada.flash_ammo
+@export var flash_regen: float = WeaponStats.TABLE.granada.flash_regen
+@export var flash_fuse: float = WeaponStats.TABLE.granada.flash_fuse
+@export var flash_throw: float = WeaponStats.TABLE.granada.flash_throw
+@export var flash_time: float = WeaponStats.TABLE.granada.flash_time
+@export var flash_radius: float = WeaponStats.TABLE.granada.flash_radius
+@export var flash_bonus: float = WeaponStats.TABLE.granada.flash_bonus
+@export var flash_damage: float = WeaponStats.TABLE.granada.flash_damage
+@export var xb_charge: float = WeaponStats.TABLE.besta.xb_charge
+@export var xb_reload: float = WeaponStats.TABLE.besta.xb_reload
+@export var xb_min: float = WeaponStats.TABLE.besta.xb_min
+@export var xb_speed: float = WeaponStats.TABLE.besta.xb_speed
+@export var xb_drop: float = WeaponStats.TABLE.besta.xb_drop
+@export var drone_start: int = WeaponStats.TABLE.drone.drone_start
+@export var drone_max: int = WeaponStats.TABLE.drone.drone_max
+@export var drone_cooldown: float = WeaponStats.TABLE.drone.drone_cooldown
+@export var drone_count: int = WeaponStats.TABLE.drone.drone_count
+@export var drone_speed: float = WeaponStats.TABLE.drone.drone_speed
+@export var drone_find: float = WeaponStats.TABLE.drone.drone_find
+@export var drone_search: float = WeaponStats.TABLE.drone.drone_search
+@export var drone_time: float = WeaponStats.TABLE.drone.drone_time
+@export var drone_rate: float = WeaponStats.TABLE.drone.drone_rate
+@export var drone_rider: float = WeaponStats.TABLE.drone.drone_rider
+@export var drone_machine: float = WeaponStats.TABLE.drone.drone_machine
+@export var drone_health: float = WeaponStats.TABLE.drone.drone_health
+
 @export_group("Metralhadora (ADR-72)")
 @export var mg_ammo: int = WeaponStats.TABLE.metralhadora.mg_ammo
 @export var mg_rate: float = WeaponStats.TABLE.metralhadora.mg_rate

@@ -18,6 +18,8 @@ var _probe: BikeSim
 var _events: Array[StringName] = []
 var _rules := {}
 var _held: HeldArms
+var _crossbow := CrossbowState.new()
+var _bolt_at := 10.0  ## s desde o último virote
 var guard := ShieldState.new()  ## ADR-136: a reserva que vale é a do servidor, que avisa a cada golpe
 var _shotgun := ShotgunState.new()  ## só para o malabarismo da recarga aparecer (ADR-91)
 var _cloth := Color(0.12, 0.3, 0.85)
@@ -173,6 +175,12 @@ func _step_arms(delta: float) -> void:
 	model.call("look_toward", global_position + p.aim_dir * 40.0 if p.aim_dir.length() > 0.1 else null)
 	_held.guard = guard
 	_held.pace = sim.speed
+	if run.weapons.has(WeaponCatalog.CROSSBOW):  # a corda puxada avisa que vem virote
+		var xb := rules_of(WeaponCatalog.CROSSBOW)
+		_bolt_at += delta
+		_crossbow.cooldown = maxf(0.0, xb.xb_reload - _bolt_at)
+		_crossbow.charge = minf(1.0, _crossbow.charge + delta / xb.xb_charge) if p.attack and _crossbow.cooldown <= 0.0 else 0.0
+		_held.feed(true, _crossbow, true)
 	_held.show(weapon, sword, _shotgun, boosting, global_transform.basis.inverse() * p.aim_dir)
 
 
@@ -204,6 +212,17 @@ func show_shot(kind: int, _dir: Vector3) -> void:
 		BikeSample.Shot.NUKE:
 			Sfx.play_at(get_parent(), &"button", at, 0.0)
 			_held.kick(WeaponCatalog.NUKE)
+		BikeSample.Shot.FLASH:
+			Sfx.play_at(get_parent(), &"mag_out", at, 0.0, 1.2)
+			_held.kick(WeaponCatalog.FLASH)
+		BikeSample.Shot.BOLT:
+			_bolt_at = 0.0
+			Sfx.play_at(get_parent(), &"xb_shot", at, 0.0, _rng.randf_range(0.95, 1.1))
+			ImpactFx.light_flash(get_parent(), at, CrossbowModel.PINK, 4.0, 7.0, 0.08)
+			_held.kick(WeaponCatalog.CROSSBOW)
+		BikeSample.Shot.DRONE:
+			Sfx.play_at(get_parent(), &"drone_up", at, 2.0)
+			_held.kick(WeaponCatalog.DRONE)
 		BikeSample.Shot.SHIELD:
 			_held.kick(WeaponCatalog.SHIELD)
 		BikeSample.Shot.WAVE:

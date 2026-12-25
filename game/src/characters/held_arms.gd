@@ -17,6 +17,8 @@ const AIM := {
 	WeaponCatalog.MACHINE_GUN: [0.36, Vector3(-0.1, -0.2, 0.0)],
 	WeaponCatalog.SHIELD: [0.5, Vector3(0.04, -0.06, 0.0)],
 	WeaponCatalog.BAZOOKA: [0.34, Vector3(-0.08, 0.0, 0.0)],
+	WeaponCatalog.CROSSBOW: [0.42, Vector3(-0.04, -0.1, 0.0)],
+	WeaponCatalog.FLASH: [0.4, Vector3(-0.04, -0.04, 0.0)],
 }
 const NUKE_HAND := Vector3(-0.16, 1.2, -0.5)
 
@@ -46,7 +48,7 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 		host.add_child(blade)
 		swords[id] = blade
 	var body: Node3D = model.get("_rider_body")
-	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.SHOTGUN, WeaponCatalog.NUKE, WeaponCatalog.SHIELD]:
+	for id: StringName in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.SHOTGUN, WeaponCatalog.NUKE, WeaponCatalog.SHIELD, WeaponCatalog.FLASH, WeaponCatalog.CROSSBOW, WeaponCatalog.DRONE]:
 		if not weapons.has(id):
 			continue
 		var gun: Node3D
@@ -62,6 +64,12 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 				gun = KnuckleModel.new()
 				holo = HoloShield.new()
 				host.add_child(holo)
+			WeaponCatalog.FLASH:
+				gun = FlashModel.new()
+			WeaponCatalog.CROSSBOW:
+				gun = CrossbowModel.new()
+			WeaponCatalog.DRONE:
+				gun = DroneHandModel.new()
 			_:
 				gun = NukeBoxModel.new()
 		gun.scale = Vector3.ONE * (1.0 if id == WeaponCatalog.BAZOOKA else 1.25)
@@ -112,7 +120,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 ## A arma no fim do braço que aponta para `aim`, com o coice subindo pelo ombro.
 static func aimed(aim: Vector3, id: StringName, kick := 0.0) -> Transform3D:
 	var dir := aim.normalized()
-	if id == WeaponCatalog.NUKE:
+	if id == WeaponCatalog.NUKE or id == WeaponCatalog.DRONE:
 		return Transform3D(Basis(Vector3.RIGHT, 0.35), NUKE_HAND)
 	var arm: Array = AIM.get(id, AIM[WeaponCatalog.GUN])
 	var side := dir.cross(Vector3.UP)
@@ -147,8 +155,19 @@ func muzzle(id: StringName) -> Variant:
 		return (model.get("_gun") as Node3D).to_global(GunModel.MUZZLE)
 	if not heavies.has(id) or not is_instance_valid(heavies[id]):
 		return null
-	var at: Vector3 = {WeaponCatalog.MACHINE_GUN: MachineGunModel.MUZZLE, WeaponCatalog.BAZOOKA: BazookaModel.MUZZLE, WeaponCatalog.SHOTGUN: ShotgunModel.MUZZLE}.get(id, Vector3.ZERO)
+	var at: Vector3 = {WeaponCatalog.MACHINE_GUN: MachineGunModel.MUZZLE, WeaponCatalog.BAZOOKA: BazookaModel.MUZZLE, WeaponCatalog.SHOTGUN: ShotgunModel.MUZZLE,
+			WeaponCatalog.FLASH: FlashModel.MUZZLE, WeaponCatalog.CROSSBOW: CrossbowModel.MUZZLE, WeaponCatalog.DRONE: DroneHandModel.MUZZLE}.get(id, Vector3.ZERO)
 	return (heavies[id] as Node3D).to_global(at)
+
+
+## O que resta na mão das armas do ADR-142 (só quem joga sabe; dos outros, vê-se a mão cheia).
+func feed(flash_ready: bool, crossbow: CrossbowState, drone_ready: bool) -> void:
+	for id: StringName in [WeaponCatalog.FLASH, WeaponCatalog.DRONE]:
+		if heavies.has(id) and is_instance_valid(heavies[id]):
+			(heavies[id] as Node).set("loaded", flash_ready if id == WeaponCatalog.FLASH else drone_ready)
+	if heavies.has(WeaponCatalog.CROSSBOW) and is_instance_valid(heavies[WeaponCatalog.CROSSBOW]):
+		(heavies[WeaponCatalog.CROSSBOW] as Node).set("charge", crossbow.charge)
+		(heavies[WeaponCatalog.CROSSBOW] as Node).set("armed", crossbow.cooldown <= 0.0)
 
 
 func hide() -> void:
