@@ -16,6 +16,7 @@ var forced_tier := UpgradeCatalog.SILVER
 var health := HEALTH  ## vida de cada um, pela regra da sala (ADR-104)
 var melee := MELEE  ## × dano corpo a corpo deste modo, para as fichas (ADR-124)
 var extra_rerolls := 0  ## trocas a mais por carta (quem perdeu o round anterior)
+var heavy_ready := false  ## chegou o round de escolher a pesada (PvpMatch)
 var _extra: Array[int] = []
 
 
@@ -58,6 +59,10 @@ func card_rules() -> JoustRules:
 
 func _roll_tier() -> int:
 	return forced_tier
+
+
+func heavy_open() -> bool:
+	return heavy_ready
 
 
 func deal() -> Array[Dictionary]:

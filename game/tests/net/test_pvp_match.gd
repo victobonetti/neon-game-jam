@@ -94,6 +94,32 @@ func test_mirror_matches_server_run() -> void:
 	assert_true(m.runs[0].stats.max_rider >= PvpRun.HEALTH)
 
 
+## ADR-140: a pesada vem na metade, para todos, e só ela.
+func test_heavy_comes_in_the_middle() -> void:
+	for pair: Array in [[1, 0], [3, 1], [5, 2], [7, 3]]:
+		var m := PvpMatch.new(pair[0], 4)
+		for run in m.runs:
+			run.start_as(SkillCatalog.TEMPO)
+		for r in int(pair[1]) + 2:
+			m.open_cards()
+			for run in m.runs:
+				assert_eq(run.choosing_heavy(), r == pair[1], "melhor de %d, round %d" % [pair[0], r + 1])
+			m.pick_for_absent()
+			m.round_index += 1
+		assert_eq(m.runs[1].weapons.size(), 3)
+	var bare := PvpMatch.new(5, 4, PvpMatch.DUEL, 2, {"cards": 0})
+	assert_eq(bare.picks_after_open(), 0)
+	bare.round_index = 2
+	assert_eq(bare.picks_after_open(), 1, "sem cartas, a pesada ainda vem")
+	bare = PvpMatch.new(5, 4, PvpMatch.DUEL, 2, {"cards": 0, "arsenal": 2})
+	bare.round_index = 2
+	assert_eq(bare.picks_after_open(), 0, "sem pesadas na sala, não")
+	var hunt := PvpMatch.new(5, 4, PvpMatch.HUNT, 2)
+	hunt.stage = 2
+	hunt.open_cards()
+	assert_true(hunt.runs[0].choosing_heavy())
+
+
 func _arena(players: int = 4, rounds: int = 5) -> PvpMatch:
 	return PvpMatch.new(rounds, 5, PvpMatch.ARENA, players)
 

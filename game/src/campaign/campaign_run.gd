@@ -60,6 +60,7 @@ const POOL := {
 const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0, 15, 17, 18, 0]
 ## Cartas de cada rodada (ADR-73): 2 melhorias + 1 arma. A raridade é a mesma nas duas
 ## melhorias e sai destes pesos [PRATA, OURO, PRISMÁTICA], por ato; depois de chefe, a última linha.
+const HEAVY_LEVEL := 6  ## índice da luta: vencida a 7ª, escolhe-se a pesada e a estreia é no 2º chefe
 const CARDS := 3
 const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [42.0, 45.0, 13.0], [22.0, 50.0, 28.0], [12.0, 48.0, 40.0]]
 const BOSS_TIER_WEIGHTS := [0.0, 60.0, 40.0]
@@ -118,13 +119,11 @@ var levels: Array[Dictionary] = []  ## as 16 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
-## Armas nos coldres, uma por categoria. Começa com o kit da classe (`start_as`, ADR-139).
+## Armas nos coldres, uma por categoria. A primária e a secundária são escolhidas antes de começar (`start_as`).
 var weapons: Array[StringName] = [WeaponCatalog.LANCE]
 ## Cartas da rodada atual e quais já foram trocadas (cada carta troca uma vez, como no TFT).
 var cards: Array[Dictionary] = []
 var rerolled: Array[bool] = []
-## Categorias já mostradas neste giro: enquanto faltar uma arma de cada tipo, não repete tipo.
-var shown_slots: Array[StringName] = []
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
 	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_bonus": 0.0, "dmg_in": 1.0,
@@ -137,15 +136,15 @@ var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
 var banned_weapons: Array[StringName] = []  ## armas fora das cartas (regras da sala, ADR-104)
 
 
-## A classe da partida: a skill e o kit com que se começa.
-func start_as(id: StringName) -> void:
+## A classe e as armas da partida. As armas valem até o fim; só a pesada vem depois (ADR-140).
+func start_as(id: StringName, kit: Array = []) -> void:
 	skill = SkillCatalog.clean(id)
-	weapons = SkillCatalog.start_weapons(skill, banned_weapons)
+	weapons = SkillCatalog.clean_kit(skill, kit, banned_weapons)
 
 
 static func start(p_seed: int = -1) -> CampaignRun:
 	current = CampaignRun.new()
-	current.start_as(SkillCatalog.chosen)
+	current.start_as(SkillCatalog.chosen, SkillCatalog.kit_of(SkillCatalog.chosen))
 	current.rng.randomize()
 	current.seed_value = p_seed if p_seed >= 0 else current.rng.randi() % 10000
 	current.levels = generate(current.seed_value)
@@ -281,16 +280,7 @@ static func start_at(target: int, p_seed: int = -1) -> CampaignRun:
 	target = clampi(target, 0, LEVEL_COUNT - 1)
 	while run.level < target:
 		run.deal()
-		var want_weapon := run.level % 2 == 0 and not run.missing_slots().is_empty()
-		var options := run.cards.filter(func(c: Dictionary) -> bool: return c.has("weapon_id") == want_weapon)
-		if want_weapon:  # quem entra por código chega com uma arma de cada tipo, sem depender da sorte
-			var missing := run.missing_slots()
-			options = options.filter(func(c: Dictionary) -> bool: return missing.has(WeaponCatalog.slot_of(c.weapon_id)))
-			if options.is_empty():
-				options.append({"weapon_id": run.weapon_options(missing[0])[0]})
-		if options.is_empty():
-			options = run.cards
-		run.take(options[run.rng.randi() % options.size()])
+		run.take(run.cards[run.rng.randi() % run.cards.size()])
 		run.level += 1
 	run.rider = run.stats.max_rider
 	run.machine = run.stats.max_machine
@@ -310,48 +300,49 @@ func make_sahur(index: int) -> void:
 
 # --- Cartas da rodada (ADR-73) ------------------------------------------------------------------
 
-## Dá as cartas depois de uma vitória: duas melhorias da mesma raridade e uma arma, embaralhadas.
-## Com alguma melhoria de arma equipada disponível, uma das duas é de arma. Uma carta de arma é
+## Já dá para escolher a pesada? No roguelike, vencida a luta antes do chefe do meio (ADR-140).
+func heavy_open() -> bool:
+	return level >= HEAVY_LEVEL
+
+
+## Dá as cartas depois de uma vitória: três melhorias da mesma raridade, uma delas de arma equipada quando
+## há. Uma vez por partida, no meio dela, a mão é a escolha da pesada. Uma carta de arma é
 ## {"weapon_id": id}; uma de melhoria é a entrada do UpgradeCatalog.
 func deal() -> Array[Dictionary]:
 	cards = []
 	var tier := _roll_tier()
-	var first := pick_upgrade(tier, true)
-	if not first.is_empty():
-		cards.append(first)
-	while cards.size() < CARDS - 1:
-		var other := pick_upgrade(tier, false)
-		if other.is_empty():
+	if heavy_open() and weapon_in(WeaponCatalog.HEAVY) == &"":
+		for id in weapon_options(WeaponCatalog.HEAVY):
+			cards.append({"weapon_id": id})
+	while cards.size() < CARDS:
+		var next := pick_upgrade(tier, cards.is_empty())
+		if next.is_empty():
 			break
-		cards.append(other)
-	var weapon := next_weapon()
-	if weapon != &"":
-		cards.append({"weapon_id": weapon})
-	for i in range(cards.size() - 1, 0, -1):
-		var j := rng.randi() % (i + 1)
-		var c := cards[i]
-		cards[i] = cards[j]
-		cards[j] = c
+		cards.append(next)
+	if not choosing_heavy():
+		for i in range(cards.size() - 1, 0, -1):
+			var j := rng.randi() % (i + 1)
+			var c := cards[i]
+			cards[i] = cards[j]
+			cards[j] = c
 	rerolled = []
 	for c in cards:
-		rerolled.append(false)
+		rerolled.append(c.has("weapon_id"))
 	return cards
 
 
-## Troca a carta `i` por outra (uma vez por carta): melhoria por melhoria da mesma raridade, arma
-## por outra arma da mesma categoria (ou de qualquer uma, com os três coldres cheios).
+## A mão de agora é a da pesada?
+func choosing_heavy() -> bool:
+	return cards.any(func(c: Dictionary) -> bool: return c.has("weapon_id"))
+
+
+## Troca a carta `i` por outra (uma vez por carta), da mesma raridade. As armas não trocam: estão todas na mesa.
 func reroll(i: int) -> bool:
 	if i < 0 or i >= cards.size() or rerolled[i]:
 		return false
-	var fresh := {}
 	if cards[i].has("weapon_id"):
-		var now: StringName = cards[i].weapon_id
-		var options := weapon_options(WeaponCatalog.slot_of(now) if not missing_slots().is_empty() else &"")
-		options.erase(now)
-		if not options.is_empty():
-			fresh = {"weapon_id": options[rng.randi() % options.size()]}
-	else:
-		fresh = pick_upgrade(int(cards[i].tier), UpgradeCatalog.is_for_weapon(cards[i]))
+		return false
+	var fresh := pick_upgrade(int(cards[i].tier), UpgradeCatalog.is_for_weapon(cards[i]))
 	if fresh.is_empty():
 		return false
 	cards[i] = fresh
@@ -394,38 +385,6 @@ func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
 		if not pool.is_empty():
 			return pool[rng.randi() % pool.size()]
 	return {}
-
-
-## Categorias ainda sem arma escolhida (o bastonete e o kit da classe não contam como escolha).
-func missing_slots() -> Array[StringName]:
-	var kit := SkillCatalog.start_weapons(skill)
-	var out: Array[StringName] = []
-	for slot in WeaponCatalog.CATEGORIES:
-		var held := weapon_in(slot)
-		if held == &"" or held == WeaponCatalog.LANCE or kit.has(held):
-			out.append(slot)
-	return out
-
-
-## Arma da próxima carta. Enquanto faltar uma arma de cada tipo, só mostra tipos que faltam e não
-## repete um tipo antes de mostrar os outros. Com os três (ou se só falta trocar o kit e o jogador
-## já recusou outras), qualquer arma não equipada, sem repetir o tipo anterior.
-func next_weapon() -> StringName:
-	var stocked := func(c: StringName) -> bool: return not weapon_options(c).is_empty()
-	var missing := missing_slots().filter(stocked)
-	var fresh := missing.filter(func(c: StringName) -> bool: return not shown_slots.has(c))
-	if fresh.is_empty():
-		var last: StringName = shown_slots.back() if not shown_slots.is_empty() else &""
-		var free := missing.all(func(c: StringName) -> bool: return weapon_in(c) != &"")
-		var base: Array[StringName] = (WeaponCatalog.CATEGORIES.filter(stocked) as Array[StringName]) if free else missing
-		shown_slots.clear()
-		fresh = base.filter(func(c: StringName) -> bool: return c != last or base.size() == 1)
-	if fresh.is_empty():
-		return &""
-	var slot: StringName = fresh[rng.randi() % fresh.size()]
-	shown_slots.append(slot)
-	var options := weapon_options(slot)
-	return options[rng.randi() % options.size()] if not options.is_empty() else &""
 
 
 ## Armas não equipadas da categoria (vazia = todas).

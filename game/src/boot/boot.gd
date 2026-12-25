@@ -29,7 +29,7 @@ func _ready() -> void:
 	KeyBindings.load_saved()  # ADR-133
 	_campaign_button.pressed.connect(_open_campaign)
 	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134
-	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel")))
+	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", &"anel"), false, false))
 	_pvp_button.pressed.connect(_open_pvp)
 	_tutorial_button.pressed.connect(func() -> void: MatchLoader.go(get_tree(), "res://src/core/tutorial_session.tscn", &"treino"))  # ADR-114
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
@@ -82,10 +82,10 @@ func _fit() -> void:
 	_stage.view_x = _frame.free_center()
 
 
-## Toda partida começa pela escolha da skill (ADR-97); no online ela vem depois, no lobby.
-func _choose_skill(go: Callable, ask_code: bool = false) -> void:
+## Toda partida começa pela escolha da classe e das armas (ADR-97, ADR-140; o sandbox já tem todas); no online ela vem depois, no lobby.
+func _choose_skill(go: Callable, ask_code: bool = false, arms: bool = true) -> void:
 	var back := get_viewport().gui_get_focus_owner()
-	var screen := SkillSelect.open(self, func() -> void: pass, ask_code)
+	var screen := SkillSelect.open(self, func() -> void: pass, ask_code, arms)
 	screen.on_done = go.bind(screen) if ask_code else go
 	_give_back(screen, back)
 

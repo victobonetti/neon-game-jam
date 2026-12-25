@@ -11,7 +11,7 @@ const OPTIONS := {
 	&"life": {"name": "VIDA", "at": 1, "values": [["FRÁGIL 60%", 0.6], ["NORMAL", 1.0], ["DURA 150%", 1.5], ["TANQUE 200%", 2.0]]},
 	&"damage": {"name": "DANO", "at": 1, "values": [["LEVE 70%", 0.7], ["NORMAL", 1.0], ["FORTE 150%", 1.5], ["BRUTAL 250%", 2.5]]},
 	&"cards": {"name": "CARTAS", "at": 1, "values": [["SEM CARTAS", 0], ["NORMAL", 1], ["EM DOBRO", 2]]},
-	&"arsenal": {"name": "ARSENAL", "at": 0, "values": [["TODAS AS ARMAS", &""], ["SÓ CORPO A CORPO", &"corpo"], ["SEM PESADAS", &"leves"], ["SEM NUKE", &"sem_nuke"]]},
+	&"arsenal": {"name": "ARSENAL", "at": 0, "values": [["TODAS AS ARMAS", &""], ["SÓ CORPO A CORPO", &"corpo"], ["SEM PESADAS", &"leves"], ["SEM NUKE", &"sem_nuke"], ["SÓ BASTONETE", &"bastonete"]]},
 	&"skill": {"name": "SKILLS", "at": 0, "values": [["LIGADAS", true], ["DESLIGADAS", false]]},
 	&"boost": {"name": "BOOST NA PISTA", "at": 1, "values": [["NENHUM", 0.0], ["NORMAL", 1.0], ["MUITO", 3.0]]},
 	&"time": {"name": "ZONA FECHA", "at": 1, "values": [["CEDO", 0.55], ["NORMAL", 1.0], ["TARDE", 2.0]]},
@@ -20,7 +20,7 @@ const ORDER_SIZE := 7  ## a lista cobre a partida mais longa; os rounds a mais (
 ## Atalhos: só o que muda do padrão.
 const PRESETS := {
 	"PADRÃO": {},
-	"JUSTA CLÁSSICA": {&"cards": 0, &"skill": 1, &"boost": 0},
+	"JUSTA CLÁSSICA": {&"cards": 0, &"arsenal": 4, &"skill": 1, &"boost": 0},
 	"LÂMINAS": {&"arsenal": 1, &"life": 2},
 	"CAOS": {&"cards": 2, &"damage": 2, &"life": 2, &"boost": 2},
 }
@@ -97,7 +97,7 @@ static func banned_weapons(rules: Dictionary) -> Array[StringName]:
 	var kind: StringName = value(rules, &"arsenal")
 	for id: StringName in WeaponCatalog.DATA:
 		var slot := WeaponCatalog.slot_of(id)
-		if (kind == &"corpo" and slot != WeaponCatalog.PHYSICAL) or (kind == &"leves" and slot == WeaponCatalog.HEAVY) or (kind == &"sem_nuke" and id == WeaponCatalog.NUKE):
+		if (kind == &"corpo" and slot != WeaponCatalog.PHYSICAL) or (kind == &"leves" and slot == WeaponCatalog.HEAVY) or (kind == &"sem_nuke" and id == WeaponCatalog.NUKE) or (kind == &"bastonete" and id != WeaponCatalog.LANCE):
 			out.append(id)
 	return out
 

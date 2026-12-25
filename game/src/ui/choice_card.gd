@@ -84,6 +84,10 @@ func _setup() -> void:
 		var icon := UpgradeIcon.make(data.id, color, side)
 		icon.position = Vector2(SIZE.x - side - 6.0, art - side - 2.0) if weapon != &"" else Vector2((SIZE.x - side) * 0.5, 28)
 		add_child(icon)
+	if is_weapon() and SkillCatalog.recommends(run.skill, weapon):
+		var tag := MenuPage.label("RECOMENDADA", 8, SkillCatalog.color_of(run.skill))
+		tag.position = Vector2(PAD, art - 13.0)
+		add_child(tag)
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.position = Vector2(PAD, art + 3.0)

@@ -24,6 +24,7 @@ class Client:
 	var ws := WebSocketPeer.new()
 	var ready := false  ## já mandou o `hello`
 	var skill := SkillCatalog.TEMPO
+	var kit := []
 	var nick := "PILOTO"
 	var room: PvpRoom = null
 	var opened := 0.0
@@ -164,6 +165,7 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 		c.room = null  # perdeu o lugar (não carregou a tempo)
 	if msg.has("skill"):
 		c.skill = SkillCatalog.clean(msg.skill)
+		c.kit = SkillCatalog.clean_kit(c.skill, msg.get("kit"))
 	match kind:
 		"quick":
 			if c.room == null:
@@ -212,7 +214,7 @@ func _new_room(mode: StringName, at: float) -> PvpRoom:
 
 
 func _enter(c: Client, room: PvpRoom, at: float) -> void:
-	room.add_seat(c.nick, _token(), c, c.skill)
+	room.add_seat(c.nick, _token(), c, c.skill, c.kit)
 	c.room = room
 	room.waiting_changed(at)
 

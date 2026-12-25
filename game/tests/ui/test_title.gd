@@ -15,7 +15,7 @@ func test_fight_code_is_read_with_the_skill() -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var before := SkillCatalog.chosen
 	var done := []
-	var screen := SkillSelect.open(root, func() -> void: done.append(true), true)
+	var screen := SkillSelect.open(root, func() -> void: done.append(true), true, false)
 	if screen.get_child_count() == 0:
 		screen._ready()
 	screen._edit.text = "nada disso"

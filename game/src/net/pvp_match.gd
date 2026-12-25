@@ -133,7 +133,15 @@ func is_match_point() -> bool:
 ## Quantas escolhas a próxima fase dá: duas no arsenal inicial e depois de cada chefe vencido.
 func picks_after_open() -> int:
 	var each := int(PvpRules.value(rules, &"cards")) if mode != HUNT else 1
+	if heavy_time() and runs[0].weapon_in(WeaponCatalog.HEAVY) == &"" and not runs[0].weapon_options(WeaponCatalog.HEAVY).is_empty():
+		each = maxi(each, 1)  # mesmo sem cartas, a pesada vem
 	return each * (OPENING_PICKS if round_index == 0 or (mode == HUNT and _won_stage) else 1)
+
+
+## Da metade em diante cada um escolhe a pesada: 2º round na melhor de 3, 3º na de 5, 4º na de 7; na
+## caçada, a etapa do meio (ADR-140).
+func heavy_time() -> bool:
+	return stage >= stages.size() / 2 if mode == HUNT else round_index >= best_of / 2
 
 
 ## Começa a fase de cartas do round atual.
@@ -146,6 +154,7 @@ func _deal(slots: Array) -> void:
 	var tier := _roll_tier()
 	for slot: int in slots:
 		runs[slot].forced_tier = tier
+		runs[slot].heavy_ready = heavy_time()
 		runs[slot].extra_rerolls = bonus[slot]
 		runs[slot].deal()
 

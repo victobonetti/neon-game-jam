@@ -198,7 +198,9 @@ func _build_room() -> void:
 
 func _pick_skill() -> void:
 	SkillSelect.open(self, func() -> void:
-		client.send({"m": "skill", "skill": str(SkillCatalog.chosen)})
+		var pick := SkillCatalog.wish()
+		pick["m"] = "skill"
+		client.send(pick)
 		_refresh())
 
 
@@ -252,7 +254,7 @@ func _refresh() -> void:
 	_wait_copy.visible = public
 	for b: Button in [_wait_copy, _copy]:
 		b.text = "COPIAR CONVITE"
-	_wait_skill.text = "SKILL: %s" % SkillCatalog.DATA[SkillCatalog.chosen].short
+	_wait_skill.text = "CLASSE: %s" % SkillCatalog.DATA[SkillCatalog.chosen].short
 	_skill.text = _wait_skill.text
 	_note.text = ""
 	_starts = -1.0
@@ -294,7 +296,6 @@ func _show_room() -> void:
 	_start.visible = host and by_hand
 	_start.disabled = not enough
 	MenuPage.paint(_start, enough)
-	_skill.visible = client.skills_on()
 	_rounds.visible = host and client.mode != PvpMatch.HUNT and not custom
 	_panel.visible = custom
 	if custom and (not host or _panel_code != client.code):
@@ -362,9 +363,9 @@ func _ask(wish: Dictionary) -> void:
 	if nick != client.nick and client.state == PvpClient.State.MENU:
 		client.disconnect_now()
 	client.nick = nick
-	# A skill da partida (ADR-97): escolhida antes de entrar; na espera ainda dá para trocar.
+	# A classe e as armas da partida (ADR-97, ADR-140): escolhidas antes de entrar; na espera ainda dá para trocar.
 	SkillSelect.open(self, func() -> void:
-		wish["skill"] = str(SkillCatalog.chosen)
+		wish.merge(SkillCatalog.wish(), true)
 		client.ask(wish))
 
 

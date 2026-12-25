@@ -137,8 +137,10 @@ func _open_panel(title: String, subtitle: String, color: Color, size: int = 28) 
 
 func _cards_title() -> String:
 	var data: Dictionary = client.get("cards_data")
+	if run.choosing_heavy():
+		return HEAVY_TITLE
 	if int(data.round) == 0:
-		return "ARSENAL INICIAL: ESCOLHA %d" % int(data.picks[0]) if int(data.picks[0]) > 1 else "MAIS UMA CARTA"
+		return "MELHORIAS INICIAIS: ESCOLHA %d" % int(data.picks[0]) if int(data.picks[0]) > 1 else "MAIS UMA CARTA"
 	return "CHEFE VENCIDO: ESCOLHA %d" % int(data.picks[0]) if int(data.picks[0]) > 1 else "ESCOLHA UMA CARTA"
 
 
@@ -146,6 +148,8 @@ func _cards_help() -> String:
 	var data: Dictionary = client.get("cards_data")
 	var extra := int(data.bonus)
 	var times: String = ["uma vez cada", "duas vezes cada: ajuda para quem está atrás", "três vezes cada: ajuda para quem está atrás"][clampi(extra, 0, 2)]
+	if run.choosing_heavy():
+		return super()
 	return "1, 2, 3 escolhem   •   Q, W, E trocam (%s)" % times
 
 

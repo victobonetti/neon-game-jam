@@ -104,13 +104,13 @@ func test_codes_jump_to_level_and_keep_the_seed() -> void:
 func test_start_at_grants_skipped_choices() -> void:
 	var run := CampaignRun.start_at(4, 321)
 	assert_eq(run.level, 4, "começa na luta 5")
-	assert_eq(run.missing_slots().size(), 1, "duas armas em quatro escolhas")
-	assert_true(run.taken.size() >= 2, "e duas melhorias")
+	assert_eq(run.weapon_in(WeaponCatalog.HEAVY), &"", "ainda sem a pesada")
+	assert_true(run.taken.size() >= 4, "uma melhoria por luta")
 	assert_eq(run.rider, run.stats.max_rider, "vida cheia")
 	for i in 40:  # as cartas são sorteadas de novo a cada vez
-		assert_true(CampaignRun.start_at(8, i).missing_slots().is_empty(), "no terceiro ato, uma arma de cada tipo")
+		assert_eq(CampaignRun.start_at(8, i).weapons.size(), 3, "no terceiro ato, uma arma de cada tipo")
 	var first := CampaignRun.start_at(0)
-	assert_eq(first.weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName], "luta 1: só o kit")
+	assert_eq(first.weapons, SkillCatalog.kit_of(SkillCatalog.chosen), "luta 1: só as escolhidas")
 	assert_true(first.taken.is_empty(), "e sem melhorias")
 
 

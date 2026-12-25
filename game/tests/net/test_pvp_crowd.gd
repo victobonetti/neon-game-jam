@@ -325,3 +325,15 @@ func test_skill_survives_a_rejoin_state() -> void:
 	assert_eq(mirror.skill, SkillCatalog.PULSO)
 	assert_eq(mirror.perks(), [&"onda_larga"] as Array[StringName], "a melhoria de outra skill não vale")
 	assert_eq(SkillCatalog.clean("qualquer coisa"), SkillCatalog.TEMPO)
+
+
+## ADR-140: cada um entra com as armas que pediu na espera; pedido inválido vira o recomendado.
+func test_everyone_starts_with_the_weapons_they_asked_for() -> void:
+	_open(PvpMatch.ARENA, 3)
+	room.handle(0, {"m": "skill", "skill": "pulso", "kit": ["machado", "rastro"]}, now)
+	room.handle(1, {"m": "skill", "skill": "fantasma", "kit": ["nuke", "nuke"]}, now)
+	room.handle(0, {"m": "start"}, now)
+	assert_eq(room.game.runs[0].weapons, [WeaponCatalog.AXE, WeaponCatalog.FIRE] as Array[StringName])
+	assert_eq(room.game.runs[1].weapons, [WeaponCatalog.SHIELD, WeaponCatalog.FIRE] as Array[StringName])
+	assert_eq(room.game.runs[2].weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName])
+	room.free()
