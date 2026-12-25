@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; o visual foi refeito no ADR-148 |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-142 (cartas e números do drone), ADR-144 (visual), ADR-141 (sorteio das cartas de arma), ADR-76 (rede: versão 18) |
 
