@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid", &"shotgun", &"siren", &"bomb_fall", &"nuke", &"button", &"flash", &"flash_on", &"xb_charge", &"xb_shot", &"drone_up", &"drone_shot", &"drone_down"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid", &"shotgun", &"siren", &"bomb_fall", &"nuke", &"button", &"flash", &"flash_grip", &"flash_on", &"xb_charge", &"xb_shot", &"drone_up", &"drone_shot", &"drone_down"]
 
 static var _cache := {}
 static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
@@ -121,8 +121,10 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_bell([1200.0, 1900.0], 0.08, 45.0), _noise(rng, 0.02, 120.0, 0.5), _delay(_bell([900.0], 0.06, 60.0), 0.07)])
 		&"flash":  # granada de luz (ADR-142): estalo seco e o apito que fica no ouvido
 			return _mix([_noise(rng, 0.12, 26.0, 1.0), _thump(95.0, 0.3, 10.0, 0.9), _bell([3150.0, 3172.0], 1.5, 2.2)])
-		&"flash_on":  # apertou a granada: clique e a luz subindo
-			return _mix([_noise(rng, 0.02, 90.0, 0.8), _delay(_mix([_sweep(620.0, 1480.0, 0.22, 7.0, false), _bell([1480.0, 2220.0], 0.35, 9.0)]), 0.03)])
+		&"flash_grip":  # a mão aperta a granada (ADR-151): três dentes de catraca, cada um mais fechado
+			return _mix([_bell([780.0, 2140.0], 0.05, 60.0), _delay(_bell([900.0, 2460.0], 0.05, 60.0), 0.045), _delay(_bell([1040.0, 2850.0], 0.06, 55.0), 0.085), _lowpass(_noise(rng, 0.13, 12.0, 0.5, true), 0.2)])
+		&"flash_on":  # as metades travam: baque de metal, a energia sobe com estalos e fica um zumbido
+			return _mix([_thump(150.0, 0.12, 26.0, 0.9), _bell([620.0, 1730.0, 2960.0], 0.3, 14.0), _delay(_mix([_crush(_sweep(180.0, 1560.0, 0.3, 5.0, true), 5), _crackle(rng, 0.22), _bell([1560.0, 2340.0], 0.55, 6.0)]), 0.02)])
 		&"xb_charge":  # besta carregando: capacitor que sobe
 			return _mix([_crush(_sweep(120.0, 980.0, 0.85, 1.2, true), 5), _lowpass(_noise(rng, 0.8, 0.5, 0.25, true), 0.2)])
 		&"xb_shot":  # solta: a corda estala e o trilho canta

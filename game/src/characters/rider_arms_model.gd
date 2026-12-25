@@ -78,11 +78,6 @@ static func gun_hand_frame() -> Transform3D:
 	return grip_frame(GunModel.GRIP_CENTER, up, Vector3.LEFT, GunModel.GRIP_HALF)
 
 
-## Mão esquerda em volta de uma bola na origem (ADR-143): a palma por baixo, os dedos subindo pela frente e o polegar por fora.
-static func ball_frame(radius: float) -> Transform3D:
-	return grip_frame(Vector3.ZERO, Vector3(-0.9, 0.42, 0.1), Vector3(-0.4, -0.9, 0.25), radius - 0.006)
-
-
 ## A mão de quem aponta a arma (ADR-110): `hand` é o lugar dela apontando para a frente; olhando para o
 ## lado, ela anda em volta do ombro com o braço, em vez de só a arma girar no mesmo ponto.
 static func aim_hand(hand: Vector3, aim: Basis) -> Vector3:

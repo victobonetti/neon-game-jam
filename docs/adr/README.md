@@ -157,6 +157,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [148](ADR-148-drone-minimalista.md) | Drone minimalista: aço, preto e uma linha de luz; a evolução é a forma | Aceito |
 | [149](ADR-149-ordem-das-cartas.md) | A ordem das cartas não muda os números, e o drone evolui em silêncio | Aceito |
 | [150](ADR-150-sandbox-com-aprimoramentos.md) | Sandbox com aprimoramentos à vontade, no mapa do tutorial | Aceito |
+| [151](ADR-151-granada-de-aco-que-acende-no-aperto.md) | Granada de aço que acende no aperto da mão | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

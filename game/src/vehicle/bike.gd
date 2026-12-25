@@ -102,6 +102,7 @@ var _xb: CrossbowModel
 var _drone_pivot: Node3D
 var _drone_model: DroneHandModel
 var _ball_low := 0.0
+var _ball_grip := 0.5
 var _toss := 0.0  ## 1 ao jogar a granada ou soltar o drone, volta a 0
 var _xb_held := false
 var _xb_anim := CrossbowAnim.new()  ## a segunda mão na corda (ADR-143)
@@ -514,6 +515,8 @@ func build_weapon_rules(mods_of: Callable = Callable()) -> void:
 		var own := WeaponStats.rules_for(rules, id, _mods_of.call(id) if _mods_of.is_valid() else [])
 		if own != rules:
 			weapon_rules[id] = own
+	if _flash_model != null:
+		_flash_model.level = rules_of(WeaponCatalog.FLASH).flash_level
 	if _drone_model != null:
 		_drone_model.parts = rules_of(WeaponCatalog.DRONE).drone_parts
 	if _axe != null:  # ABISMO FUNDO: a energia do tamanho do alcance
@@ -832,6 +835,15 @@ func _throw_flash() -> void:
 		_arms.call("impulse", Vector3(-3.0, -2.0, 1.0))
 		motion.view_kick(Vector3(-0.15, 0.1, 0.1))
 	flash_thrown.emit(origin, (_aim_point(origin) - origin).normalized())
+
+
+## A mão apertou e a granada acendeu: som, clarão na cor dela e faíscas nas frestas.
+func _on_flash_lit() -> void:
+	var tint := FlashModel.color_of(_flash_model.level)
+	var at := _flash_model.global_position
+	Sfx.play_at(self, &"flash_on", at, -4.0, 0.94 + 0.05 * _flash_model.level)
+	ImpactFx.light_flash(_inside, at, tint, 2.6, 1.6, 0.28)
+	motion.view_kick(Vector3(0.12, 0.0, 0.05))
 
 
 func _send_drone() -> void:
@@ -1296,7 +1308,8 @@ func _build_view_model() -> void:
 	_nuke_pivot.add_child(_nuke_box)
 	# Granada de luz, besta de neon e drone (ADR-142): mesma mão.
 	_flash_model = FlashModel.new()
-	_flash_model.lit_up.connect(func() -> void: Sfx.play_at(self, &"flash_on", global_position + Vector3.UP * 1.2, -8.0))
+	_flash_model.pressed.connect(func() -> void: Sfx.play_at(self, &"flash_grip", global_position + Vector3.UP * 1.2, -6.0))
+	_flash_model.lit_up.connect(_on_flash_lit)
 	_flash_pivot = _hold(_flash_model, "FlashPivot", RiderArmsModel.GUN_HAND)
 	_xb = CrossbowModel.new()
 	_xb_pivot = _hold(_xb, "CrossbowPivot", RiderArmsModel.GUN_HAND)
@@ -1673,7 +1686,7 @@ func _update_lance_sway(dt: float) -> void:
 	if (xb or can) and camera != null:
 		# Besta (ADR-143): no quadril; ao esticar, vem para o peito e a direita puxa a corda; mirando, o aro sobe
 		# para o olho. A granada fica na palma: a mão aperta e as linhas acendem.
-		var hand := RiderArmsModel.GUN_HAND + (Vector3(-0.03, -0.01, 0.0) if xb else Vector3(0.03, 0.05, 0.07))
+		var hand := RiderArmsModel.GUN_HAND + Vector3(-0.03, -0.01, 0.0) if xb else FlashAnim.HOLD
 		var hip_basis := Basis.looking_at((_aim_target_local(hand) - hand).normalized(), Vector3.UP)
 		_gun_aim_basis = _gun_aim_basis.orthonormalized().slerp(hip_basis, 1.0 - exp(-20.0 * dt))
 		var ads_basis := camera.basis.orthonormalized()
@@ -1693,11 +1706,10 @@ func _update_lance_sway(dt: float) -> void:
 			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, 0.3 * dip) * Basis(Vector3.BACK, 0.22 * lean * (1.0 - k)), Vector3.ZERO)
 		else:
 			_flash_model.loaded = flash.ammo > 0
-			var swing := sin(PI * _toss) * _toss
-			var away := 0.0 if _flash_model.here() else 1.0 - smoothstep(0.0, 0.5, _toss)
-			_ball_low = lerpf(_ball_low, away, 1.0 - exp(-9.0 * real_dt))  # a mão desce para buscar a próxima
-			gun_want = gun_want * Transform3D(Basis(Vector3.RIGHT, -0.9 * swing - 0.5 * _ball_low), Vector3(0.05, 0.12, -0.28) * swing + Vector3(-0.05, -0.2, 0.1) * _ball_low)
-			right_hand = {"left": gun_want * RiderArmsModel.ball_frame(FlashModel.RADIUS), "left_grip": 0.5 + 0.22 * _flash_model.squeeze() - 0.4 * swing}
+			_ball_low = 1.0 if _toss > 0.0 else lerpf(_ball_low, 0.0 if _flash_model.here() else 1.0, 1.0 - exp(-9.0 * real_dt))  # a mão desce para buscar a próxima
+			var now := FlashAnim.pose(_toss, _ball_low, _flash_model.squeeze(), _flash_model.surge(), _sway_time)
+			gun_want = gun_want * (now.xf as Transform3D)
+			_ball_grip = now.grip
 	if perch:
 		# O drone pousado no berço, na frente do peito; ao soltar, a mão empurra para cima.
 		_drone_model.loaded = drone.charges > 0
@@ -1780,6 +1792,11 @@ func _update_lance_sway(dt: float) -> void:
 	}
 	if swung:
 		pose.elbow = SwordState.elbow(melee_rules())
+	elif _held == WeaponCatalog.FLASH and mode == RiderArmsModel.Mode.GUN:
+		# A mão vai com a granada já com o peso e a troca somados: antes ela ficava parada e a bola andava só.
+		pose.left = gun_want * FlashAnim.hand_frame()
+		pose.left_grip = _ball_grip
+		pose.elbow = FlashAnim.ELBOW
 	if right_hand.has("left"):
 		pose.left = right_hand.left
 		pose.left_grip = right_hand.left_grip

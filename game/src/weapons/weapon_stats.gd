@@ -210,6 +210,7 @@ const TABLE := {
 	## GRANADA DE LUZ (ADR-142)
 	&"granada": {
 		"flash_ammo": 2,
+		"flash_level": 1,  ## quantas cartas ela já tem, de 1 a 5: só a cor e as linhas (FlashModel, ADR-151)
 		"flash_regen": 7.0,  ## s até cada uma voltar
 		"flash_fuse": 0.8,  ## s até estourar sozinha
 		"flash_throw": 34.0,  ## m/s, somados aos da moto

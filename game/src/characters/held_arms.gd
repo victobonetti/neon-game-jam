@@ -68,6 +68,7 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 				host.add_child(holo)
 			WeaponCatalog.FLASH:
 				gun = FlashModel.new()
+				gun.set("level", (rules_of.call(id) as JoustRules).flash_level)
 			WeaponCatalog.CROSSBOW:
 				gun = CrossbowModel.new()
 			WeaponCatalog.DRONE:
