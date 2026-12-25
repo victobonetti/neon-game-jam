@@ -99,6 +99,7 @@ const RIVALS := {
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
 
+enum Want { WEAPON, SELF, ANY }  ## carta de arma equipada; de skill, piloto ou moto; qualquer uma
 const SKILL_CARD_CHANCE := 0.35  ## a carta que não é de arma sair da skill escolhida (ADR-97)
 
 static var current: CampaignRun
@@ -124,6 +125,7 @@ var weapons: Array[StringName] = [WeaponCatalog.LANCE]
 ## Cartas da rodada atual e quais já foram trocadas (cada carta troca uma vez, como no TFT).
 var cards: Array[Dictionary] = []
 var rerolled: Array[bool] = []
+var shown: Array[StringName] = []  ## tudo que esta mão já mostrou: carta trocada não volta em outro lugar (ADR-141)
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
 	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_bonus": 0.0, "dmg_in": 1.0,
@@ -310,15 +312,17 @@ func heavy_open() -> bool:
 ## {"weapon_id": id}; uma de melhoria é a entrada do UpgradeCatalog.
 func deal() -> Array[Dictionary]:
 	cards = []
+	shown = []
 	var tier := _roll_tier()
 	if heavy_open() and weapon_in(WeaponCatalog.HEAVY) == &"":
 		for id in SkillCatalog.best_first(skill, weapon_options(WeaponCatalog.HEAVY)):
 			cards.append({"weapon_id": id})
 	while cards.size() < CARDS:
-		var next := pick_upgrade(tier, cards.is_empty())
+		var next := pick_upgrade(tier, [Want.WEAPON, Want.SELF, Want.ANY][mini(cards.size(), 2)])
 		if next.is_empty():
 			break
 		cards.append(next)
+		shown.append(next.id)
 	if not choosing_heavy():
 		for i in range(cards.size() - 1, 0, -1):
 			var j := rng.randi() % (i + 1)
@@ -336,16 +340,19 @@ func choosing_heavy() -> bool:
 	return cards.any(func(c: Dictionary) -> bool: return c.has("weapon_id"))
 
 
-## Troca a carta `i` por outra (uma vez por carta), da mesma raridade. As armas não trocam: estão todas na mesa.
+## Troca a carta `i` por qualquer outra da mesma raridade (uma vez por carta): a de uma arma pode virar de outra
+## arma, da skill ou da moto (ADR-141). As armas não trocam: estão todas na mesa.
 func reroll(i: int) -> bool:
 	if i < 0 or i >= cards.size() or rerolled[i]:
 		return false
 	if cards[i].has("weapon_id"):
 		return false
-	var fresh := pick_upgrade(int(cards[i].tier), UpgradeCatalog.is_for_weapon(cards[i]))
+	var fresh := pick_upgrade(int(cards[i].tier), Want.ANY)
 	if fresh.is_empty():
 		return false
+	shown.append(cards[i].id)
 	cards[i] = fresh
+	shown.append(fresh.id)
 	rerolled[i] = true
 	return true
 
@@ -370,15 +377,23 @@ func _roll_tier() -> int:
 
 
 ## Uma melhoria que ainda não saiu, não está na mesa e serve para as armas de agora. Sem nenhuma
-## da raridade pedida, procura nas vizinhas. `for_weapon`: prefere uma das armas equipadas.
-func pick_upgrade(tier: int, for_weapon: bool) -> Dictionary:
+## da raridade pedida, procura nas vizinhas. Em ANY, cada assunto (primária, secundária, pesada, skill, piloto e
+## moto) tem a mesma chance, tenha ele muitas cartas ou poucas.
+func pick_upgrade(tier: int, want: Want) -> Dictionary:
 	for t: int in [[0, 1, 2], [1, 0, 2], [2, 1, 0]][clampi(tier, 0, 2)]:
 		var pool := UpgradeCatalog.ALL.filter(func(u: Dictionary) -> bool:
-			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and UpgradeCatalog.fits(u, weapons, skill))
-		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == for_weapon)
+			return u.tier == t and not banned.has(u.id) and not taken.has(u.id) and not cards.has(u) and not shown.has(u.id) and UpgradeCatalog.fits(u, weapons, skill) and not UpgradeCatalog.clashes(u, taken))
+		if want == Want.ANY and not pool.is_empty():
+			var groups := {}
+			for u: Dictionary in pool:
+				groups[UpgradeCatalog.group(u)] = true
+			var g: StringName = groups.keys()[rng.randi() % groups.size()]
+			pool = pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.group(u) == g)
+			return pool[rng.randi() % pool.size()]
+		var same := pool.filter(func(u: Dictionary) -> bool: return UpgradeCatalog.is_for_weapon(u) == (want == Want.WEAPON))
 		if not same.is_empty():
 			pool = same
-		if not for_weapon and rng.randf() < SKILL_CARD_CHANCE:
+		if want == Want.SELF and rng.randf() < SKILL_CARD_CHANCE:
 			var own := pool.filter(func(u: Dictionary) -> bool: return u.has("skill"))
 			if not own.is_empty():
 				pool = own
@@ -443,7 +458,7 @@ func _instant(id: StringName) -> void:
 
 
 func _grant(tier: int) -> void:
-	var u := pick_upgrade(tier, rng.randf() < 0.5)
+	var u := pick_upgrade(tier, Want.ANY)
 	if not u.is_empty():
 		apply(u.id)
 

@@ -513,11 +513,23 @@ func _pulse(index: int) -> void:
 		if allied(i, index) or f.down or f.sim.untouchable() or f.immune(clock) or f.sim.world_position().distance_to(at) > reach + f.body_reach:
 			continue
 		_open_guard(i, until, SkillCatalog.pulse_mult(me.perks))
-		if not nukes.any(func(n: Dictionary) -> bool: return int(n.owner) == index):
+		if me.has_perk(&"buraco_negro") and not f.crusher and not f.is_boss:
+			_pull(i, at)
+		elif not nukes.any(func(n: Dictionary) -> bool: return int(n.owner) == index):
 			_drag(i, SkillCatalog.PULSE_DRAG_BOSS if f.is_boss else SkillCatalog.PULSE_DRAG, clock + SkillCatalog.PULSE_TIME)
 		f.sim.apply_impact(0.0, 0.35, 0.35, 0.92)
 		if me.has_perk(&"descarga"):
 			_hurt(i, index, SkillCatalog.PULSE_SHOCK, SkillCatalog.PULSE_SHOCK, &"blast")
+
+
+## BURACO NEGRO (ADR-141): a moto é puxada para `to`; mais longe, mais forte. De perto, quase nada.
+func _pull(index: int, to: Vector3) -> void:
+	var f := fighters[index]
+	var way := to - f.sim.world_position()
+	var up := f.sim.world_up()
+	way -= up * way.dot(up)
+	if way.length() > 2.5:
+		f.sim.blast(way.normalized() * minf(way.length() * 0.9, SkillCatalog.PULL_MAX) + up * 3.0)
 
 
 func _open_guard(index: int, until: float, mult: float) -> void:
@@ -544,6 +556,8 @@ func _step_skills() -> void:
 	for i in fighters.size():
 		var f := fighters[i]
 		if f.ghost_until > 0.0 and (not f.ghosted(clock) or f.down or over):
+			if f.has_perk(&"estouro") and not f.down and not over:
+				_ghost_burst(i)
 			f.ghost_until = -1.0
 			f.node.set("spectral", false)
 			_set_speed(f)
@@ -553,6 +567,13 @@ func _step_skills() -> void:
 			f.drag_rate = 1.0
 		f.sim.pace = move_toward(f.sim.pace, f.drag_rate, _dt * 5.0)  # entra e sai em 0,16 s, sem tranco
 		f.sim.brake_scale = SkillCatalog.PULSE_BRAKE if clock < f.pulse_until else 1.0
+
+
+## VOLTA EXPLOSIVA (ADR-141). No cliente do online não faz nada: a explosão chega do servidor.
+func _ghost_burst(index: int) -> void:
+	var f := fighters[index]
+	explode(index, f.sim.world_position() + f.sim.surface_up() * 0.8, -1, 0.6, SkillCatalog.GHOST_BURST)
+	perk_fired.emit(&"estouro", chest_of(index))
 
 
 ## ASSOMBRAÇÃO: atravessar um rival fere, uma vez por uso.

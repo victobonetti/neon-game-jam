@@ -88,6 +88,8 @@ func _setup() -> void:
 	best = is_weapon() and SkillCatalog.recommends(run.skill, weapon)
 	if best:
 		tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
+	if data.get("alter", false):
+		tag("ALTERAÇÃO: GANHA E PERDE", color, TitleFrame.PANEL)
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.position = Vector2(PAD, art + 3.0)

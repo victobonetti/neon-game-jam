@@ -40,6 +40,10 @@ func _hurt(_index: int, _owner: int, _rider: float, _machine: float, _kind: Stri
 	pass  # a vida chega pronta do servidor
 
 
+func _ghost_burst(_index: int) -> void:
+	pass
+
+
 func step(delta: float) -> void:
 	if not started or fighters.size() < 2:
 		return
