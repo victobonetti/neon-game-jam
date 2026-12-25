@@ -1,10 +1,16 @@
 extends "res://src/core/joust_session.gd"
-## Sandbox de armas (ADR-66): o anel do primeiro mapa com todas as armas do catálogo, bonecos
-## que não atacam e renascem, jogador invulnerável e munição sem fim. Esc volta ao menu.
+## Sandbox (ADR-66, ADR-150): o mapa do tutorial com todas as armas do catálogo, bonecos que não atacam e renascem,
+## jogador invulnerável e munição sem fim. U abre os aprimoramentos: qualquer um, quantos quiser.
+
+const TreinoArena := preload("res://src/tracks/treino_arena.gd")
+const MAP := &"treino"
 
 const REVIVE_DELAY := 4.0  ## s de jogo com o boneco caído antes de voltar
 
+var run := SandboxRun.new()
+var panel: SandboxPanel
 var _down_time: Array[float] = []
+var _open_button: Button
 
 
 func _ready() -> void:
@@ -12,6 +18,8 @@ func _ready() -> void:
 	for id: StringName in WeaponCatalog.DATA:
 		weapons.append(id)
 	player_weapons = weapons
+	run.weapons = weapons
+	run.skill = SkillCatalog.chosen
 	arena_fire_rival = -1
 	super()
 	referee.set("endless", true)
@@ -19,7 +27,7 @@ func _ready() -> void:
 		_make_dummy(i + 1)
 		_down_time.append(0.0)
 	var label := Label.new()
-	label.text = "SANDBOX  •  invulnerável, munição infinita  •  Esc: menu"
+	label.text = "SANDBOX  •  invulnerável, munição infinita"
 	label.add_theme_font_size_override("font_size", 10)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.add_theme_constant_override("outline_size", 4)
@@ -28,6 +36,58 @@ func _ready() -> void:
 	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	label.offset_top = 24.0
 	ui.add_child(label)
+	_open_button = MenuPage.button("", 150.0, open_panel)
+	_open_button.focus_mode = Control.FOCUS_NONE
+	_open_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_open_button.offset_left = -75.0
+	_open_button.offset_right = 75.0
+	_open_button.offset_top = 40.0
+	_open_button.offset_bottom = 66.0 if MobileMode.active() else 60.0
+	ui.add_child(_open_button)
+	referee.connect("perk_fired", func(id: StringName, point: Vector3) -> void:
+		if id == &"colapso":
+			_collapse_fx(point))
+	use_upgrades(SandboxRun.kept)
+
+
+func map_id() -> StringName:
+	return MAP
+
+
+func _make_arena() -> Node3D:
+	return TreinoArena.new()
+
+
+func _build_environment() -> void:
+	TreinoArena.make_environment(self)
+	add_child(RenderQuality.new())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if SandboxPanel.opens(event):
+		open_panel()
+	else:
+		super(event)
+
+
+func open_panel() -> void:
+	if is_instance_valid(panel) or SettingsPanel.is_open(get_tree()):
+		return
+	panel = SandboxPanel.new(run)
+	panel.closed.connect(use_upgrades)
+	ui.add_child(panel)
+
+
+## Põe em jogo só as melhorias `ids`; o que estava ligado antes sai por inteiro.
+func use_upgrades(ids: Array) -> void:
+	run.set_taken(ids)
+	SandboxRun.kept = run.taken.duplicate()
+	bike.set("perks", run.perks())
+	bike.call("set_stats", run.bike_stats(BIKE_STATS))
+	bike.call("build_weapon_rules", run.weapon_mods)
+	bike.call("refill_ammo")
+	run.apply_to_fighter(referee.get("fighters")[0])
+	_open_button.text = "APRIMORAMENTOS: %d%s" % [run.taken.size(), "" if MobileMode.active() else "  (U)"]
 
 
 func _physics_process(delta: float) -> void:

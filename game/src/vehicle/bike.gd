@@ -556,6 +556,14 @@ func _update_nitro() -> void:
 	sim.stats = _stats_nitro if flame_on and not _fallen else _stats_plain
 
 
+## Troca os números da moto no meio da luta (sandbox, ADR-150).
+func set_stats(s: BikeStats) -> void:
+	stats = s
+	sim.stats = s
+	_stats_plain = null
+	_stats_nitro = null
+
+
 ## A pistola e a lança seguem a arma na mão.
 func _sync_weapons() -> void:
 	gun.owned = loadout.has(WeaponCatalog.GUN)
