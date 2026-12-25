@@ -112,7 +112,7 @@ func _place(node: Node3D, d: Dictionary) -> void:
 	node.global_transform = Transform3D((Basis.looking_at(dir, up) * Basis.from_euler(Vector3(lean, 0.0, sway))).scaled_local(Vector3.ONE * DRONE_SIZE), d.pos)
 
 
-## O zumbido das placas: só o de um drone que está em cima de você, ou o que você acabou de soltar.
+## O zumbido dos rotores: só o de um drone que está em cima de você, ou o que você acabou de soltar.
 func _buzz(d: Dictionary, delta: float) -> void:
 	var left := float(_hum.get(d.id, 0.0)) - delta
 	if left <= 0.0 and int(d.target) == 0:

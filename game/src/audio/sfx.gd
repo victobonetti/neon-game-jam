@@ -127,7 +127,7 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 			return _mix([_crush(_sweep(120.0, 980.0, 0.85, 1.2, true), 5), _lowpass(_noise(rng, 0.8, 0.5, 0.25, true), 0.2)])
 		&"xb_shot":  # solta: a corda estala e o trilho canta
 			return _mix([_thump(120.0, 0.14, 20.0, 0.9), _crush(_sweep(1500.0, 260.0, 0.3, 9.0, true), 4), _bell([1180.0, 1770.0], 0.35, 13.0), _noise(rng, 0.04, 70.0, 0.7)])
-		&"drone_up":  # placas pegando força
+		&"drone_up":  # rotores pegando giro
 			return _mix([_crush(_sweep(110.0, 460.0, 0.9, 1.6, true), 4), _lowpass(_noise(rng, 0.9, 1.6, 0.5, true), 0.3), _bell([1760.0, 2640.0], 0.2, 20.0)])
 		&"drone_shot":  # pulso curto e agudo
 			return _crush(_mix([_sweep(2100.0, 700.0, 0.13, 24.0, true), _noise(rng, 0.04, 80.0, 0.6)]), 4)

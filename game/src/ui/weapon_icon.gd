@@ -92,11 +92,14 @@ static func paint(on: CanvasItem, id: StringName, c: Vector2, w: float, ink: Col
 			for s: float in [-1.0, 1.0]:
 				_poly(on, c, r, [0.3, s * 0.02, 0.44, s * 0.02, 0.4, s * 0.24, 0.06, s * 0.46, 0.02, s * 0.4, 0.26, s * 0.2], ink)
 				_line(on, c, r, [0.04, s * 0.43, -0.42, s * 0.05], ink, 0.045)
-		WeaponCatalog.DRONE:  # cunha de lado, com a barra de luz no nariz e as placas embaixo
-			_poly(on, c, r, [0.92, 0.06, 0.06, -0.34, -0.86, -0.14, -0.9, 0.1, -0.5, 0.24, 0.5, 0.24, 0.9, 0.14], ink)
-			_poly(on, c, r, [0.72, 0.0, 0.1, -0.26, -0.02, -0.02], dark)
-			_line(on, c, r, [-0.82, 0.08, 0.6, 0.08], dark, 0.05)
-			_line(on, c, r, [-0.42, 0.38, 0.4, 0.38], ink, 0.08)
+		WeaponCatalog.DRONE:  # de frente: casco facetado com a barra de luz, braços e hélices
+			_poly(on, c, r, [-0.42, 0.02, -0.18, -0.26, 0.18, -0.26, 0.42, 0.02, 0.24, 0.22, -0.24, 0.22], ink)
+			_line(on, c, r, [-0.3, 0.02, 0.3, 0.02], dark, 0.08)
+			_poly(on, c, r, [-0.05, 0.24, 0.05, 0.24, 0.04, 0.46, -0.04, 0.46], ink)
+			for s: float in [-1.0, 1.0]:
+				_line(on, c, r, [s * 0.34, -0.06, s * 0.68, -0.14], ink, 0.09)
+				_line(on, c, r, [s * 0.68, -0.14, s * 0.68, -0.32], ink, 0.09)
+				_line(on, c, r, [s * 0.38, -0.34, s * 0.98, -0.34], ink, 0.08)
 		_:
 			on.draw_circle(c, r * 0.2, ink)
 

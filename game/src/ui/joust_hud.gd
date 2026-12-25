@@ -527,24 +527,34 @@ func _draw_shield_state() -> void:
 		draw_arc(center, radius, -PI * 0.5, -PI * 0.5 + TAU * ready, 32, Color(0.35, 0.95, 1.0, 0.5), 2.0)
 
 
-## Modo mouse (ADR-34): ponto no centro (o olhar) e um anel onde está a ponta da lança. A ponta
-## tem peso e alcance de braço, então o anel atrasa e para nos limites; vermelho = baixada.
+## Mira de golpe (ADR-34, revista no ADR-145): o centro da tela é para onde a arma vai. A lança tem um aro, que
+## espera no centro enquanto ela está erguida e, baixando, passa a mostrar onde a ponta está de verdade
+## (cansada, ela cai). Com outra arma na mão, nada de aro.
 func _draw_lance_sight(camera: Camera3D) -> void:
 	if camera == null or not bool(camera_owner.get("free_aim")):
 		return
 	var center := get_viewport_rect().size * 0.5
-	draw_rect(Rect2(center - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.7))
+	var loadout: Loadout = camera_owner.get("loadout")
+	if loadout != null and loadout.holding_primary():
+		draw_rect(Rect2(center - Vector2(2, 2), Vector2(4, 4)), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(center - Vector2(1, 1), Vector2(2, 2)), Color.WHITE)
+	else:
+		draw_rect(Rect2(center - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.7))
 	var lance: LanceState = camera_owner.get("lance_state")
-	if lance.broken:
+	if lance.broken or loadout == null or not loadout.holding(WeaponCatalog.LANCE) or bool(camera_owner.get("boosting")):
 		return
 	var tip: Vector3 = (camera_owner as Node3D).global_transform * lance.sample_points(camera_owner.get("rules"), 0.0)[0]
-	if camera.is_position_behind(tip):
-		return
-	var screen := camera.unproject_position(tip)
+	var at := center if camera.is_position_behind(tip) else lance_sight_at(center, camera.unproject_position(tip), lance.lowered)
 	var color := RED.lerp(Color.WHITE, 1.0 - lance.lowered)
-	color.a = 0.45 + 0.45 * lance.lowered
-	draw_arc(screen, 4.0 + 2.0 * (1.0 - lance.lowered), 0.0, TAU, 12, Color(0, 0, 0, color.a * 0.6), 2.5)
-	draw_arc(screen, 4.0 + 2.0 * (1.0 - lance.lowered), 0.0, TAU, 12, color, 1.0)
+	color.a = 0.75 + 0.2 * lance.lowered
+	var r := 5.0 + 3.0 * (1.0 - lance.lowered)
+	draw_arc(at, r, 0.0, TAU, 20, Color(0, 0, 0, color.a * 0.6), 2.5)
+	draw_arc(at, r, 0.0, TAU, 20, color, 1.0)
+
+
+## Onde fica o aro: no centro com a lança erguida, na ponta com ela quase baixa.
+static func lance_sight_at(center: Vector2, tip: Vector2, lowered: float) -> Vector2:
+	return center.lerp(tip, smoothstep(0.75, 1.0, lowered))
 
 
 func _on_struck(attacker: int, defender: int, result: EncounterResolver.Result, _point: Vector3) -> void:

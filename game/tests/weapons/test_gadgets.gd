@@ -297,3 +297,13 @@ func test_online_screen_follows_the_server() -> void:
 	assert_almost_eq(float(ref.bullets[0].damage), 0.6, 0.001)
 	solo.free()
 	_done()
+
+
+## ADR-145: o aro da lança espera no centro e só vai para a ponta quando ela baixa.
+func test_lance_ring_waits_at_the_centre() -> void:
+	var hud := preload("res://src/ui/joust_hud.gd")
+	var center := Vector2(320, 180)
+	var tip := center + Vector2(-111, -93)
+	assert_eq(hud.lance_sight_at(center, tip, 0.0), center, "erguida")
+	assert_eq(hud.lance_sight_at(center, tip, 0.5), center, "descendo")
+	assert_eq(hud.lance_sight_at(center, tip, 1.0), tip, "baixa")

@@ -150,6 +150,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [141](ADR-141-melhorias-mais-variadas.md) | Troca de carta livre e sem repetição; 23 alterações que dão e cobram; mais cartas de número | Aceito |
 | [142](ADR-142-granada-de-luz-besta-e-drone.md) | Granada de luz, besta de neon e drone caçador, no visual Akira; mesa com quatro pesadas | Aceito |
 | [143](ADR-143-besta-a-duas-maos-granada-esfera-drone-cunha.md) | Besta a duas mãos, granada em esfera e drone em cunha | Aceito |
+| [144](ADR-144-drone-de-quatro-helices-facetado.md) | Drone de quatro hélices com casco facetado | Aceito |
+| [145](ADR-145-aro-da-lanca-no-centro.md) | O aro da lança fica no centro da tela, e só com a lança na mão | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
