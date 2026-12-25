@@ -125,6 +125,7 @@ class Fighter:
 	var max_rider := MAX_HEALTH
 	var max_machine := MAX_HEALTH
 	var dmg_out := 1.0  ## multiplica todo dano que este lutador causa
+	var dmg_bonus := 0.0  ## CANHÃO DE VIDRO; soma com os outros bônus (ADR-138)
 	var rider_dmg_out := 1.0  ## multiplica só o dano no piloto adversário
 	var dmg_in := 1.0  ## multiplica todo dano que este lutador recebe
 	var parry_bonus := 0.0  ## s a mais na janela da aparada perfeita
@@ -147,9 +148,10 @@ class Fighter:
 	var skill_recharge := 1.0
 	var skill_refill := 0.0
 	var ghost_until := -1.0
+	var edge_until := -1.0  ## até quando vale o dano a mais do Fantasma
 	var ghost_touched: Array[int] = []  ## quem já foi atravessado neste uso (ASSOMBRAÇÃO)
 	var pulse_until := -1.0  ## até quando vale o último pulso deste lutador
-	var drag_until := -1.0  ## preso no Fantasma de alguém
+	var drag_until := -1.0  ## moto lenta pelo Pulso de alguém
 	var drag_rate := 1.0
 	var open_until := -1.0
 	var open_mult := 1.0
@@ -229,17 +231,20 @@ class Fighter:
 		return clock < burn_until
 
 	## Multiplicador do dano causado agora (`clock`: s de jogo do árbitro).
-	func out_mult(clock: float) -> float:
-		var m := dmg_out
+	## Os bônus das melhorias somam entre si, com `extra` junto (ADR-138): multiplicados, passavam de 6×.
+	func out_mult(clock: float, extra: float = 0.0) -> float:
+		var bonus := dmg_bonus + extra
 		if clock <= counter_until:
-			m *= 2.0
+			bonus += 1.0
 		if adrenaline and rider < max_rider * 0.3:
-			m *= 1.3
+			bonus += 0.3
 		if clock <= frenzy_until:
-			m *= 1.4
+			bonus += 0.4
 		if clock <= swap_until:
-			m *= 1.35
-		return m
+			bonus += 0.35
+		if clock < edge_until:
+			bonus += SkillCatalog.ghost_edge(perks)
+		return dmg_out * (1.0 + bonus)
 
 	func _init(p_node: Node3D, p_team: Color) -> void:
 		node = p_node
@@ -448,9 +453,6 @@ func cast(index: int) -> void:
 	match me.skill:
 		SkillCatalog.FANTASMA:
 			var until := clock + SkillCatalog.ghost_time(me.perks)
-			for i in fighters.size():
-				if not allied(i, index) and not fighters[i].down:
-					_drag(i, SkillCatalog.drag(me.perks, fighters[i].is_boss), until)
 			_start_ghost(index, until)
 		SkillCatalog.PULSO:
 			_pulse(index)
@@ -459,20 +461,32 @@ func cast(index: int) -> void:
 func _start_ghost(index: int, until: float) -> void:
 	var f := fighters[index]
 	f.ghost_until = until
+	f.edge_until = until + SkillCatalog.ghost_linger(f.perks)
 	f.ghost_touched.clear()
 	f.burn_until = -1.0
+	_free(f)
 	f.node.set("spectral", true)
 	_set_speed(f)
 	skill_used.emit(index, SkillCatalog.FANTASMA, until)
 	ghost_changed.emit(index, true)
 
 
+## O Fantasma e o boost soltam do Pulso.
+func _free(f: Fighter) -> void:
+	f.drag_until = -1.0
+	f.drag_rate = 1.0
+	f.sim.pace = 1.0
+	if f.opened(clock):
+		f.open_until = -1.0
+		f.lance.guard_lock = 0.0
+
+
+## A moto anda a `rate` do ritmo; armas e guarda seguem no tempo normal (ADR-138).
 ## Um vagaroso mais forte não perde para um mais fraco.
 func _drag(index: int, rate: float, until: float) -> void:
 	var f := fighters[index]
 	f.drag_rate = minf(rate, f.drag_rate) if clock < f.drag_until else rate
 	f.drag_until = maxf(until, f.drag_until)
-	f.node.set("time_rate", f.drag_rate)
 	dragged.emit(index, f.drag_rate, f.drag_until)
 
 
@@ -488,6 +502,7 @@ func _pulse(index: int) -> void:
 		if allied(i, index) or f.down or f.sim.untouchable() or f.immune(clock) or f.sim.world_position().distance_to(at) > reach + f.body_reach:
 			continue
 		_open_guard(i, until, SkillCatalog.pulse_mult(me.perks))
+		_drag(i, SkillCatalog.PULSE_DRAG_BOSS if f.is_boss else SkillCatalog.PULSE_DRAG, clock + SkillCatalog.PULSE_TIME)
 		f.sim.apply_impact(0.0, 0.35, 0.35, 0.92)
 		if me.has_perk(&"descarga"):
 			_hurt(i, index, SkillCatalog.PULSE_SHOCK, SkillCatalog.PULSE_SHOCK, &"blast")
@@ -524,7 +539,7 @@ func _step_skills() -> void:
 		if f.drag_until > 0.0 and (clock >= f.drag_until or f.down or over):
 			f.drag_until = -1.0
 			f.drag_rate = 1.0
-			f.node.set("time_rate", 1.0)
+		f.sim.pace = move_toward(f.sim.pace, f.drag_rate, _dt * 5.0)  # entra e sai em 0,16 s, sem tranco
 
 
 ## ASSOMBRAÇÃO: atravessar um rival fere, uma vez por uso.
@@ -618,6 +633,7 @@ func grant_boost(index: int) -> void:
 		return
 	var was := f.boosted(clock)
 	f.boost_until = clock + rules.boost_time + (2.0 if f.has_perk(&"ima") else 0.0)
+	_free(f)
 	_set_speed(f)
 	f.node.set("boosting", true)
 	if not was:
@@ -657,7 +673,7 @@ func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName)
 		if allied(i, owner) or f.down or f.sim.untouchable() or f.ghosted(clock):
 			continue
 		var chest := chest_of(i)
-		var lead := (f.sim.air_vel if f.sim.mode == BikeSim.Mode.AIR else f.sim.forward_vector() * f.sim.speed) * (origin.distance_to(chest) / speed)
+		var lead := (f.sim.air_vel if f.sim.mode == BikeSim.Mode.AIR else f.sim.forward_vector() * f.sim.speed) * f.sim.pace * (origin.distance_to(chest) / speed)
 		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
 			continue
 		var inv := f.sim.pose().affine_inverse()
@@ -1444,7 +1460,7 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 	var rider_mult := 1.0
 	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
 	if atk != null:
-		mult *= atk.out_mult(clock) * atk.assist_out * _perk_mult(owner, atk, me, rider_damage + machine_damage)
+		mult *= atk.out_mult(clock, _perk_bonus(owner, atk, me, rider_damage + machine_damage)) * atk.assist_out
 		rider_mult = atk.rider_dmg_out
 	var r := rider_damage * mult * rider_mult
 	var m := machine_damage * mult
@@ -1461,25 +1477,25 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 			atk.heal((r + m) * 0.1, 0.0)
 
 
-## Melhorias que dependem de quem leva o golpe.
-func _perk_mult(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
+## Dano a mais das melhorias que dependem de quem leva o golpe.
+func _perk_bonus(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
 	if atk.perks.is_empty() or amount <= 0.0:
-		return 1.0
-	var k := 1.0
+		return 0.0
+	var k := 0.0
 	if atk.has_perk(&"executor") and me.rider < me.max_rider * 0.35:
-		k *= 1.4
+		k += 0.4
 	if amount >= 2.0 and not me.player_struck:
 		me.player_struck = true  # as lambidas de fogo por tick não gastam o primeiro golpe
 		if atk.has_perk(&"primeiro_sangue"):
-			k *= 1.6
+			k += 0.4
 	if atk.has_perk(&"cercado"):
-		k *= 1.0 + 0.15 * maxi(0, alive_enemies(owner).size() - 1)
+		k += 0.15 * maxi(0, alive_enemies(owner).size() - 1)
 	if atk.has_perk(&"caca_chefes") and me.is_boss:
-		k *= 1.25
+		k += 0.25
 	if atk.has_perk(&"senhor_tempo") and _slowed_by(owner):
-		k *= 1.3
+		k += 0.3
 	if atk.has_perk(&"assombracao") and atk.ghosted(clock):
-		k *= 1.25
+		k += 0.25
 	return k
 
 
@@ -1550,7 +1566,7 @@ func _step_swords() -> void:
 
 ## m/s com que as duas motos se encontram: de frente as velocidades somam; correndo juntas, sobra a diferença.
 static func closing_speed(a: BikeSim, b: BikeSim) -> float:
-	return (a.forward_vector() * a.speed - b.forward_vector() * b.speed).length()
+	return (a.forward_vector() * a.speed * a.pace - b.forward_vector() * b.speed * b.pace).length()
 
 
 ## Fração a mais no golpe de `a` em `d` pela velocidade do choque (ADR-118). O bastonete tem a conta dele.
@@ -1572,7 +1588,7 @@ func _melee_perks(atk: Fighter, def: Fighter, weapon: StringName, e: EncounterRe
 			e.stagger = 1.8
 			e.wobble = 0.5
 			perk_fired.emit(&"tungtung", point)
-		if atk.has_perk(&"nocaute") and atk.sword.swing_charge >= 0.99 and def.rider < def.max_rider * 0.5 \
+		if atk.has_perk(&"nocaute") and atk.sword.swing_charge >= 0.99 and def.rider < def.max_rider * 0.3 \
 				and not def.crusher and not def.is_boss:
 			def.unseated = true
 			def.last_hit_by = fighters.find(atk)
@@ -1710,7 +1726,7 @@ func throw_shield(owner: int, origin: Vector3, direction: Vector3, force: float)
 func _meet(i: int, from: Vector3, speed: float) -> Vector3:
 	var sim := fighters[i].sim
 	var now := chest_of(i)
-	var way := sim.forward_vector() * sim.speed
+	var way := sim.forward_vector() * sim.speed * sim.pace
 	var along := way.dot(sim.track.tangent(sim.s))
 	var at := now
 	for k in 5:

@@ -15,6 +15,7 @@ const BEHIND := 0.8  ## m: o leque de proteção nasce um pouco atrás do piloto
 var reserve := 1.0
 var open := false
 var open_for := 0.0  ## s desde que abriu: um golpe nos primeiros instantes é defesa perfeita
+var closed_for := 10.0  ## s fechado: reabrir logo não dá outra defesa perfeita (ADR-138)
 var opened_now := false  ## abriu neste passo
 var dry := false  ## pediram para abrir sem reserva, neste passo
 var flash := 0.0  ## 1 ao segurar um golpe, some em instantes (só visual)
@@ -34,6 +35,7 @@ func refill() -> void:
 func step(dt: float, rules: JoustRules, want: bool) -> void:
 	opened_now = false
 	dry = false
+	closed_for = 0.0 if open else closed_for + dt
 	flash = move_toward(flash, 0.0, dt * 4.0)
 	if away:
 		open = false
@@ -45,7 +47,7 @@ func step(dt: float, rules: JoustRules, want: bool) -> void:
 		open = false
 	elif not _held:
 		open = reserve >= MIN_OPEN
-		open_for = 0.0
+		open_for = 0.0 if closed_for >= rules.shield_cooldown else 10.0
 		opened_now = open
 		dry = not open
 	_held = want

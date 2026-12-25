@@ -389,8 +389,10 @@ func _draw_skill() -> void:
 	var bars: Array[Array] = []
 	if f.call("ghosted", clock):
 		bars.append(["FANTASMA", float(f.get("ghost_until")) - clock, SkillCatalog.GHOST_TIME, SkillCatalog.color_of(SkillCatalog.FANTASMA)])
+	elif clock < float(f.get("edge_until")):
+		bars.append(["GOLPE FORTE", float(f.get("edge_until")) - clock, SkillCatalog.ghost_linger(f.get("perks")), SkillCatalog.color_of(SkillCatalog.FANTASMA)])
 	if clock < float(f.get("drag_until")):
-		bars.append(["LENTO", float(f.get("drag_until")) - clock, SkillCatalog.GHOST_TIME, RED])
+		bars.append(["LENTO", float(f.get("drag_until")) - clock, SkillCatalog.PULSE_TIME, RED])
 	if f.call("opened", clock):
 		bars.append(["SEM GUARDA", float(f.get("open_until")) - clock, SkillCatalog.PULSE_TIME, RED])
 	var y := 56.0  # no alto: a mira e as barras dos rivais ficam livres

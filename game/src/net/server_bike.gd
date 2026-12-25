@@ -23,7 +23,6 @@ var shotgun := ShotgunState.new()
 var nuke := NukeState.new()
 var weapon := WeaponCatalog.LANCE
 var boosting := false
-var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97); as armas dele também desaceleram
 var flame_wanted := false
 var flame_on := false
 var eliminated := false
@@ -153,10 +152,10 @@ func advance(t: float, dt: float) -> void:
 				sample.apply_sim(sim)
 			# Faltou foto (rede lenta): segue com os últimos comandos até a próxima chegar.
 			sim.recording = false
-			sim.step(sample.intent(), (minf(dt, t - sample.t) if fresh else dt) * time_rate)
+			sim.step(sample.intent(), minf(dt, t - sample.t) if fresh else dt)
 			sim.recording = true
 			sim.hit_wall = sample.hit_wall
-		_step_weapons(dt * time_rate)
+		_step_weapons(dt)
 	sim.events.clear()
 	for i in BikeSample.EVENTS.size():
 		if events & (1 << i):
@@ -270,7 +269,7 @@ func _spend(kind: int, at: float) -> float:
 			if not gun.fire(own):
 				return 0.0
 			_last_gun = at
-			_last_damage = 4.0 if run.perks().has(&"ultima_bala") and gun.ammo <= 0 else 1.0
+			_last_damage = 3.0 if run.perks().has(&"ultima_bala") and gun.ammo <= 0 else 1.0
 			return _last_damage
 		BikeSample.Shot.GUN_TWIN:
 			if absf(at - _last_gun) > 0.02 or not run.perks().has(&"tiro_duplo"):

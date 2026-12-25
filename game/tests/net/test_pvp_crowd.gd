@@ -273,7 +273,7 @@ func _clean_fight(mode: StringName, count: int, skill: StringName) -> void:
 		f.set("perks", [] as Array[StringName])
 
 
-## FANTASMA (ADR-97): os outros pela metade no servidor e o aviso com a hora de acabar para todos.
+## FANTASMA (ADR-138): não mexe nos outros.
 func test_ghost_online() -> void:
 	_clean_fight(PvpMatch.ARENA, 3, SkillCatalog.FANTASMA)
 	assert_eq(room.game.runs[0].skill, SkillCatalog.FANTASMA, "escolhida na espera")
@@ -283,17 +283,14 @@ func test_ghost_online() -> void:
 	_run(0.2)
 	assert_eq(room.slow.starts.size(), 0, "o relógio de todos segue normal")
 	assert_true(room.focus[0] < 0.1, "gastou")
-	assert_almost_eq(room.bikes[1].time_rate, SkillCatalog.DRAG, 0.001)
-	assert_almost_eq(room.bikes[0].time_rate, 1.0, 0.001)
+	assert_almost_eq(room.bikes[1].sim.pace, 1.0, 0.001)
 	assert_true(room.bikes[0].sim.boost_speed > 0.0)
 	assert_eq(int(peers[1].events("skill")[0][1]), 1, "o rival sabe de quem é")
-	assert_true(peers[1].events("drag").any(func(e: Array) -> bool: return int(e[1]) == 0), "e que ele está lento")
-	assert_true(float(peers[1].events("drag")[0][3]) > room.t + 2.0, "e até quando")
+	assert_eq(peers[1].events("drag").size(), 0, "e ninguém fica lento")
 	var life: float = room.referee.get("fighters")[0].get("rider")
 	room.referee.call("_hurt", 0, 1, 30.0, 30.0, &"melee")
 	assert_eq(float(room.referee.get("fighters")[0].get("rider")), life, "nada fere")
 	_run(SkillCatalog.GHOST_TIME + 0.3)
-	assert_almost_eq(room.bikes[1].time_rate, 1.0, 0.001, "voltou ao normal")
 	assert_eq(room.bikes[0].sim.boost_speed, 0.0)
 	room.free()
 
@@ -312,6 +309,9 @@ func test_pulse_spares_the_team() -> void:
 	assert_false(bool(fighters[1].call("opened", clock)), "companheiro não")
 	_run(0.1)
 	assert_eq(peers[1].events("open").size(), 1)
+	assert_eq(peers[1].events("drag").size(), 1, "todos sabem quem está lento")
+	assert_almost_eq(float(boss.get("drag_rate")), SkillCatalog.PULSE_DRAG_BOSS, 0.001)
+	assert_almost_eq(float(fighters[1].get("drag_rate")), 1.0, 0.001)
 	room.free()
 
 

@@ -127,7 +127,7 @@ var rerolled: Array[bool] = []
 var shown_slots: Array[StringName] = []
 var dealt := 0.0  ## dano total causado na corrida
 var stats := {
-	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_in": 1.0,
+	"max_rider": BASE_HEALTH, "max_machine": BASE_HEALTH, "dmg_out": 1.0, "dmg_bonus": 0.0, "dmg_in": 1.0,
 	"in_bullet": 1.0, "in_fire": 1.0, "in_blast": 1.0, "in_collision": 1.0, "unseat": 1.0,
 	"parry_bonus": 0.0, "cooldown_scale": 1.0, "shield_bonus": 0.0, "skill_cost": 1.0, "skill_recharge": 1.0, "thorns": 0.0,
 	"counter_time": 0.0, "skill_refill": 0.0, "adrenaline": false, "titanium": false, "heal_bonus": 0.0,
@@ -528,6 +528,7 @@ func apply_to_fighter(f: Object) -> void:
 	f.set("max_machine", stats.max_machine)
 	f.set("perks", perks())
 	f.set("dmg_out", stats.dmg_out)
+	f.set("dmg_bonus", stats.dmg_bonus)
 	f.set("dmg_in", stats.dmg_in)
 	f.set("in_kind", {&"bullet": stats.in_bullet, &"fire": stats.in_fire, &"blast": stats.in_blast, &"collision": stats.in_collision})
 	f.set("unseat_scale", stats.unseat)
