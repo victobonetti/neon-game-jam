@@ -201,7 +201,14 @@ func _pick_skill() -> void:
 		var pick := SkillCatalog.wish()
 		pick["m"] = "skill"
 		client.send(pick)
-		_refresh())
+		_refresh()).sample = _sample(client.mode)
+
+
+## Os números das armas como valem neste modo.
+func _sample(mode: StringName) -> PvpRun:
+	var run := PvpRun.new()
+	run.use_rules(PvpRules.defaults(), mode, 2)
+	return run
 
 
 func _items(parent: Control, y: float) -> VBoxContainer:
@@ -366,7 +373,7 @@ func _ask(wish: Dictionary) -> void:
 	# A classe e as armas da partida (ADR-97, ADR-140): escolhidas antes de entrar; na espera ainda dá para trocar.
 	SkillSelect.open(self, func() -> void:
 		wish.merge(SkillCatalog.wish(), true)
-		client.ask(wish))
+		client.ask(wish)).sample = _sample(StringName(str(wish.get("mode", _mode))))
 
 
 func _copy_link() -> void:

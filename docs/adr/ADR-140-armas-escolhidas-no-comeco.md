@@ -10,7 +10,7 @@
 O kit fixo por classe (ADR-139) deu lugar a um pedido melhor do responsável: o jogador escolhe a primária e a secundária no começo, com recomendações de acordo com a classe. No meio da partida ele escolhe a pesada, e nenhuma outra escolha de arma aparece ("lá pro terceiro round, por exemplo md5").
 
 ## 2. Decisão
-**Antes de começar.** Depois da classe, a tela ESCOLHA SUAS ARMAS (`KitPage`) mostra as 5 primárias e as 3 secundárias. A recomendada vem marcada na primeira vez; depois, vem a última escolha de cada classe, guardada no aparelho. PRONTO já nasce com o foco.
+**Antes de começar.** Depois da classe, `KitPage` mostra a primária e depois a secundária nas mesmas cartas da pesada: arma em 3D, barras e números, como valem no modo que vem aí. Cabem três cartas; as cinco primárias correm para os lados (setas, roda, pontas da tela ou ícones do rodapé). A recomendada tem etiqueta. O foco nasce na última escolha de cada classe, guardada no aparelho, ou na recomendada: Enter duas vezes repete o kit. A primeira versão, com ícones pequenos numa tela só (0.6.0), foi trocada a pedido, por não mostrar detalhes.
 
 | Classe | Primária | Secundária | Pesada |
 |---|---|---|---|

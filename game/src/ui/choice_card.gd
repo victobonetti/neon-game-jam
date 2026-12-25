@@ -86,7 +86,12 @@ func _setup() -> void:
 		add_child(icon)
 	if is_weapon() and SkillCatalog.recommends(run.skill, weapon):
 		var tag := MenuPage.label("RECOMENDADA", 8, SkillCatalog.color_of(run.skill))
-		tag.position = Vector2(PAD, art - 13.0)
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(TitleFrame.PANEL, 0.85)
+		plate.content_margin_left = 4.0
+		plate.content_margin_right = 4.0
+		tag.add_theme_stylebox_override("normal", plate)
+		tag.position = Vector2(PAD - 4.0, art - 13.0)
 		add_child(tag)
 	var body := VBoxContainer.new()
 	body.name = "Body"
