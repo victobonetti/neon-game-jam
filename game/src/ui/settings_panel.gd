@@ -20,6 +20,7 @@ var _note: Label
 var _view: Button
 var _hints: Button
 var _steer: Button
+var _dark: Button
 var _leave := Callable()
 var _was_paused := false
 var _pauses := false
@@ -60,6 +61,8 @@ func _ready() -> void:
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
 	_steer = _switch(play, ViewMode.next_steer)
+	_dark = _switch(play, ViewMode.toggle_dark_flash)
+	_dark.tooltip_text = "A granada de luz escurece a tela em vez de clarear. Para quem tem sensibilidade à luz."
 	if not MobileMode.active():
 		var keys := _button("TECLAS E MOUSE", WIDE)
 		keys.pressed.connect(func() -> void: ControlsPanel.open(self))
@@ -124,6 +127,7 @@ func _refresh() -> void:
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
 	_steer.text = "DIREÇÃO: %s" % ViewMode.STEERS[ViewMode.steer]
+	_dark.text = "CLARÃO ESCURO: %s" % _yes(ViewMode.dark_flash)
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 
 

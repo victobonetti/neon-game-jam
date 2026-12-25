@@ -187,6 +187,58 @@ func test_nuke_is_called_once_and_never_too_far() -> void:
 	_end()
 
 
+## Granada de luz (ADR-142): duas no cinto, e os dois sabem do estouro e de quem ficou cego.
+func test_flash_grenades_are_counted_and_everyone_knows() -> void:
+	_start(WeaponCatalog.FLASH)
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.FLASH
+		if p.t > 0.3:
+			p.shots = [{"kind": BikeSample.Shot.FLASH, "t": p.t, "origin": room.bikes[0].sim.world_position() + Vector3.UP * 1.4, "dir": room.bikes[0].sim.forward_vector()}]
+	_run(PvpRoom.COUNTDOWN + 3.0)
+	assert_eq(b.events("shot").size(), 2, "duas granadas")
+	assert_eq(a.events("flash_burst").size(), 2)
+	assert_eq(b.events("flash_burst").size(), 2)
+	for e: Array in a.events("blinded"):
+		assert_true(int(e[1]) in [0, 1] and int(e[2]) == 0 and float(e[3]) > 0.0)
+	_end()
+
+
+## Besta (ADR-142): a carga vai no byte do tiro e o servidor não aceita carga que não coube no tempo.
+func test_crossbow_charge_fits_in_the_time() -> void:
+	_start(WeaponCatalog.CROSSBOW)
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.CROSSBOW
+		if p.t > 1.0:
+			p.shots = [{"kind": BikeSample.Shot.BOLT, "t": p.t, "origin": room.bikes[0].sim.world_position() + Vector3.UP * 1.4, "dir": Vector3.UP, "power": 1.0}]
+	_run(PvpRoom.COUNTDOWN + 3.5)
+	var shots := b.events("shot")
+	assert_true(shots.size() == 2 or shots.size() == 3, "%d virotes" % shots.size())
+	assert_almost_eq(float(shots[0][6]), 1.0, 0.01, "o primeiro teve tempo")
+	assert_true(float(shots[1][6]) < 0.7, "o segundo não: %s" % shots[1][6])
+	_end()
+
+
+## Drone (ADR-142): um só, nasce no servidor e atira em quem encontra.
+func test_drone_is_born_on_the_server() -> void:
+	_start(WeaponCatalog.DRONE)
+	room.bikes[1].sim.s = 30.0
+	send_b = func(p: BikeSample) -> void:
+		p.s = 30.0
+	send_a = func(p: BikeSample) -> void:
+		p.weapon = WeaponCatalog.DRONE
+		if p.t > 0.3:
+			p.shots = [{"kind": BikeSample.Shot.DRONE, "t": p.t, "origin": room.bikes[0].sim.world_position() + Vector3.UP * 1.4, "dir": room.bikes[1].sim.world_position() - room.bikes[0].sim.world_position()}]
+	_run(PvpRoom.COUNTDOWN + 4.0)
+	assert_eq(a.events("drone").size(), 1, "uma carga só")
+	assert_eq(int(b.events("drone")[0][1]), 1, "para o outro, quem soltou é o rival")
+	assert_eq(int(b.events("drone_locked")[0][1]), 0, "e o alvo é ele")
+	assert_eq(int(b.events("drone_locked")[0][2]), int(a.events("drone")[0][2]), "o mesmo drone nas duas telas")
+	assert_true(b.events("drone_shot").size() > 1)
+	var foe: Object = room.referee.get("fighters")[1]
+	assert_true(foe.rider + foe.machine < foe.max_rider + foe.max_machine)
+	_end()
+
+
 ## Segurar o gatilho mais rápido que a arma atira não gasta nem acerta a mais.
 func test_fire_rate_is_enforced() -> void:
 	_start(WeaponCatalog.GUN)

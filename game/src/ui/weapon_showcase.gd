@@ -25,6 +25,9 @@ const MODELS := {
 	&"metralhadora": {"path": "res://src/weapons/machine_gun_model.gd", "yaw": 0.4, "roll": 0.12, "zoom": 1.2},
 	&"bazuca": {"path": "res://src/weapons/bazooka_model.gd", "yaw": 0.4, "roll": 0.16, "zoom": 0.92},
 	&"nuke": {"path": "res://src/weapons/nuke_box_model.gd", "yaw": 0.7, "roll": 0.0, "pitch": 0.5},
+	&"granada": {"path": "res://src/weapons/flash_model.gd", "yaw": 0.6, "roll": 0.0, "pitch": 0.3},
+	&"besta": {"path": "res://src/weapons/crossbow_model.gd", "set": {"charge": 1.0}, "yaw": 0.55, "roll": 0.12, "pitch": 0.55, "zoom": 1.2},
+	&"drone": {"path": "res://src/weapons/drone_model.gd", "yaw": 4.0, "roll": 0.0, "pitch": 0.45, "zoom": 1.0},
 }
 
 var id: StringName

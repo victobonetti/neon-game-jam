@@ -171,6 +171,7 @@ func _draw() -> void:
 	_draw_gun_state()
 	_draw_mg_sight(camera)
 	_draw_shotgun_sight(camera)
+	_draw_gadget_sight(camera)
 	_draw_boost()
 	_draw_lance_regen()
 	_draw_skill()
@@ -310,6 +311,51 @@ func _draw_shotgun_sight(camera: Camera3D) -> void:
 		var at := center + Vector2(-rules.sg_ammo * 3.5 + k * 7.0, radius + 8.0)
 		draw_rect(Rect2(at, Vector2(5, 9)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(4, 8)), Color(0.95, 0.25, 0.18) if k < sg.ammo else Color(1, 1, 1, 0.2))
+
+
+## Besta, granada e drone (ADR-142). Besta: dois braços que fecham com a carga, um arco enquanto rearma e a
+## marca de baixo é onde o virote cai a 100 m. Granada e drone: um ponto com um aro.
+func _draw_gadget_sight(camera: Camera3D) -> void:
+	if camera == null or camera_owner == null:
+		return
+	var loadout: Loadout = camera_owner.get("loadout")
+	if loadout == null or bool(camera_owner.get("boosting")) or not [WeaponCatalog.CROSSBOW, WeaponCatalog.FLASH, WeaponCatalog.DRONE].has(loadout.active):
+		return
+	var center := get_viewport_rect().size * 0.5
+	var aim := camera.global_position - camera.global_basis.z * 60.0
+	if not bool(camera_owner.get("free_aim")):
+		aim = camera_owner.call("_aim_point", camera.global_position)
+		if camera.is_position_behind(aim):
+			return
+		center = camera.unproject_position(aim)
+	var rules: JoustRules = camera_owner.call("rules_of", loadout.active)
+	var ink := Color(1.0, 0.95, 0.85)
+	if loadout.active != WeaponCatalog.CROSSBOW:
+		var ready: bool = (camera_owner.get("flash") as FlashState).ammo > 0 if loadout.active == WeaponCatalog.FLASH else (camera_owner.get("drone") as DroneState).charges > 0
+		var tint := Color(WeaponCatalog.color_of(loadout.active), 0.95 if ready else 0.3)
+		for k in 3:
+			var a := TAU * k / 3.0 - PI * 0.5
+			draw_arc(center, 9.0, a - 0.7, a + 0.7, 10, Color(0, 0, 0, 0.5), 3.5)
+			draw_arc(center, 9.0, a - 0.7, a + 0.7, 10, tint, 1.5)
+		draw_rect(Rect2(center - Vector2.ONE, Vector2(2, 2)), tint)
+		return
+	var xb: CrossbowState = camera_owner.get("crossbow")
+	if xb.cooldown > 0.0:
+		draw_arc(center, 11.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 3.5)
+		draw_arc(center, 11.0, -PI * 0.5, -PI * 0.5 + TAU * xb.progress(rules), 24, GOLD, 2.0)
+		return
+	var color := RED if _on_target(camera.global_position, aim) else ink
+	var gap := lerpf(17.0, 6.0, smoothstep(0.0, 1.0, xb.charge))
+	for side: float in [-1.0, 1.0]:
+		var arm := PackedVector2Array([center + Vector2(side * (gap + 7.0), -7), center + Vector2(side * gap, 0), center + Vector2(side * (gap + 7.0), 7)])
+		draw_polyline(arm, Color(0, 0, 0, 0.55), 3.5)
+		draw_polyline(arm, CrossbowModel.PINK.lightened(0.25) if xb.charge >= 1.0 else color, 1.5)
+	draw_rect(Rect2(center - Vector2.ONE, Vector2(2, 2)), color)
+	var flight := 100.0 / rules.xb_speed
+	var fall := 0.5 * rules.xb_drop * flight * flight / 100.0 / tan(deg_to_rad(camera.fov) * 0.5) * get_viewport_rect().size.y * 0.5
+	draw_line(center + Vector2(-3, fall + 3.0), center + Vector2(3, fall + 3.0), Color(color, 0.7), 1.0)
+	if xb.charge > 0.0 and xb.charge < 1.0:
+		draw_arc(center, 24.0, PI * 0.5 - 0.7, PI * 0.5 - 0.7 + 1.4 * xb.charge, 12, CrossbowModel.PINK, 2.0)
 
 
 ## Há um adversário de pé na linha do olho até a mira? `reach` < 0 = o alcance das balas.

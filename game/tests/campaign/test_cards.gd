@@ -25,13 +25,13 @@ func test_weapons_show_up_only_in_the_heavy_hand() -> void:
 		for level in CampaignRun.LEVEL_COUNT - 1:
 			run.level = level
 			var hand := run.deal()
-			assert_eq(hand.size(), 3)
+			assert_eq(hand.size(), 4 if run.choosing_heavy() else 3)
 			if run.choosing_heavy():
 				heavy_hands += 1
 				assert_eq(level, CampaignRun.HEAVY_LEVEL)
 				var ids := hand.map(func(c: Dictionary) -> StringName: return c.weapon_id)
 				assert_eq(ids[0], SkillCatalog.DATA[run.skill].heavy, "a recomendada é a primeira")
-				for id in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]:
+				for id in [WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE, WeaponCatalog.DRONE]:
 					assert_true(ids.has(id))
 				assert_false(run.reroll(0), "estão todas na mesa")
 			else:
@@ -134,6 +134,12 @@ func _pace(id: StringName, r: JoustRules) -> float:
 			return r.blast_rider / r.bazooka_reload
 		WeaponCatalog.NUKE:
 			return r.blast_rider * (r.nuke_start + 60.0 / r.crate_every)
+		WeaponCatalog.FLASH:
+			return r.flash_damage + r.flash_time * 25.0
+		WeaponCatalog.CROSSBOW:
+			return r.gun_damage_rider / (r.xb_charge + r.xb_reload)
+		WeaponCatalog.DRONE:
+			return (r.drone_rider + r.drone_machine) * r.drone_time / r.drone_rate
 	return r.sword_chest_rider * r.sword_charge_max_mult / (r.sword_windup + r.sword_active + r.sword_recover + r.sword_cooldown)
 
 
@@ -154,7 +160,7 @@ func test_every_upgrade_is_wired() -> void:
 	var run := CampaignRun.new()
 	var code := ""
 	for path in ["res://src/joust/joust_referee.gd", "res://src/vehicle/bike.gd", "res://src/core/joust_session.gd",
-			"res://src/core/campaign_session.gd", "res://src/joust/skill_catalog.gd", "res://src/pickups/ammo_crates.gd"]:
+			"res://src/core/campaign_session.gd", "res://src/joust/skill_catalog.gd", "res://src/pickups/ammo_crates.gd", "res://src/joust/gadgets.gd"]:
 		code += FileAccess.get_file_as_string(path)
 	var own := FileAccess.get_file_as_string("res://src/campaign/campaign_run.gd")
 	var ids := {}

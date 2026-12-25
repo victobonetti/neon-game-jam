@@ -57,6 +57,8 @@ func _give(heavy: Array[StringName]) -> bool:
 		took = (bike.get("machine_gun") as MachineGunState).add_mags(bike.call("rules_of", WeaponCatalog.MACHINE_GUN)) or took
 	if heavy.has(WeaponCatalog.NUKE):
 		took = (bike.get("nuke") as NukeState).add_bomb(bike.call("rules_of", WeaponCatalog.NUKE)) or took
+	if heavy.has(WeaponCatalog.DRONE):
+		took = (bike.get("drone") as DroneState).add(bike.call("rules_of", WeaponCatalog.DRONE)) or took
 	if took and referee != null and referee.get("fighters")[0].has_perk(&"intendente"):
 		referee.get("fighters")[0].heal(0.0, 10.0)
 	return took

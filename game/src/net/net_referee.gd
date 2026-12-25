@@ -14,6 +14,10 @@ var client: PvpClient
 var started := false
 
 
+func _init() -> void:
+	_mirror = true
+
+
 func _process(_delta: float) -> void:
 	var running := started and not over
 	Engine.time_scale = client.slow.rate(client.real()) if running else 1.0
@@ -59,6 +63,7 @@ func step(delta: float) -> void:
 	_step_rockets(delta)
 	_step_discs(delta)
 	_step_nukes(delta)
+	gadgets().step(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -77,7 +82,7 @@ func _step_bullets(delta: float) -> void:
 	var alive: Array[Dictionary] = []
 	for b in bullets:
 		var from: Vector3 = b.pos
-		var to: Vector3 = from + (b.vel as Vector3) * delta
+		var to := _bullet_to(b, delta)
 		b.pos = to
 		b.traveled += (to - from).length()
 		if b.traveled < float(b.get("reach", rules.bullet_range)) and not _touches(from, to, int(b.owner)):
@@ -239,8 +244,22 @@ func _apply_event(e: Array) -> void:
 			_drag(int(e[1]), float(e[2]), float(e[3]))
 		&"open":
 			_open_guard(int(e[1]), float(e[2]), float(e[3]))
+		&"flash_burst":
+			gadgets().burst_at(int(e[1]), PvpWire.vector(e[2]))
+		&"blinded":
+			gadgets().blind(int(e[1]), int(e[2]), float(e[3]))
+		&"drone":
+			gadgets().launch_at(int(e[1]), int(e[2]), float(e[3]), float(e[4]), float(e[5]), int(e[6]), clampf(clock - float(e[7]), 0.0, 0.6))
+		&"drone_locked":
+			gadgets().lock(int(e[2]), int(e[1]))
+		&"drone_shot":
+			drone_shot.emit(int(e[1]), int(e[2]), bool(e[3]))
+		&"drone_struck":
+			drone_struck.emit(int(e[1]), PvpWire.vector(e[2]))
+		&"drone_down":
+			gadgets().fall(int(e[2]), bool(e[4]))
 		&"shot":
-			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]))
+			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]), float(e[6]) if e.size() > 6 else 1.0)
 		&"down":
 			_on_down(int(e[1]), PvpWire.vector(e[2]))
 		&"spawn", &"phase", &"guard", &"lock":
@@ -250,7 +269,7 @@ func _apply_event(e: Array) -> void:
 
 
 ## Tiro do rival: aparece já onde está agora, não de onde saiu há um instante.
-func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float) -> void:
+func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float, power: float = 1.0) -> void:
 	var age := clampf(clock - at, 0.0, 0.3)
 	match kind:
 		BikeSample.Shot.ROCKET:
@@ -261,6 +280,12 @@ func _rival_shot(owner: int, kind: int, origin: Vector3, dir: Vector3, at: float
 			fire_volley(owner, origin, dir)
 		BikeSample.Shot.SHIELD:
 			throw_shield(owner, origin, dir, 1.0)
+		BikeSample.Shot.FLASH:
+			gadgets().throw_flash(owner, origin, dir)
+		BikeSample.Shot.BOLT:
+			fire(owner, origin, dir, power, WeaponCatalog.CROSSBOW)
+		BikeSample.Shot.DRONE:
+			pass  # ele chega no aviso "drone"
 		BikeSample.Shot.NUKE:
 			call_nuke(owner, origin, clampf(clock - at, 0.0, 0.5))
 		BikeSample.Shot.WAVE:

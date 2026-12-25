@@ -142,7 +142,7 @@ func _update_sword(delta: float) -> void:
 	_was_active = active
 	_swing_wait -= delta
 	var t: BikeSim = brain.target
-	if t == null or leap != Leap.RIDE:
+	if t == null or blind or leap != Leap.RIDE:
 		return
 	var along := RivalBrain.along_distance(sim, t)
 	if absf(along) > SWING_FROM or t.mode != BikeSim.Mode.TRACK:

@@ -207,11 +207,50 @@ const TABLE := {
 		"blast_push": 24.0,
 		"blast_lift": 16.0,
 	},
+	## GRANADA DE LUZ (ADR-142)
+	&"granada": {
+		"flash_ammo": 2,
+		"flash_regen": 7.0,  ## s até cada uma voltar
+		"flash_fuse": 0.8,  ## s até estourar sozinha
+		"flash_throw": 34.0,  ## m/s, somados aos da moto
+		"flash_time": 2.0,  ## s cego olhando direto para ela
+		"flash_radius": 60.0,  ## m
+		"flash_bonus": 0.4,  ## dano a mais do primeiro golpe em quem está cego
+		"flash_damage": 12.0,  ## só em quem está colado no estouro
+	},
+	## BESTA DE NEON (ADR-142): uma bala com peso. O dano é gun_damage_* × xb_min a 1, pela carga.
+	&"besta": {
+		"xb_charge": 0.8,  ## s até a carga cheia
+		"xb_reload": 1.2,  ## s para rearmar
+		"xb_min": 0.34,  ## parte do dano sem carga
+		"xb_speed": 210.0,  ## m/s com a carga cheia
+		"xb_drop": 13.0,  ## m/s² de queda
+		"gun_damage_rider": 45.0,
+		"gun_damage_bike": 34.0,
+		"gun_helmet_multiplier": 1.8,
+		"player_gun_spread": 0.0,
+	},
+	## DRONE CAÇADOR (ADR-142)
+	&"drone": {
+		"drone_start": 1,
+		"drone_max": 2,
+		"drone_cooldown": 0.8,
+		"drone_count": 1,  ## quantos saem por vez
+		"drone_speed": 95.0,  ## m/s: mais que qualquer moto
+		"drone_find": 25.0,  ## m em que gruda
+		"drone_search": 5.0,  ## s voando sem achar ninguém
+		"drone_time": 8.0,  ## s atirando
+		"drone_rate": 0.4,  ## s entre tiros
+		"drone_rider": 2.1,
+		"drone_machine": 0.9,
+		"drone_health": 20.0,  ## duas balas de pistola
+		"crate_every": 16.0,
+	},
 }
 
 
 ## Armas que trocam números de outra pelos seus.
-const VARIANTS: Array[StringName] = [&"bastao", &"machado", &"nuke"]
+const VARIANTS: Array[StringName] = [&"bastao", &"machado", &"nuke", &"besta", &"drone"]
 
 
 ## Regras da arma `id` com as próprias diferenças (`VARIANTS`) e os `mods` [[campo, op, valor], …].
@@ -337,6 +376,33 @@ static func lines(id: StringName, r: Resource) -> Array[Dictionary]:
 			out.append(_line("QUEDA", "%s s" % num(r.nuke_delay), r.nuke_delay, -1))
 			out.append(_line("BOMBAS", "%d de %d" % [r.nuke_start, r.nuke_max], r.nuke_start * 10 + r.nuke_max))
 			out.append(_line("CAIXAS", "1 a cada %s s" % num(r.crate_every), r.crate_every, -1))
+		&"granada":
+			out.append(_line("CEGA POR", "até %s s" % num(r.flash_time), r.flash_time))
+			out.append(_line("GOLPE EM CEGO", "+%d%%" % roundi(r.flash_bonus * 100.0), r.flash_bonus))
+			out.append(_line("DANO", "%s colado" % num(r.flash_damage), r.flash_damage))
+			out.append(_line("GRANADAS", "%d" % r.flash_ammo, r.flash_ammo))
+			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.flash_regen), r.flash_regen, -1))
+			out.append(_line("ALCANCE", "%s m" % num(r.flash_radius), r.flash_radius))
+		&"besta":
+			out.append(_line("DANO", "%s a %s" % [num(r.gun_damage_rider * r.xb_min), num(r.gun_damage_rider)], r.gun_damage_rider))
+			out.append(_line("CAPACETE", num(r.gun_damage_rider * r.gun_helmet_multiplier), r.gun_damage_rider * r.gun_helmet_multiplier))
+			out.append(_line("NA MOTO", num(r.gun_damage_bike), r.gun_damage_bike))
+			out.append(_line("CADÊNCIA", "1 a cada %s s" % num(r.xb_charge + r.xb_reload), r.xb_charge + r.xb_reload, -1))
+			out.append(_line("CARGA", "%s s" % num(r.xb_charge), r.xb_charge, -1))
+			out.append(_line("ALCANCE", "%s m" % num(r.bullet_range), r.bullet_range))
+			out.append(_line("VELOCIDADE", "%s m/s" % num(r.xb_speed), r.xb_speed))
+		&"drone":
+			var burst: float = r.drone_rider + r.drone_machine
+			var total: float = burst * floorf(r.drone_time / r.drone_rate + 0.01) * r.drone_count
+			out.append(_line("DANO", "%s no total" % num(total), total))
+			out.append(_line("ATIRA POR", "%s s" % num(r.drone_time), r.drone_time))
+			out.append(_line("CADÊNCIA", "%s tiros/s" % num(1.0 / r.drone_rate), 1.0 / r.drone_rate))
+			out.append(_line("GRUDA A", "%s m" % num(r.drone_find), r.drone_find))
+			out.append(_line("DRONES", "%d de %d" % [r.drone_start, r.drone_max], r.drone_start * 10 + r.drone_max))
+			out.append(_line("CAIXAS", "1 a cada %s s" % num(r.crate_every), r.crate_every, -1))
+			out.append(_line("AGUENTA", num(r.drone_health), r.drone_health))
+			if r.drone_count > 1:
+				out.append(_line("POR VEZ", "%d" % r.drone_count, r.drone_count))
 	return out
 
 

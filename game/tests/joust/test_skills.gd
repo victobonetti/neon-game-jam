@@ -256,7 +256,7 @@ func test_choosing_starts_the_run_with_it() -> void:
 	assert_true(screen._kit.cards[0].best)
 	screen._kit.choose(WeaponCatalog.BAT)
 	assert_eq(picked, [], "falta a secundária")
-	assert_eq(screen._kit.cards.size(), 3)
+	assert_eq(screen._kit.cards.size(), 5)
 	screen._kit.back()
 	assert_eq(screen._kit.step, 0, "voltar mostra a primária de novo")
 	screen._kit.choose(WeaponCatalog.BAT)

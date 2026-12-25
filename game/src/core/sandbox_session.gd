@@ -58,6 +58,7 @@ func _protect_player() -> void:
 	(bike.get("bazooka") as BazookaState).reserve = rules.bazooka_reserve_max
 	(bike.get("machine_gun") as MachineGunState).reserve = rules.mg_reserve_max
 	(bike.get("nuke") as NukeState).charges = maxi(1, (bike.get("nuke") as NukeState).charges)
+	(bike.get("drone") as DroneState).charges = maxi(1, (bike.get("drone") as DroneState).charges)
 	var lance := bike.get("lance_state") as LanceState
 	if lance.broken:
 		lance.rearm()

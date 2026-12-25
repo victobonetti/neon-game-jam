@@ -21,6 +21,11 @@ var machine_gun := MachineGunState.new()
 var bazooka := BazookaState.new()
 var shotgun := ShotgunState.new()
 var nuke := NukeState.new()
+var flash := FlashState.new()  ## ADR-142
+var crossbow := CrossbowState.new()
+var drone := DroneState.new()
+var blind := false
+var _last_bolt := -10.0
 var weapon := WeaponCatalog.LANCE
 var boosting := false
 var flame_wanted := false
@@ -62,6 +67,8 @@ func setup(track: RingTrack, stats: BikeStats, p_rules: JoustRules, p_run: PvpRu
 	bazooka.refill(rules_of(WeaponCatalog.BAZOOKA))
 	shotgun.refill(rules_of(WeaponCatalog.SHOTGUN))
 	nuke.refill(rules_of(WeaponCatalog.NUKE))
+	flash.refill(rules_of(WeaponCatalog.FLASH))
+	drone.refill(rules_of(WeaponCatalog.DRONE))
 	_place()
 
 
@@ -232,6 +239,9 @@ func _step_weapons(dt: float) -> void:
 	bazooka.step(dt, rules_of(WeaponCatalog.BAZOOKA), weapon == WeaponCatalog.BAZOOKA and not boosting)
 	shotgun.step(dt, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN and not boosting)
 	nuke.step(dt)
+	flash.step(dt, rules_of(WeaponCatalog.FLASH))
+	crossbow.step(dt, rules_of(WeaponCatalog.CROSSBOW), false)
+	drone.step(dt)
 	flame_wanted = p.flame and weapon == WeaponCatalog.FIRE and not boosting
 
 
@@ -242,7 +252,7 @@ func _step_shots(t: float) -> void:
 		var shot: Dictionary = _shots.pop_front()
 		if eliminated or boosting:
 			continue
-		var damage := _spend(int(shot.kind), float(shot.t))
+		var damage := _spend(int(shot.kind), float(shot.t), float(shot.get("power", 1.0)))
 		if damage <= 0.0:
 			continue
 		var origin: Vector3 = shot.origin
@@ -256,7 +266,7 @@ func _step_shots(t: float) -> void:
 
 
 ## Gasta a munição do tiro e devolve o dano dele (0 = não podia atirar).
-func _spend(kind: int, at: float) -> float:
+func _spend(kind: int, at: float, power: float = 1.0) -> float:
 	match kind:
 		BikeSample.Shot.GUN:
 			var own := rules_of(WeaponCatalog.GUN)
@@ -316,6 +326,30 @@ func _spend(kind: int, at: float) -> float:
 			return 1.0 if nuke.fire(rules_of(WeaponCatalog.NUKE)) else 0.0
 		BikeSample.Shot.SHIELD:
 			return guard.launch(rules_of(WeaponCatalog.SHIELD), 0.05) if weapon == WeaponCatalog.SHIELD else 0.0
+		BikeSample.Shot.FLASH:
+			if weapon != WeaponCatalog.FLASH:
+				return 0.0
+			var own := rules_of(WeaponCatalog.FLASH)
+			if flash.ammo < own.flash_ammo and flash.back_in <= TOLERANCE:
+				flash.step(TOLERANCE, own)
+			if flash.cooldown <= TOLERANCE:
+				flash.cooldown = 0.0
+			return 1.0 if flash.throw(own) else 0.0
+		BikeSample.Shot.BOLT:
+			var own := rules_of(WeaponCatalog.CROSSBOW)
+			if weapon != WeaponCatalog.CROSSBOW or crossbow.cooldown > TOLERANCE:
+				return 0.0
+			crossbow.cooldown = own.xb_reload
+			# A carga cabe no tempo desde o último virote: ninguém carrega antes de rearmar.
+			var could := (at - _last_bolt - own.xb_reload + TOLERANCE * 2.0) / own.xb_charge
+			_last_bolt = at
+			return CrossbowState.power(own, minf(power, could))
+		BikeSample.Shot.DRONE:
+			if weapon != WeaponCatalog.DRONE:
+				return 0.0
+			if drone.cooldown <= TOLERANCE:
+				drone.cooldown = 0.0
+			return 1.0 if drone.launch(rules_of(WeaponCatalog.DRONE)) else 0.0
 		BikeSample.Shot.WAVE:
 			if not _wave_ready or not sword.is_swinging() or sword.swing_charge < 0.95 or not run.perks().has(&"onda"):
 				return 0.0
@@ -333,7 +367,14 @@ func take_crate() -> bool:
 		took = machine_gun.add_mags(rules_of(WeaponCatalog.MACHINE_GUN)) or took
 	if run.weapons.has(WeaponCatalog.NUKE):
 		took = nuke.add_bomb(rules_of(WeaponCatalog.NUKE)) or took
+	if run.weapons.has(WeaponCatalog.DRONE):
+		took = drone.add(rules_of(WeaponCatalog.DRONE)) or took
 	return took
+
+
+## Para onde o jogador olha: a mira que ele manda.
+func gaze() -> Vector3:
+	return sample.aim_dir if sample != null else sim.forward_vector()
 
 
 func _place() -> void:

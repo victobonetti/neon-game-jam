@@ -1,0 +1,295 @@
+extends "res://tests/test_case.gd"
+## ADR-142: granada de luz, besta de neon e drone caçador.
+
+const JoustReferee := preload("res://src/joust/joust_referee.gd")
+const DT := 1.0 / 60.0
+
+
+class Dummy:
+	extends Node3D
+	var sim: BikeSim
+	var lance_state := LanceState.new()
+	var own := {}
+	var base := JoustRules.new()
+	var blind := false
+	var look: Variant = null
+
+	func rules_of(id: StringName) -> JoustRules:
+		if not own.has(id):
+			own[id] = WeaponStats.rules_for(base, id)
+		return own[id]
+
+	func show_shot(_kind: int, _dir: Vector3) -> void:
+		pass
+
+	func gaze() -> Vector3:
+		return look if look != null else sim.forward_vector()
+
+
+var ref: Node
+var bikes: Array[Dummy] = []
+var f: Array
+var log := {}
+
+
+func _arena(gaps: Array = [0.0, 30.0], perks: Array[StringName] = []) -> void:
+	var track := RingTrack.new()
+	ref = JoustReferee.new()
+	ref.rules = JoustRules.new()
+	bikes = []
+	log = {"burst": 0, "lock": [], "down": 0, "hit": 0, "parried": 0}
+	for i in gaps.size():
+		var d := Dummy.new()
+		d.sim = BikeSim.new(BikeStats.new(), track)
+		d.sim.s = gaps[i]
+		d.sim.speed = 0.0
+		bikes.append(d)
+		ref.add_fighter(d, Color.RED)
+	f = ref.get("fighters")
+	f[0].perks = perks
+	ref.flash_burst.connect(func(_o: int, _p: Vector3) -> void: log.burst += 1)
+	ref.drone_locked.connect(func(t: int, _id: int) -> void: log.lock.append(t))
+	ref.drone_down.connect(func(_o: int, _id: int, _p: Vector3, _s: bool) -> void: log.down += 1)
+	ref.drone_shot.connect(func(_t: int, _id: int, hit: bool) -> void: log["hit" if hit else "parried"] += 1)
+
+
+func _run(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		ref.clock += DT
+		ref.gadgets().step(DT)
+		ref._step_bullets(DT)
+		ref._step_pending_blasts(DT)
+
+
+func _done() -> void:
+	for d in bikes:
+		d.free()
+	ref.free()
+
+
+func _hp(i: int) -> float:
+	return f[i].rider + f[i].machine
+
+
+func test_grenades_come_back() -> void:
+	var r := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.FLASH)
+	var belt := FlashState.new()
+	belt.refill(r)
+	assert_true(belt.throw(r))
+	assert_false(belt.throw(r), "um instante entre as duas")
+	belt.step(1.0, r)
+	assert_true(belt.throw(r))
+	belt.step(1.0, r)
+	assert_false(belt.throw(r), "cinto vazio")
+	belt.step(r.flash_regen - 1.9, r)
+	assert_eq(belt.ammo, 1)
+	belt.step(r.flash_regen, r)
+	assert_eq(belt.ammo, 2)
+
+
+func test_flash_blinds_by_where_you_look() -> void:
+	_arena([0.0, 30.0])
+	var r: JoustRules = f[0].rules_for(WeaponCatalog.FLASH, ref.rules)
+	var mid: Vector3 = (ref.chest_of(0) + ref.chest_of(1)) * 0.5
+	var there: Vector3 = (mid - ref.chest_of(1)).normalized()
+	bikes[1].look = there
+	bikes[0].look = -(mid - ref.chest_of(0)).normalized()
+	ref.gadgets().burst(0, mid)
+	assert_almost_eq(f[1].blind_until, r.flash_time, 0.1, "olhando: o tempo inteiro")
+	assert_false(f[0].blinded(ref.clock), "de costas: nada")
+	_run(DT * 2.0)
+	assert_true(bikes[1].blind and not bikes[0].blind)
+	f[1].blind_until = -1.0
+	bikes[1].look = there.cross(Vector3.UP).normalized()
+	bikes[0].look = (mid - ref.chest_of(0)).normalized()
+	ref.gadgets().burst(0, mid)
+	assert_true(f[1].blind_until - ref.clock < r.flash_time * 0.3, "de lado: pouco")
+	assert_true(f[0].blinded(ref.clock), "cega quem jogou também")
+	_run(3.0)
+	assert_false(bikes[1].blind, "passa")
+	_done()
+	_arena([0.0, 30.0], [&"visor"] as Array[StringName])
+	bikes[0].look = (ref.chest_of(1) - ref.chest_of(0)).normalized()
+	ref.gadgets().burst(0, ref.chest_of(1))
+	assert_false(f[0].blinded(ref.clock), "o visor protege")
+	_done()
+
+
+func test_first_real_hit_on_the_blind_hurts_more() -> void:
+	_arena([0.0, 30.0])
+	bikes[1].look = (ref.chest_of(0) - ref.chest_of(1)).normalized()
+	var had := _hp(1)
+	ref._hurt(1, 0, 10.0, 0.0, &"bullet", WeaponCatalog.GUN, ref.chest_of(0))
+	var plain := had - _hp(1)
+	ref.gadgets().burst(0, ref.chest_of(0) + Vector3.UP)
+	had = _hp(1)
+	ref._hurt(1, 0, 10.0, 0.0, &"bullet", WeaponCatalog.GUN, ref.chest_of(0))
+	var first := had - _hp(1)
+	had = _hp(1)
+	ref._hurt(1, 0, 10.0, 0.0, &"bullet", WeaponCatalog.GUN, ref.chest_of(0))
+	assert_almost_eq(first / plain, 1.4, 0.05)
+	assert_almost_eq((had - _hp(1)) / plain, 1.0, 0.05, "só o primeiro")
+	_done()
+
+
+func test_grenade_flies_and_bursts_once() -> void:
+	_arena([0.0, 90.0])
+	ref.gadgets().throw_flash(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	_run(0.5)
+	assert_eq(log.burst, 0)
+	_run(0.6)
+	assert_eq(log.burst, 1)
+	_run(1.0)
+	assert_eq(log.burst, 1)
+	_done()
+
+
+func test_blind_overlay_never_flickers() -> void:
+	var last := 2.0
+	for k in 100:
+		var now := BlindOverlay.cover(2.0 * (1.0 - k / 99.0), 2.0)
+		assert_true(now <= last, "só diminui")
+		last = now
+	assert_eq(BlindOverlay.cover(2.0, 2.0), 1.0)
+	assert_eq(last, 0.0)
+
+
+func test_crossbow_charges_and_rearms() -> void:
+	var r := WeaponStats.rules_for(JoustRules.new(), WeaponCatalog.CROSSBOW)
+	var xb := CrossbowState.new()
+	assert_eq(xb.step(0.1, r, false), -1.0)
+	xb.step(r.xb_charge * 0.5, r, true)
+	assert_almost_eq(xb.step(DT, r, false), 0.5, 0.01)
+	xb.step(0.3, r, true)
+	assert_eq(xb.charge, 0.0, "rearmando não carrega")
+	xb.step(r.xb_reload, r, true)
+	xb.step(5.0, r, true)
+	assert_eq(xb.step(DT, r, false), 1.0)
+	assert_almost_eq(CrossbowState.power(r, 0.0) * r.gun_damage_rider, 15.0, 0.6)
+	assert_eq(CrossbowState.power(r, 1.0) * r.gun_damage_rider, 45.0)
+
+
+func test_bolt_drops_and_hurts_by_charge() -> void:
+	var hurt := []
+	for power: float in [0.34, 1.0]:
+		_arena([0.0, 40.0])
+		var from: Vector3 = ref.chest_of(0)
+		var had := _hp(1)
+		ref.fire(0, from, (ref.chest_of(1) - from).normalized(), power, WeaponCatalog.CROSSBOW)
+		var flat: Vector3 = ref.bullets[0].vel
+		_run(DT * 3.0)
+		assert_true(ref.bullets.is_empty() or (ref.bullets[0].vel as Vector3).y < flat.y, "cai")
+		_run(1.0)
+		hurt.append(had - _hp(1))
+		assert_true(ref.bullets.is_empty())
+		_done()
+	assert_true(hurt[0] > 0.0 and hurt[1] > hurt[0] * 2.0, "cheia dói bem mais: %s" % [hurt])
+
+
+func test_drone_finds_the_first_rival_and_shoots() -> void:
+	_arena([0.0, 150.0, 260.0])
+	var had := _hp(1)
+	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	assert_eq(ref.gadgets().drones.size(), 1)
+	_run(3.0)
+	assert_eq(log.lock, [1], "gruda no primeiro do caminho")
+	assert_true(log.hit > 1)
+	_run(9.0)
+	assert_eq(log.down, 1, "acabou a bateria")
+	var total := had - _hp(1)
+	assert_true(total > 45.0 and total < 70.0, "dano total: %.1f" % total)
+	assert_almost_eq(_hp(2), f[2].max_rider + f[2].max_machine, 0.01)
+	_done()
+
+
+func test_drone_falls_alone_or_shot_down() -> void:
+	_arena([0.0, 30.0])
+	f[1].down = true
+	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	_run(5.2)
+	assert_eq(log.lock, [], "ninguém para caçar")
+	assert_eq(log.down, 1)
+	f[1].down = false
+	ref.gadgets().launch(0, ref.chest_of(1) + Vector3.UP * 2.0, bikes[0].sim.forward_vector())
+	_run(0.5)
+	var d: Dictionary = ref.gadgets().drones[0]
+	for k in 2:
+		assert_true(ref.gadgets().shot_at((d.pos as Vector3) + Vector3.UP * 5.0, (d.pos as Vector3) - Vector3.UP * 5.0, 1, 12.0))
+	assert_eq(log.down, 2, "duas balas derrubam")
+	ref.gadgets().launch(0, ref.chest_of(1) + Vector3.UP * 2.0, bikes[0].sim.forward_vector())
+	_run(0.5)
+	assert_false(ref.gadgets().shot_at(Vector3.ZERO, Vector3.ONE, 1, 12.0))
+	ref.explode(1, ref.gadgets().drones[0].pos, -1, 0.1, 5.0)
+	assert_true(ref.gadgets().drones.is_empty(), "explosão também")
+	_done()
+
+
+func test_drone_upgrades() -> void:
+	_arena([0.0, 40.0, 70.0], [&"cacador"] as Array[StringName])
+	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	_run(1.0)
+	assert_eq(log.lock, [1])
+	f[1].down = true
+	_run(2.0)
+	assert_eq(log.lock, [1, -1, 2], "procura outro")
+	_done()
+	_arena([0.0, 40.0], [&"rancor"] as Array[StringName])
+	bikes[0].rules_of(WeaponCatalog.DRONE).drone_count = 2
+	bikes[0].rules_of(WeaponCatalog.DRONE).drone_time = 1.0
+	var booms := []
+	ref.exploded.connect(func(_o: int, _p: Vector3) -> void: booms.append(1))
+	ref.gadgets().launch(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	assert_eq(ref.gadgets().drones.size(), 2)
+	_run(3.0)
+	assert_eq(booms.size(), 2)
+	_done()
+
+
+## O bot cego larga tudo e segue reto.
+func test_blind_rival_does_nothing() -> void:
+	var rival: Node3D = load("res://src/vehicle/rival_bike.gd").new()
+	var target := BikeSim.new(BikeStats.new(), RingTrack.new())
+	rival.call("setup", target.track, BikeStats.new(), target, JoustRules.new(), 60.0, 0.0)
+	rival.set("blind", true)
+	for k in 60:
+		rival.call("_physics_process", DT)
+	assert_eq((rival.get("intent") as BikeIntent).steer, 0.0)
+	assert_false((rival.get("lance_state") as LanceState).shielding)
+	rival.free()
+
+
+## A tela do online só desenha: tudo vem dos avisos do servidor (ADR-142).
+func test_online_screen_follows_the_server() -> void:
+	_arena([0.0, 40.0])
+	var solo := ref
+	ref = load("res://src/net/net_referee.gd").new()
+	ref.rules = JoustRules.new()
+	for d in bikes:
+		ref.add_fighter(d, Color.RED)
+	f = ref.get("fighters")
+	var g: Gadgets = ref.gadgets()
+	assert_true(g.mirror)
+	var had := _hp(1)
+	g.throw_flash(0, ref.chest_of(0) + Vector3.UP, bikes[0].sim.forward_vector())
+	ref._apply_event(["flash_burst", 0, [1.0, 2.0, 3.0]])
+	assert_true(g.flashes.is_empty(), "a lata some quando o servidor estoura")
+	ref._apply_event(["blinded", 1, 0, 1.5])
+	assert_true(f[1].blinded(ref.clock))
+	ref._apply_event(["drone", 0, 77, 5.0, 0.0, 2.0, 1, ref.clock])
+	for k in 60:
+		g.step(DT)
+	assert_eq(int(g.drones[0].target), -1, "sozinho não acha ninguém")
+	ref._apply_event(["drone_locked", 1, 77])
+	for k in 120:
+		g.step(DT)
+	assert_true((g.drones[0].pos as Vector3).distance_to(ref.chest_of(1)) < 6.0, "gruda no alvo")
+	assert_almost_eq(_hp(1), had, 0.001, "sem ferir por conta própria")
+	ref._apply_event(["drone_shot", 1, 77, true])
+	ref._apply_event(["drone_struck", 1, [0.0, 1.0, 0.0]])
+	ref._apply_event(["drone_down", 0, 77, [0.0, 1.0, 0.0], true])
+	assert_true(g.drones.is_empty())
+	ref._apply_event(["shot", 1, BikeSample.Shot.BOLT, [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], ref.clock, 0.6])
+	assert_eq(ref.bullets.size(), 1)
+	assert_almost_eq(float(ref.bullets[0].damage), 0.6, 0.001)
+	solo.free()
+	_done()

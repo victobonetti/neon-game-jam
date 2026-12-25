@@ -91,6 +91,11 @@ func _ready() -> void:
 	bike.connect("shield_thrown", func(o: Vector3, d: Vector3, _k: float) -> void: _shoot(BikeSample.Shot.SHIELD, o, d))
 	bike.connect("nuke_pressed", func(p: Vector3) -> void: _shoot(BikeSample.Shot.NUKE, p, Vector3.DOWN))
 	bike.connect("wave_fired", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.WAVE, o, d))
+	bike.connect("flash_thrown", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.FLASH, o, d))
+	bike.connect("bolt_fired", func(o: Vector3, d: Vector3, k: float) -> void:
+		var least: float = bike.call("rules_of", WeaponCatalog.CROSSBOW).xb_min
+		_shoot(BikeSample.Shot.BOLT, o, d, inverse_lerp(least, 1.0, k)))
+	bike.connect("drone_sent", func(o: Vector3, d: Vector3) -> void: _shoot(BikeSample.Shot.DRONE, o, d))
 	bike.set_physics_process(false)
 	referee.connect("perk_fired", _on_perk_fired)
 	referee.connect("pickup", _on_pickup)
@@ -252,8 +257,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- O que vai ----------------------------------------------------------------------------------
 
-func _shoot(kind: int, origin: Vector3, dir: Vector3) -> void:
-	_shots.append({"kind": kind, "t": float(referee.get("clock")), "origin": origin, "dir": dir})
+func _shoot(kind: int, origin: Vector3, dir: Vector3, power: float = 1.0) -> void:
+	_shots.append({"kind": kind, "t": float(referee.get("clock")), "origin": origin, "dir": dir, "power": power})
 
 
 ## Depois de cada passo: junta o que aconteceu e, no ritmo do envio, manda a foto.
@@ -295,7 +300,7 @@ func make_sample(clock: float) -> BikeSample:
 	p.throttle = bike.get("_throttle")
 	p.brake = bike.get("_brake")
 	p.steer = _steer()
-	p.attack = lance.attack_held or bool(bike.get("swing_held")) or bool(bike.get("guard_held"))
+	p.attack = lance.attack_held or bool(bike.get("swing_held")) or bool(bike.get("guard_held")) or bool(bike.get("_xb_held"))
 	p.shield = lance.shielding
 	p.flame = bike.get("flame_wanted")
 	p.free_aim = lance.free_aim
@@ -427,3 +432,5 @@ func _on_pickup(e: Array) -> void:
 					(bike.get("machine_gun") as MachineGunState).add_mags(bike.call("rules_of", WeaponCatalog.MACHINE_GUN))
 				if run.weapons.has(WeaponCatalog.NUKE):
 					(bike.get("nuke") as NukeState).add_bomb(bike.call("rules_of", WeaponCatalog.NUKE))
+				if run.weapons.has(WeaponCatalog.DRONE):
+					(bike.get("drone") as DroneState).add(bike.call("rules_of", WeaponCatalog.DRONE))

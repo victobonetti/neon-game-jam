@@ -61,6 +61,15 @@ signal quake_started(owner: int, point: Vector3)
 signal quake_hit(owner: int, target: int, point: Vector3)
 signal quake_parried(target: int, perfect: bool, point: Vector3)
 signal guard_opened(index: int, until: float, mult: float)
+## Granada de luz e drone (ADR-142), avisados por `Gadgets`.
+signal flash_thrown(owner: int, origin: Vector3)
+signal flash_burst(owner: int, point: Vector3)
+signal blinded(index: int, owner: int, seconds: float)
+signal drone_launched(owner: int, id: int, s: float, x: float, high: float, way: int)
+signal drone_locked(target: int, id: int)  ## −1: voltou a procurar
+signal drone_shot(target: int, id: int, hit: bool)
+signal drone_struck(by: int, point: Vector3)
+signal drone_down(owner: int, id: int, point: Vector3, shot: bool)
 
 const HOMING_TURN := 240.0  ## °/s do foguete teleguiado (ele voa a 140 m/s)
 const MAX_HEALTH := 100.0
@@ -167,6 +176,12 @@ class Fighter:
 	var volley_at := -10.0
 	var burn_owner := -1
 	var next_touch := -1.0
+	var blind_until := -1.0  ## cego pelo clarão (ADR-142)
+	var blind_total := 0.0
+	var blind_bonus := 0.0  ## dano a mais do próximo golpe que ele levar cego
+
+	func blinded(clock: float) -> bool:
+		return clock < blind_until
 
 	func has_perk(id: StringName) -> bool:
 		return perks.has(id)
@@ -282,6 +297,8 @@ var player_aim_zone: int = HitZones.Zone.NONE
 var energy := SkillCatalog.START_CHARGE
 var slow_active := false  ## a parada de tempo está ligada
 var _online := false  ## a carga é da sala (ADR-97)
+var _mirror := false  ## só desenha: quem decide é o servidor
+var _gadgets: Gadgets
 var _slow_left := 0.0  ## quanto falta dela (1 = inteira)
 var clock := 0.0  ## s de jogo desde o início
 var _rng := RandomNumberGenerator.new()
@@ -650,6 +667,7 @@ func step(delta: float) -> void:
 	_step_discs(delta)
 	_step_nukes(delta)
 	_step_quakes(delta)
+	gadgets().step(delta)
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -690,17 +708,26 @@ func _step_boosts() -> void:
 func fire(owner: int, origin: Vector3, direction: Vector3, damage: float = 1.0, weapon: StringName = WeaponCatalog.GUN, wave: bool = false) -> void:
 	if over or fighters[owner].down:
 		return
-	direction = magnet(owner, origin, direction.normalized(), weapon) if not wave else direction
-	bullets.append({"pos": origin, "vel": direction.normalized() * rules.bullet_speed, "owner": owner,
+	var speed := rules.bullet_speed
+	var drop := Vector3.ZERO
+	if weapon == WeaponCatalog.CROSSBOW:  # o virote é lento e cai (ADR-142)
+		var own := fighters[owner].rules_for(weapon, rules)
+		speed = own.xb_speed * lerpf(0.55, 1.0, inverse_lerp(own.xb_min, 1.0, damage))
+		drop = fighters[owner].sim.world_up() * -own.xb_drop
+	direction = magnet(owner, origin, direction.normalized(), weapon, speed, drop) if not wave else direction
+	bullets.append({"pos": origin, "vel": direction.normalized() * speed, "owner": owner,
 			"traveled": 0.0, "reflected": false, "damage": damage, "weapon": weapon, "wave": wave, "skip": []})
+	if drop != Vector3.ZERO:
+		bullets.back().drop = drop
 	shot_fired.emit(owner, origin, direction.normalized())
 
 
 ## O tiro de quem joga procura o peito de quem está quase na mira (ADR-98).
-func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName) -> Vector3:
+func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName, speed := -1.0, drop := Vector3.ZERO) -> Vector3:
 	if not fighters[owner].aim_help or not AimHelp.MAGNET.has(weapon):
 		return direction
-	var speed := rules.bullet_speed if weapon != WeaponCatalog.BAZOOKA else fighters[owner].rules_for(weapon, rules).rocket_speed
+	if speed <= 0.0:
+		speed = rules.bullet_speed if weapon != WeaponCatalog.BAZOOKA else fighters[owner].rules_for(weapon, rules).rocket_speed
 	var targets := []
 	for i in fighters.size():
 		var f := fighters[i]
@@ -708,6 +735,8 @@ func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName)
 			continue
 		var chest := chest_of(i)
 		var lead := (f.sim.air_vel if f.sim.mode == BikeSim.Mode.AIR else f.sim.forward_vector() * f.sim.speed) * f.sim.pace * (origin.distance_to(chest) / speed)
+		if drop != Vector3.ZERO:  # o virote sobe o que vai cair no caminho
+			lead -= drop * 0.5 * pow((chest + lead).distance_to(origin) / speed, 2.0)
 		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
 			continue
 		var inv := f.sim.pose().affine_inverse()
@@ -773,7 +802,7 @@ func _step_bullets(delta: float) -> void:
 		_stopped.clear()
 	for b: Dictionary in bullets:
 		var from: Vector3 = b.pos
-		var to: Vector3 = from + (b.vel as Vector3) * delta
+		var to := _bullet_to(b, delta)
 		var best_t := INF
 		var best_i := -1
 		var best_zone: int = HitZones.Zone.NONE
@@ -790,6 +819,10 @@ func _step_bullets(delta: float) -> void:
 		if best_i < 0:
 			if fighters[0].sim.track.blocks(from, to):
 				continue  # o andar de baixo (ou de cima) da fita torcida segura a bala (ADR-103)
+			if b.has("drop") and _buried(to):
+				continue
+			if not gadgets().drones.is_empty() and gadgets().shot_at(from, to, int(b.owner), float(b.get("damage", 1.0)) * fighters[b.owner].rules_for(b.get("weapon", &""), rules).gun_damage_rider):
+				continue
 			b.pos = to
 			b.traveled += (to - from).length()
 			if b.traveled < float(b.get("reach", rules.bullet_range)):
@@ -864,7 +897,7 @@ func _step_bullets(delta: float) -> void:
 			sum.defender.wobble += result.defender.wobble
 			continue
 		_apply_effect(result.defender, best_i, b.owner, &"bullet", weapon)
-		_gain(b.owner, 0.04 * minf(1.0, float(b.get("damage", 1.0))))
+		_gain(b.owner, 0.04 * minf(1.0, float(b.get("damage", 1.0))) * (2.5 if weapon == WeaponCatalog.CROSSBOW else 1.0))
 		shot_hit.emit(b.owner, best_i, result, point)
 		if weapon == WeaponCatalog.GUN and atk.has_perk(&"incendiaria"):
 			def.burn_until = maxf(def.burn_until, clock + 3.0)
@@ -875,13 +908,34 @@ func _step_bullets(delta: float) -> void:
 				var to_next := (chest_of(next) - point).normalized()
 				alive.append({"pos": point + to_next * 0.4, "vel": to_next * rules.bullet_speed, "owner": b.owner, "traveled": 0.0,
 						"reflected": false, "damage": float(b.get("damage", 1.0)) * 0.8, "weapon": weapon, "wave": false, "skip": [best_i], "bounced": true})
-		elif weapon == WeaponCatalog.MACHINE_GUN and atk.has_perk(&"atravessa"):
+		if weapon == WeaponCatalog.CROSSBOW:
+			if atk.has_perk(&"arpeu"):
+				_drag(best_i, 0.5, clock + 1.6)
+			if atk.has_perk(&"ponta_viva"):
+				_pending_blasts.append({"t": 0.02, "owner": b.owner, "point": point, "power": 0.35, "radius": 6.0, "weapon": WeaponCatalog.BAZOOKA})
+		if weapon == WeaponCatalog.MACHINE_GUN and atk.has_perk(&"atravessa") or weapon == WeaponCatalog.CROSSBOW and atk.has_perk(&"empala"):
 			b.pos = point
 			(b.skip as Array).append(best_i)
 			alive.append(b)
 	bullets = alive
 	for v: Dictionary in volleys.values():
 		_apply_volley(v)
+
+
+## Um passo do voo; o virote da besta também cai.
+func _bullet_to(b: Dictionary, delta: float) -> Vector3:
+	if b.has("drop"):
+		b.vel = (b.vel as Vector3) + (b.drop as Vector3) * delta
+	return (b.pos as Vector3) + (b.vel as Vector3) * delta
+
+
+## O chão segura o virote: ele cai.
+func _buried(p: Vector3) -> bool:
+	var track := fighters[0].sim.track
+	if track.twisted:
+		return false
+	var t := track.project(p)
+	return absf(t.y) <= track.half_width + 1.0 and p.y < track.height(clampf(t.y, -track.half_width, track.half_width)) - 0.05
 
 
 ## A bala volta para o peito de quem atirou (aparada perfeita, HOME RUN).
@@ -1354,6 +1408,13 @@ func _crush(a: int, b: int, point: Vector3) -> void:
 
 # --- Rastro de fogo (ADR-51) --------------------------------------------------------------------
 
+func gadgets() -> Gadgets:
+	if _gadgets == null:
+		_gadgets = Gadgets.new(self)
+		_gadgets.mirror = _mirror
+	return _gadgets
+
+
 func fires() -> FireTrails:
 	if _fire_trails == null:
 		_fire_trails = FireTrails.new(rules)
@@ -1495,6 +1556,9 @@ func _hurt(index: int, owner: int, rider_damage: float, machine_damage: float, k
 	var atk: Fighter = fighters[owner] if owner >= 0 and owner < fighters.size() else null
 	if atk != null:
 		var extra := _perk_bonus(owner, atk, me, rider_damage + machine_damage)
+		if me.blind_bonus > 0.0 and me.blinded(clock) and by != WeaponCatalog.DRONE and by != WeaponCatalog.FLASH and rider_damage + machine_damage >= 2.0:
+			extra += me.blind_bonus
+			me.blind_bonus = 0.0
 		if clock < atk.edge_until:
 			extra += SkillCatalog.ghost_edge(atk.perks, kind == &"fire" or by == WeaponCatalog.SHIELD)
 		mult *= atk.out_mult(clock, extra) * atk.assist_out
@@ -2104,6 +2168,7 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 		radius = own.blast_radius
 	last_blast_radius = radius
 	exploded.emit(owner, point)
+	gadgets().blast(owner, point, radius)
 	for i in fighters.size():
 		var f := fighters[i]
 		if allied(i, owner) or f.down or f.sim.untouchable() or f.immune(clock):

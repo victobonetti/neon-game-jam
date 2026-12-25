@@ -95,7 +95,7 @@ func test_arena_loadout_many_per_slot() -> void:
 	assert_true(l.select(2) and l.holding(WeaponCatalog.MACHINE_GUN), "tecla 3: a primeira PESADA")
 	assert_true(l.select(2) and l.holding(WeaponCatalog.BAZOOKA), "de novo: a outra")
 	assert_true(l.select(2) and l.holding(WeaponCatalog.NUKE), "e a terceira")
-	assert_true(l.select(2) and l.holding(WeaponCatalog.MACHINE_GUN), "e volta")
+	assert_true(l.select(2) and l.holding(WeaponCatalog.MACHINE_GUN), "e volta: nesta arena só cabem três")
 
 
 ## Cada arma com as próprias regras: bastão diferente da espada, sem mexer na base.

@@ -27,7 +27,7 @@ const PLAYER_TEAM := Color(0.6, 0.1, 0.12)
 
 ## O jogador tem a pistola (ADR-46). Na arena, sim; na campanha, depois do primeiro chefe.
 ## Arsenal do jogador (ADR-54): armas nos coldres. Arena livre: todas.
-var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.SHIELD, WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE]  ## arena: arsenal completo (ADR-61, ADR-72)
+var player_weapons: Array[StringName] = [WeaponCatalog.LANCE, WeaponCatalog.SWORD, WeaponCatalog.BAT, WeaponCatalog.AXE, WeaponCatalog.SHIELD, WeaponCatalog.GUN, WeaponCatalog.SHOTGUN, WeaponCatalog.FIRE, WeaponCatalog.MACHINE_GUN, WeaponCatalog.BAZOOKA, WeaponCatalog.NUKE, WeaponCatalog.FLASH, WeaponCatalog.CROSSBOW, WeaponCatalog.DRONE]  ## arena: arsenal completo (ADR-61, ADR-72)
 var bullet_fx: Node3D
 ## Rastro de fogo (ADR-51): o jogador tem? E qual rival da arena rápida também usa (−1 = nenhum).
 var arena_fire_rival := 1
@@ -109,6 +109,15 @@ func _ready() -> void:
 	nuke_fx.bike = bike
 	add_child(nuke_fx)
 	bike.connect("shield_thrown", func(origin: Vector3, dir: Vector3, force: float) -> void: referee.call("throw_shield", 0, origin, dir, force))
+	# Granada de luz, besta e drone (ADR-142).
+	bike.connect("flash_thrown", func(origin: Vector3, dir: Vector3) -> void: _gadgets().throw_flash(0, origin, dir))
+	bike.connect("bolt_fired", func(origin: Vector3, dir: Vector3, damage: float) -> void: referee.call("fire", 0, origin, dir, damage, WeaponCatalog.CROSSBOW))
+	bike.connect("drone_sent", func(origin: Vector3, dir: Vector3) -> void:
+		if not _gadgets().mirror:  # online ele nasce no servidor
+			_gadgets().launch(0, origin, dir))
+	var gadget_fx := GadgetFx.new()
+	gadget_fx.referee = referee
+	add_child(gadget_fx)
 	var disc_fx := DiscFx.new()
 	disc_fx.referee = referee
 	add_child(disc_fx)
@@ -183,6 +192,9 @@ func _ready() -> void:
 	incoming.camera_owner = bike
 	incoming.shooters = bullet_fx.shooters
 	ui.add_child(incoming)
+	var glare := BlindOverlay.new()
+	glare.referee = referee
+	ui.add_child(glare)
 	hints = ControlHints.new()
 	hints.referee = referee
 	hints.gun_available = player_weapons.size() > 1
@@ -816,3 +828,7 @@ func _on_shot_parried(_owner: int, _target: int, perfect: bool, point: Vector3) 
 
 func _on_rearmed(_index: int, point: Vector3) -> void:
 	ImpactFx.burst(self, point, Color(1.0, 0.66, 0.24), 20, 3.0, 0.04, 0.6, 1.0)
+
+
+func _gadgets() -> Gadgets:
+	return referee.call("gadgets")

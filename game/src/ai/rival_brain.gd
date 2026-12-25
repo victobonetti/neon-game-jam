@@ -353,6 +353,18 @@ func _update_ramp_plan() -> void:
 		_leave_inside = true
 
 
+## Cego pelo clarão (ADR-142): larga a arma, a aura e o gatilho.
+func grope() -> void:
+	lance_down = false
+	shield_up = false
+	fire_now = false
+	flame_now = false
+	_flame_left = 0.0
+	_gun_aim = minf(_gun_aim, 0.0)
+	if gun != null:
+		gun.drawn = false
+
+
 ## Depois de `think`: rastro de fogo. De frente, um pouco antes do encontro, fecha a própria
 ## linha (quem vem tem de desviar); com alguém colado atrás na mesma linha, queima o perseguidor.
 func update_fire(dt: float) -> void:
