@@ -69,7 +69,7 @@ func _physics_process(delta: float) -> void:
 		var chest := brain.target.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
 		gun_aim_from = model.call("muzzle_world") if profile == &"blindado" else global_transform * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))
 		var flight := gun_aim_from.distance_to(chest) / rules.bullet_speed
-		gun_aim_to = chest + brain.target.forward_vector() * brain.target.speed * flight * 0.8 + brain.target.pose().basis.x * gun_miss
+		gun_aim_to = chest + brain.target.forward_vector() * brain.target.speed * brain.target.pace * flight * 0.8 + brain.target.pose().basis.x * gun_miss
 	if profile == &"blindado" and brain.target != null:
 		model.call("aim_turret", global_transform.basis.inverse() * (brain.target.world_position() - global_position))
 

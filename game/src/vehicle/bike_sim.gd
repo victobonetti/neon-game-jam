@@ -61,6 +61,7 @@ var air_time := 0.0
 var fall_time := 0.0
 var flip_up := Vector3.ZERO  ## virando a própria gravidade (o Antípoda, ADR-115): o "para cima" dele no salto; zero = não está
 var slip := 0.0  ## rad: o corpo atravessado em relação ao rumo, + = nariz para a direita (o Blindado derrapando, ADR-116)
+var pace := 1.0  ## ritmo da moto: < 1 presa no Pulso de alguém (ADR-138)
 var ghost := 0.0  ## s de imunidade depois de voltar da queda
 var landing_impact := 0.0  ## m/s verticais no último pouso
 var respawn := true  ## falso: caída fica caída (moto de piloto já eliminado)
@@ -130,6 +131,8 @@ func step(intent: BikeIntent, dt: float) -> void:
 		# Gelo: o pneu patina; acelerar, frear e virar respondem pouco (a curva fechada não sai).
 		intent = BikeIntent.new(intent.throttle * lerpf(0.4, 1.0, grip), intent.brake * grip, intent.steer * grip)
 	ghost = maxf(0.0, ghost - dt)
+	if mode != Mode.FALLEN:
+		dt *= pace
 	if flip_up != Vector3.ZERO:
 		return  # quem conduz o salto é `flip_to`
 	match mode:
@@ -525,8 +528,8 @@ func pose_ahead(ahead: float) -> Transform3D:
 	var keep_s := s
 	var keep_x := x
 	var keep_heading := heading
-	s = track.wrap_s(s + direction * speed * cos(heading) * ahead)
-	x = clampf(x + lateral_velocity * ahead, -track.half_width, track.half_width)
+	s = track.wrap_s(s + direction * speed * pace * cos(heading) * ahead)
+	x = clampf(x + lateral_velocity * pace * ahead, -track.half_width, track.half_width)
 	heading = 0.0
 	var result := pose()
 	s = keep_s

@@ -195,7 +195,7 @@ func _physics_process(delta: float) -> void:
 		marker = {}
 		model.set("gravity", 0.0)
 	else:
-		_step_leap(delta * time_rate)
+		_step_leap(delta)
 	super(delta)
 	if eliminated or server_side or _sword == null:
 		return

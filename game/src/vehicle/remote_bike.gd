@@ -75,10 +75,11 @@ func receive(p: BikeSample, clock: float) -> void:
 	_events.append_array(p.event_names())
 	p.apply_sim(_probe)
 	_probe.respawn = false
+	_probe.pace = sim.pace
 	var left := clampf(clock - p.t, 0.0, MAX_AHEAD)
 	var want := p.intent()
 	while left > 0.001:
-		_probe.step(want, minf(PROBE_DT, left) * time_rate)
+		_probe.step(want, minf(PROBE_DT, left))
 		left -= PROBE_DT
 	_correct()
 
@@ -124,7 +125,6 @@ func _physics_process(delta: float) -> void:
 		sword = null  # o que segue é o tombo dos bots
 		super(delta)
 		return
-	delta *= time_rate
 	if moving and sample != null:
 		sim.respawn = false
 		sim.step(sample.intent(), delta)

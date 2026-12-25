@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
 	var sim: BikeSim = bike.get("sim")
 	if sim == null:
 		return
-	_speed_label.text = "%d km/h" % roundi(sim.speed * 3.6)
+	_speed_label.text = "%d km/h" % roundi(sim.speed * sim.pace * 3.6)
 	var state := "VIRANDO" if sim.is_u_turning() else ("MURO" if sim.hit_wall else "")
 	_info_label.visible = not compact
 	_speed_label.visible = not compact

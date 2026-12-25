@@ -124,7 +124,7 @@ func _physics_process(delta: float) -> void:
 		gun_aim = 0.0
 		gun_locked = false
 		return
-	_update_turret(delta * time_rate)
+	_update_turret(delta)
 
 
 func _update_turret(delta: float) -> void:
@@ -135,7 +135,7 @@ func _update_turret(delta: float) -> void:
 	var chest := t.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
 	var dist := muzzle.distance_to(chest)
 	var flight := dist / rules.bullet_speed
-	var lead := chest + t.forward_vector() * t.speed * flight * 0.8
+	var lead := chest + t.forward_vector() * t.speed * t.pace * flight * 0.8
 	var xf := global_transform if is_inside_tree() else transform
 	model.call("aim_turret", xf.basis.inverse() * (lead - muzzle))
 	_turret_t -= delta

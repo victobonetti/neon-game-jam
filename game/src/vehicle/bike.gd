@@ -174,7 +174,6 @@ var _soft_seen := Vector2.INF  ## onde o alvo estava no passo anterior (guinada 
 var look_hint: Variant = null  ## celular (ADR-56): ponto do mundo para onde o olhar puxa um pouco
 ## Na câmera lenta do jogador o braço anda em tempo real (ADR-37): a sessão põe 1 / escala de tempo.
 var lance_time_boost := 1.0
-var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97)
 var spectral := false  ## o Fantasma é seu
 var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
@@ -250,7 +249,6 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if sim == null or intent_source == null:
 		return
-	delta *= time_rate
 	var intent: BikeIntent = intent_source.call("get_intent")
 	if _fallen:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)
@@ -802,7 +800,7 @@ func _fire_gun() -> void:
 	_shake = maxf(_shake, 0.03)
 	Sfx.play_at(self, &"shot", muzzle, -4.0)
 	ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 5.0, 0.06)
-	var damage := 4.0 if perks.has(&"ultima_bala") and gun.ammo <= 0 else 1.0
+	var damage := 3.0 if perks.has(&"ultima_bala") and gun.ammo <= 0 else 1.0
 	fired.emit(muzzle, dir, damage)
 	if perks.has(&"tiro_duplo"):
 		fired.emit(muzzle + global_transform.basis.x * 0.12, dir.rotated(Vector3.UP, deg_to_rad(0.35)), damage)

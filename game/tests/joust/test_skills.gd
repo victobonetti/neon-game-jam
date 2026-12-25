@@ -47,42 +47,28 @@ func _wait(seconds: float) -> void:
 		ref.step(DT)
 
 
-func test_ghost_slows_the_others_and_nothing_hurts() -> void:
+func test_ghost_hits_harder_and_nothing_hurts() -> void:
 	_arena(SkillCatalog.FANTASMA)
-	f[2].is_boss = true
+	ref._drag(0, SkillCatalog.PULSE_DRAG, 5.0)
+	ref._open_guard(0, 5.0, 1.5)
 	ref.use_skill()
 	assert_almost_eq(ref.energy, 0.0, 0.001, "gasta a carga inteira")
-	assert_almost_eq(bikes[1].time_rate, SkillCatalog.DRAG, 0.001)
-	assert_almost_eq(bikes[2].time_rate, SkillCatalog.DRAG_BOSS, 0.001, "chefe resiste")
-	assert_almost_eq(bikes[0].time_rate, 1.0, 0.001)
+	assert_false(f[0].opened(ref.clock), "solta do Pulso")
 	assert_true(bikes[0].sim.boost_speed > bikes[0].sim.stats.max_speed, "mais rápido")
 	assert_eq(_hit(0, 1), 0.0, "intocável")
-	assert_eq(_hit(1, 0), 10.0, "mas bate")
+	assert_almost_eq(_hit(1, 0), 14.0, 0.01, "e bate mais forte")
 	ref.energy = 1.0
 	ref.use_skill()
 	assert_eq(ref.energy, 1.0, "não usa duas de uma vez")
-	_wait(SkillCatalog.GHOST_TIME + 0.05)
-	assert_almost_eq(bikes[1].time_rate, 1.0, 0.001)
+	_wait(0.3)
+	for b in bikes:
+		assert_almost_eq(b.sim.pace, 1.0, 0.001, "ninguém fica lento")
+	_wait(SkillCatalog.GHOST_TIME - 0.25)
 	assert_eq(bikes[0].sim.boost_speed, 0.0)
 	assert_true(_hit(0, 1) > 0.0, "acabou")
-	_done()
-
-
-## A mesma arrancada, lado a lado: quem usou abre distância.
-func test_ghost_wins_a_race() -> void:
-	_arena(SkillCatalog.FANTASMA)
-	for b in bikes:
-		b.sim.speed = b.sim.stats.max_speed
-	var from := [bikes[0].sim.s, bikes[1].sim.s]
-	ref.use_skill()
-	var full := BikeIntent.new(1.0, 0.0, 0.0)
-	for i in 120:
-		for b in bikes:
-			b.sim.step(full, DT * b.time_rate)
-	var half: float = bikes[0].sim.track.length() * 0.5
-	var mine := absf(wrapf(bikes[0].sim.s - from[0], -half, half))
-	var theirs := absf(wrapf(bikes[1].sim.s - from[1], -half, half))
-	assert_true(mine > theirs * 2.0, "%.0f m contra %.0f m em 1 s" % [mine, theirs])
+	assert_almost_eq(_hit(1, 0), 14.0, 0.01, "o golpe forte ainda vale")
+	_wait(SkillCatalog.GHOST_LINGER)
+	assert_almost_eq(_hit(1, 0), 10.0, 0.01, "por 2 s")
 	_done()
 
 
@@ -98,7 +84,7 @@ func test_ghost_passes_through_bikes() -> void:
 			ref._check_collisions(DT)
 		assert_eq(f[0].rider, 100.0, "não bate")
 		if haunts:
-			assert_almost_eq(f[1].rider, 100.0 - SkillCatalog.GHOST_TOUCH * 1.25, 0.01, "fere uma vez só")
+			assert_almost_eq(f[1].rider, 100.0 - SkillCatalog.GHOST_TOUCH * 1.65, 0.01, "fere uma vez só")
 		else:
 			assert_eq(f[1].rider, 100.0)
 		_done()
@@ -111,17 +97,46 @@ func test_pulse_drops_the_guard_of_who_is_near() -> void:
 	assert_false(bikes[1].lance_state.shielding, "aura apagada")
 	bikes[1].lance_state.step(false, true, DT, ref.rules)
 	assert_false(bikes[1].lance_state.shielding, "e não acende")
-	assert_almost_eq(_hit(1, 0), 14.0, 0.01, "+40%")
-	assert_almost_eq(_hit(1, 2), 14.0, 0.01, "de quem for")
-	assert_almost_eq(_hit(2, 0), 10.0, 0.01, "o de longe não")
-	_wait(SkillCatalog.PULSE_TIME + 0.05)
-	assert_almost_eq(_hit(1, 0), 10.0, 0.01, "passou")
+	assert_almost_eq(_hit(1, 0), 10.0, 0.01, "sem dano a mais")
+	_wait(0.3)
+	assert_almost_eq(bikes[1].sim.pace, SkillCatalog.PULSE_DRAG, 0.001, "moto a 20%")
+	assert_almost_eq(bikes[2].sim.pace, 1.0, 0.001, "o de longe não")
+	assert_almost_eq(bikes[0].sim.pace, 1.0, 0.001, "nem quem usou")
+	_wait(SkillCatalog.PULSE_TIME)
+	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "passou")
 	bikes[1].lance_state.guard_lock = 0.0
 	_done()
 	_arena(SkillCatalog.PULSO, [&"onda_larga", &"ponto_fraco", &"descarga"] as Array[StringName], 20.0)
 	ref.use_skill()
-	assert_almost_eq(f[2].rider, 100.0 - SkillCatalog.PULSE_SHOCK * 1.8, 0.01, "alcança 40 m e dá choque")
-	assert_almost_eq(_hit(2, 0), 18.0, 0.01, "+80%")
+	assert_almost_eq(f[2].rider, 100.0 - SkillCatalog.PULSE_SHOCK * 1.5, 0.01, "alcança 40 m e dá choque")
+	assert_almost_eq(_hit(2, 0), 15.0, 0.01, "+50%")
+	_done()
+
+
+## A moto quase para; as armas e o sumiço do desequilíbrio seguem no tempo normal.
+func test_pulse_slows_only_the_bike() -> void:
+	_arena(SkillCatalog.PULSO)
+	var full := BikeIntent.new(1.0, 0.0, 0.0)
+	var moved := []
+	for pace: float in [1.0, SkillCatalog.PULSE_DRAG]:
+		var sim: BikeSim = bikes[1].sim
+		sim.speed = sim.stats.max_speed
+		sim.pace = pace
+		sim.stagger = 0.4
+		var from := sim.world_position()
+		for i in 60:
+			sim.step(full, DT)
+		moved.append(from.distance_to(sim.world_position()))
+		assert_almost_eq(sim.stagger, 0.0, 0.001, "o controle volta na hora de sempre")
+	assert_almost_eq(moved[1] / moved[0], 0.2, 0.03, "%.1f m contra %.1f m" % [moved[1], moved[0]])
+	_done()
+	_arena(SkillCatalog.PULSO, [], 20.0)
+	f[1].is_boss = true
+	ref.use_skill()
+	_wait(0.3)
+	assert_almost_eq(bikes[1].sim.pace, SkillCatalog.PULSE_DRAG_BOSS, 0.001, "chefe resiste")
+	ref.grant_boost(1)
+	assert_almost_eq(bikes[1].sim.pace, 1.0, 0.001, "o boost solta")
 	_done()
 
 

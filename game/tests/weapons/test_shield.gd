@@ -122,6 +122,22 @@ func test_opening_in_time_is_perfect() -> void:
 	assert_true(UpgradeCatalog.fits(UpgradeCatalog.find(&"aura_longa"), [WeaponCatalog.LANCE]))
 
 
+## ADR-138: abrir e fechar depressa não renova a defesa perfeita.
+func test_tapping_is_not_a_perfect_wall() -> void:
+	var g := ShieldState.new()
+	var r := JoustRules.new()
+	var fresh := 0
+	for i in 600:
+		g.step(1.0 / 60.0, r, i % 8 < 4)
+		if g.opened_now and g.open_for < 1.0:
+			fresh += 1
+	assert_eq(fresh, 1, "só a primeira")
+	for i in 40:
+		g.step(1.0 / 60.0, r, false)
+	g.step(1.0 / 60.0, r, true)
+	assert_true(g.open and g.open_for < 0.1, "depois de 0,6 s fechado, vale de novo")
+
+
 func test_only_the_front() -> void:
 	var ref := _arena(30.0, 30.0, 8.0)
 	var f: Object = ref.get("fighters")[0]

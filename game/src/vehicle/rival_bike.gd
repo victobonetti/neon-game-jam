@@ -45,7 +45,6 @@ var boosting := false:
 			brain.boosting = value
 		_set_boost_look(value)
 var _boost_aura: Node3D
-var time_rate := 1.0  ## < 1: preso no Fantasma de alguém (ADR-97)
 var spectral := false  ## o Fantasma é dele: pisca
 ## Espada de neon (ADR-63): só o espadachim tem. `sword_chance`: chance de cortar em cada passada.
 var sword: SwordState = null
@@ -110,7 +109,6 @@ func stance() -> int:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
-	delta *= time_rate
 	if not eliminated and target_chooser.is_valid():
 		var pick: Array = target_chooser.call()
 		if pick.size() == 2:
@@ -214,7 +212,7 @@ func _update_sword(delta: float) -> void:
 		_sword_go = _rng.randf() < sword_chance
 	if not _sword_go or not sword.can_swing():
 		return
-	var rel_v := inv.basis * (t.forward_vector() * t.speed - sim.forward_vector() * sim.speed)
+	var rel_v := inv.basis * (t.forward_vector() * t.speed * t.pace - sim.forward_vector() * sim.speed * sim.pace)
 	var ahead := local + rel_v * (rules.sword_windup + rules.sword_active * 0.25)
 	if SwordState.in_reach(ahead, rules, -0.2) and sword.swing():
 		_sword_go = false
@@ -236,7 +234,7 @@ func _update_gun(delta: float) -> void:
 	var muzzle: Vector3 = xf * (LanceState.HAND + Vector3(0.0, 0.05, -0.3))
 	var chest := brain.target.pose() * Vector3(0.0, LanceState.CHEST_HEIGHT, 0.0)
 	var flight := muzzle.distance_to(chest) / rules.bullet_speed
-	var lead := chest + brain.target.forward_vector() * brain.target.speed * flight * brain.gun_lead
+	var lead := chest + brain.target.forward_vector() * brain.target.speed * brain.target.pace * flight * brain.gun_lead
 	lead = _track_aim(lead, delta)
 	gun_aim_from = muzzle
 	gun_aim_to = lead

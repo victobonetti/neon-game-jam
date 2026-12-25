@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; Fantasma e Pulso revistos pelo ADR-138 |
 | **Data** | 2026-12-23 |
 | **Revisa** | ADR-29 e ADR-35 (energia e recarga da câmera lenta), ADR-73 (cartas), ADR-81 (carga de 20 s no online) |
 | **Relacionados** | ADR-48 (boost), ADR-57 (ajuda do celular), ADR-76 (servidor), ADR-78 (arena e caçada) |

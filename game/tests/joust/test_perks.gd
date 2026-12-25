@@ -69,7 +69,7 @@ func test_damage_multipliers() -> void:
 	assert_almost_eq(_hit(), 14.0, 0.01, "executor")
 	_done()
 	_arena([&"primeiro_sangue"])
-	assert_almost_eq(_hit(), 16.0, 0.01, "primeiro golpe")
+	assert_almost_eq(_hit(), 14.0, 0.01, "primeiro golpe")
 	assert_almost_eq(_hit(), 10.0, 0.01, "segundo já não")
 	_done()
 	_arena([&"cercado"])
@@ -185,6 +185,21 @@ func test_bat_does_not_cut_bullets_unless_home_run() -> void:
 		_done()
 
 
+## ADR-138: os bônus somam. Entre jogadores (vida 150), o melhor golpe do bastonete com uma carta a mais não
+## derruba quem está inteiro.
+func test_bonuses_add() -> void:
+	_arena([&"primeiro_sangue", &"executor"])
+	f[0].dmg_bonus = 0.5
+	f[0].counter_until = 1.0
+	f[0].swap_until = 1.0
+	assert_almost_eq(_hit(), 32.5, 0.01, "1 + 0,5 + 1 + 0,35 + 0,4")
+	_done()
+	var r := PvpRun.base_rules()
+	var top := (r.hit_base + r.hit_speed_bonus) * r.melee_scale
+	assert_true(top * 1.8 * (1.0 + 0.5 + 0.4) < PvpRun.HEALTH, "CANHÃO + PRIMEIRO SANGUE")
+	assert_true(top * 2.5 * 1.4 < PvpRun.HEALTH, "QUEBRA-ELMO + PRIMEIRO SANGUE")
+
+
 func test_bat_hits() -> void:
 	_arena([&"tungtung", &"nocaute"])
 	var e := EncounterResolver.Effect.new()
@@ -197,6 +212,9 @@ func test_bat_hits() -> void:
 	assert_false(f[1].unseated)
 	f[1].rider = 40.0
 	bikes[0].sword.swing_charge = 1.0
+	ref._melee_perks(f[0], f[1], WeaponCatalog.BAT, e, Vector3.ZERO)
+	assert_false(f[1].unseated, "com 40% ainda não")
+	f[1].rider = 25.0
 	ref._melee_perks(f[0], f[1], WeaponCatalog.BAT, e, Vector3.ZERO)
 	assert_true(f[1].unseated, "nocaute")
 	_done()
