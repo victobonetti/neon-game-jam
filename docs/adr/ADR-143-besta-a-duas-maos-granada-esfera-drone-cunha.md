@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito, com o visual do drone revisto pelo ADR-144 |
 | **Data** | 2026-12-25 |
 | **Revisa** | ADR-142 (visual das três armas, animação da besta, regras da granada), ADR-76 (rede: versão 17) |
 

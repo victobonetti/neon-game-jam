@@ -1,11 +1,11 @@
 class_name DroneHandModel
 extends Node3D
-## O drone na mão (ADR-142, refeito no ADR-143): um cabo de aço com um disco preto em cima, e o drone pairando
+## O drone na mão (ADR-142 a ADR-144): um cabo de aço com um disco preto em cima, e o drone pairando
 ## sobre ele, preso só pela luz. `loaded` falso: o disco vazio com a luz de espera. `kick()` solta.
 
 const GRIP_CENTER := Vector3(0.0, -0.05, 0.03)
 const GRIP_TILT := -0.26
-const SIZE := 0.44
+const SIZE := 0.4
 const SEAT := Vector3(0.0, 0.1, -0.03)
 const MUZZLE := Vector3(0.0, 0.2, -0.2)
 
