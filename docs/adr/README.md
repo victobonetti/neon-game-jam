@@ -153,6 +153,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [144](ADR-144-drone-de-quatro-helices-facetado.md) | Drone de quatro hélices com casco facetado | Aceito |
 | [145](ADR-145-aro-da-lanca-no-centro.md) | O aro da lança fica no centro da tela, e só com a lança na mão | Aceito |
 | [146](ADR-146-drone-que-evolui.md) | O drone evolui a cada carta: cinco formas, peças visíveis e uma carta dele por rodada | Aceito |
+| [147](ADR-147-deploy-compara-com-a-ultima-publicacao.md) | O deploy do servidor compara com a última publicação que deu certo | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

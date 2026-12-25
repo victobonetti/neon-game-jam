@@ -179,12 +179,16 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [export, server]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     env:
       HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Pedir o deploy
         run: |
@@ -194,7 +198,10 @@ jobs:
             exit 0
           fi
           # Um deploy reinicia o servidor e derruba quem está jogando: só quando ele muda. Rodado à mão, sempre.
-          if [ "$GITHUB_EVENT_NAME" = push ] && git diff --quiet HEAD^1 HEAD -- game server.Dockerfile server.Dockerfile.dockerignore ':(exclude)game/tests'; then
+          # A comparação é com a última publicação que deu certo, não com o commit anterior: se uma falha no meio, a
+          # seguinte leva junto o que ela não levou (ADR-147).
+          LAST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-web.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' || true)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$LAST" ] && git cat-file -e "$LAST^{commit}" 2>/dev/null && git diff --quiet "$LAST" HEAD -- game server.Dockerfile server.Dockerfile.dockerignore ':(exclude)game/tests'; then
             echo "Nada do servidor mudou."
             exit 0
           fi
