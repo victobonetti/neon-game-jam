@@ -3,6 +3,13 @@ extends Control
 ## A moldura de todo submenu (ADR-123): título, conteúdo e rodapé sempre no mesmo lugar, na mesma coluna
 ## do menu inicial. O botão de voltar é o primeiro do rodapé; a engrenagem fica no canto de cima.
 
+## As cores que não são do menu inicial (TitleLogo e TitleFrame), num lugar só (ADR-163).
+const GOLD := Color(1.0, 0.82, 0.32)  ## destaque, valor mudado
+const GOOD := Color(0.5, 0.95, 0.6)  ## vitória
+const ALERT := Color(1.0, 0.4, 0.35)  ## erro, aviso
+const FIELD := Color(0.09, 0.08, 0.09)  ## dentro de botões e caixas
+const EDGE := Color(0.3, 0.25, 0.25)  ## borda parada
+
 const WIDTH := 512.0
 const TOP := 74.0
 const FOOT := 46.0
@@ -76,10 +83,10 @@ static func button(text: String, width: float, action: Callable) -> Button:
 static func paint_edit(e: LineEdit) -> void:
 	for state: StringName in [&"normal", &"focus"]:
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.09, 0.08, 0.09)
+		s.bg_color = FIELD
 		s.draw_center = state == &"normal"
 		s.set_border_width_all(1)
-		s.border_color = Color(0.3, 0.25, 0.25) if state == &"normal" else TitleLogo.CREAM
+		s.border_color = EDGE if state == &"normal" else TitleLogo.CREAM
 		s.content_margin_left = 7.0
 		s.content_margin_right = 7.0
 		e.add_theme_stylebox_override(state, s)
@@ -91,9 +98,9 @@ static func paint(b: Button, on: bool) -> void:
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
 		var s := StyleBoxFlat.new()
 		var hot := state == &"focus" or state == &"hover" or state == &"hover_pressed"
-		s.bg_color = TitleLogo.RED if on else Color(0.09, 0.08, 0.09)
+		s.bg_color = TitleLogo.RED if on else FIELD
 		s.set_border_width_all(1)
-		s.border_color = TitleLogo.CREAM if hot else (TitleLogo.RED if on else Color(0.3, 0.25, 0.25))
+		s.border_color = TitleLogo.CREAM if hot else (TitleLogo.RED if on else EDGE)
 		if state == &"focus":
 			s.draw_center = false
 		b.add_theme_stylebox_override(state, s)

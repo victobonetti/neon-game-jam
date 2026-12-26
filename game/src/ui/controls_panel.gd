@@ -7,7 +7,7 @@ const NAME_WIDE := 112.0
 const KEY_WIDE := 66.0
 const ROWS := 9
 const HELP := "Clique num lugar e aperte a tecla ou o botão do mouse. A roda sempre troca de arma e Esc sempre pausa."
-const GOLD := Color(1.0, 0.82, 0.32)
+const GOLD := MenuPage.GOLD
 
 var page: MenuPage
 var _slots := {}  ## [ação, lugar] -> Button
@@ -66,7 +66,7 @@ func _refresh() -> void:
 		b.text = "APERTE..." if waits else ("—" if code == 0 else KeyBindings.code_name(code))
 		MenuPage.paint(b, waits)
 		var lost := KeyBindings.codes(key[0]) == [0, 0]  # nenhuma tecla faz isto
-		b.modulate = TitleLogo.RED.lightened(0.3) if lost and not waits else (Color.WHITE if code != 0 or waits else Color(1, 1, 1, 0.45))
+		b.modulate = TitleLogo.RED.lightened(0.3) if lost and not waits else (Color.WHITE if code != 0 or waits else Color(Color.WHITE, 0.45))
 
 
 func _say(text: String, color: Color = GOLD) -> void:

@@ -2,7 +2,7 @@ class_name RunPage
 extends Control
 ## Há uma corrida guardada (ADR-134): continuar de onde parou ou começar outra.
 
-const GOLD := Color(1.0, 0.82, 0.32)
+const GOLD := MenuPage.GOLD
 
 var page: MenuPage
 var resume: Button

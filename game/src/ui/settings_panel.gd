@@ -3,7 +3,7 @@ extends Control
 ## CONFIGURAÇÕES (ADR-107, ADR-117): visão, teclas (ADR-133), legenda dos comandos, qualidade, tela cheia,
 ## contador de quadros e, no meio da luta, a saída. Tudo vale na hora e fica guardado no aparelho.
 
-const RED := Color(1.0, 0.337, 0.239)
+const RED := MenuPage.ALERT
 const WIDE := 253.0
 const NOTES := {
 	RenderQuality.Level.AUTO: "O jogo baixa a imagem sozinho quando os quadros caem.",

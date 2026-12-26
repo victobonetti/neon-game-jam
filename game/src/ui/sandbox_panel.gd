@@ -190,7 +190,7 @@ class Card:
 
 	func _draw() -> void:
 		var box := Rect2(Vector2.ZERO, size)
-		draw_rect(box, Color(ink, 0.2) if lit else Color(0.09, 0.08, 0.09))
+		draw_rect(box, Color(ink, 0.2) if lit else MenuPage.FIELD)
 		draw_rect(box, TitleLogo.CREAM if is_hovered() or has_focus() else Color(ink, 0.9 if lit else 0.25), false, 1.0)
 		draw_rect(Rect2(0, 0, 3, size.y), Color(ink, 1.0 if lit else 0.35))
 		var c := Vector2(size.x - 18.0, size.y * 0.5)

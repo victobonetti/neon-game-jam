@@ -2,7 +2,7 @@ extends Control
 ## Entrada do jogo online (ADR-77 a ADR-79): nome, modo e jogar. Partida rápida junta quem estiver
 ## procurando; sala fechada tem código e link. Um link com `?sala=ABCD` já entra na sala do amigo.
 
-const GOLD := Color(1.0, 0.82, 0.32)
+const GOLD := MenuPage.GOLD
 const LEFT := 64.0  ## a coluna dos itens, a mesma da tela de início
 const MESSAGES := {
 	"sem_servidor": "Esta versão do jogo não tem servidor.",
@@ -323,7 +323,7 @@ func _show_room() -> void:
 
 func _tell(text: String, bad: bool = false) -> void:
 	_say.text = text
-	_say.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35) if bad else Color(TitleLogo.CREAM, 0.75))
+	_say.add_theme_color_override("font_color", MenuPage.ALERT if bad else Color(TitleLogo.CREAM, 0.75))
 
 
 func _on_failed(why: String) -> void:
@@ -346,7 +346,7 @@ func _paint_tab(b: Button, on: bool) -> void:
 		var s := StyleBoxFlat.new()
 		var hot := state == &"focus" or state == &"hover" or state == &"hover_pressed"
 		s.skew = Vector2(0.28, 0.0)
-		s.bg_color = TitleLogo.CREAM if on else Color(0.13, 0.11, 0.12)
+		s.bg_color = TitleLogo.CREAM if on else MenuPage.FIELD
 		s.draw_center = state != &"focus"
 		s.set_border_width_all(2 if hot else 0)
 		s.border_color = TitleLogo.RED

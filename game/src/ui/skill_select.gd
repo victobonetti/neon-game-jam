@@ -120,7 +120,7 @@ func _read_code() -> bool:
 		return true
 	code = CampaignRun.parse_code(_edit.text)
 	_status.text = "CÓDIGO INVÁLIDO" if code.is_empty() else "CÓDIGO CERTO: ESCOLHA A CLASSE"
-	_status.add_theme_color_override("font_color", TitleLogo.RED if code.is_empty() else Color(1.0, 0.82, 0.32))
+	_status.add_theme_color_override("font_color", TitleLogo.RED if code.is_empty() else MenuPage.GOLD)
 	return not code.is_empty()
 
 
