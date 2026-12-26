@@ -1,6 +1,6 @@
 extends Node3D
 ## O cenário da LINHA ZERO (ADR-164): um metrô futurista que foi abandonado e virou muro de pichação. Corredor
-## em círculo, dois túneis em cruz, a estação no meio, vagões mortos e plataformas vazias. Concreto sujo, luz
+## riscado como um mapa de metrô (ADR-166), túneis por dentro, a estação, vagões mortos e plataformas vazias. Concreto sujo, luz
 ## fria falhando, anúncios holográficos quebrados. O que é do trem (trilho novo, fitas no chão, barreiras das
 ## bocas) tem material próprio por túnel, para acender em vermelho no aviso (`set_alarm`).
 
@@ -39,8 +39,12 @@ var _gate_mats: Array[ShaderMaterial] = []
 var _halo_mats: Array[ShaderMaterial] = []
 var _beacons: Array[Array] = [[], []]
 var _lamps: Array[OmniLight3D] = []
-var _edge := 0.0  ## m de `s` do meio da boca até onde o muro de dentro recomeça
-var _hole := 0.0  ## o mesmo no portão de fora
+var _walls: Array[PackedVector2Array] = []  ## o contorno de cada bloco de rocha
+var _wall_long := PackedFloat32Array()
+var _portal_s: Array[float] = []  ## onde ficam os portões do trem, em ordem
+var _bays := 0
+const HOLE := MetroTrain.HALF + 0.7  ## m do meio do portão até onde o muro recomeça
+const BLOCKS := 8  ## blocos de rocha, no máximo
 
 
 func build(p_track: RingTrack) -> void:
@@ -53,13 +57,19 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	field = track.field as MetroField
 	rng.seed = 164
 	_kit = StreetKit.new(track, 1640)
-	var rim := track.radius - track.half_width
-	_edge = asin(field.half_at(rim) / rim) * track.radius
-	_hole = asin((MetroTrain.HALF + 0.7) / (track.radius + track.half_width)) * track.radius
-	var steps: Array[Callable] = [_light_ring]
+	for line: Array in MetroField.LINES:
+		for node: int in line:
+			_portal_s.append(field.mouth_s(node))
+	_portal_s.sort()
+	var steps: Array[Callable] = [_light_ring, _trace_walls]
+	for k in field.links.size():
+		steps.append(_build_tunnel.bind(k))
 	for k in 4:
-		steps.append_array([_build_wall.bind(k), _build_outside.bind(k), _build_ceiling.bind(k), _build_tunnel.bind(k), _build_portal.bind(k)])
-	steps.append_array([_build_station, _build_rails, _build_floor])
+		steps.append_array([_build_outside.bind(k), _build_ceiling.bind(k), _build_portal.bind(k)])
+	steps.append_array([_build_rooms, _build_station])
+	for k in BLOCKS:
+		steps.append(_build_wall.bind(k))
+	steps.append_array([ _build_rails, _build_floor])
 	steps.append_array(_kit.commit_steps(self, shade, LOOK, 1.0))
 	steps.append_array([_commit_paint, _commit_alarm])
 	return steps
@@ -98,9 +108,9 @@ func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 
 
 ## O aviso da passagem `k`: fitas, barreiras e giroflexes do túnel dela. `level`: −1 livre, 0–1 aviso, 1 passando.
-func set_alarm(k: int, level: float, way: Vector3) -> void:
+func set_alarm(k: int, level: float, line: int) -> void:
 	for axis in 2:
-		var on := k >= 0 and absf(way.dot(MetroField.way(axis))) > 0.9
+		var on := k >= 0 and line == axis
 		var beat := 0.0
 		if on:
 			beat = 1.0 if level >= 1.0 else 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() * 0.001 * lerpf(5.0, 11.0, level)))
@@ -115,13 +125,6 @@ func set_alarm(k: int, level: float, way: Vector3) -> void:
 
 
 # --- Peças ---------------------------------------------------------------------------------------
-
-## Ponto do túnel `k`: a `r` m do centro, `l` m para o lado.
-func _t(k: int, r: float, l: float, y: float) -> Vector3:
-	var w := MetroField.way(k)
-	var v := Vector3(-w.z, 0.0, w.x)
-	return w * sqrt(maxf(0.0, r * r - l * l)) + v * l + Vector3.UP * y
-
 
 ## Pichação no muro: do `s` do meio, colada em `x`, com a base em `y`.
 func _tag(s: float, x: float, y: float, w: float, h: float, cell: Rect2) -> void:
@@ -203,25 +206,114 @@ func _light_ring() -> void:
 
 # --- O corredor ------------------------------------------------------------------------------------
 
-## Muro de dentro, da boca `k` à seguinte (o sentido de `s` é contra o ângulo, então a seguinte é a anterior).
-func _build_wall(k: int) -> void:
-	var quarter := track.length() * 0.25
-	var s0 := field.mouth_s(k) + _edge
-	var s1 := s0 + quarter - _edge * 2.0
-	_face(s0, s1, -track.half_width - 0.02, 1.0)
-	_bomb(s0 + 0.6, s1 - 0.6, -track.half_width + 0.17)
+## Um ponto da parede `u` (m) da volta `w`: [ponto, direção, para onde é livre].
+func _on_wall(w: int, u: float) -> Array:
+	var line := _walls[w]
+	var n := line.size()
+	var k := fposmod(u, _wall_long[w]) / _wall_long[w] * n
+	var i := int(k)
+	var a := line[i % n]
+	var b := line[(i + 1) % n]
+	var t := (line[(i + 2) % n] - line[posmod(i - 1, n)]).normalized()
+	var at := a.lerp(b, k - i)
+	return [Vector3(at.x, 0.0, at.y), Vector3(t.x, 0.0, t.y), Vector3(t.y, 0.0, -t.x)]
+
+
+func _trace_walls() -> void:
+	var box := Rect2(field.nodes[0], Vector2.ZERO)
+	for p in track.points:
+		box = box.expand(p)
+	_walls = RockOutline.trace(track, field, box.grow(2.0))
+	for line in _walls:
+		var total := 0.0
+		for i in line.size():
+			total += line[i].distance_to(line[(i + 1) % line.size()])
+		_wall_long.append(total)
+
+
+## A parede é reta entre `u0` e `u1`? Só aí cabem uma pichação ou uma placa.
+func _is_flat(w: int, u0: float, u1: float) -> bool:
+	var a: Vector3 = _on_wall(w, u0)[0]
+	var b: Vector3 = _on_wall(w, u1)[0]
+	for k: float in [0.25, 0.5, 0.75]:
+		var at: Vector3 = _on_wall(w, lerpf(u0, u1, k))[0]
+		if at.distance_to(a.lerp(b, k)) > 0.09:
+			return false
+	return a.distance_to(b) > (u1 - u0) * 0.98
+
+
+## Uma volta inteira de parede de rocha: painéis, costelas, canos, pichação.
+func _build_wall(w: int) -> void:
+	if w >= _walls.size():
+		return
+	var line := _walls[w]
+	var n := line.size()
+	var stripe := TEAL * 0.6 if w % 2 == 0 else PINK * 0.6
+	for i in n:
+		var a := Vector3(line[i].x, 0.0, line[i].y)
+		var b := Vector3(line[(i + 1) % n].x, 0.0, line[(i + 1) % n].y)
+		var out := Vector3((b - a).z, 0.0, -(b - a).x).normalized()
+		var at := (a + b) * 0.5
+		var batch := _kit._solid[_kit.chunk_at(at)]
+		var hall := field.nodes[0].distance_to(Vector2(at.x, at.z)) < MetroField.STATION + 0.35
+		var top := HALL if hall else ROOF + 0.12
+		for q: Array in [[0.0, 0.5, DARK], [0.5, 4.2, CONCRETE * (0.95 if (i / 3) % 2 == 0 else 0.8)], [4.2, top, CONCRETE * 0.62]]:
+			batch.quad(a + Vector3.UP * q[0], b + Vector3.UP * q[0], b + Vector3.UP * q[1], a + Vector3.UP * q[1], q[2], true, Rect2(0, 0, 1, 1), out)
+		batch.quad(a + out * 0.05 + Vector3.UP * 0.5, b + out * 0.05 + Vector3.UP * 0.5, b + out * 0.05 + Vector3.UP * 0.62, a + out * 0.05 + Vector3.UP * 0.62, stripe, false, Rect2(0, 0, 1, 1), out)
+		if hall:
+			batch.box(at + out * 0.08 + Vector3.UP * 4.7, Basis((b - a) * 0.52, Vector3.UP * 0.07, out * 0.07), VIOLET.lerp(Color.WHITE, 0.25), false)
+	var long := _wall_long[w]
+	var u := 0.0
+	while u < long - 2.0:
+		if _is_flat(w, u, u + 2.4):
+			if rng.randf() > 0.2:  # algumas placas foram arrancadas
+				var f := _on_wall(w, u + 1.2)
+				var tone := RUST if rng.randf() < 0.12 else PANEL * rng.randf_range(0.62, 1.05)
+				_kit._solid[_kit.chunk_at(f[0])].box((f[0] as Vector3) + Vector3.UP * 2.15, Basis((f[1] as Vector3) * 1.15, Vector3.UP * 1.35, (f[2] as Vector3) * 0.06), tone)
+			if int(u / 2.4) % 3 == 0:
+				var f := _on_wall(w, u)
+				_kit._solid[_kit.chunk_at(f[0])].box((f[0] as Vector3) + (f[2] as Vector3) * 0.1 + Vector3.UP * 2.1, Basis((f[1] as Vector3) * 0.27, Vector3.UP * 2.1, (f[2] as Vector3) * 0.16), CONCRETE * 0.85)
+		u += 2.4
+	u = 1.0
+	while u < long - 7.0:
+		var fat := rng.randf() < 0.42
+		var size := Vector2(rng.randf_range(4.0, 5.4), 0.0) if fat else Vector2(rng.randf_range(4.5, 6.6), rng.randf_range(1.2, 1.7))
+		if fat:
+			size.y = size.x * 0.5
+		if rng.randf() < 0.16 or not _is_flat(w, u, u + size.x):
+			u += 1.4
+			continue
+		var f := _on_wall(w, u + size.x * 0.5)
+		var nrm: Vector3 = f[2]
+		_tag_flat((f[0] as Vector3) + nrm * 0.19 + Vector3.UP * (size.y * 0.5 + (rng.randf_range(0.35, 1.0) if fat else rng.randf_range(1.2, 2.9))),
+				Vector3.UP.cross(nrm) * size.x * 0.5, Vector3.UP * size.y * 0.5, _fat() if fat else _pixo())
+		u += size.x * 0.95
 	# Canos no canto do teto.
 	for q: Array in [[5.15, 0.13, RUST], [4.85, 0.09, CONCRETE * 0.7], [4.62, 0.06, TEAL * 0.35]]:
-		_kit.rail(s0, s1, -track.half_width + 0.3, q[0], q[1], q[2])
-	_holo_ad(s0 + (s1 - s0) * rng.randf_range(0.3, 0.7), -1.0, k)
+		var step := 4
+		for i in range(0, n, step):
+			var j := mini(i + step, n)
+			var a := line[i]
+			var b := line[j % n]
+			var out := Vector2((b - a).y, -(b - a).x).normalized() * 0.24
+			_kit._solid[_kit.chunk_at(Vector3(a.x, 0.0, a.y))].pipe(Vector3(a.x + out.x, q[0], a.y + out.y), Vector3(b.x + out.x, q[0], b.y + out.y), q[1], q[2], true, 4)
+	for k in 1 + int(long / 90.0):
+		for attempt in 12:
+			var at := rng.randf() * long
+			if _is_flat(w, at - 2.0, at + 2.0):
+				var f := _on_wall(w, at)
+				_holo_ad(f[0], f[2], w + k)
+				break
 
 
-## Painéis do muro e a chanfra que encosta no teto. `side`: para onde a pista fica (+x ou −x).
+## Muro de fora: painéis e a chanfra que encosta no teto.
 func _face(s0: float, s1: float, x: float, side: float) -> void:
-	_kit.ribbon(s0, s1, Vector2(x, 0.0), Vector2(x, 0.5), DARK, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(s0, s1, Vector2(x, 0.5), Vector2(x, 4.1), CONCRETE, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(s0, s1, Vector2(x, 4.1), Vector2(x + 1.3 * side, ROOF), CONCRETE * 0.8, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(s0, s1, Vector2(x + 0.06 * side, 0.5), Vector2(x + 0.06 * side, 0.62), TEAL * 0.6 if rng.randf() < 0.5 else PINK * 0.6, null, 0.0, 1.0, false, 3.0)
+	if s1 - s0 < 0.5:
+		return
+	_kit.ribbon(s0, s1, Vector2(x, 0.0), Vector2(x, 0.5), DARK, null, 0.0, 1.0, true, 2.0)
+	_kit.ribbon(s0, s1, Vector2(x, 0.5), Vector2(x, 4.1), CONCRETE, null, 0.0, 1.0, true, 2.0)
+	_kit.ribbon(s0, s1, Vector2(x, 4.1), Vector2(x + 1.3 * side, ROOF), CONCRETE * 0.8, null, 0.0, 1.0, true, 2.0)
+	_kit.ribbon(s0, s1, Vector2(x + 0.06 * side, 0.5), Vector2(x + 0.06 * side, 0.62), TEAL * 0.6 if rng.randf() < 0.5 else PINK * 0.6, null, 0.0, 1.0, false, 2.0)
 	var n := maxi(1, roundi((s1 - s0) / 2.4))
 	for i in n:
 		if rng.randf() < 0.2:
@@ -230,26 +322,38 @@ func _face(s0: float, s1: float, x: float, side: float) -> void:
 		var tone := PANEL * rng.randf_range(0.62, 1.05)
 		if rng.randf() < 0.12:
 			tone = RUST
-		_kit.box(s, x + 0.01 * side, 2.15, Vector3(0.1, 2.7, (s1 - s0) / n - 0.1), tone)
+		_kit.box(s, x + 0.01 * side, 2.15, Vector3(0.1, 2.7, (s1 - s0) / n * clampf(1.0 + track.bend_at(s) * x, 0.5, 1.0) - 0.1), tone)
 	var s := s0 + 0.35
 	while s < s1:
 		_kit.box(s, x + 0.12 * side, 2.1, Vector3(0.32, 4.2, 0.55), CONCRETE * 0.85)
 		s += RIB
 
 
-## Lado de fora, do portão `k` ao seguinte: metade vagão morto, metade plataforma vazia.
+## Lado de fora, de um portão do trem ao seguinte: nas retas, vagões mortos ou plataformas vazias.
 func _build_outside(k: int) -> void:
-	var quarter := track.length() * 0.25
-	var s0 := field.mouth_s(k) + _hole
-	var s1 := s0 + quarter - _hole * 2.0
-	var mid := (s0 + s1) * 0.5
-	var bay := 17.0
+	var length := track.length()
+	var s0 := _portal_s[k] + HOLE
+	var s1 := (_portal_s[k + 1] if k < 3 else _portal_s[0] + length) - HOLE
 	var x := track.half_width + 0.02
-	_face(s0, mid - bay, x, -1.0)
-	_face(mid + bay, s1, x, -1.0)
-	_bomb(s0 + 0.8, mid - bay - 0.4, x - 0.2)
-	_bomb(mid + bay + 0.4, s1 - 0.8, x - 0.2)
-	_holo_ad(mid - bay - 5.0, 1.0, k + 1)
+	var bays: Array[Vector2] = []
+	for r in track.straights:
+		for turn: float in [0.0, length]:
+			var a := maxf(r.x + turn, s0) + 1.6
+			var b := minf(r.y + turn, s1) - 1.6
+			if b - a > 13.0:
+				bays.append(Vector2(a, minf(b, a + 34.0)))
+	var at := s0
+	for bay in bays:
+		_face(at, bay.x, x, -1.0)
+		_bomb(at + 0.8, bay.x - 0.4, x - 0.2)
+		_bay((bay.x + bay.y) * 0.5, (bay.y - bay.x) * 0.5, x)
+		at = bay.y
+	_face(at, s1, x, -1.0)
+	_bomb(at + 0.8, s1 - 0.8, x - 0.2)
+
+
+func _bay(mid: float, bay: float, x: float) -> void:
+	_bays += 1
 	# O vão: colunas na frente, guarda amarela, teto e parede do fundo.
 	var deep := 11.4
 	_kit.ribbon(mid - bay, mid + bay, Vector2(deep, 0.0), Vector2(deep, ROOF), CONCRETE * 0.7)
@@ -257,28 +361,27 @@ func _build_outside(k: int) -> void:
 	for e: float in [-1.0, 1.0]:
 		var s := mid + bay * e
 		_kit.box(s, (x + deep) * 0.5, ROOF * 0.5, Vector3(deep - x, ROOF, 0.3), CONCRETE * 0.8)
-	var c := mid - bay
-	while c <= mid + bay + 0.1:
+	for i in 5 if bay > 11.0 else 3:
+		var c := lerpf(mid - bay, mid + bay, i / (4.0 if bay > 11.0 else 2.0))
 		_kit.box(c, x + 0.28, ROOF * 0.5, Vector3(0.5, ROOF, 0.7), CONCRETE)
 		_tag(c, x, 0.9, 0.6, 0.6, _icon())
-		c += bay / 2.0
-	if k % 2 == 0:
+	if _bays % 2 == 0:
 		_kit.rail(mid - bay, mid + bay, x + 0.2, 0.95, 0.06, YELLOW * 0.8)
 		_kit.rail(mid - bay, mid + bay, x + 0.2, 0.5, 0.05, YELLOW * 0.7)
 		_kit.ribbon(mid - bay, mid + bay, Vector2(x, 0.0), Vector2(deep, 0.0), DARK * 0.8)
-		for e: float in [-1.0, 1.0]:
-			_wagon(mid + 8.4 * e, x + 2.35, e)
+		var cars: Array = [-1.0, 1.0] if bay > 16.0 else [0.0]
+		for e: float in cars:
+			_wagon(mid + 8.2 * e, x + 2.35, 1.0 if e >= 0.0 else -1.0, minf(7.6, bay - 0.7))
 	else:
 		_platform(mid, bay, x, deep)
 
 
 ## Vagão parado há anos: branco encardido, vidro quebrado, pichado de ponta a ponta.
-func _wagon(s: float, x: float, seed_side: float) -> void:
+func _wagon(s: float, x: float, seed_side: float, long: float) -> void:
 	var out := track.outward(s)
 	var along := track.tangent(s)
 	var c := _kit.p(s, x, 0.0)
 	var b := _kit.solid(s)
-	var long := 7.6
 	var wide := 1.45
 	var tilt := Basis(along, 0.03 * seed_side)
 	var o := tilt * out
@@ -303,7 +406,7 @@ func _wagon(s: float, x: float, seed_side: float) -> void:
 			b.box(face - o * 0.02, Basis(o * 0.02, u * 0.95, along * 0.03), DARK)
 	var r := along * -1.0  # quem olha da pista lê para este lado
 	for q: Array in [[-3.9, 1.55, 3.0, 1.5, 0], [3.6, 1.6, 3.1, 1.55, 0], [0.0, 2.75, 6.6, 1.3, 1]]:
-		_tag_flat(c + along * float(q[0]) + u * float(q[1]) - o * (wide + 0.07), r * float(q[2]) * 0.5, u * float(q[3]) * 0.5, _fat() if q[4] == 0 else _pixo())
+		_tag_flat(c + along * float(q[0]) * long / 7.6 + u * float(q[1]) - o * (wide + 0.07), r * float(q[2]) * 0.5, u * float(q[3]) * 0.5, _fat() if q[4] == 0 else _pixo())
 
 
 ## Plataforma vazia: borda amarela, bancos, máquinas ainda acesas e o nome da estação.
@@ -319,6 +422,8 @@ func _platform(mid: float, bay: float, x: float, deep: float) -> void:
 		_kit.box(s, deep - 0.9, high + 0.2, Vector3(0.12, 0.4, 2.2), DARK)
 		for i in 2:
 			var at := mid + (11.0 + i * 1.5) * e
+			if absf(at - mid) > bay - 0.8:
+				continue
 			var color := ([PINK, TEAL, VIOLET, Color(1.0, 0.65, 0.25)][rng.randi() % 4] as Color)
 			_kit.box(at, deep - 0.55, high + 1.05, Vector3(0.9, 2.1, 1.25), DARK * 1.3)
 			_kit.box(at, deep - 1.02, high + 1.25, Vector3(0.06, 1.35, 1.0), color * 0.9, false)
@@ -345,23 +450,23 @@ func _name(at: Vector3, n: Vector3, scale: float) -> void:
 	_kit.add_light(at + n * 1.6, TEAL * 0.9, 9.0)
 
 
-## Teto do corredor, no quarto que começa na boca `k`, com as costelas de aço.
+## Teto do corredor, um quarto da volta por vez, com as vigas de aço.
 func _build_ceiling(k: int) -> void:
 	var quarter := track.length() * 0.25
-	var m := field.mouth_s(k)
+	var m := quarter * k
 	var hw := track.half_width
-	# Na boca o teto vai reto até a borda; no portão de fora também.
-	_kit.ribbon(m - _edge, m + _edge, Vector2(-hw - 0.1, ROOF), Vector2(-hw + 1.3, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(m - _hole, m + _hole, Vector2(hw - 1.3, ROOF), Vector2(hw + 0.1, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(m, m + quarter, Vector2(-hw + 1.3, ROOF), Vector2(0.0, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 3.0)
-	_kit.ribbon(m, m + quarter, Vector2(0.0, ROOF), Vector2(hw - 1.3, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 3.0)
-	var s := m + _edge + 0.35
-	while s < m + quarter - _edge:
-		_kit.box(s, 0.0, ROOF - 0.08, Vector3(hw * 2.0 - 2.4, 0.3, 0.5), DARK * 1.4)
+	for s in _portal_s:
+		if s >= m and s < m + quarter:
+			_kit.ribbon(s - HOLE, s + HOLE, Vector2(hw - 1.3, ROOF), Vector2(hw + 0.1, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 2.0)
+	_kit.ribbon(m, m + quarter, Vector2(-hw - 0.3, ROOF), Vector2(0.0, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 2.0)
+	_kit.ribbon(m, m + quarter, Vector2(0.0, ROOF), Vector2(hw - 1.3, ROOF), CONCRETE * 0.6, null, 0.0, 1.0, true, 2.0)
+	var s := m + 0.35
+	while s < m + quarter:
+		_kit.box(s, -0.6, ROOF - 0.08, Vector3(hw * 2.0 - 1.2, 0.3, 0.5), DARK * 1.4)
 		s += RIB
 	# Cabos soltos, pendurados de lado a lado.
 	for i in 3:
-		var at := m + _edge + rng.randf() * (quarter - _edge * 2.0)
+		var at := m + rng.randf() * quarter
 		var last := _kit.p(at, -4.2, ROOF)
 		for j in range(1, 7):
 			var a := j / 6.0
@@ -370,16 +475,15 @@ func _build_ceiling(k: int) -> void:
 			last = next
 
 
-## Anúncio holográfico quebrado, a um palmo do muro.
-func _holo_ad(s: float, side: float, which: int) -> void:
-	var n := -track.outward(s) * side
+## Anúncio holográfico quebrado, a um palmo do muro. `n`: para onde ele olha.
+func _holo_ad(wall: Vector3, n: Vector3, which: int) -> void:
 	var right := Vector3.UP.cross(n).normalized()
-	var c := _kit.p(s, side * (track.half_width - 0.45), 2.75)
+	var c := wall + n * 0.45 + Vector3.UP * 2.75
 	var r := right * 1.35
 	var u := Vector3.UP * 2.0
 	_holo.quad(c - r - u, c + r - u, c + r + u, c - r + u, Color(0.55, 0.95, 1.0) if which % 2 == 0 else Color(1.0, 0.6, 0.95), false,
 			Rect2(0.5 * (which % 2), 0.5 * ((which / 2) % 2), 0.5, 0.5), n)
-	var b := _kit.solid(s)
+	var b := _kit._solid[_kit.chunk_at(wall)]
 	b.box(c - u * 1.06, Basis(right * 1.5, Vector3.UP * 0.06, n * 0.3), DARK * 1.6)
 	b.box(c - u * 1.02, Basis(right * 1.4, Vector3.UP * 0.03, n * 0.08), COLD, false)
 	_kit.halo(c + n * 0.2, 6.0, (TEAL if which % 2 == 0 else PINK) * 0.24, 6.0)
@@ -388,126 +492,162 @@ func _holo_ad(s: float, side: float, which: int) -> void:
 
 # --- Túneis, estação e portões --------------------------------------------------------------------
 
-func _build_tunnel(k: int) -> void:
-	var rim := track.radius - track.half_width
-	var w := MetroField.way(k)
+## Linha do trem que passa pelo corredor `i`; −1 = nenhuma.
+static func _line_of(i: int) -> int:
+	for axis in 2:
+		if (MetroField.LINE_LINKS[axis] as Array).has(i):
+			return axis
+	return -1
+
+
+## Teto, luzes e a linha que acende no aviso; as paredes saem do contorno da rocha.
+func _build_tunnel(i: int) -> void:
+	var l := field.links[i]
+	var a := field.at3(l.x)
+	var w := (field.at3(l.y) - a).normalized()
 	var v := Vector3(-w.z, 0.0, w.x)
-	var b := _kit._solid[_kit.chunk_at(w * 40.0)]
-	var n := 16
-	for i in n:
-		var r0 := lerpf(MetroField.STATION, rim, float(i) / n)
-		var r1 := lerpf(MetroField.STATION, rim, float(i + 1) / n)
-		var h0 := field.half_at(r0)
-		var h1 := field.half_at(r1)
-		for e: float in [-1.0, 1.0]:
-			for q: Array in [[0.0, 0.5, DARK], [0.5, 4.2, CONCRETE * (0.9 if i % 2 == 0 else 0.72)], [4.2, ROOF, CONCRETE * 0.6]]:
-				b.quad(_t(k, r0, h0 * e, q[0]), _t(k, r1, h1 * e, q[0]), _t(k, r1, h1 * e, q[1]), _t(k, r0, h0 * e, q[1]), q[2], true, Rect2(0, 0, 1, 1), -v * e)
-			if i % 2 == 1:
-				var at := _t(k, r0, (h0 - 0.12) * e, 2.1)
-				b.box(at, Basis(v * 0.16, Vector3.UP * 2.1, w * 0.25), CONCRETE * 0.85)
-			# A linha que acende no aviso, na altura dos olhos.
-			_alarm_lines[k % 2].quad(_t(k, r0, (h0 - 0.05) * e, 1.3), _t(k, r1, (h1 - 0.05) * e, 1.3), _t(k, r1, (h1 - 0.05) * e, 1.45), _t(k, r0, (h0 - 0.05) * e, 1.45), RED, false)
-		b.quad(_t(k, r0, -h0, ROOF), _t(k, r1, -h1, ROOF), _t(k, r1, h1, ROOF), _t(k, r0, h0, ROOF), CONCRETE * 0.55, true, Rect2(0, 0, 1, 1), Vector3.DOWN)
-		if i % 5 == 2:
-			_tube(w * r0 + Vector3.UP * (ROOF - 0.16), w)
-	# Pichação só onde a parede é reta.
+	var long := a.distance_to(field.at3(l.y))
+	var r0 := maxf(0.0, field.rooms[l.x] - (0.4 if l.x == 0 else 2.2))
+	var r1 := long - maxf(0.0, field.rooms[l.y] - (0.4 if l.y == 0 else 2.2))
+	var axis := _line_of(i)
+	var n := maxi(2, roundi((r1 - r0) / 2.2))
+	for k in n:
+		var u0 := lerpf(r0, r1, float(k) / n)
+		var u1 := lerpf(r0, r1, float(k + 1) / n)
+		var p0 := a + w * u0
+		var p1 := a + w * u1
+		var h0 := field.half_at(i, u0)
+		var h1 := field.half_at(i, u1)
+		var b := _kit._solid[_kit.chunk_at(p0)]
+		var o0 := v * (h0 + 0.5) + Vector3.UP * ROOF
+		var o1 := v * (h1 + 0.5)
+		b.quad(p0 - v * (h0 + 0.5) + Vector3.UP * ROOF, p1 - o1 + Vector3.UP * ROOF, p1 + o1 + Vector3.UP * ROOF, p0 + o0, CONCRETE * 0.55, true, Rect2(0, 0, 1, 1), Vector3.DOWN)
+		if axis >= 0:
+			for e: float in [-1.0, 1.0]:
+				_alarm_lines[axis].quad(p0 + v * (h0 - 0.24) * e + Vector3.UP * 1.3, p1 + v * (h1 - 0.24) * e + Vector3.UP * 1.3,
+						p1 + v * (h1 - 0.24) * e + Vector3.UP * 1.45, p0 + v * (h0 - 0.24) * e + Vector3.UP * 1.45, RED, false)
+		if k % 4 == 1:
+			_tube((p0 + p1) * 0.5 + Vector3.UP * (ROOF - 0.16), w)
+	for e: Array in [[l.x, -1.0], [l.y, 1.0]]:
+		if field.rooms[e[0]] <= 0.0:
+			_build_mouth(e[0], w * float(e[1]), axis)
+
+
+## O arco da boca. Só nas do trem há giroflex.
+func _build_mouth(node: int, w: Vector3, axis: int) -> void:
+	var at := field.at3(node)
+	var v := Vector3(-w.z, 0.0, w.x)
+	var mouth := field.half + field.flare
+	var b := _kit._solid[_kit.chunk_at(at)]
+	var color := YELLOW * 0.75 if axis >= 0 else TEAL * 0.5
 	for e: float in [-1.0, 1.0]:
-		var r := MetroField.STATION + 2.0
-		while r < rim - MetroField.FLARE_RUN - 3.0:
-			var fat := rng.randf() < 0.5
-			var size := Vector2(4.6, 2.3) if fat else Vector2(5.6, 1.5)
-			_tag_flat(w * (r + size.x * 0.5) + v * (field.half_at(20.0) - 0.08) * e + Vector3.UP * rng.randf_range(1.6, 2.6), w * size.x * 0.5 * -e, Vector3.UP * size.y * 0.5, _fat() if fat else _pixo())
-			r += size.x + 0.6
-	# O arco da boca, com o número do túnel.
-	var mouth := field.half_at(rim)
-	for e: float in [-1.0, 1.0]:
-		b.box(_t(k, rim - 0.1, mouth * e, 2.1) + v * 0.15 * e, Basis(v * 0.35, Vector3.UP * 2.15, w * 0.35), YELLOW * 0.75)
-		_alarm_lines[k % 2].quad(_t(k, rim + 0.3, (mouth - 0.24) * e, 0.3), _t(k, rim + 0.3, (mouth - 0.06) * e, 0.3), _t(k, rim + 0.3, (mouth - 0.06) * e, 4.1), _t(k, rim + 0.3, (mouth - 0.24) * e, 4.1), RED, false)
-		_beacons[k % 2].append([_t(k, rim + 0.4, (mouth - 0.6) * e, 4.0), 9.0])
-		b.box(_t(k, rim + 0.3, (mouth - 0.6) * e, 4.0), Basis.from_scale(Vector3.ONE * 0.16), RED * 0.5, false)
+		b.box(at + v * (mouth + 0.2) * e + w * -0.2 + Vector3.UP * 2.1, Basis(v * 0.35, Vector3.UP * 2.15, w * 0.35), color)
+		if axis < 0:
+			_kit.halo(at + v * (mouth - 0.2) * e + w * 0.3 + Vector3.UP * 3.6, 4.0, TEAL * 0.3)
+			continue
+		_alarm_lines[axis].quad(at + w * 0.2 + v * (mouth - 0.12) * e + Vector3.UP * 0.3, at + w * 0.2 + v * (mouth + 0.06) * e + Vector3.UP * 0.3,
+				at + w * 0.2 + v * (mouth + 0.06) * e + Vector3.UP * 4.1, at + w * 0.2 + v * (mouth - 0.12) * e + Vector3.UP * 4.1, RED, false)
+		_beacons[axis].append([at + w * 0.4 + v * (mouth - 0.3) * e + Vector3.UP * 4.4, 9.0])
+		b.box(at + w * 0.2 + v * (mouth - 0.3) * e + Vector3.UP * 4.4, Basis.from_scale(Vector3.ONE * 0.16), RED * 0.5, false)
 
 
 ## O portão do trem no muro de fora: moldura, breu e a barreira de luz.
 func _build_portal(k: int) -> void:
-	var w := MetroField.way(k)
+	var axis := k / 2
+	var node: int = MetroField.LINES[axis][k % 2]
+	var w := MetroTrain.course(MetroField.LINES[axis][1 - k % 2], node)[1] as Vector3
 	var v := Vector3(-w.z, 0.0, w.x)
-	var out := track.radius + track.half_width
+	var o := field.at3(node) + w * track.half_width * 2.0  # o muro de fora
 	var half := MetroTrain.HALF + 0.7
-	var b := _kit._solid[_kit.chunk_at(w * out)]
+	var b := _kit._solid[_kit.chunk_at(o)]
 	for e: float in [-1.0, 1.0]:
-		b.quad(w * (out - 0.2) + v * half * e, w * (out + 34.0) + v * half * e, w * (out + 34.0) + v * half * e + Vector3.UP * ROOF, w * (out - 0.2) + v * half * e + Vector3.UP * ROOF,
+		b.quad(o - w * 0.2 + v * half * e, o + w * 34.0 + v * half * e, o + w * 34.0 + v * half * e + Vector3.UP * ROOF, o - w * 0.2 + v * half * e + Vector3.UP * ROOF,
 				DARK * 0.8, true, Rect2(0, 0, 1, 1), -v * e)
-		b.box(w * (out - 0.15) + v * (half + 0.2) * e + Vector3.UP * 2.6, Basis(v * 0.3, Vector3.UP * 2.7, w * 0.35), YELLOW * 0.8)
-		_alarm_lines[k % 2].quad(w * (out - 0.53) + v * (half + 0.1) * e + Vector3.UP * 0.2, w * (out - 0.53) + v * (half + 0.28) * e + Vector3.UP * 0.2,
-				w * (out - 0.53) + v * (half + 0.28) * e + Vector3.UP * 5.0, w * (out - 0.53) + v * (half + 0.1) * e + Vector3.UP * 5.0, RED, false)
-		_beacons[k % 2].append([w * (out - 0.7) + v * (half + 0.2) * e + Vector3.UP * 4.6, 10.0])
-	b.quad(w * (out - 0.2) - v * half + Vector3.UP * ROOF, w * (out + 34.0) - v * half + Vector3.UP * ROOF, w * (out + 34.0) + v * half + Vector3.UP * ROOF,
-			w * (out - 0.2) + v * half + Vector3.UP * ROOF, DARK * 0.7, true, Rect2(0, 0, 1, 1), Vector3.DOWN)
-	b.quad(w * (out - 0.2) - v * half, w * (out + 34.0) - v * half, w * (out + 34.0) + v * half, w * (out - 0.2) + v * half, DARK * 0.6, true, Rect2(0, 0, 1, 1), Vector3.UP)
-	b.quad(w * (out + 34.0) - v * half, w * (out + 34.0) + v * half, w * (out + 34.0) + v * half + Vector3.UP * ROOF, w * (out + 34.0) - v * half + Vector3.UP * ROOF, Color.BLACK, false)
-	b.box(w * (out - 0.1) + Vector3.UP * (ROOF - 0.2), Basis(v * (half + 0.4), Vector3.UP * 0.3, w * 0.3), YELLOW * 0.8, true, false)
-	_beacons[k % 2].append([w * (out - 3.0) + Vector3.UP * 2.4, 17.0])
-	_gates[k % 2].quad(w * (out - 0.12) - v * half, w * (out - 0.12) + v * half, w * (out - 0.12) + v * half + Vector3.UP * 5.2, w * (out - 0.12) - v * half + Vector3.UP * 5.2, Color.WHITE, false)
+		b.box(o - w * 0.15 + v * (half + 0.2) * e + Vector3.UP * 2.6, Basis(v * 0.3, Vector3.UP * 2.7, w * 0.35), YELLOW * 0.8)
+		_alarm_lines[axis].quad(o - w * 0.53 + v * (half + 0.1) * e + Vector3.UP * 0.2, o - w * 0.53 + v * (half + 0.28) * e + Vector3.UP * 0.2,
+				o - w * 0.53 + v * (half + 0.28) * e + Vector3.UP * 5.0, o - w * 0.53 + v * (half + 0.1) * e + Vector3.UP * 5.0, RED, false)
+		_beacons[axis].append([o - w * 0.7 + v * (half + 0.2) * e + Vector3.UP * 4.6, 10.0])
+	b.quad(o - w * 0.2 - v * half + Vector3.UP * ROOF, o + w * 34.0 - v * half + Vector3.UP * ROOF, o + w * 34.0 + v * half + Vector3.UP * ROOF,
+			o - w * 0.2 + v * half + Vector3.UP * ROOF, DARK * 0.7, true, Rect2(0, 0, 1, 1), Vector3.DOWN)
+	b.quad(o - w * 0.2 - v * half, o + w * 34.0 - v * half, o + w * 34.0 + v * half, o - w * 0.2 + v * half, DARK * 0.6, true, Rect2(0, 0, 1, 1), Vector3.UP)
+	b.quad(o + w * 34.0 - v * half, o + w * 34.0 + v * half, o + w * 34.0 + v * half + Vector3.UP * ROOF, o + w * 34.0 - v * half + Vector3.UP * ROOF, Color.BLACK, false)
+	b.box(o - w * 0.1 + Vector3.UP * (ROOF - 0.2), Basis(v * (half + 0.4), Vector3.UP * 0.3, w * 0.3), YELLOW * 0.8, true, false)
+	_beacons[axis].append([o - w * 3.0 + Vector3.UP * 2.4, 17.0])
+	_gates[axis].quad(o - w * 0.12 - v * half, o - w * 0.12 + v * half, o - w * 0.12 + v * half + Vector3.UP * 5.2, o - w * 0.12 - v * half + Vector3.UP * 5.2, Color.WHITE, false)
+	# Faixa zebrada onde o trilho cruza o corredor.
+	for i in 20:
+		for e: float in [-1.0, 1.0]:
+			_flat_patch(b, o - w * (0.3 + i * 0.6) + v * (MetroTrain.HALF + 0.9) * e + Vector3.UP * 0.02, v * 0.38, w * 0.3, YELLOW * 0.8 if i % 2 == 0 else Color(0.06, 0.06, 0.07))
 
 
 func _build_station() -> void:
+	var c := field.at3(0)
 	var r := MetroField.STATION
-	var gap := asin(MetroField.HALF / r)
 	for k in 4:
-		var a0 := PI * 0.25 + PI * 0.5 * k + gap
-		var a1 := a0 + PI * 0.5 - gap * 2.0
-		var b := _kit._solid[_kit.chunk_at(Vector3(cos((a0 + a1) * 0.5), 0, sin((a0 + a1) * 0.5)) * r)]
-		var n := 8
-		for i in n:
-			var p0 := Vector3(cos(lerpf(a0, a1, float(i) / n)), 0, sin(lerpf(a0, a1, float(i) / n))) * r
-			var p1 := Vector3(cos(lerpf(a0, a1, float(i + 1) / n)), 0, sin(lerpf(a0, a1, float(i + 1) / n))) * r
-			var inward := -(p0 + p1).normalized()
-			for q: Array in [[0.0, 0.6, DARK], [0.6, 4.6, PANEL * (0.95 if i % 2 == 0 else 0.7)], [4.6, HALL, CONCRETE * 0.7]]:
-				b.quad(p0 + Vector3.UP * q[0], p1 + Vector3.UP * q[0], p1 + Vector3.UP * q[1], p0 + Vector3.UP * q[1], q[2], true, Rect2(0, 0, 1, 1), inward)
-			b.box((p0 + p1) * 0.5 + inward * 0.1 + Vector3.UP * 4.7, Basis((p1 - p0) * 0.5, Vector3.UP * 0.07, inward * 0.07), VIOLET.lerp(Color.WHITE, 0.25), false)
-		var mid := Vector3(cos((a0 + a1) * 0.5), 0, sin((a0 + a1) * 0.5))
+		var mid := Vector3(cos(PI * 0.25 + PI * 0.5 * k), 0.0, sin(PI * 0.25 + PI * 0.5 * k))
+		var b := _kit._solid[_kit.chunk_at(c + mid * r)]
 		var right := Vector3.UP.cross(-mid)
-		for e: float in [-1.0, 1.0]:
-			var dir := mid.rotated(Vector3.UP, 0.33 * e)
-			_tag_flat(dir * (r - 0.45) + Vector3.UP * 2.3, Vector3.UP.cross(-dir) * 2.4, Vector3.UP * 1.2, _fat())
-		_name(mid * (r - 0.35) + Vector3.UP * 5.6, -mid, 1.0)
-		_kit.add_light(mid * (r - 3.0) + Vector3.UP * 4.5, VIOLET * 0.9, 11.0)
+		_name(c + mid * (r - 0.35) + Vector3.UP * 5.7, -mid, 0.9)
+		_kit.add_light(c + mid * (r - 3.0) + Vector3.UP * 4.5, VIOLET * 0.9, 11.0)
 		# Coluna com anel de neon e roletas mortas ao pé da parede.
-		var at := MetroField.pillar(k)
-		var foot := Vector3(at.x, 0, at.y)
+		var foot := Vector3(field.pillars[k].x, 0.0, field.pillars[k].y)
 		b.pipe(foot, foot + Vector3.UP * HALL, MetroField.PILLAR_R - 0.12, CONCRETE, true, 10)
 		b.pipe(foot, foot + Vector3.UP * 0.7, MetroField.PILLAR_R, YELLOW * 0.7, true, 10)
 		b.pipe(foot + Vector3.UP * 3.6, foot + Vector3.UP * 3.75, MetroField.PILLAR_R + 0.02, PINK.lerp(Color.WHITE, 0.2), false, 10)
 		_kit.halo(foot + Vector3.UP * 3.7, 5.0, PINK * 0.28, 3.0)
-		_kit.add_light(foot * 0.8 + Vector3.UP * 3.4, PINK * 0.7, 8.0)
-		var look := foot.normalized()
-		_tag_flat(foot - look * (MetroField.PILLAR_R - 0.02) + Vector3.UP * 1.9, Vector3.UP.cross(-look) * 0.55, Vector3.UP * 0.55, _icon())
+		_kit.add_light(foot - mid * 2.0 + Vector3.UP * 3.4, PINK * 0.7, 8.0)
+		_tag_flat(foot - mid * (MetroField.PILLAR_R - 0.02) + Vector3.UP * 1.9, Vector3.UP.cross(-mid) * 0.55, Vector3.UP * 0.55, _icon())
 		for i in 4:
-			b.box(mid * (r - 1.0) + right * (i - 1.5) * 1.3 + Vector3.UP * 0.5, Basis(right * 0.12, Vector3.UP * 0.5, mid * 0.55), Color(0.4, 0.42, 0.46))
+			b.box(c + mid * (r - 1.0) + right * (i - 1.5) * 1.3 + Vector3.UP * 0.5, Basis(right * 0.12, Vector3.UP * 0.5, mid * 0.55), Color(0.4, 0.42, 0.46))
 		# A testeira por cima de cada túnel.
-		var w := MetroField.way(k)
+		var w := mid.rotated(Vector3.UP, PI * 0.25)
 		var v := Vector3(-w.z, 0.0, w.x)
-		var lip := w * sqrt(r * r - MetroField.HALF * MetroField.HALF)
-		b.quad(lip - v * MetroField.HALF + Vector3.UP * ROOF, lip + v * MetroField.HALF + Vector3.UP * ROOF, lip + v * MetroField.HALF + Vector3.UP * HALL, lip - v * MetroField.HALF + Vector3.UP * HALL,
+		var h := MetroField.HALF + 1.3
+		var lip := c + w * sqrt(r * r - h * h)
+		b.quad(lip - v * h + Vector3.UP * ROOF, lip + v * h + Vector3.UP * ROOF, lip + v * h + Vector3.UP * HALL, lip - v * h + Vector3.UP * HALL,
 				CONCRETE * 0.8, true, Rect2(0, 0, 1, 1), -w)
 	# Teto em gomos e a coroa de luz no meio.
 	var parts := 24
 	for i in parts:
-		var a := TAU * i / parts
-		var z := TAU * (i + 1) / parts
-		var d0 := Vector3(cos(a), 0, sin(a))
-		var d1 := Vector3(cos(z), 0, sin(z))
-		var b := _kit._solid[_kit.chunk_at((d0 + d1) * 5.0)]
-		for q: Array in [[r + 0.1, 9.0, HALL, HALL + 0.4], [9.0, 0.0, HALL + 0.4, HALL + 0.5]]:
-			b.quad(d0 * q[0] + Vector3.UP * q[2], d1 * q[0] + Vector3.UP * q[2], d1 * q[1] + Vector3.UP * q[3], d0 * q[1] + Vector3.UP * q[3], CONCRETE * (0.62 if i % 2 == 0 else 0.5), true, Rect2(0, 0, 1, 1), Vector3.DOWN)
-		b.beam(d0 * 4.2 + Vector3.UP * 6.3, d1 * 4.2 + Vector3.UP * 6.3, 0.16, 0.16, Vector3.UP, (COLD if i % 7 != 3 else DARK).lerp(Color.WHITE, 0.3 if i % 7 != 3 else 0.0), i % 7 == 3)
-	_kit.add_light(Vector3.UP * 5.6, COLD * 0.9, 17.0)
-	_kit.halo(Vector3.UP * 6.2, 15.0, COLD * 0.2, 6.0)
+		var d0 := Vector3(cos(TAU * i / parts), 0, sin(TAU * i / parts))
+		var d1 := Vector3(cos(TAU * (i + 1) / parts), 0, sin(TAU * (i + 1) / parts))
+		var b := _kit._solid[_kit.chunk_at(c + (d0 + d1) * 5.0)]
+		for q: Array in [[r + 0.4, 8.0, HALL, HALL + 0.4], [8.0, 0.0, HALL + 0.4, HALL + 0.5]]:
+			b.quad(c + d0 * q[0] + Vector3.UP * q[2], c + d1 * q[0] + Vector3.UP * q[2], c + d1 * q[1] + Vector3.UP * q[3], c + d0 * q[1] + Vector3.UP * q[3], CONCRETE * (0.62 if i % 2 == 0 else 0.5), true, Rect2(0, 0, 1, 1), Vector3.DOWN)
+		b.beam(c + d0 * 4.2 + Vector3.UP * 6.3, c + d1 * 4.2 + Vector3.UP * 6.3, 0.16, 0.16, Vector3.UP, (COLD if i % 7 != 3 else DARK).lerp(Color.WHITE, 0.3 if i % 7 != 3 else 0.0), i % 7 == 3)
+	_kit.add_light(c + Vector3.UP * 5.6, COLD * 0.9, 17.0)
+	_kit.halo(c + Vector3.UP * 6.2, 15.0, COLD * 0.2, 6.0)
+
+
+## O cruzamento, a sala de máquinas e o cotovelo: cada um com a sua cor, para se saber onde se está.
+func _build_rooms() -> void:
+	for spec: Array in [[1, TEAL], [2, Color(1.0, 0.5, 0.15)], [3, PINK]]:
+		var c := field.at3(spec[0])
+		var r := field.rooms[spec[0]] + 0.9
+		var color: Color = spec[1]
+		var b := _kit._solid[_kit.chunk_at(c)]
+		for i in 16:
+			var d0 := Vector3(cos(TAU * i / 16.0), 0, sin(TAU * i / 16.0))
+			var d1 := Vector3(cos(TAU * (i + 1) / 16.0), 0, sin(TAU * (i + 1) / 16.0))
+			b.quad(c + d0 * r + Vector3.UP * (ROOF + 0.06), c + d1 * r + Vector3.UP * (ROOF + 0.06), c + d1 * 0.05 + Vector3.UP * (ROOF + 0.06), c + d0 * 0.05 + Vector3.UP * (ROOF + 0.06),
+					CONCRETE * (0.58 if i % 2 == 0 else 0.46), true, Rect2(0, 0, 1, 1), Vector3.DOWN)
+			b.beam(c + d0 * r * 0.5 + Vector3.UP * (ROOF - 0.12), c + d1 * r * 0.5 + Vector3.UP * (ROOF - 0.12), 0.14, 0.14, Vector3.UP, color.lerp(Color.WHITE, 0.35) if i % 5 != 2 else DARK, i % 5 == 2)
+		_kit.add_light(c + Vector3.UP * 4.4, color, r * 1.7)
+		_kit.halo(c + Vector3.UP * (ROOF - 0.4), r * 1.6, color * 0.22, 3.0)
+	# Máquinas: turbinas no teto, com as pás paradas, e canos descendo pela parede do lado cego.
+	var m := field.at3(2)
+	var blind := Vector3(1.0, 0.0, -0.25).normalized()
+	var b := _kit._solid[_kit.chunk_at(m)]
+	for i in 5:
+		var d := blind.rotated(Vector3.UP, (i - 2) * 0.3)
+		var foot := m + d * (field.rooms[2] - 0.35)
+		b.pipe(foot, foot + Vector3.UP * ROOF, 0.16 + 0.07 * (i % 2), RUST if i % 2 == 0 else CONCRETE * 0.6, true, 6)
+		b.box(foot - d * 0.2 + Vector3.UP * 1.5, Basis(Vector3.UP.cross(d) * 0.22, Vector3.UP * 0.12, d * 0.12), Color(1.0, 0.45, 0.1), false)
 
 
 # --- Chão ----------------------------------------------------------------------------------------
 
-## Trilho velho no círculo, trilho novo nos túneis e as fitas que marcam por onde o trem passa.
+## Trilho velho na volta, trilho novo nos túneis e as fitas que marcam por onde o trem passa.
 func _build_rails() -> void:
 	var length := track.length()
 	var n := roundi(length / 1.6)
@@ -517,30 +657,23 @@ func _build_rails() -> void:
 			continue
 		_flat_patch(_kit.solid(s), _kit.p(s, 0.0, 0.012), track.outward(s) * 1.5, track.tangent(s) * 0.17, DARK * 0.75)
 	for x: float in [-1.05, 1.05]:
-		_kit.ribbon(0.0, length, Vector2(x - 0.06, 0.03), Vector2(x + 0.06, 0.03), RUST * 0.9, null, 0.0, 1.0, true, 3.0)
+		_kit.ribbon(0.0, length, Vector2(x - 0.06, 0.03), Vector2(x + 0.06, 0.03), RUST * 0.9, null, 0.0, 1.0, true, 2.0)
 	for axis in 2:
-		var w := MetroField.way(axis)
+		var run := MetroTrain.course(MetroField.LINES[axis][0], MetroField.LINES[axis][1])
+		var start: Vector3 = run[0]
+		var w: Vector3 = run[1]
 		var v := Vector3(-w.z, 0.0, w.x)
-		var from := -92.0
-		while from < 92.0:
-			var b := _kit._solid[_kit.chunk_at(w * (from + 2.0) + v * 0.1)]
+		var y := Vector3.UP * (0.045 + 0.006 * axis)
+		var from := -24.0
+		while from < float(run[2]) + 24.0:
+			var c := start + w * from
+			var b := _kit._solid[_kit.chunk_at(c + w * 2.0)]
 			for e: float in [-1.0, 1.0]:
-				_flat_patch(b, w * (from + 2.0) + v * 1.2 * e + Vector3.UP * (0.04 + 0.006 * axis), v * 0.09, w * 2.0, Color(0.95, 1.0, 1.05))
-				var in_station := absf(from + 2.0) < MetroField.STATION
-				if absf(from + 2.0) < track.radius + track.half_width:
-					var l := MetroTrain.HALF + (0.35 if not in_station else 0.5)
-					_alarm_lines[axis].quad(w * from + v * (l - 0.09) * e + Vector3.UP * (0.045 + 0.006 * axis), w * (from + 4.0) + v * (l - 0.09) * e + Vector3.UP * (0.045 + 0.006 * axis),
-							w * (from + 4.0) + v * (l + 0.09) * e + Vector3.UP * (0.045 + 0.006 * axis), w * from + v * (l + 0.09) * e + Vector3.UP * (0.045 + 0.006 * axis), RED, false)
+				_flat_patch(b, c + w * 2.0 + v * 1.2 * e + y, v * 0.09, w * 2.0, Color(0.95, 1.0, 1.05))
+				if from > MetroTrain.PORTAL - track.half_width * 2.0 - 2.0 and from < float(run[2]) - MetroTrain.PORTAL + track.half_width * 2.0 - 2.0:
+					var l := MetroTrain.HALF + 0.35
+					_alarm_lines[axis].quad(c + v * (l - 0.09) * e + y, c + w * 4.0 + v * (l - 0.09) * e + y, c + w * 4.0 + v * (l + 0.09) * e + y, c + v * (l + 0.09) * e + y, RED, false)
 			from += 4.0
-	# Faixa zebrada onde o trilho cruza o corredor.
-	for k in 4:
-		var w := MetroField.way(k)
-		var v := Vector3(-w.z, 0.0, w.x)
-		var b := _kit._solid[_kit.chunk_at(w * track.radius)]
-		for i in 20:
-			var r := track.radius - track.half_width + 0.3 + i * 0.6
-			for e: float in [-1.0, 1.0]:
-				_flat_patch(b, w * r + v * (MetroTrain.HALF + 0.9) * e + Vector3.UP * 0.02, v * 0.38, w * 0.3, YELLOW * 0.8 if i % 2 == 0 else Color(0.06, 0.06, 0.07))
 
 
 func _flat_patch(b: SceneryBatch, c: Vector3, h: Vector3, z: Vector3, color: Color) -> void:
@@ -549,8 +682,8 @@ func _flat_patch(b: SceneryBatch, c: Vector3, h: Vector3, z: Vector3, color: Col
 
 func _build_floor() -> void:
 	_floor.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 120
 	var length := track.length()
+	var n := roundi(length / 3.0)
 	var columns := 6
 	for i in n:
 		for j in columns:
@@ -559,24 +692,37 @@ func _build_floor() -> void:
 			var s0 := length * i / n
 			var s1 := length * (i + 1) / n
 			_floor_quad([_kit.p(s0, x0, 0), _kit.p(s1, x0, 0), _kit.p(s1, x1, 0), _kit.p(s0, x1, 0)], [Vector2(s0, x0), Vector2(s1, x0), Vector2(s1, x1), Vector2(s0, x1)])
-	var rim := track.radius - track.half_width
-	for k in 4:
-		for i in 14:
-			var r0 := lerpf(MetroField.STATION - 1.2, rim + 0.4, i / 14.0)
-			var r1 := lerpf(MetroField.STATION - 1.2, rim + 0.4, (i + 1) / 14.0)
-			var h0 := field.half_at(maxf(r0, MetroField.STATION))
-			var h1 := field.half_at(minf(r1, rim))
+	for i in field.links.size():
+		var l := field.links[i]
+		var a := field.at3(l.x)
+		var w := (field.at3(l.y) - a).normalized()
+		var v := Vector3(-w.z, 0.0, w.x)
+		var long := a.distance_to(field.at3(l.y))
+		var from := maxf(-1.0, field.rooms[l.x] - 2.2) if field.rooms[l.x] > 0.0 else -1.0
+		var to := long - (field.rooms[l.y] - 2.2 if field.rooms[l.y] > 0.0 else -1.0)
+		var parts := maxi(2, roundi((to - from) / 2.6))
+		for k in parts:
+			var u0 := lerpf(from, to, float(k) / parts)
+			var u1 := lerpf(from, to, float(k + 1) / parts)
+			var h0 := field.half_at(i, clampf(u0, 0.0, long)) + 0.4
+			var h1 := field.half_at(i, clampf(u1, 0.0, long)) + 0.4
 			for j in 4:
-				var a := lerpf(-1.0, 1.0, j / 4.0)
-				var z := lerpf(-1.0, 1.0, (j + 1) / 4.0)
-				_floor_quad([_t(k, r0, h0 * a, -0.004), _t(k, r1, h1 * a, -0.004), _t(k, r1, h1 * z, -0.004), _t(k, r0, h0 * z, -0.004)],
-						[Vector2(r0, h0 * a * 0.6), Vector2(r1, h1 * a * 0.6), Vector2(r1, h1 * z * 0.6), Vector2(r0, h0 * z * 0.6)])
-	for i in 24:
-		var a := TAU * i / 24.0
-		var z := TAU * (i + 1) / 24.0
-		for q: Array in [[0.01, 6.0], [6.0, 12.0], [12.0, MetroField.STATION + 0.1]]:
-			var pts := [Vector3(cos(a), 0, sin(a)) * q[0], Vector3(cos(z), 0, sin(z)) * q[0], Vector3(cos(z), 0, sin(z)) * q[1], Vector3(cos(a), 0, sin(a)) * q[1]]
-			_floor_quad(pts, pts.map(func(p: Vector3) -> Vector2: return Vector2(p.x, -20.0 - p.z)))
+				var x0 := lerpf(-1.0, 1.0, j / 4.0)
+				var x1 := lerpf(-1.0, 1.0, (j + 1) / 4.0)
+				var low := Vector3.UP * -0.004
+				_floor_quad([a + w * u0 + v * h0 * x0 + low, a + w * u1 + v * h1 * x0 + low, a + w * u1 + v * h1 * x1 + low, a + w * u0 + v * h0 * x1 + low],
+						[Vector2(u0, h0 * x0 * 0.6), Vector2(u1, h1 * x0 * 0.6), Vector2(u1, h1 * x1 * 0.6), Vector2(u0, h0 * x1 * 0.6)])
+	for node in field.nodes.size():
+		var r := field.rooms[node]
+		if r <= 0.0:
+			continue
+		var c := field.at3(node) + Vector3.UP * -0.008
+		for i in 20:
+			var a := TAU * i / 20.0
+			var z := TAU * (i + 1) / 20.0
+			for q: Array in [[0.01, r * 0.35], [r * 0.35, r * 0.7], [r * 0.7, r + 0.6]]:
+				var pts := [c + Vector3(cos(a), 0, sin(a)) * q[0], c + Vector3(cos(z), 0, sin(z)) * q[0], c + Vector3(cos(z), 0, sin(z)) * q[1], c + Vector3(cos(a), 0, sin(a)) * q[1]]
+				_floor_quad(pts, pts.map(func(p: Vector3) -> Vector2: return Vector2(p.x, -20.0 - p.z)))
 	_add(_floor.commit(), SceneLook.road(Color(0.32, 0.36, 0.44), 0.5), "Floor")
 
 
@@ -649,6 +795,11 @@ func _commit_paint() -> void:
 	_add(_holo.commit(Callable()), h, "HoloAds")
 
 
+## Meio do corredor no portão `end` da linha.
+func _crossing(axis: int, end: int) -> Vector3:
+	return track.to_world(field.mouth_s(MetroField.LINES[axis][end]), 0.0)
+
+
 func _commit_alarm() -> void:
 	for axis in 2:
 		_line_mats.append(_shader(LINE))
@@ -670,7 +821,7 @@ func _commit_alarm() -> void:
 			var lamp := OmniLight3D.new()
 			lamp.light_color = RED
 			lamp.omni_range = 20.0
-			lamp.position = MetroField.way(axis) * track.radius * e + Vector3.UP * 4.0
+			lamp.position = _crossing(axis, 0 if e > 0.0 else 1) + Vector3.UP * 4.0
 			lamp.visible = false
 			add_child(lamp)
 			_lamps.append(lamp)

@@ -14,7 +14,7 @@ var _mat := ShaderMaterial.new()
 
 func _ready() -> void:
 	_mat.shader = preload("res://src/fx/zone_wall.gdshader")
-	var inner := track.half_width + (30.0 if track.field != null else 4.0)  # na Serra dá para cortar pelo platô
+	var inner := track.half_width + (4.0 if track.closed_middle() else 30.0)  # na Serra dá para cortar pelo platô
 	var outer := track.half_width + 6.0
 	var quad := QuadMesh.new()
 	quad.size = Vector2(inner + outer, TALL + SINK)

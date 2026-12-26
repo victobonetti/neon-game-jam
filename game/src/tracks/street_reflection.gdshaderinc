@@ -81,3 +81,46 @@ vec3 street_glow(vec3 p, vec3 cam, vec3 n, vec2 ripple) {
 	float fres = mix(0.12, 1.0, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
 	return c * fres * glow_power;
 }
+
+// O mesmo reflexo numa pista de traçado livre (ADR-166): as paredes de luz são medidas a partir do próprio
+// ponto do asfalto. `lane` = (lado de fora em x, em z, posição lateral, s); `bend` = curvatura.
+vec3 street_glow_lane(vec3 p, vec3 cam, vec3 n, vec2 ripple, vec4 lane, float bend) {
+	if (lite) {
+		return vec3(0.0);
+	}
+	vec3 v = normalize(p - cam);
+	n = normalize(n + vec3(ripple.x, 0.0, ripple.y) * 0.035);
+	vec3 rd = reflect(v, n);
+	if (rd.y < 0.002) {
+		return vec3(0.0);
+	}
+	vec2 out_dir = normalize(lane.xy);
+	float across = dot(rd.xz, out_dir);
+	float along = dot(rd.xz, vec2(out_dir.y, -out_dir.x));
+	// Lateral do raio a `t` m: x + across·t + ½·bend·along²·t². Primeira vez que chega a uma das paredes.
+	float k = 0.5 * bend * along * along;
+	float best = -1.0;
+	float seed = 3.0;
+	for (int i = 0; i < 2; i++) {
+		float gap = (i == 0 ? wall_out : -wall_in) - lane.z;
+		float t = -1.0;
+		if (abs(k) < 1e-5) {
+			t = gap / (abs(across) < 1e-4 ? 1e-4 : across);
+		} else {
+			float disc = across * across + 4.0 * k * gap;
+			if (disc >= 0.0) {
+				float root = sqrt(disc);
+				float a = (-across - root) / (2.0 * k);
+				float b = (-across + root) / (2.0 * k);
+				t = min(a, b) > 0.0 ? min(a, b) : max(a, b);
+			}
+		}
+		if (t > 0.0 && (best < 0.0 || t < best)) {
+			best = t;
+			seed = i == 0 ? 3.0 : 71.0;
+		}
+	}
+	vec3 c = street_lights(vec3(lane.w + along * best, p.y + rd.y * best, best), seed);
+	float fres = mix(0.12, 1.0, pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0));
+	return c * fres * glow_power;
+}

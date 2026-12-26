@@ -9,9 +9,9 @@ const MetroArena := preload("res://src/tracks/metro_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
 const MAP_NOTES := {
 	&"serra": ["A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."],
-	&"brejo": ["O BREJO", "Noite de lanternas. Poças no asfalto seguram e escorregam."],
+	&"brejo": ["O BREJO", "Poças seguram e escorregam. A passarela corta caminho, mas sem proteção."],
 	&"torcido": ["UNIVERSO TORCIDO", "O chão vira parede, a parede vira teto. Descida embala, subida segura."],
-	&"metro": ["LINHA ZERO", "Corredor estreito, dois túneis por dentro. Luz vermelha: o trem vai passar."],
+	&"metro": ["LINHA ZERO", "Corredor estreito, túneis por dentro. Luz vermelha: o trem vai passar."],
 }
 
 var overlay: Control

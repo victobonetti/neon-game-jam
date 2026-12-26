@@ -24,6 +24,8 @@ const DEPTH := -34.0  ## fundo visual da fenda (some na névoa)
 const JUMP_SPEED := 12.0  ## m/s: chegando à boca com isso, a crista dá o impulso que falta para cruzar (ADR-90)
 const MOUTH_GUARD := 2.0  ## m de mureta na borda da pista além da boca da fenda
 
+var banks := true  ## o vazio tem duas margens que se saltam (a fenda); na passarela do Brejo ele é água (ADR-166)
+var fall_y := FALL_Y
 var inner: float  ## x da pista na borda de dentro (negativo: −half_width)
 ## A pista guarda o platô; o platô só aponta para ela sem segurar (um ciclo de RefCounted vazaria).
 var _track: WeakRef

@@ -172,3 +172,23 @@ func test_truck_hits_harder_but_still_warns() -> void:
 	assert_true(rules.crush_rider < 18.0 and rules.crush_bike < 24.0, "o atropelo não volta ao exagero")
 	assert_true(TruckBoss.LOCK_DISTANCE >= 40.0, "trava a mira mais cedo: dá para desviar")
 	assert_true(TruckBoss.COOL_TIME > TruckBoss.BURST_TIME * 3.0, "rajadas curtas, pausas longas")
+
+
+## ADR-166: nas curvas do Brejo novo o caminhão não entra na passarela nem cai na água.
+func test_truck_keeps_to_the_winding_road() -> void:
+	var track := BrejoTrack.new()
+	for seed_no in 3:
+		var me := _bike(track, 200.0 * seed_no, 4.0, 1)
+		var t := _truck(track, me.sim, JoustRules.new(), 200.0 * seed_no + 120.0, 0.0)
+		_in_tree([me, t])
+		var far := 0.0
+		for i in 60 * 40:
+			me.sim.step(BikeIntent.new(0.8, 0.0, sin(i * 0.01) * 0.1), 1.0 / 60.0)
+			t._physics_process(1.0 / 60.0)
+			far += absf(t.sim.speed) / 60.0
+			if t.sim.mode != BikeSim.Mode.TRACK and t.sim.mode != BikeSim.Mode.AIR:
+				break
+		assert_true(t.sim.mode != BikeSim.Mode.FIELD and t.sim.mode != BikeSim.Mode.FALLEN, "ficou na pista")
+		assert_true(far > 300.0, "e andou: %.0f m" % far)
+		t.free()
+		me.free()

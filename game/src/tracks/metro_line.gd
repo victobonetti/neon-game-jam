@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 	var t := clock()
 	var k := train.pass_at(t)
 	var arena: Node = session.get("arena")
-	arena.call("set_alarm", k, train.alarm(t), train.way(k) if k >= 0 else Vector3.ZERO)
+	arena.call("set_alarm", k, train.alarm(t), train.line(k) if k >= 0 else -1)
 	view.run(train, k, t)
 	if k < 0 or bool((session.get("referee") as Object).get("over")):
 		return
@@ -56,7 +56,7 @@ func _process(_delta: float) -> void:
 	if _told != k:
 		_told = k
 		_roars = 0
-		var from := -train.way(k) * (MetroTrain.PORTAL - 4.0) + Vector3.UP * 3.0
+		var from := train.at(k, 4.0) + Vector3.UP * 3.0
 		Sfx.play_at(session, &"train_horn", from, 8.0)
 		Sfx.play(session, &"train_horn", -12.0, 0.98)
 		Sfx.play(session, &"rail", -6.0)
@@ -66,15 +66,15 @@ func _process(_delta: float) -> void:
 	var moving := train.moving(t)
 	if moving and _roars < 2 and t - train.leaves_at(k) >= 1.6 * _roars:
 		_roars += 1
-		Sfx.play_at(session, &"train_run", train.way(k) * -20.0 + Vector3.UP * 2.0, 10.0)
+		Sfx.play_at(session, &"train_run", train.at(k, 45.0) + Vector3.UP * 2.0, 10.0)
 		Sfx.play(session, &"train_run", -9.0)
 	# O chão treme: um fio no aviso, forte com o trem por perto.
 	var near := 0.05 + 0.1 * train.alarm(t)
 	if moving:
 		var nose := train.nose(k, t)
 		var at := bike.global_position
-		var along := clampf(at.dot(train.way(k)), nose - MetroTrain.LENGTH, nose)
-		near = 0.12 + 0.6 * (1.0 - smoothstep(4.0, 45.0, at.distance_to(train.way(k) * along)))
+		var along := clampf(train.along(at, k), nose - MetroTrain.LENGTH, nose)
+		near = 0.12 + 0.6 * (1.0 - smoothstep(4.0, 45.0, at.distance_to(train.at(k, along))))
 	if not bool((session.get("referee") as Object).get("fighters")[0].get("down")):
 		bike.call("rumble", near)
 

@@ -134,7 +134,7 @@ func _bounce(g: Dictionary, hit: Array, from: Vector3) -> bool:
 ## Bateu no chão do miolo da arena, para dentro da pista?
 func _in_the_middle(p: Vector3) -> bool:
 	var track: RingTrack = _ref.fighters[0].sim.track
-	return not track.twisted and track.field == null and track.project(p).y < -track.half_width and p.y <= track.height(-track.half_width) + 0.05
+	return not track.twisted and track.closed_middle() and (track.field == null or not track.field.solid(p.x, p.z)) and track.project(p).y < -track.half_width and p.y <= track.height(-track.half_width) + 0.05
 
 
 ## Para onde aponta o piso ou o parapeito em `p`, do lado de quem chega com `vel`.

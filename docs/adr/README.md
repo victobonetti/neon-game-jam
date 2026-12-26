@@ -172,6 +172,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [163](ADR-163-design-system-do-menu-principal.md) | O menu principal é o design system de todas as telas | Aceito |
 | [164](ADR-164-linha-zero.md) | LINHA ZERO: o metrô estreito com um trem que atravessa | Aceito |
 | [165](ADR-165-sandbox-em-qualquer-mapa.md) | Sandbox em qualquer mapa | Aceito |
+| [166](ADR-166-tracados-livres.md) | Traçados livres: LINHA ZERO em mapa de metrô e Brejo sinuoso com passarela | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

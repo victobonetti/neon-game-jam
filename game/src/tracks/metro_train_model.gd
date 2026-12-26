@@ -113,5 +113,5 @@ func run(train: MetroTrain, k: int, t: float) -> void:
 	var at := train.nose(k, t)
 	if not train.moving(t):
 		at -= (train.leaves_at(k) - t) * 9.0
-	position = way * at
+	position = train.at(k, at)
 	basis = Basis.looking_at(way, Vector3.UP)

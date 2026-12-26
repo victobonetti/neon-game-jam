@@ -1841,7 +1841,7 @@ func throw_shield(owner: int, origin: Vector3, direction: Vector3, force: float)
 			var to := _meet(i, origin, own.disc_speed) - origin
 			to -= up * to.dot(up)
 			var half := track.project(origin + to * 0.5, at.x)
-			if not track.twisted and track.field == null and absf(half.y) > track.half_width:
+			if not track.twisted and track.closed_middle() and absf(half.y) > track.half_width:
 				continue  # do outro lado do miolo: o disco bateria no muro
 			if track.walled and track.blocks(origin, origin + to):
 				continue
@@ -1865,7 +1865,7 @@ func _meet(i: int, from: Vector3, speed: float) -> Vector3:
 	var at := now
 	for k in 5:
 		var t := minf(from.distance_to(at) / speed, 1.6)
-		if sim.mode == BikeSim.Mode.AIR or sim.track.field != null and not (sim.track.walled and sim.mode == BikeSim.Mode.TRACK):
+		if sim.mode != BikeSim.Mode.TRACK or not sim.track.closed_middle() and not sim.track.walled:
 			at = now + way * t
 		else:
 			at = now + sim.track.to_world(sim.track.wrap_s(sim.s + along * t), sim.x) - sim.track.to_world(sim.s, sim.x)
@@ -1927,13 +1927,14 @@ func _glide(d: Dictionary, to: Vector3, delta: float) -> Vector3:
 	d.high = move_toward(float(d.high), DISC_HEIGHT, 6.0 * delta)
 	if track.walled:
 		return _glide_walled(d, to, track)
-	if track.field != null and at.y < -track.half_width:
+	if track.field != null and at.y < -track.half_width and (not track.closed_middle() or not track.field.guarded(at.x)
+			or track.project(d.pos).y < -track.half_width):
 		d.up = Vector3.UP
 		to.y = maxf(to.y, track.field.height(to.x, to.z) + DISC_HEIGHT) if track.field.solid(to.x, to.z) else to.y
 		return to
 	var edge := track.half_width - 0.4
 	var out := track.outward(at.x)
-	var x := clampf(at.y, -edge if track.field == null else -INF, edge)
+	var x := clampf(at.y, -edge if track.closed_middle() else -INF, edge)
 	if x != at.y and not d.back:
 		var side := out * signf(at.y)
 		var vel: Vector3 = d.vel

@@ -29,6 +29,17 @@ func _init(p_radius: float = 90.0, p_half_width: float = 14.0, p_bank_start: flo
 	bank_height = p_bank_height
 
 
+## O miolo é barreira para quem corre: não há platô (a Serra) nem é só parede e túnel (a LINHA ZERO).
+func closed_middle() -> bool:
+	return field == null or not field.banks and not walled
+
+
+## Curvatura em `s` (1/m, + = o centro fica do lado de dentro), nas pistas que curvam para os dois lados
+## (ADR-166): encurta o lado de dentro da curva e puxa a moto para fora. Zero nas outras.
+func bend_at(_s: float) -> float:
+	return 0.0
+
+
 func length() -> float:
 	return TAU * radius
 
