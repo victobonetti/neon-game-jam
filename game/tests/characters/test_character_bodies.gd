@@ -243,3 +243,22 @@ func test_standing_pose_is_upright() -> void:
 	assert_true((lance * Vector3(0, 0, -TitleStage.LANCE_END)).y > 0.0, "a lança não entra no chão")
 	stage.free()
 	b.free()
+
+
+## ADR-161: a toda, mirando para qualquer lado e em curva, a coluna segue reta vista de costas, e o peito não solta da cintura.
+func test_spine_stays_straight_at_speed() -> void:
+	var b := _body(&"rider")
+	for yaw: float in [0.0, 60.0, 100.0, -60.0]:
+		for turn: float in [-0.8, 0.0, 0.8]:
+			var dir := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(yaw))
+			var grip := Transform3D(Basis.IDENTITY, RiderBody.aim_hand(dir, 0.44))
+			for i in 90:
+				b.animate(1.0 / 60.0, {"speed": 52.0, "yaw_rate": turn, "grip": grip, "look": dir})
+			var low := b.hips * RiderBody.SPINE
+			var mid := b.waist * RiderBody.CHEST
+			var top := b.chest * RiderBody.NECK
+			assert_true((b.chest * RiderBody.CHEST).distance_to(mid) < 0.001, "peito preso na cintura (%d°, curva %.1f)" % [yaw, turn])
+			var t := (mid - low).length() / ((mid - low).length() + (top - mid).length())
+			assert_true(absf(mid.x - lerpf(low.x, top.x, t)) < 0.025, "torta %.3f m (%d°, curva %.1f)" % [mid.x - lerpf(low.x, top.x, t), yaw, turn])
+			assert_true(_bone(b, "hand_r").origin.distance_to(b._bar(true, 0.0).origin) < 0.05, "a direita no guidão")
+	b.free()

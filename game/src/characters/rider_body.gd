@@ -21,6 +21,7 @@ const FORE := 0.29
 const THIGH := 0.45
 const SHIN := 0.44
 const BAR := Vector3(0.31, 0.995, -0.565)  ## punho direito do guidão
+const BEND_MAX := 0.5  ## rad que o tronco se inclina para uma mão alcançar
 const RAG_GRAVITY := 14.0
 const PLATED: Array[StringName] = [&"rider", &"ariete", &"rainha"]
 
@@ -30,6 +31,7 @@ var plate_count := 0
 var chest := Transform3D.IDENTITY  ## quanto o peito saiu da pose de descanso (para a capa)
 var head := Transform3D.IDENTITY
 var hips := Transform3D.IDENTITY
+var waist := Transform3D.IDENTITY
 var loose := false  ## arrancado da moto
 
 var _id := {}
@@ -99,34 +101,36 @@ func animate(dt: float, p: Dictionary) -> void:
 	var rot := _torso.value.clamp(Vector3(-0.7, -0.9, -0.6), Vector3(0.8, 0.9, 0.6))
 	var breath := sin(_t * 1.9 + _phase) * 0.012 * (1.0 - 0.6 * ratio)
 	var buzz := Vector3(sin(_t * 71.0 + _phase), sin(_t * 83.0), 0.0) * 0.0016 * ratio
-	var pelvis := LimbIk.about(PELVIS, Basis.from_euler(rot * 0.22))
-	pelvis.origin += _shift.value + buzz
-	hips = pelvis
-	var spine := pelvis * LimbIk.about(SPINE, Basis.from_euler(rot * 0.36))
-	chest = spine * LimbIk.about(CHEST, Basis.from_euler(rot * 0.42 + Vector3(breath, 0, 0)))
-	# Mão esquerda: na arma ou no guidão. Longe demais, o peito vai atrás dela.
+	# Mão esquerda na arma ou no guidão; a direita não larga o guidão.
 	var bars: Transform3D = p.get("bars", Transform3D.IDENTITY)
 	var left: Transform3D = p.get("grip", bars * _bar(false, 0.0))
-	var shoulder := chest * _joint(&"arm_l")
-	var short := (left.origin - shoulder).length() - (UPPER + FORE) * 0.97
-	if short > 0.0:
-		chest.origin += (left.origin - shoulder).normalized() * minf(short, 0.16)
-	# A direita não larga o guidão: se o tronco girou demais, ele cede.
 	var right := bars * _bar(true, -0.35 * clampf(accel * 0.12, 0.0, 1.0))
 	right.origin += Vector3(0.0, 0.035, 0.02) * sin(PI * clampf(_fidget / 0.6, 0.0, 1.0)) * (1.0 - brake)
 	var busy: float = p.get("right_blend", 0.0)
 	if busy > 0.0:  # a segunda mão na arma (a corda da besta, ADR-143)
 		right = right.interpolate_with(p.right, busy)
-	var far := chest * _joint(&"arm_r")
-	short = (right.origin - far).length() - (UPPER + FORE) * 0.985
-	if short > 0.0:
-		chest.origin += (right.origin - far).normalized() * minf(short, 0.2)
+	# Mão longe demais: o tronco inteiro se inclina até ela a partir da bacia, um pouco em cada junta (ADR-161).
+	# Empurrar só o peito entortava a coluna.
+	var bend := Vector3.ZERO
+	var slid := _shift.value + buzz
+	_stack(rot, breath, bend, slid)
+	for k in 4:
+		var miss := _miss(&"arm_l", left.origin, 0.97) + _miss(&"arm_r", right.origin, 0.985)
+		if miss.length() < 0.002:
+			break
+		var arm := chest * CHEST.lerp(NECK, 0.7) - hips * PELVIS
+		bend = (bend + arm.cross(miss) / arm.length_squared() * 1.4).limit_length(BEND_MAX)
+		_stack(rot, breath, bend, slid)
+	# O que ainda falta quem dá é o quadril no banco: o corpo vai todo junto.
+	slid += (_miss(&"arm_l", left.origin, 0.97) + _miss(&"arm_r", right.origin, 0.985)).limit_length(0.1)
+	_stack(rot, breath, bend, slid)
+	var pelvis := hips
 	# Cabeça: olha o alvo e fica quase em pé mesmo com o corpo deitado na curva.
 	var face := Basis.from_euler(Vector3(_gaze.value.x, _gaze.value.y, rot.z * 0.35))
 	var turn := (chest.basis.inverse() * face).get_rotation_quaternion()
 	var neck := chest * LimbIk.about(NECK, Basis(Quaternion.IDENTITY.slerp(turn, 0.4)))
 	head = neck * LimbIk.about(HEAD, Basis(Quaternion.IDENTITY.slerp(turn, 0.6)))
-	for pair: Array in [[&"pelvis", pelvis], [&"spine", spine], [&"chest", chest], [&"neck", neck], [&"head", head]]:
+	for pair: Array in [[&"pelvis", pelvis], [&"spine", waist], [&"chest", chest], [&"neck", neck], [&"head", head]]:
 		skin.place(_id[pair[0]], (pair[1] as Transform3D) * skin.rest(_id[pair[0]]))
 	_arm("l", left, p.get("elbow", ELBOW))
 	_arm("r", right, Vector3(0.75, -0.6, 0.25))
@@ -141,6 +145,30 @@ func animate(dt: float, p: Dictionary) -> void:
 		if i == 0:
 			ankle = ankle.lerp(Vector3(-0.4, 0.1, 0.12), smoothstep(0.0, 1.0, still))
 		_leg(s, hip, ankle, Vector3(side * (0.4 + inner * 0.5 + 1.1 * maxf(0.0, -hang * side)), 0.25, -1.0), -0.25 * out)
+
+
+## Bacia, cintura e peito, cada junta presa na de baixo. `rot`: a pose; `bend`: a inclinação para alcançar.
+func _stack(rot: Vector3, breath: float, bend: Vector3, slid: Vector3) -> void:
+	hips = LimbIk.about(PELVIS, _turned(bend * 0.4) * _pose(rot, SPINE - PELVIS, 0.4, 0.2))
+	hips.origin += slid
+	waist = hips * LimbIk.about(SPINE, _turned(bend * 0.32) * _pose(rot, CHEST - SPINE, 0.32, 0.35))
+	chest = waist * LimbIk.about(CHEST, _turned(bend * 0.28) * _pose(rot + Vector3(breath, 0.0, 0.0), NECK - CHEST, 0.28, 0.45))
+
+
+## A parte de uma junta: inclina `lean` da pose e torce `twist` dela em volta da própria coluna (`along`). Em volta
+## da vertical, com o corpo deitado no tanque, cada junta jogava a de cima para o lado e a coluna fazia um S.
+static func _pose(rot: Vector3, along: Vector3, lean: float, twist: float) -> Basis:
+	return Basis.from_euler(Vector3(rot.x * lean, 0.0, rot.z * lean)) * Basis(along.normalized(), rot.y * twist)
+
+
+static func _turned(v: Vector3) -> Basis:
+	return Basis(v.normalized(), v.length()) if v.length_squared() > 1e-8 else Basis.IDENTITY
+
+
+## Quanto falta para o braço chegar em `hand` sem passar de `most` do comprimento dele.
+func _miss(joint: StringName, hand: Vector3, most: float) -> Vector3:
+	var to := hand - chest * _joint(joint)
+	return to.normalized() * maxf(0.0, to.length() - (UPPER + FORE) * most)
 
 
 func _bar(right: bool, twist: float) -> Transform3D:
