@@ -2,9 +2,9 @@ class_name HistoryPage
 extends Control
 ## HISTÓRICO (ADR-134): os recordes em cima e as últimas partidas embaixo, do online e do roguelike.
 
-const GOLD := Color(1.0, 0.82, 0.32)
-const GREEN := Color(0.5, 0.95, 0.6)
-const DIM := Color(0.98, 0.9, 0.84, 0.6)
+const GOLD := MenuPage.GOLD
+const GREEN := MenuPage.GOOD
+const DIM := Color(TitleLogo.CREAM, 0.7)
 
 var page: MenuPage
 var _tabs := {}

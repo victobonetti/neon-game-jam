@@ -13,6 +13,7 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 @onready var _sandbox_button: Button = %SandboxButton
 @onready var _pvp_button: Button = %PvpButton
 @onready var _history_button: Button = %HistoryButton
+@onready var _credits_button: Button = %CreditsButton
 @onready var _frame: TitleFrame = %Frame
 @onready var _stage: TitleStage = %Stage
 @onready var _mono: ColorRect = %Mono
@@ -31,6 +32,11 @@ func _ready() -> void:
 	_version_label.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_give_back(NotesPage.open(self, ReleaseNotes.ALL), _pvp_button))
+	_credits_button.pressed.connect(func() -> void: _give_back(CreditsPage.open(self, _frame, [$Logo, $Menu, _credits_button]), _credits_button))  # ADR-162
+	_credits_button.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())  # discreto: só o texto acende
+	for c: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color"]:
+		_credits_button.add_theme_color_override(c, TitleLogo.CREAM)
+	_credits_button.focus_entered.connect(func() -> void: _frame.point(null))
 	KeyBindings.load_saved()  # ADR-133
 	_campaign_button.pressed.connect(_open_campaign)
 	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134

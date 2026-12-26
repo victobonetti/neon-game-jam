@@ -136,7 +136,10 @@ func test_life_and_damage() -> void:
 	_open(_rules({"life": 3, "damage": 3}))
 	_to_fight()
 	var f: Object = room.referee.get("fighters")[0]
-	assert_true(float(f.get("max_rider")) >= PvpRun.HEALTH * 2.0, "vida em dobro (%s)" % f.get("max_rider"))
+	# Uma carta sorteada pode tirar vida (CANHÃO DE VIDRO, −30): a regra vale na base, e o lutador entra com ela já com as cartas.
+	assert_almost_eq(room.game.runs[0].health, PvpRun.HEALTH * 2.0, 0.01)
+	assert_almost_eq(float(f.get("max_rider")), room.game.runs[0].stats.max_rider, 0.01)
+	assert_true(float(f.get("max_rider")) >= PvpRun.HEALTH * 1.5, "bem mais vida (%s)" % f.get("max_rider"))
 	assert_true(float(f.get("dmg_out")) >= 2.5, "dano brutal")
 	var mirror := PvpRun.new()
 	mirror.load_state(JSON.parse_string(JSON.stringify(room.game.runs[0].state(false))))

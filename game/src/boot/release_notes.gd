@@ -4,6 +4,10 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.16", "title": "CORNO GAMES", "lines": [
+		"A logo do estúdio aparece quando o jogo abre. Um toque ou uma tecla pula.",
+		"Tela de créditos, no rodapé do menu.",
+	]},
 	{"v": "0.7.15", "title": "COLUNA RETA", "lines": [
 		"O piloto não entorta mais as costas em alta velocidade, nem ao mirar para os lados.",
 	]},

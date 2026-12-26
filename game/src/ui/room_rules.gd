@@ -5,7 +5,7 @@ extends VBoxContainer
 
 signal changed(rules: Dictionary)
 
-const GOLD := Color(1.0, 0.82, 0.32)
+const GOLD := MenuPage.GOLD
 const CELL := Vector2(122, 30)
 const SHORT := {"anel": "ANEL", "serra": "SERRA", "brejo": "BREJO", "torcido": "TORCIDO"}
 const STAGES := 5  ## etapas da caçada

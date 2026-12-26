@@ -28,7 +28,7 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 	for note in notes:
-		var head := MenuPage.label("%s   %s" % [note.v, note.title], 14, Color(1.0, 0.82, 0.32))
+		var head := MenuPage.label("%s   %s" % [note.v, note.title], 14, MenuPage.GOLD)
 		list.add_child(head)
 		for line: String in note.lines:
 			var row := HBoxContainer.new()
