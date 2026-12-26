@@ -20,6 +20,7 @@ Três níveis, escritos à mão no `WeaponCatalog` (`level`). Contam a mira, o t
 
 - Aparece no alto do palco da carta: a palavra e três traços inclinados. A palavra dispensa distinguir as cores.
 - Vale para a primária, a secundária e a pesada. As cartas de melhoria não mostram.
+- Ordem das cartas (0.7.28): a recomendada da classe primeiro, como já era; as outras, da mais fácil para a mais difícil.
 
 ## 3. Consequências
 - Arma nova precisa de um nível; um teste cobra, e cobra também uma fácil em cada escolha.
