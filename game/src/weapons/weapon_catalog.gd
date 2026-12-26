@@ -28,36 +28,40 @@ const HEAVY := &"pesada"
 const CATEGORIES: Array[StringName] = [&"fisica", &"leve", &"pesada"]
 const CATEGORY_NAMES := {&"fisica": "PRIMÁRIA", &"leve": "SECUNDÁRIA", &"pesada": "PESADA"}
 
-## id → nome na tela, nome curto (barra de armas), categoria, cor e o que faz.
+## Quanto a arma pede de quem joga (ADR-174): mira, tempo certo e o que acontece quando se erra.
+## Não mede a força dela.
+const LEVELS: Array[String] = ["FÁCIL", "MÉDIA", "DIFÍCIL"]
+
+## id → nome na tela, nome curto (barra de armas), categoria, dificuldade (1 a 3), cor e o que faz.
 const DATA := {
-	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "color": Color(1.0, 0.34, 0.24),
+	&"lanca": {"name": "BASTONETE MEDIEVAL", "short": "BASTONETE", "slot": &"fisica", "level": 2, "color": Color(1.0, 0.34, 0.24),
 		"desc": "A mais longa. Segure o clique: acerta quem vem de frente. Quebra no capacete ou no 2º golpe no peito e se refaz em 4 s."},
-	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "color": Color(0.85, 0.62, 0.36),
+	&"bastao": {"name": "BASTÃO TUNG TUNG", "short": "BASTÃO", "slot": &"fisica", "level": 1, "color": Color(0.85, 0.62, 0.36),
 		"desc": "Taco pesado, carrega sozinho. Clique: joga longe. Segure: gira até cansar."},
-	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "color": Color(0.3, 1.0, 0.95),
+	&"espada": {"name": "ESPADA DE LUZ", "short": "ESPADA", "slot": &"fisica", "level": 2, "color": Color(0.3, 1.0, 0.95),
 		"desc": "Raspa no chão e carrega. Clique: corte rápido. Segure: gira. Corta balas."},
-	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "color": Color(0.72, 0.32, 1.0),
+	&"machado": {"name": "MACHADO DO VAZIO", "short": "MACHADO", "slot": &"fisica", "level": 1, "color": Color(0.72, 0.32, 1.0),
 		"desc": "Clique: varre 180° à frente. Segure: vai e volta sem parar. Aparado, parte do dano passa."},
-	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "color": Color(1.0, 0.75, 0.3),
+	&"pistola": {"name": "PISTOLA", "short": "PISTOLA", "slot": &"leve", "level": 2, "color": Color(1.0, 0.75, 0.3),
 		"desc": "Clique: tiro. Aparar: mira. Recarrega sozinha, munição sem fim."},
-	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "color": Color(0.95, 0.5, 0.35),
+	&"escopeta": {"name": "ESCOPETA REMENDADA", "short": "ESCOPETA", "slot": &"leve", "level": 2, "color": Color(0.95, 0.5, 0.35),
 		"desc": "Dois tiros colados, arrasadores de perto. Aparar: mira."},
-	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "color": Color(1.0, 0.5, 0.12),
+	&"rastro": {"name": "CHAMAS", "short": "CHAMAS", "slot": &"leve", "level": 1, "color": Color(1.0, 0.5, 0.12),
 		"desc": "Segure o clique: o escapamento cospe fogo para trás e deixa um rastro na pista."},
-	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "color": Color(0.95, 0.85, 0.55),
+	&"metralhadora": {"name": "METRALHADORA", "short": "METRAL.", "slot": &"pesada", "level": 2, "color": Color(0.95, 0.85, 0.55),
 		"desc": "Segure o clique: rajada contínua. Aparar: mira. Pentes só nas caixas da pista."},
-	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "color": Color(0.75, 0.85, 0.3),
+	&"bazuca": {"name": "BAZUCA", "short": "BAZUCA", "slot": &"pesada", "level": 2, "color": Color(0.75, 0.85, 0.3),
 		"desc": "Explosão que joga todo mundo longe; dois em cheio derrubam. Aparar: mira. Foguetes só nas caixas da pista."},
-	&"nuke": {"name": "NUKE", "short": "NUKE", "slot": &"pesada", "color": Color(1.0, 0.9, 0.2),
+	&"nuke": {"name": "NUKE", "short": "NUKE", "slot": &"pesada", "level": 3, "color": Color(1.0, 0.9, 0.2),
 		"desc": "Só um botão. O círculo mostra onde: aperte, e a maior explosão do jogo cai do céu e fura a couraça. Mais bombas nas caixas."},
 	## No fim: a rede manda o índice da arma.
-	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "color": Color(0.3, 0.85, 1.0),
+	&"escudo": {"name": "ESCUDO DE CHOQUE", "short": "ESCUDO", "slot": &"fisica", "level": 3, "color": Color(0.3, 0.85, 1.0),
 		"desc": "Clique: arremessa e volta. Aparar: abre na frente; aberto, bata com a moto em alta."},
-	&"granada": {"name": "GRANADA DE LUZ", "short": "GRANADA", "slot": &"leve", "color": Color(1.0, 0.95, 0.78),
+	&"granada": {"name": "GRANADA DE LUZ", "short": "GRANADA", "slot": &"leve", "level": 3, "color": Color(1.0, 0.95, 0.78),
 		"desc": "Clique: joga à frente. O clarão cega os rivais, nunca você, e cego leva +30% de dano."},
-	&"besta": {"name": "BESTA DE NEON", "short": "BESTA", "slot": &"leve", "color": Color(1.0, 0.25, 0.5),
+	&"besta": {"name": "BESTA DE NEON", "short": "BESTA", "slot": &"leve", "level": 3, "color": Color(1.0, 0.25, 0.5),
 		"desc": "Segure para carregar, solte para atirar. Cheia, dói muito. Aparar: mira."},
-	&"drone": {"name": "DRONE CAÇADOR", "short": "DRONE", "slot": &"pesada", "color": Color(1.0, 0.42, 0.22),
+	&"drone": {"name": "DRONE CAÇADOR", "short": "DRONE", "slot": &"pesada", "level": 1, "color": Color(1.0, 0.42, 0.22),
 		"desc": "Clique: ele voa reto, gruda no primeiro rival e atira por 6 s. Suas mãos ficam livres. Mais drones nas caixas."},
 }
 
@@ -86,6 +90,11 @@ static func color_of(id: StringName) -> Color:
 
 static func desc_of(id: StringName) -> String:
 	return DATA.get(id, {}).get("desc", "")
+
+
+## 1 = fácil, 2 = média, 3 = difícil; 0 para armas desconhecidas.
+static func level_of(id: StringName) -> int:
+	return DATA.get(id, {}).get("level", 0)
 
 
 ## Categoria (coldre) da arma; vazia para armas desconhecidas.
