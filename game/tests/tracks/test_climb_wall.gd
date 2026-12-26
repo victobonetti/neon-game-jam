@@ -83,35 +83,57 @@ func test_fast_bikes_climb_and_come_back_down() -> void:
 			assert_true(sim.speed > 40.0, "sem perder o embalo (%.0f)" % sim.speed)
 
 
-func test_slow_bikes_slide_off() -> void:
+## Quanto mais rápido, mais alto a moto se segura; sem degrau em velocidade nenhuma.
+func test_height_follows_speed() -> void:
+	var last := 0.0
+	for v in 60:
+		var a := BikeSim.hold_angle(float(v))
+		assert_true(a >= last and (v == 0 or a - last < 0.09), "sem degrau a %d m/s" % v)
+		last = a
+	assert_almost_eq(BikeSim.hold_angle(BikeSim.WALL_SPEED), PI * 0.5, 0.02, "WALL_SPEED sai da conta")
 	for t in _tracks():
 		var m := _middle(t)
-		var sim := _sim(t, 12.0, t.limit_at(m) - 0.8, m)
-		sim.step(BikeIntent.new(), 1.0 / 60.0)
-		assert_true(sim.wall_slip > 0.5, "avisa")
-		for i in 60:
-			sim.step(BikeIntent.new(), 1.0 / 60.0)
-		assert_true(sim.on_wall() < 0.3, "escorregou: %.2f" % sim.on_wall())
-		var fast := _sim(t, 40.0, t.limit_at(m) - 0.8, m)
-		fast.step(BikeIntent.new(1.0), 1.0 / 60.0)
-		assert_eq(fast.wall_slip, 0.0, "rápida, segura")
+		var rest: Array[float] = []
+		for v: float in [6.0, 14.0, 20.0, 40.0]:
+			var sim := _sim(t, v, t.limit_at(m) - 0.8, m)
+			for i in 300:
+				sim.s = m  # sempre no meio do trecho
+				sim.speed = v
+				sim.step(BikeIntent.new(), 1.0 / 60.0)
+			rest.append(sim.x)
+		assert_true(rest[0] < rest[1] and rest[1] < rest[2] and rest[2] < rest[3], "alturas %s" % [rest])
 
 
-func test_the_brake_jumps_off_the_wall() -> void:
+## Tirar a mão ou frear na parede faz descer rolando: nunca solta, nem pula de lugar, nem dói.
+func test_losing_speed_rolls_down_gently() -> void:
+	for t in _tracks():
+		var m := _middle(t) - 8.0
+		for brake: float in [0.0, 1.0]:
+			var sim := _sim(t, 34.0, t.limit_at(m) - 0.8, m)
+			var worst := 0.0
+			for i in 240:
+				var before := sim.world_position()
+				var v := sim.speed
+				sim.step(BikeIntent.new(0.0, brake), 1.0 / 60.0)
+				worst = maxf(worst, before.distance_to(sim.world_position()) * 60.0 - v * 1.25)
+				if sim.mode != BikeSim.Mode.TRACK or not sim.events.is_empty():
+					assert_true(false, "caiu: %s" % [sim.events])
+					return
+			assert_true(worst < 7.0, "desce sem tranco (%.1f m/s)" % worst)
+			assert_true(sim.on_wall() < 0.2, "e termina embaixo")
+
+
+## Uma explosão lá em cima joga na pista, inteira.
+func test_a_blast_on_the_wall_lands_on_the_road() -> void:
 	for t in _tracks():
 		var m := _middle(t) - 10.0
 		var sim := _sim(t, 40.0, t.limit_at(m) - 0.8, m)
-		sim.step(BikeIntent.new(1.0), 1.0 / 60.0)
-		sim.step(BikeIntent.new(0.0, 1.0), 1.0 / 60.0)
-		assert_eq(sim.mode, BikeSim.Mode.AIR, "largou a parede")
-		var bad := false
+		sim.blast(Vector3.UP * 2.0)
 		for i in 150:
 			sim.step(BikeIntent.new(), 1.0 / 60.0)
-			bad = bad or sim.events.has(&"hard_land") or sim.events.has(&"crooked_land")
 			if sim.mode == BikeSim.Mode.TRACK:
 				break
-		assert_true(sim.mode == BikeSim.Mode.TRACK and sim.x < t.wall_from, "pousou na pista (x = %.1f)" % sim.x)
-		assert_true(not bad and sim.speed > 33.0, "inteira e com embalo (%.0f)" % sim.speed)
+		assert_true(sim.mode == BikeSim.Mode.TRACK and sim.on_wall() < 0.5 and sim.stagger < 0.1, "pousou (x = %.1f)" % sim.x)
 
 
 func test_heavy_machines_stay_down() -> void:

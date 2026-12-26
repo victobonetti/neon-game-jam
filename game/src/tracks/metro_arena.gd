@@ -724,7 +724,7 @@ func _build_rooms() -> void:
 
 ## Trilho velho na volta, trilho novo nos túneis e as fitas que marcam por onde o trem passa.
 func _build_rails() -> void:
-	ClimbWall.build(self, track, shade, Color(0.62, 0.64, 0.72))
+	ClimbWall.build(self, track, shade, Color(0.3, 0.34, 0.5), 1.9, Vector2(4.5, 4.0))
 	var length := track.length()
 	var n := roundi(length / 1.6)
 	for i in n:

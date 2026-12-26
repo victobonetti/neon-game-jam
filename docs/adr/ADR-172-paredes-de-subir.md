@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito como protótipo: o responsável testa antes de ir para os outros mapas |
+| **Status** | Aceito como protótipo; revisto pelo ADR-173 (velocidade mínima, salto no freio e sinalização) |
 | **Data** | 2026-12-26 |
 | **Estende** | ADR-16 (parede inclinada), ADR-76 (online), ADR-164 (LINHA ZERO), ADR-166 (traçado) |
 
