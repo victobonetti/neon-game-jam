@@ -61,7 +61,8 @@ func _ready() -> void:
 	if room != "" and not link_used:
 		link_used = true
 		_code.text = room
-		_ask({"m": "join", "code": room})
+		# Depois do foco adiado do menu: aberta antes, a escolha da classe perdia o foco e o Enter acionava o menu.
+		_ask.call_deferred({"m": "join", "code": room})
 	else:
 		client.resume()
 
