@@ -50,7 +50,7 @@ func _ready() -> void:
 
 ## Mapa da sessão (ADR-50): o anel por padrão; a campanha troca pela Serra.
 func _make_track() -> RingTrack:
-	return RingTrack.with_walls() if map_id() == &"anel" else RingTrack.new()
+	return TrackOf.map(map_id())
 
 
 func map_id() -> StringName:

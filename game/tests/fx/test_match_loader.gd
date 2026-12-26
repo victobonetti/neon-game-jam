@@ -12,11 +12,30 @@ func test_every_listed_script_exists() -> void:
 func test_arenas_build_in_many_parts() -> void:
 	for map: StringName in MatchLoader.ARENAS:
 		var arena: Node3D = (load(MatchLoader.ARENAS[map]) as GDScript).new()
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack, &"metro": MetroTrack}.get(map, RingTrack).new()
+		var track: RingTrack = TrackOf.map(map)
 		var steps: Array[Callable] = arena.call("build_steps", track)
 		var least := 3 if map == &"treino" else 20  # o do tutorial (ADR-114) é tão simples que cabe em três
 		assert_true(steps.size() >= least and steps.size() <= MatchLoader.PARTS, "%s: %d partes" % [map, steps.size()])
 		arena.free()
+
+
+## O cenário da tela de carga é feito sobre a mesma pista em que a moto anda: já faltou a parede do anel.
+func test_the_loader_builds_over_the_track_of_the_fight() -> void:
+	for map: StringName in MatchLoader.ARENAS:
+		var loader := MatchLoader.new()
+		loader._map = map
+		var steps := loader._steps()
+		var first := steps.size() - MatchLoader.PARTS - 3
+		steps[first].call()
+		steps[first + 1].call()
+		var arena := MatchLoader.take_arena(map)
+		var used: RingTrack = arena.get("track")
+		var ride := TrackOf.map(map)
+		assert_true(used.get_script() == ride.get_script(), "traçado de %s" % map)
+		assert_eq(used.walls, ride.walls, "paredes de %s" % map)
+		arena.free()
+		loader.free()
+	assert_true(not TrackOf.map(&"anel").walls.is_empty(), "o anel tem paredes")
 
 
 ## Cena que já responde pelo mapa da próxima luta, como a sessão depois de a corrida avançar.

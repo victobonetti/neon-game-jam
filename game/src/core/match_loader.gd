@@ -179,7 +179,7 @@ func _steps() -> Array[Callable]:
 			_arena.visible = false
 			add_child(_arena))
 		# Cada parte do cenário só existe depois do passo acima: por isso o passo pede a próxima da lista.
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack, &"metro": MetroTrack}.get(_map, RingTrack).new()
+		var track: RingTrack = TrackOf.map(_map)
 		var parts: Array[Callable] = []
 		steps.append(func() -> void: parts.append_array(_arena.call("build_steps", track)))
 		for i in PARTS:

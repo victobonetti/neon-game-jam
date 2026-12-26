@@ -510,17 +510,7 @@ func _open_round() -> void:
 	phase = Phase.LOADING
 	deadline = now + LOAD_TIME
 	_clear_round()
-	match game.map_id():
-		&"serra":
-			track = SerraTrack.new()
-		&"brejo":
-			track = BrejoTrack.new()
-		&"torcido":
-			track = TorcidoTrack.new()
-		&"metro":
-			track = MetroTrack.new()
-		_:
-			track = RingTrack.with_walls()
+	track = TrackOf.map(game.map_id())
 	rules = PvpRun.base_rules(mode)
 	referee = Referee.new()
 	referee.set("rules", rules)
