@@ -4,12 +4,16 @@ extends "res://src/core/joust_session.gd"
 ## jogador invulnerável e munição sem fim. U abre os aprimoramentos: qualquer um, quantos quiser.
 
 const TreinoArena := preload("res://src/tracks/treino_arena.gd")
-const MAP := &"treino"
+const MetroArena := preload("res://src/tracks/metro_arena.gd")
+const MAPS := {&"treino": "TREINO", &"metro": "LINHA ZERO"}  ## ADR-164
+const PATH := "res://src/core/sandbox_session.tscn"
 
 const REVIVE_DELAY := 4.0  ## s de jogo com a moto caída antes de voltar
 const DOLL_DELAY := 1.5  ## o mesmo para um boneco parado
 ## Bonecos parados: [m à frente da largada, x]. Três lado a lado, um sozinho e dois em fila; o meio da pista fica livre.
 const DOLLS := [[90.0, -8.0], [90.0, -4.0], [90.0, 4.0], [170.0, -3.5], [280.0, 4.0], [286.0, 4.0]]
+## Na LINHA ZERO: três lado a lado, dois em fila, um sozinho e um no trilho, para o trem.
+const METRO_DOLLS := [[82.0, -4.4], [82.0, -1.8], [82.0, 4.2], [130.0, 2.5], [170.0, -3.0], [262.0, 3.6], [268.0, 3.6]]
 
 var run := SandboxRun.new()
 var panel: SandboxPanel
@@ -56,13 +60,15 @@ func _ready() -> void:
 		if id == &"colapso":
 			_collapse_fx(point))
 	use_upgrades(SandboxRun.kept)
+	if SandboxRun.map == &"metro":
+		MetroLine.start(self, randi() & 0xffffff)
 
 
 func _spawn_rivals() -> void:
 	super()
 	_movers = rivals.size()
 	_start_s = (bike.get("sim") as BikeSim).s
-	for k in DOLLS.size():
+	for k in dolls().size():
 		_stand_doll(k)
 	for i in rivals.size():
 		_team(i + 1)
@@ -77,19 +83,30 @@ func _team(index: int) -> void:
 func _stand_doll(k: int, slot: int = -1) -> void:
 	var way := (bike.get("sim") as BikeSim).direction if slot < 0 else _way
 	_way = way
-	spawn_rival(track.wrap_s(_start_s + float(DOLLS[k][0]) * way), DOLLS[k][1], -way, RivalModel.PALETTES[0], 91 + k, slot, &"boneco")
+	spawn_rival(track.wrap_s(_start_s + float(dolls()[k][0]) * way), dolls()[k][1], -way, RivalModel.PALETTES[0], 91 + k, slot, &"boneco")
 
 
 func map_id() -> StringName:
-	return MAP
+	return SandboxRun.map
+
+
+func dolls() -> Array:
+	return METRO_DOLLS if SandboxRun.map == &"metro" else DOLLS
+
+
+func _make_track() -> RingTrack:
+	return MetroTrack.new() if SandboxRun.map == &"metro" else super()
 
 
 func _make_arena() -> Node3D:
-	return TreinoArena.new()
+	return MetroArena.new() if SandboxRun.map == &"metro" else TreinoArena.new()
 
 
 func _build_environment() -> void:
-	TreinoArena.make_environment(self)
+	if SandboxRun.map == &"metro":
+		MetroArena.make_environment(self)
+	else:
+		TreinoArena.make_environment(self)
 	add_child(RenderQuality.new())
 
 
@@ -103,9 +120,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_panel() -> void:
 	if is_instance_valid(panel) or SettingsPanel.is_open(get_tree()):
 		return
-	panel = SandboxPanel.new(run)
+	panel = SandboxPanel.new(run, MAPS[SandboxRun.map])
+	panel.map_picked.connect(_change_map)
 	panel.closed.connect(use_upgrades)
 	ui.add_child(panel)
+
+
+## O outro mapa: a cena recomeça nele, com os mesmos aprimoramentos.
+func _change_map() -> void:
+	SandboxRun.map = &"metro" if SandboxRun.map == &"treino" else &"treino"
+	MatchLoader.go(get_tree(), PATH, SandboxRun.map)
 
 
 ## Põe em jogo só as melhorias `ids`; o que estava ligado antes sai por inteiro.
@@ -179,7 +203,7 @@ func _revive(index: int) -> void:
 	var p := bike.get("sim") as BikeSim
 	var s := track.wrap_s(p.s + track.length() * (0.4 + 0.1 * index))
 	var palette: Dictionary = RivalModel.PALETTES[(index - 1) % RivalModel.PALETTES.size()]
-	spawn_rival(s, -3.0 + 3.0 * (index - 1), -p.direction, palette, 7 + index * 13, index)
+	spawn_rival(s, clampf(-3.0 + 3.0 * (index - 1), -4.0, 4.0), -p.direction, palette, 7 + index * 13, index)
 	_make_dummy(index)
 	_team(index)
 	old.queue_free()

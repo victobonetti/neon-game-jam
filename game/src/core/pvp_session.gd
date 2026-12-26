@@ -153,6 +153,10 @@ func map_id() -> StringName:
 	return id if CampaignRun.MAPS.has(id) else &"anel"
 
 
+func train_seed() -> int:
+	return int(client.round_data.get("train", 0))
+
+
 func _make_referee() -> Node:
 	var r := NetReferee.new()
 	r.client = client

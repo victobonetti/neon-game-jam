@@ -3,8 +3,8 @@ extends Button
 ## Um mapa para escolher (ADR-104): o traçado da pista de verdade, visto de cima e um pouco de lado, e
 ## o nome. Aceso = entra no sorteio da partida.
 
-const SIZE := Vector2(122, 58)
-const COLORS := {"anel": Color(0.31, 1.0, 0.88), "serra": Color(1.0, 0.72, 0.36), "brejo": Color(0.45, 0.62, 1.0), "torcido": Color(1.0, 0.2, 0.28)}
+const SIZE := Vector2(116, 58)
+const COLORS := {"anel": Color(0.31, 1.0, 0.88), "serra": Color(1.0, 0.72, 0.36), "brejo": Color(0.45, 0.62, 1.0), "torcido": Color(1.0, 0.2, 0.28), "metro": Color(0.72, 0.42, 1.0)}
 
 static var _plans := {}  ## id → pontos de 0 a 1
 
@@ -15,17 +15,31 @@ var note := ""  ## rounds em que ele cai, na ordem escolhida (ADR-105)
 static func plan(map: String) -> PackedVector2Array:
 	if _plans.has(map):
 		return _plans[map]
-	var track: RingTrack = {"serra": SerraTrack, "brejo": BrejoTrack, "torcido": TorcidoTrack}.get(map, RingTrack).new()
+	var track: RingTrack = {"serra": SerraTrack, "brejo": BrejoTrack, "torcido": TorcidoTrack, "metro": MetroTrack}.get(map, RingTrack).new()
 	var out := PackedVector2Array()
 	var box := Rect2()
-	for i in 97:
-		var p := track.to_world(track.length() * i / 96.0, 0.0)
+	var points: Array = range(97).map(func(i: int) -> Vector3: return track.to_world(track.length() * i / 96.0, 0.0))
+	if track is MetroTrack:
+		points = _metro_plan(track)
+	for i in points.size():
+		var p: Vector3 = points[i]
 		var q := Vector2(p.x - p.z * 0.35, p.z * 0.6 - p.y)
 		box = Rect2(q, Vector2.ZERO) if i == 0 else box.expand(q)
 		out.append(q)
 	for i in out.size():
 		out[i] = (out[i] - box.get_center()) / maxf(box.size.x / 1.9, box.size.y)
 	_plans[map] = out
+	return out
+
+
+## O círculo e a cruz da LINHA ZERO num traço só: a volta inteira a partir de uma boca, um túnel, um quarto
+## de volta por cima do que já está riscado e o outro túnel.
+static func _metro_plan(track: RingTrack) -> Array:
+	var quarter := track.length() / 4.0
+	var out := range(97).map(func(i: int) -> Vector3: return track.to_world(quarter * (0.5 + i / 24.0), 0.0))
+	out.append(track.to_world(quarter * 2.5, 0.0))
+	out.append_array(range(25).map(func(i: int) -> Vector3: return track.to_world(quarter * (2.5 + i / 24.0), 0.0)))
+	out.append(track.to_world(quarter * 1.5, 0.0))
 	return out
 
 

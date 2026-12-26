@@ -2,7 +2,7 @@ extends SceneTree
 ## Teste de fumaça de um servidor do PvP que já está no ar (ADR-76): cria salas, entra com o código,
 ## escolhe cartas, larga e manda fotos por alguns segundos, como os jogadores de cada sala.
 ##
-##   godot --headless --path game --script res://tests/net/server_smoke.gd -- --url=ws://localhost:9080 [--rooms=4] [--time=5] [--mode=arena] [--players=4]
+##   godot --headless --path game --script res://tests/net/server_smoke.gd -- --url=ws://localhost:9080 [--rooms=4] [--time=5] [--mode=arena] [--players=4] [--map=metro]
 ##
 ## Sai com código 0 se todas as salas lutaram.
 
@@ -91,6 +91,7 @@ var start := 0.0
 
 func _initialize() -> void:
 	var url := "ws://127.0.0.1:9080"
+	var map := ""
 	var rooms := 1
 	var mode := "duelo"
 	var players := 2
@@ -105,12 +106,17 @@ func _initialize() -> void:
 			mode = arg.substr(7)
 		elif arg.begins_with("--players="):
 			players = arg.substr(10).to_int()
+		elif arg.begins_with("--map="):
+			map = arg.substr(6)
 	Engine.max_fps = 120
 	for i in rooms:
 		var room := {}
 		for k in players:
 			var b := Bot.new()
 			b.mode = mode
+			if map != "":
+				b.rules.maps = [map]
+				b.rules.order = [map]
 			b.players = players
 			b.host = k == 0
 			b.room = room

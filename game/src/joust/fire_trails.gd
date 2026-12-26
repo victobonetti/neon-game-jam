@@ -68,7 +68,7 @@ func scatter(owner: int, center: Vector3, radius: float, clock: float, track: Ri
 			if track.twisted:
 				at = NukeState.around(track, center, a, radius * float(ring[0]))
 			var t := track.project(at)
-			if absf(t.y) > track.half_width:
+			if absf(t.y) > track.half_width or track.walled and track.blocks(center + Vector3.UP * 0.5, at + Vector3.UP * 0.5):
 				continue
 			var up := track.up_at(t.x)
 			flames.append(Flame.new(track.to_world(t.x, t.y) + up * 0.05, clock, owner, t.x, t.y, true, own))

@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.17", "title": "LINHA ZERO", "lines": [
+		"Mapa novo: um metrô abandonado, estreito e pichado. Corredor em círculo, dois túneis em cruz e uma estação no meio.",
+		"De tempos em tempos um trem corta um dos túneis e derruba quem estiver no trilho. Quando a luz ficar vermelha, saia.",
+		"Empurrou alguém para a frente do trem? O abate é seu.",
+		"As paredes seguram tiros e explosões. É mapa de luta de perto.",
+		"Jogue no duelo e na arena online, contra bots e no sandbox (botão MAPA).",
+	]},
 	{"v": "0.7.16", "title": "CORNO GAMES", "lines": [
 		"A logo do estúdio aparece quando o jogo abre. Um toque ou uma tecla pula.",
 		"Tela de créditos, no rodapé do menu.",

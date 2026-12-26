@@ -10,6 +10,7 @@ const ARENAS := {
 	&"serra": "res://src/tracks/serra_arena.gd",
 	&"brejo": "res://src/tracks/brejo_arena.gd",
 	&"torcido": "res://src/tracks/torcido_arena.gd",
+	&"metro": "res://src/tracks/metro_arena.gd",
 	&"treino": "res://src/tracks/treino_arena.gd",
 }
 ## Das folhas para o tronco: cada um já encontra carregado aquilo de que depende.
@@ -178,7 +179,7 @@ func _steps() -> Array[Callable]:
 			_arena.visible = false
 			add_child(_arena))
 		# Cada parte do cenário só existe depois do passo acima: por isso o passo pede a próxima da lista.
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack}.get(_map, RingTrack).new()
+		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack, &"metro": MetroTrack}.get(_map, RingTrack).new()
 		var parts: Array[Callable] = []
 		steps.append(func() -> void: parts.append_array(_arena.call("build_steps", track)))
 		for i in PARTS:

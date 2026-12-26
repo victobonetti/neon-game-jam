@@ -71,6 +71,11 @@ var _shield_at := 0.3  ## s antes do contato para acender a aura
 var _feinted := false
 var _read := false
 var _turn_cooldown := 0.0
+## O trem da LINHA ZERO (ADR-164) e o relógio dele; null nos outros mapas.
+var train: MetroTrain
+var time := 0.0
+var _tunnel := -1  ## boca em que vai entrar ou por onde vai sair
+var _mouth_seen := -1  ## boca para a qual já decidiu
 var _turn_sign := 0  ## curva de volta em andamento: lado da direção (ADR-72)
 var _turn_from := 1
 var _intent := BikeIntent.new()
@@ -132,6 +137,8 @@ func think(dt: float) -> BikeIntent:
 	shield_up = false
 	if hold:
 		_intent.brake = 1.0
+		return _intent
+	if me.track.walled and me.mode != BikeSim.Mode.AIR and _drive_metro():
 		return _intent
 	if me.is_off_track():
 		# No platô: vai reto para a crista e acelera tudo; depois do salto, volta para a pista.
@@ -333,7 +340,7 @@ func _update_ramp_plan() -> void:
 	_lane_min = -INF
 	_leave_inside = false
 	var field := me.track.field
-	if field == null:
+	if field == null or me.track.walled:
 		return
 	var d := INF
 	for side: float in [1.0, -1.0]:
@@ -351,6 +358,151 @@ func _update_ramp_plan() -> void:
 	if _ramp_choice > 0 and not boosting and d > 25.0 and d < 165.0:
 		_lane_goal = -me.track.half_width - 6.0
 		_leave_inside = true
+
+
+# --- LINHA ZERO (ADR-164) -------------------------------------------------------------------------
+
+const TUNNEL_CHANCE := 0.22  ## de cortar caminho por um túnel ao passar na boca
+const TUNNEL_SPEED := 21.0  ## m/s
+
+
+## Túneis e trem. Verdadeiro: já decidiu este passo.
+func _drive_metro() -> bool:
+	var f := me.track.field as MetroField
+	if me.mode == BikeSim.Mode.FIELD:
+		_drive_tunnel(f)
+		return true
+	if _dodge_train():
+		return true
+	if boosting or _turn_sign != 0:
+		_tunnel = -1
+		return false
+	var length := me.track.length()
+	for k in MetroField.TUNNELS:
+		var ahead := wrapf(f.mouth_s(k) - me.s, -length * 0.5, length * 0.5) * me.direction
+		if ahead < -14.0 or ahead > 45.0:
+			if _mouth_seen == k:
+				_mouth_seen = -1
+				_tunnel = -1
+			continue
+		if _mouth_seen != k:
+			_mouth_seen = k
+			var rushed := target != null and head_on() and along_distance(me, target) > 0.0 and along_distance(me, target) < 60.0
+			_tunnel = k if not rushed and not _line_busy(MetroField.way(k)) and rng.randf() < TUNNEL_CHANCE else -1
+		if _tunnel != k:
+			continue
+		if ahead > 13.0:
+			_cruise(me.track.half_width - 1.5)  # abre a curva
+			_hold_speed(lerpf(12.0, 30.0, clampf((ahead - 13.0) / 25.0, 0.0, 1.0)))
+		else:
+			_aim_at(MetroField.way(k) * 36.0, 12.0)
+		return true
+	return false
+
+
+func _drive_tunnel(f: MetroField) -> void:
+	_turn_sign = 0
+	var p := me.field_pos
+	var r := Vector2(p.x, p.z).length()
+	var arm := MetroField.arm_of(p.x, p.z)
+	var k := train.pass_at(time) if train != null else -1
+	if k >= 0 and train.in_line(p, k, 1.5) and train.eta(p, k, time) > -MetroTrain.LENGTH / MetroTrain.SPEED:
+		# Está no trilho: sai pelo lado mais perto, a boca ou o canto da estação.
+		var side := Vector3(-train.way(k).z, 0.0, train.way(k).x)
+		if r > 36.0:
+			var out := MetroField.way(arm)
+			_aim_at(out * 57.0 + Vector3(-out.z, 0.0, out.x) * 16.0 * me.direction, 60.0)
+		else:
+			_aim_at(side * 12.0 * (1.0 if p.dot(side) >= 0.0 else -1.0), 40.0 if r > MetroField.STATION else 24.0)
+		return
+	if _tunnel < 0:
+		_tunnel = arm
+	if k >= 0 and r <= MetroField.STATION:
+		# Fora do trilho, com o trem vindo: sai pelo túnel do lado em que já está, sem cruzar a linha.
+		for j in MetroField.TUNNELS:
+			if not _line_busy(MetroField.way(j)) and MetroField.way(j).dot(p) > 0.0:
+				_tunnel = j
+		_aim_at(MetroField.way(_tunnel) * (r + 12.0), 14.0)
+		return
+	if k >= 0 and r < MetroField.STATION + 7.0 and me.forward_vector().dot(MetroField.way(arm)) < -0.3:
+		_aim_at(p + me.forward_vector(), 0.0)  # chegando à estação: espera ele passar
+		return
+	if r > MetroField.STATION and arm == _tunnel and me.forward_vector().dot(MetroField.way(arm)) < 0.2:
+		_aim_at(MetroField.way(arm) * 6.0, TUNNEL_SPEED)  # entrando
+		return
+	if r <= MetroField.STATION and arm == _tunnel:
+		# Na estação escolhe por onde sai: a boca do lado do alvo, longe do trem.
+		var best := -INF
+		for j in MetroField.TUNNELS:
+			var w := MetroField.way(j)
+			if j == arm or _line_busy(w):
+				continue
+			var score := rng.randf() * 0.6 + (w.dot(target.world_position().normalized()) if target != null else 0.0)
+			if score > best:
+				best = score
+				_tunnel = j
+	var exit := MetroField.way(_tunnel)
+	if r > MetroField.STATION - 3.0 and arm == _tunnel:
+		_aim_at(exit * (r + 12.0), TUNNEL_SPEED if r < 38.0 else 14.0)
+	elif r > 6.0 and arm != _tunnel and p.normalized().dot(exit) < 0.3:
+		_aim_at(exit * 2.0, 13.0)
+	else:
+		_aim_at(exit * MetroField.STATION, 14.0)
+
+
+## O trem vai passar (ou está passando) por esse túnel?
+func _line_busy(w: Vector3) -> bool:
+	if train == null:
+		return false
+	var k := train.pass_at(time)
+	return k >= 0 and absf(train.way(k).dot(w)) > 0.9
+
+
+## No corredor, chegando ao cruzamento com o trem a caminho: para antes, ou passa se dá tempo.
+func _dodge_train() -> bool:
+	var k := train.pass_at(time) if train != null else -1
+	if k < 0:
+		return false
+	var length := me.track.length()
+	for end: float in [-1.0, 1.0]:
+		var cross := me.track.project(train.way(k) * me.track.radius * end)
+		var ahead := wrapf(cross.x - me.s, -length * 0.5, length * 0.5) * me.direction
+		var comes := train.eta(me.track.to_world(cross.x, 0.0), k, time)
+		var ends := comes + MetroTrain.LENGTH / MetroTrain.SPEED + 0.3
+		var room := MetroTrain.HALF + 3.0
+		if ends < 0.0 or ahead < -room or ahead > 60.0:
+			continue
+		if ahead < room - 1.0 or (ahead + room) / maxf(me.speed, 6.0) < comes - 0.6:
+			if ahead < room + 2.0:
+				_turn_sign = 0
+				_cruise(me.x)
+				_intent.throttle = 1.0
+				return true
+			continue  # passa antes dele com folga
+		if (ahead - room) / maxf(me.speed, 1.0) > ends:
+			continue  # quando chegar, ele já passou
+		var stop := ahead - room - 5.0
+		if me.speed * me.speed / (2.0 * me.stats.brake_deceleration) > stop - 6.0 or stop < 3.0:
+			_turn_sign = 0
+			_cruise(me.x)
+			_intent.throttle = 0.0
+			_intent.brake = 1.0
+			return true
+	return false
+
+
+## Vira para um ponto do mundo e procura a velocidade `speed`.
+func _aim_at(goal: Vector3, speed: float) -> void:
+	var way := goal - me.world_position()
+	var now := BikeSim.vector_yaw(me.forward_vector())
+	var off := wrapf(BikeSim.vector_yaw(way) - now, -PI, PI)
+	_intent.steer = clampf(off * 2.4, -1.0, 1.0)
+	_hold_speed(speed if absf(off) < 0.9 else minf(speed, 11.0))
+
+
+func _hold_speed(speed: float) -> void:
+	_intent.throttle = 1.0 if me.speed < speed else 0.0
+	_intent.brake = 1.0 if me.speed > speed + 2.0 or speed <= 0.0 else 0.0
 
 
 ## Cego pelo clarão (ADR-142): larga a arma, a aura e o gatilho.

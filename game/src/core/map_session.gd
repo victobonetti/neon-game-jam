@@ -1,15 +1,17 @@
 extends "res://src/core/joust_session.gd"
-## Justa num dos quatro mapas (ADR-50, ADR-67, ADR-103): pista, cenário, luz e clima de cada um. O roguelike
+## Justa num dos cinco mapas (ADR-50, ADR-67, ADR-103, ADR-164): pista, cenário, luz e clima de cada um. O roguelike
 ## e o PvP partem daqui; quem herda diz o mapa (`map_id`) e tem um `overlay` com `banner`.
 
 const SerraArena := preload("res://src/tracks/serra_arena.gd")
 const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
 const TorcidoArena := preload("res://src/tracks/torcido_arena.gd")
+const MetroArena := preload("res://src/tracks/metro_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
 const MAP_NOTES := {
 	&"serra": ["A SERRA", "Vento na barragem empurra para o abismo. Gelo na encosta."],
 	&"brejo": ["O BREJO", "Noite de lanternas. Poças no asfalto seguram e escorregam."],
 	&"torcido": ["UNIVERSO TORCIDO", "O chão vira parede, a parede vira teto. Descida embala, subida segura."],
+	&"metro": ["LINHA ZERO", "Corredor estreito, dois túneis por dentro. Luz vermelha: o trem vai passar."],
 }
 
 var overlay: Control
@@ -29,6 +31,15 @@ func is_torcido() -> bool:
 	return map_id() == &"torcido"
 
 
+func is_metro() -> bool:
+	return map_id() == &"metro"
+
+
+## De onde sai o horário do trem; o online troca pela semente do servidor.
+func train_seed() -> int:
+	return randi() & 0xffffff
+
+
 func _make_track() -> RingTrack:
 	match map_id():
 		&"serra":
@@ -37,6 +48,8 @@ func _make_track() -> RingTrack:
 			return BrejoTrack.new()
 		&"torcido":
 			return TorcidoTrack.new()
+		&"metro":
+			return MetroTrack.new()
 	return super()
 
 
@@ -48,6 +61,8 @@ func _make_arena() -> Node3D:
 			return BrejoArena.new()
 		&"torcido":
 			return TorcidoArena.new()
+		&"metro":
+			return MetroArena.new()
 	return super()
 
 
@@ -59,6 +74,8 @@ func _build_environment() -> void:
 			BrejoArena.make_environment(self)
 		&"torcido":
 			TorcidoArena.make_environment(self)
+		&"metro":
+			MetroArena.make_environment(self)
 		_:
 			super()
 			return
@@ -76,6 +93,8 @@ func setup_map() -> void:
 	elif is_serra():
 		weather = SerraWeather.new(track as SerraTrack)
 		arena.set("follow", bike)
+	elif is_metro():
+		MetroLine.start(self, train_seed())
 	if is_torcido():
 		var gauge := GravityGauge.new()
 		gauge.sim = bike.get("sim")
@@ -88,7 +107,7 @@ func setup_map() -> void:
 func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
 		style: StringName = &"") -> int:
 	var index := super(start_s, start_x, direction, palette, seed_value, slot, style)
-	if (is_brejo() or is_torcido()) and is_inside_tree() and bike != null and arena != null:
+	if (is_brejo() or is_torcido() or is_metro()) and is_inside_tree() and bike != null and arena != null:
 		Headlights.attach(referee.get("fighters")[index].get("node"), false)  # lacaios que chegam no meio da luta
 	return index
 

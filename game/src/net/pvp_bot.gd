@@ -166,6 +166,8 @@ func _drive(me: Object, blind: bool, boosting: bool) -> BikeIntent:
 	_brain.pass_distance = 0.0 if weapon == WeaponCatalog.SHIELD else NAN
 	_brain.seek_x = _loot_x()
 	_stay_in_zone()
+	_brain.train = _room.train
+	_brain.time = _clock
 	var want := _brain.think(DT)
 	if blind:
 		_brain.grope()

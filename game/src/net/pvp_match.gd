@@ -78,6 +78,10 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 	var chosen: Array = rules.order
 	for m: String in (rules.maps if chosen.is_empty() else chosen):
 		maps.append(StringName(m))
+	if mode == HUNT:  # o caminhão blindado não cabe na LINHA ZERO (ADR-164)
+		maps.erase(PvpRules.METRO)
+		if maps.is_empty():
+			maps.append(&"anel")
 	if chosen.is_empty():
 		_shuffle(maps)
 	var bosses := MINI_BOSSES.duplicate()

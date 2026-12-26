@@ -158,6 +158,15 @@ func ground_height(p: Vector3) -> float:
 func _keep_inside(p: Vector3) -> Vector3:
 	if track == null:
 		return p
+	if track.walled:  # corredor, túneis e teto (ADR-164)
+		if p.y > track.ceiling - 0.4:
+			p.y = track.ceiling - 0.4
+			velocity.y = minf(velocity.y, 0.0)
+		var kept := track.keep(position, p, 0.35)
+		var out := kept - p
+		if out.length() > 0.001:
+			velocity -= out.normalized() * minf(0.0, velocity.dot(out.normalized())) * 1.4
+		return kept
 	var sx := track.project(p)
 	var limit := track.half_width - 0.3
 	if absf(sx.y) <= limit:

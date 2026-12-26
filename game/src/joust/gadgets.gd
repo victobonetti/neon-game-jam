@@ -118,7 +118,8 @@ func _bounce(g: Dictionary, hit: Array, from: Vector3) -> bool:
 			way = -vel.normalized()
 		carried = sim.forward_vector() * sim.speed * sim.pace
 	else:
-		way = _wall(hit[0], vel)
+		var track: RingTrack = _ref.fighters[0].sim.track
+		way = track.wall_normal(hit[0], (hit[0] as Vector3) + vel.normalized() * 0.5) if track.walled else _wall(hit[0], vel)
 	var into := (vel - carried).dot(way)
 	if into >= 0.0:
 		return false
@@ -162,7 +163,7 @@ func burst(owner: int, point: Vector3, dark: bool = false) -> void:
 		if f.down or f.immune(_ref.clock) or _ref.allied(i, owner):
 			continue
 		var d: float = _ref.chest_of(i).distance_to(point)
-		if d < own.flash_touch:
+		if d < own.flash_touch and _sees(point, i):
 			_ref._hurt(i, owner, own.flash_damage * (1.0 - 0.5 * d / own.flash_touch), 0.0, &"blast", WeaponCatalog.FLASH, point)
 		var seconds := maxf(exposure(i, point, own.flash_radius), 0.5 if d < own.flash_touch else 0.0) * own.flash_time * (BOSS_SHARE if f.is_boss else 1.0)
 		if seconds < MIN_BLIND or _ref.clock < f.blind_rest:
@@ -274,7 +275,7 @@ func _suck(h: Dictionary, i: int, delta: float) -> void:
 	var owner := int(h.owner)
 	var f: Object = _ref.fighters[i]
 	var sim: BikeSim = f.sim
-	if f.down or (i != owner and _ref.allied(i, owner)) or sim.untouchable() or f.immune(_ref.clock) or f.ghosted(_ref.clock):
+	if f.down or (i != owner and _ref.allied(i, owner)) or sim.untouchable() or f.immune(_ref.clock) or f.ghosted(_ref.clock) or not _sees(h.pos, i):
 		return
 	var way: Vector3 = (h.pos as Vector3) - _ref.chest_of(i)
 	var d := way.length()
@@ -343,7 +344,7 @@ func _step_drones(delta: float) -> void:
 		var near := own.drone_find
 		for i: int in _ref.fighters.size():
 			var gap: float = _ref.chest_of(i).distance_to(d.pos)
-			if gap < near and _can_hunt(int(d.owner), i):
+			if gap < near and _can_hunt(int(d.owner), i) and _sees(d.pos, i):
 				near = gap
 				found = i
 		if found >= 0:
@@ -361,6 +362,12 @@ func _fly(d: Dictionary, delta: float) -> void:
 	d.pos = track.to_world(d.s, d.x) + track.surface_normal(d.s, d.x) * float(d.high)
 	d.dir = track.tangent(d.s) * int(d.way)
 	d.up = track.surface_normal(d.s, d.x)
+
+
+## Sem parede no meio (só na LINHA ZERO há paredes, ADR-164).
+func _sees(from: Vector3, i: int) -> bool:
+	var track: RingTrack = _ref.fighters[i].sim.track
+	return not track.walled or not track.blocks(from, _ref.chest_of(i))
 
 
 func _can_hunt(owner: int, i: int) -> bool:

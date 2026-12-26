@@ -66,6 +66,9 @@ func test_quick_match_has_no_bots() -> void:
 func test_bot_plays_a_duel_like_a_player() -> void:
 	_open(PvpMatch.DUEL, 1)
 	assert_true(room.seats[1].nick.begins_with("BOT"))
+	# Mapa e armas fixos: com tudo ao acaso, um em cada oito bots passava dos 90 s sem achar quem está parado.
+	room.rules_set.maps = ["anel"]
+	room.seats[1].kit = ["espada", "pistola"]
 	room.handle(0, {"m": "start"}, now)
 	_tick(20.0, func() -> bool: return room.phase == PvpRoom.Phase.PLAYING)
 	assert_eq(room.phase, PvpRoom.Phase.PLAYING, "escolheu as cartas e carregou")

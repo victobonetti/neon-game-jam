@@ -118,4 +118,14 @@ func guarded(s: float) -> bool:
 	return gap_distance(p.x, p.z) < MOUTH_GUARD
 
 
+## Acima disso o chão freia a moto; INF = chão firme.
+func top_speed() -> float:
+	return MAX_SPEED
+
+
+## `p` empurrado para fora das paredes; no platô não há nenhuma (as da LINHA ZERO: `MetroField`).
+func confine(p: Vector3, _margin: float) -> Vector3:
+	return p
+
+
 const WALL_REACH := 2.5  ## m para dentro da borda que a mureta/rocha ocupa do lado do platô

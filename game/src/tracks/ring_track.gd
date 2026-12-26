@@ -17,6 +17,9 @@ var field: SerraField = null
 ## A fita do Universo Torcido (ADR-103): o "para cima" muda ao longo da pista. Falso nas outras, onde
 ## tudo continua medido no plano do mundo.
 var twisted := false
+## Corredor com muros altos e teto (LINHA ZERO, ADR-164): paredes seguram tiros, explosões e motos no ar.
+var walled := false
+var ceiling := INF  ## m
 
 
 func _init(p_radius: float = 90.0, p_half_width: float = 14.0, p_bank_start: float = 4.0, p_bank_height: float = 4.0) -> void:
@@ -96,3 +99,18 @@ func pull_at(_s: float) -> Vector2:
 ## Um piso no caminho de `from` a `to`: só na fita torcida, que tem andares.
 func blocks(_from: Vector3, _to: Vector3) -> bool:
 	return false
+
+
+## O último ponto livre do caminho; só faz diferença entre muros (ADR-164).
+func clip(_from: Vector3, to: Vector3) -> Vector3:
+	return to
+
+
+## `to`, a `margin` m dos muros para quem vinha de `from` (ADR-164).
+func keep(_from: Vector3, to: Vector3, _margin: float) -> Vector3:
+	return to
+
+
+## Para onde aponta a parede em que bateu quem ia de `from` a `to` (ADR-164).
+func wall_normal(_from: Vector3, _to: Vector3) -> Vector3:
+	return Vector3.UP

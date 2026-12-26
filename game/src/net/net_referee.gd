@@ -85,7 +85,7 @@ func _step_bullets(delta: float) -> void:
 		var to := _bullet_to(b, delta)
 		b.pos = to
 		b.traveled += (to - from).length()
-		if b.traveled < float(b.get("reach", rules.bullet_range)) and not _touches(from, to, int(b.owner)):
+		if b.traveled < float(b.get("reach", rules.bullet_range)) and not fighters[0].sim.track.blocks(from, to) and not _touches(from, to, int(b.owner)):
 			alive.append(b)
 	bullets = alive
 
@@ -207,6 +207,8 @@ func _apply_event(e: Array) -> void:
 			disc_hit.emit(int(e[1]), int(e[2]), float(e[3]), PvpWire.vector(e[4]))
 		&"shield_perfect":
 			shield_perfect.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
+		&"run_over":
+			run_over.emit(int(e[1]), PvpWire.vector(e[2]))
 		&"rammed":
 			rammed.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
 		&"slid":

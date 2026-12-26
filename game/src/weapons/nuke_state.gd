@@ -46,6 +46,9 @@ static func reach_for(pitch: float) -> float:
 ## O ponto do chão embaixo de `p`, sempre dentro da arena (pista ou platô).
 static func ground(track: RingTrack, p: Vector3) -> Vector3:
 	var t := track.project(p)
+	if track.walled and t.y < -track.half_width:
+		var in_tunnel := track.field.confine(p, 1.0)  # a bomba fura o teto, mas só há chão nos túneis (ADR-164)
+		return Vector3(in_tunnel.x, 0.0, in_tunnel.z)
 	if track.field != null and t.y < -track.half_width:
 		return Vector3(p.x, track.field.height(p.x, p.z), p.z)
 	return track.to_world(t.x, clampf(t.y, -track.half_width, track.half_width))
