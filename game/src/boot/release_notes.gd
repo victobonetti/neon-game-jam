@@ -4,6 +4,9 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.19", "title": "SANDBOX EM QUALQUER MAPA", "lines": [
+		"O botão MAPA, nos aprimoramentos do sandbox, agora abre a lista com todos os mapas. Seus aprimoramentos continuam ligados.",
+	]},
 	{"v": "0.7.18", "title": "CONVITE NO TECLADO", "lines": [
 		"Quem abre um link de convite e escolhe a classe pelo teclado agora entra na sala do amigo, e não em outra partida.",
 	]},

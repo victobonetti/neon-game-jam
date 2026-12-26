@@ -4,7 +4,14 @@ extends CampaignRun
 ## guardada enquanto o jogo está aberto: sair e voltar ao sandbox não a perde.
 
 static var kept: Array[StringName] = []
-static var map := &"treino"  ## treino ou metro (ADR-164); também fica enquanto o jogo está aberto
+static var map := &"treino"  ## um de `maps()`; também fica enquanto o jogo está aberto
+
+
+## Onde dá para treinar: o mapa do tutorial e todos os do jogo (ADR-165).
+static func maps() -> Array[StringName]:
+	var out: Array[StringName] = [&"treino"]
+	out.append_array(CampaignRun.MAPS.keys())
+	return out
 
 
 ## Tudo o que dá para ligar aqui: as da skill escolhida e todas as outras. As que só fazem algo na hora da

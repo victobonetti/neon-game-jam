@@ -40,6 +40,15 @@ func _physics_process(delta: float) -> void:
 			gap = gap.limit_length(BACK * delta)
 			sim.s = sim.track.wrap_s(sim.s + gap.x)
 			sim.x += gap.y
+	elif sim.mode == BikeSim.Mode.FIELD and sim.speed < 0.5:
+		# Parou fora da pista (platô da Serra, túnel da LINHA ZERO): de lá não há como deslizar, então reaparece.
+		_away += delta
+		if _away > WAIT:
+			sim.mode = BikeSim.Mode.TRACK
+			sim.s = _home.x
+			sim.x = _home.y
+			sim.heading = 0.0
+			_away = 0.0
 	else:
 		_away = 0.0
 	_apply_transform()
