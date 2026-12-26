@@ -40,7 +40,7 @@ static func add_match(mode: StringName, nicks: Array, scores: Array, end: Dictio
 	_add(ONLINE, e, sums)
 
 
-## Fim de uma corrida: caiu na luta `run.level` ou venceu as 16.
+## Fim de uma corrida: caiu na luta `run.level` ou venceu todas.
 static func add_run(run: CampaignRun, won: bool) -> void:
 	var data := run.level_data()
 	var e := {"won": won, "level": run.level, "fight": data.name, "code": data.code, "skill": str(run.skill),

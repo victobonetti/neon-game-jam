@@ -120,6 +120,7 @@ class Fighter:
 	var in_kind := {}  ## tipo de dano (KIND_*) → multiplicador
 	var unseat_scale := 1.0  ## força dos golpes que arrancam este piloto × isso
 	var is_boss := false
+	var crew := false  ## da gangue que faz as vezes de chefe (ADR-170): só as cartas contra chefes o tratam como um
 	var last_hit_by := -1  ## quem causou o último dano (para contar a derrubada)
 	var player_struck := false  ## já levou um golpe do jogador (PRIMEIRO SANGUE)
 	var frenzy_until := -1.0
@@ -1622,7 +1623,7 @@ func _perk_bonus(owner: int, atk: Fighter, me: Fighter, amount: float) -> float:
 			k += 0.4
 	if atk.has_perk(&"cercado"):
 		k += 0.15 * maxi(0, alive_enemies(owner).size() - 1)
-	if atk.has_perk(&"caca_chefes") and me.is_boss:
+	if atk.has_perk(&"caca_chefes") and (me.is_boss or me.crew):
 		k += 0.25
 	if atk.has_perk(&"senhor_tempo") and _slowed_by(owner):
 		k += 0.3

@@ -7,12 +7,13 @@ extends Node3D
 const GRAFFITI := preload("res://src/tracks/posters/metro_graffiti.png")
 const POSTERS := preload("res://src/tracks/posters/torcido.png")
 const LOOK := {"pale": 0.12, "lift": 0.05, "veil": Vector3(0.16, 0.12, 0.24), "grain": 0.5, "stains": 0.95, "gain": 1.1}
-const CONCRETE := Color(0.5, 0.49, 0.54)
+const CONCRETE := Color(0.46, 0.44, 0.46)
 const DARK := Color(0.2, 0.19, 0.24)
-const PANEL := Color(0.58, 0.64, 0.64)
+const PANEL := Color(0.5, 0.54, 0.51)
 const RUST := Color(0.45, 0.25, 0.16)
 const YELLOW := Color(0.95, 0.72, 0.12)
 const COLD := Color(0.62, 0.95, 1.0)
+const SODIUM := Color(1.0, 0.52, 0.16)  ## luz de emergência; vermelho é só do trem
 const PINK := Color(1.0, 0.25, 0.62)
 const VIOLET := Color(0.6, 0.32, 1.0)
 const TEAL := Color(0.15, 0.85, 0.8)
@@ -31,6 +32,7 @@ var follow: Node3D
 var _kit: StreetKit
 var _paint := SceneryBatch.new()
 var _holo := SceneryBatch.new()
+var _dying := SurfaceTool.new()  ## tubos e lâmpadas que falham (ADR-171)
 var _floor := SurfaceTool.new()
 var _alarm_lines: Array[SceneryBatch] = [SceneryBatch.new(), SceneryBatch.new()]
 var _gates: Array[SceneryBatch] = [SceneryBatch.new(), SceneryBatch.new()]
@@ -57,6 +59,7 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	field = track.field as MetroField
 	rng.seed = 164
 	_kit = StreetKit.new(track, 1640)
+	_dying.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for line: Array in MetroField.LINES:
 		for node: int in line:
 			_portal_s.append(field.mouth_s(node))
@@ -69,6 +72,8 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	steps.append_array([_build_rooms, _build_station])
 	for k in BLOCKS:
 		steps.append(_build_wall.bind(k))
+	for k in 2:
+		steps.append(_build_ruin.bind(k))
 	steps.append_array([ _build_rails, _build_floor])
 	steps.append_array(_kit.commit_steps(self, shade, LOOK, 1.0))
 	steps.append_array([_commit_paint, _commit_alarm])
@@ -80,19 +85,19 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 static func make_environment(parent: Node) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.025, 0.02, 0.04)
+	env.background_color = Color(0.01, 0.009, 0.016)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.58, 0.8)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.5, 0.55, 0.75)
+	env.ambient_light_energy = 0.52
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.045, 0.085)
-	env.fog_density = 0.016
+	env.fog_light_color = Color(0.022, 0.022, 0.034)
+	env.fog_density = 0.021
 	env.fog_sky_affect = 0.0
 	SceneLook.reflect_sky(env, Color(0.35, 0.45, 0.5), Color(0.28, 0.12, 0.3), Color(0.05, 0.04, 0.07))
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
-	for spec: Array in [["Tubes", Vector3(0.25, -1.0, 0.15), Color(0.75, 0.95, 1.0), 0.75], ["Neon", Vector3(-0.8, -0.25, -0.5), Color(1.0, 0.45, 0.8), 0.45]]:
+	for spec: Array in [["Tubes", Vector3(0.25, -1.0, 0.15), Color(0.75, 0.95, 1.0), 0.42], ["Neon", Vector3(-0.8, -0.25, -0.5), Color(1.0, 0.5, 0.6), 0.28]]:
 		var sun := DirectionalLight3D.new()
 		sun.name = spec[0]
 		sun.basis = Basis.looking_at((spec[1] as Vector3).normalized(), Vector3.UP if absf((spec[1] as Vector3).normalized().y) < 0.95 else Vector3.RIGHT)
@@ -101,10 +106,13 @@ static func make_environment(parent: Node) -> void:
 		parent.add_child(sun)
 
 
+const DIM := 0.21  ## quanto se vê onde nenhuma luz chega
+
+
 func shade(p: Vector3, n: Vector3, base: Color) -> Color:
 	var l := _kit.light_at(p, n)
 	var up := 0.05 * n.y
-	return Color(minf(base.r * (0.38 + up + l.r * 1.5), 1.0), minf(base.g * (0.38 + up + l.g * 1.5), 1.0), minf(base.b * (0.47 + up + l.b * 1.5), 1.0))
+	return Color(minf(base.r * (DIM + up + l.r * 1.5), 1.0), minf(base.g * (DIM + up + l.g * 1.5), 1.0), minf(base.b * (DIM * 1.2 + up + l.b * 1.5), 1.0))
 
 
 ## O aviso da passagem `k`: fitas, barreiras e giroflexes do túnel dela. `level`: −1 livre, 0–1 aviso, 1 passando.
@@ -181,19 +189,41 @@ func _bomb(s0: float, s1: float, x: float, y: float = 0.0) -> void:
 			s += rng.randf_range(1.5, 4.0)
 
 
-## Tubo de luz no teto. Um terço está morto; alguns trocados por neon.
+## Tubo de luz no teto. Metade está morta, e alguns desses pendem de uma ponta só; dos vivos, um em cada três falha.
 func _tube(c: Vector3, along: Vector3) -> void:
 	var b := _kit._solid[_kit.chunk_at(c)]
 	var side := along.cross(Vector3.UP)
 	b.box(c + Vector3.UP * 0.1, Basis(side * 0.22, Vector3.UP * 0.08, along * 1.35), DARK, true, false)
 	var roll := rng.randf()
-	var color := COLD if roll < 0.52 else ([PINK, VIOLET, TEAL][rng.randi() % 3] as Color)
-	if roll > 0.72:
-		b.box(c, Basis(side * 0.09, Vector3.UP * 0.05, along * 1.25), Color(0.16, 0.17, 0.2), true, false)
+	var color := COLD if roll < 0.34 else ([PINK, VIOLET, TEAL][rng.randi() % 3] as Color)
+	if roll > 0.48:
+		var hang := (along * 0.8 - Vector3.UP * 0.6).normalized() if roll > 0.84 else along
+		b.box(c + (hang - along) * 1.25, Basis(side * 0.09, side.cross(hang) * 0.05, hang * 1.25), Color(0.16, 0.17, 0.2), true, false)
+		return
+	if roll < 0.12 or roll > 0.43:
+		_flicker(c, along * 1.25, side * 0.09, color)
+		_kit.add_light(c - Vector3.UP * 0.4, color * 0.4, 9.0)
 		return
 	b.box(c, Basis(side * 0.09, Vector3.UP * 0.05, along * 1.25), color.lerp(Color.WHITE, 0.45), false, false)
-	_kit.add_light(c - Vector3.UP * 0.4, color * 0.95, 11.0)
-	_kit.halo(c - Vector3.UP * 0.1, 4.6, color * 0.3, 2.2)
+	_kit.add_light(c - Vector3.UP * 0.4, color * 0.8, 10.0)
+	_kit.halo(c - Vector3.UP * 0.1, 4.6, color * 0.24, 2.2)
+
+
+## Luz que falha: o vidro, virado para baixo, e o clarão em volta. O pisca é do shader, cada uma no seu tempo.
+func _flicker(c: Vector3, along: Vector3, side: Vector3, color: Color) -> void:
+	var seed_value := rng.randf()
+	var tint := color.lerp(Color.WHITE, 0.45)
+	tint.a = seed_value
+	for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_dying.set_color(tint)
+		_dying.set_uv(Vector2(0.5, 0.5))
+		_dying.set_uv2(Vector2.ZERO)
+		_dying.add_vertex(c - Vector3.UP * 0.06 + along * k.x + side * k.y)
+	for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_dying.set_color(Color(color * 0.3, seed_value))
+		_dying.set_uv(k * 0.5 + Vector2(0.5, 0.5))
+		_dying.set_uv2(k * 2.6)
+		_dying.add_vertex(c - Vector3.UP * 0.1)
 
 
 func _light_ring() -> void:
@@ -248,7 +278,7 @@ func _build_wall(w: int) -> void:
 		return
 	var line := _walls[w]
 	var n := line.size()
-	var stripe := TEAL * 0.6 if w % 2 == 0 else PINK * 0.6
+	var stripe := TEAL * 0.26 if w % 2 == 0 else PINK * 0.26
 	for i in n:
 		var a := Vector3(line[i].x, 0.0, line[i].y)
 		var b := Vector3(line[(i + 1) % n].x, 0.0, line[(i + 1) % n].y)
@@ -266,9 +296,9 @@ func _build_wall(w: int) -> void:
 	var u := 0.0
 	while u < long - 2.0:
 		if _is_flat(w, u, u + 2.4):
-			if rng.randf() > 0.2:  # algumas placas foram arrancadas
+			if rng.randf() > 0.36:  # algumas placas foram arrancadas
 				var f := _on_wall(w, u + 1.2)
-				var tone := RUST if rng.randf() < 0.12 else PANEL * rng.randf_range(0.62, 1.05)
+				var tone := RUST * rng.randf_range(0.6, 1.0) if rng.randf() < 0.3 else PANEL * rng.randf_range(0.45, 0.95)
 				_kit._solid[_kit.chunk_at(f[0])].box((f[0] as Vector3) + Vector3.UP * 2.15, Basis((f[1] as Vector3) * 1.15, Vector3.UP * 1.35, (f[2] as Vector3) * 0.06), tone)
 			if int(u / 2.4) % 3 == 0:
 				var f := _on_wall(w, u)
@@ -313,15 +343,15 @@ func _face(s0: float, s1: float, x: float, side: float) -> void:
 	_kit.ribbon(s0, s1, Vector2(x, 0.0), Vector2(x, 0.5), DARK, null, 0.0, 1.0, true, 2.0)
 	_kit.ribbon(s0, s1, Vector2(x, 0.5), Vector2(x, 4.1), CONCRETE, null, 0.0, 1.0, true, 2.0)
 	_kit.ribbon(s0, s1, Vector2(x, 4.1), Vector2(x + 1.3 * side, ROOF), CONCRETE * 0.8, null, 0.0, 1.0, true, 2.0)
-	_kit.ribbon(s0, s1, Vector2(x + 0.06 * side, 0.5), Vector2(x + 0.06 * side, 0.62), TEAL * 0.6 if rng.randf() < 0.5 else PINK * 0.6, null, 0.0, 1.0, false, 2.0)
+	_kit.ribbon(s0, s1, Vector2(x + 0.06 * side, 0.5), Vector2(x + 0.06 * side, 0.62), TEAL * 0.26 if rng.randf() < 0.5 else PINK * 0.26, null, 0.0, 1.0, false, 2.0)
 	var n := maxi(1, roundi((s1 - s0) / 2.4))
 	for i in n:
-		if rng.randf() < 0.2:
+		if rng.randf() < 0.36:
 			continue  # placa arrancada
 		var s := lerpf(s0, s1, (i + 0.5) / n)
-		var tone := PANEL * rng.randf_range(0.62, 1.05)
-		if rng.randf() < 0.12:
-			tone = RUST
+		var tone := PANEL * rng.randf_range(0.45, 0.95)
+		if rng.randf() < 0.3:
+			tone = RUST * rng.randf_range(0.6, 1.0)
 		_kit.box(s, x + 0.01 * side, 2.15, Vector3(0.1, 2.7, (s1 - s0) / n * clampf(1.0 + track.bend_at(s) * x, 0.5, 1.0) - 0.1), tone)
 	var s := s0 + 0.35
 	while s < s1:
@@ -386,12 +416,12 @@ func _wagon(s: float, x: float, seed_side: float, long: float) -> void:
 	var tilt := Basis(along, 0.03 * seed_side)
 	var o := tilt * out
 	var u := tilt * Vector3.UP
-	var body := Color(0.6, 0.6, 0.58)
+	var body := Color(0.5, 0.47, 0.42)
 	b.box(c + u * 0.55, Basis(o * wide * 0.9, u * 0.25, along * long), DARK)
 	b.box(c + u * 1.9, Basis(o * wide, u * 1.15, along * long), body)
 	b.box(c + u * 3.2, Basis(o * wide * 0.86, u * 0.17, along * (long - 0.1)), body * 0.7)
 	b.box(c + u * 1.02 - o * (wide + 0.01), Basis(o * 0.015, u * 0.1, along * long), Color(0.2, 0.3, 0.55))
-	var lit := rng.randf() < 0.6
+	var lit := rng.randf() < 0.35
 	for i in 6:
 		var at := c + along * lerpf(-long + 1.0, long - 1.0, i / 5.0)
 		var door := i == 1 or i == 4
@@ -426,6 +456,9 @@ func _platform(mid: float, bay: float, x: float, deep: float) -> void:
 				continue
 			var color := ([PINK, TEAL, VIOLET, Color(1.0, 0.65, 0.25)][rng.randi() % 4] as Color)
 			_kit.box(at, deep - 0.55, high + 1.05, Vector3(0.9, 2.1, 1.25), DARK * 1.3)
+			if rng.randf() < 0.5:  # máquina morta
+				_kit.box(at, deep - 1.02, high + 1.25, Vector3(0.06, 1.35, 1.0), DARK * 0.6)
+				continue
 			_kit.box(at, deep - 1.02, high + 1.25, Vector3(0.06, 1.35, 1.0), color * 0.9, false)
 			_kit.add_light(_kit.p(at, deep - 1.8, high + 1.2), color * 0.8, 7.0)
 			_kit.halo(_kit.p(at, deep - 1.1, high + 1.2), 4.0, color * 0.25)
@@ -441,13 +474,13 @@ func _name(at: Vector3, n: Vector3, scale: float) -> void:
 	l.font_size = 96
 	l.outline_size = 0
 	l.pixel_size = 0.0075 * scale
-	l.modulate = Color(0.75, 1.0, 1.0)
+	l.modulate = Color(0.4, 0.6, 0.6)
 	l.shaded = false
 	l.double_sided = false
 	l.transform = Transform3D(Basis(right, Vector3.UP, n), at + n * 0.03)
 	add_child(l)
-	_kit.halo(at + n * 0.3, 9.0 * scale, TEAL * 0.3, 3.2 * scale)
-	_kit.add_light(at + n * 1.6, TEAL * 0.9, 9.0)
+	_kit.halo(at + n * 0.3, 9.0 * scale, TEAL * 0.16, 3.2 * scale)
+	_kit.add_light(at + n * 1.6, TEAL * 0.5, 8.0)
 
 
 ## Teto do corredor, um quarto da volta por vez, com as vigas de aço.
@@ -465,7 +498,7 @@ func _build_ceiling(k: int) -> void:
 		_kit.box(s, -0.6, ROOF - 0.08, Vector3(hw * 2.0 - 1.2, 0.3, 0.5), DARK * 1.4)
 		s += RIB
 	# Cabos soltos, pendurados de lado a lado.
-	for i in 3:
+	for i in 7:
 		var at := m + rng.randf() * quarter
 		var last := _kit.p(at, -4.2, ROOF)
 		for j in range(1, 7):
@@ -473,6 +506,48 @@ func _build_ceiling(k: int) -> void:
 			var next := _kit.p(at + 1.6 * a, lerpf(-4.2, 4.4, a), ROOF - 0.9 * sin(PI * a) - 0.05)
 			_kit.solid(at).pipe(last, next, 0.035, DARK * 0.7, true, 4)
 			last = next
+
+
+## O que caiu e ninguém recolheu, meia volta por vez: buracos no teto com a ferragem à mostra, infiltração
+## escorrendo, entulho no pé do muro e luz de emergência. Tudo fora do caminho das motos.
+func _build_ruin(k: int) -> void:
+	var half := track.length() * 0.5
+	var m := half * k
+	for i in 12:
+		var s := m + rng.randf() * half
+		var x := rng.randf_range(-3.6, 3.6)
+		var wide := rng.randf_range(0.8, 1.7)
+		var b := _kit.solid(s)
+		var c := _kit.p(s, x, ROOF - 0.02)
+		var along := track.tangent(s)
+		var side := track.outward(s)
+		var ring: Array[Vector3] = []
+		for j in 9:
+			var a := TAU * j / 9.0
+			ring.append(c + (along * cos(a) * 1.5 + side * sin(a)) * wide * rng.randf_range(0.65, 1.1))
+		for j in 9:
+			b.quad(c, ring[j], ring[(j + 1) % 9], c, Color(0.03, 0.03, 0.035), false, Rect2(0, 0, 1, 1), Vector3.DOWN)
+		for j in 4:  # vergalhões
+			var o := along * rng.randf_range(-1.2, 1.2) * wide + side * rng.randf_range(-0.8, 0.8) * wide
+			b.pipe(c + o, c + o + side * rng.randf_range(-0.4, 0.4) + along * rng.randf_range(-0.4, 0.4) - Vector3.UP * rng.randf_range(0.3, 0.9), 0.025, RUST * 0.8, true, 4)
+	for i in 28:
+		var s := m + rng.randf() * half
+		if _portal_s.any(func(q: float) -> bool: return absf(wrapf(s - q, -half, half)) < HOLE + 1.0):
+			continue
+		var outer := rng.randf() < 0.55
+		if not outer and field.guarded(s) == false:
+			continue
+		var x := 5.78 if outer else -5.78
+		for j in rng.randi_range(3, 6):  # entulho: baixo, encostado no muro
+			var size := rng.randf_range(0.1, 0.26)
+			var at := _kit.p(s + rng.randf_range(-1.1, 1.1), x + rng.randf_range(-0.14, 0.14), size * 0.3)
+			_kit.solid(s).box(at, Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))) * Basis.from_scale(Vector3(size, size * 0.55, size * 0.8)),
+					(CONCRETE if rng.randf() < 0.7 else RUST) * rng.randf_range(0.6, 1.0))
+		if i % 2 == 0:
+			var lamp := _kit.p(s, x + 0.12 * signf(x), 3.3)
+			_kit.solid(s).box(lamp, Basis.from_scale(Vector3(0.12, 0.12, 0.12)), SODIUM, false)
+			_kit.add_light(lamp + track.outward(s) * -signf(x) * 0.8, SODIUM * 0.75, 8.0)
+			_kit.halo(lamp, 2.4, SODIUM * 0.22)
 
 
 ## Anúncio holográfico quebrado, a um palmo do muro. `n`: para onde ele olha.
@@ -588,14 +663,14 @@ func _build_station() -> void:
 		var b := _kit._solid[_kit.chunk_at(c + mid * r)]
 		var right := Vector3.UP.cross(-mid)
 		_name(c + mid * (r - 0.35) + Vector3.UP * 5.7, -mid, 0.9)
-		_kit.add_light(c + mid * (r - 3.0) + Vector3.UP * 4.5, VIOLET * 0.9, 11.0)
+		_kit.add_light(c + mid * (r - 3.0) + Vector3.UP * 4.5, VIOLET * 0.5, 10.0)
 		# Coluna com anel de neon e roletas mortas ao pé da parede.
 		var foot := Vector3(field.pillars[k].x, 0.0, field.pillars[k].y)
 		b.pipe(foot, foot + Vector3.UP * HALL, MetroField.PILLAR_R - 0.12, CONCRETE, true, 10)
 		b.pipe(foot, foot + Vector3.UP * 0.7, MetroField.PILLAR_R, YELLOW * 0.7, true, 10)
 		b.pipe(foot + Vector3.UP * 3.6, foot + Vector3.UP * 3.75, MetroField.PILLAR_R + 0.02, PINK.lerp(Color.WHITE, 0.2), false, 10)
 		_kit.halo(foot + Vector3.UP * 3.7, 5.0, PINK * 0.28, 3.0)
-		_kit.add_light(foot - mid * 2.0 + Vector3.UP * 3.4, PINK * 0.7, 8.0)
+		_kit.add_light(foot - mid * 2.0 + Vector3.UP * 3.4, PINK * 0.45, 7.0)
 		_tag_flat(foot - mid * (MetroField.PILLAR_R - 0.02) + Vector3.UP * 1.9, Vector3.UP.cross(-mid) * 0.55, Vector3.UP * 0.55, _icon())
 		for i in 4:
 			b.box(c + mid * (r - 1.0) + right * (i - 1.5) * 1.3 + Vector3.UP * 0.5, Basis(right * 0.12, Vector3.UP * 0.5, mid * 0.55), Color(0.4, 0.42, 0.46))
@@ -614,9 +689,9 @@ func _build_station() -> void:
 		var b := _kit._solid[_kit.chunk_at(c + (d0 + d1) * 5.0)]
 		for q: Array in [[r + 0.4, 8.0, HALL, HALL + 0.4], [8.0, 0.0, HALL + 0.4, HALL + 0.5]]:
 			b.quad(c + d0 * q[0] + Vector3.UP * q[2], c + d1 * q[0] + Vector3.UP * q[2], c + d1 * q[1] + Vector3.UP * q[3], c + d0 * q[1] + Vector3.UP * q[3], CONCRETE * (0.62 if i % 2 == 0 else 0.5), true, Rect2(0, 0, 1, 1), Vector3.DOWN)
-		b.beam(c + d0 * 4.2 + Vector3.UP * 6.3, c + d1 * 4.2 + Vector3.UP * 6.3, 0.16, 0.16, Vector3.UP, (COLD if i % 7 != 3 else DARK).lerp(Color.WHITE, 0.3 if i % 7 != 3 else 0.0), i % 7 == 3)
-	_kit.add_light(c + Vector3.UP * 5.6, COLD * 0.9, 17.0)
-	_kit.halo(c + Vector3.UP * 6.2, 15.0, COLD * 0.2, 6.0)
+		b.beam(c + d0 * 4.2 + Vector3.UP * 6.3, c + d1 * 4.2 + Vector3.UP * 6.3, 0.16, 0.16, Vector3.UP, COLD.lerp(Color.WHITE, 0.3) if i % 5 < 2 else DARK, i % 5 >= 2)
+	_kit.add_light(c + Vector3.UP * 5.6, COLD * 0.55, 15.0)
+	_kit.halo(c + Vector3.UP * 6.2, 15.0, COLD * 0.1, 6.0)
 
 
 ## O cruzamento, a sala de máquinas e o cotovelo: cada um com a sua cor, para se saber onde se está.
@@ -631,9 +706,9 @@ func _build_rooms() -> void:
 			var d1 := Vector3(cos(TAU * (i + 1) / 16.0), 0, sin(TAU * (i + 1) / 16.0))
 			b.quad(c + d0 * r + Vector3.UP * (ROOF + 0.06), c + d1 * r + Vector3.UP * (ROOF + 0.06), c + d1 * 0.05 + Vector3.UP * (ROOF + 0.06), c + d0 * 0.05 + Vector3.UP * (ROOF + 0.06),
 					CONCRETE * (0.58 if i % 2 == 0 else 0.46), true, Rect2(0, 0, 1, 1), Vector3.DOWN)
-			b.beam(c + d0 * r * 0.5 + Vector3.UP * (ROOF - 0.12), c + d1 * r * 0.5 + Vector3.UP * (ROOF - 0.12), 0.14, 0.14, Vector3.UP, color.lerp(Color.WHITE, 0.35) if i % 5 != 2 else DARK, i % 5 == 2)
-		_kit.add_light(c + Vector3.UP * 4.4, color, r * 1.7)
-		_kit.halo(c + Vector3.UP * (ROOF - 0.4), r * 1.6, color * 0.22, 3.0)
+			b.beam(c + d0 * r * 0.5 + Vector3.UP * (ROOF - 0.12), c + d1 * r * 0.5 + Vector3.UP * (ROOF - 0.12), 0.14, 0.14, Vector3.UP, color.lerp(Color.WHITE, 0.35) if i % 4 < 2 else DARK, i % 4 >= 2)
+		_kit.add_light(c + Vector3.UP * 4.4, color * 0.6, r * 1.6)
+		_kit.halo(c + Vector3.UP * (ROOF - 0.4), r * 1.6, color * 0.13, 3.0)
 	# Máquinas: turbinas no teto, com as pás paradas, e canos descendo pela parede do lado cego.
 	var m := field.at3(2)
 	var blind := Vector3(1.0, 0.0, -0.25).normalized()
@@ -723,13 +798,13 @@ func _build_floor() -> void:
 			for q: Array in [[0.01, r * 0.35], [r * 0.35, r * 0.7], [r * 0.7, r + 0.6]]:
 				var pts := [c + Vector3(cos(a), 0, sin(a)) * q[0], c + Vector3(cos(z), 0, sin(z)) * q[0], c + Vector3(cos(z), 0, sin(z)) * q[1], c + Vector3(cos(a), 0, sin(a)) * q[1]]
 				_floor_quad(pts, pts.map(func(p: Vector3) -> Vector2: return Vector2(p.x, -20.0 - p.z)))
-	_add(_floor.commit(), SceneLook.road(Color(0.32, 0.36, 0.44), 0.5), "Floor")
+	_add(_floor.commit(), SceneLook.road(Color(0.32, 0.36, 0.44), 0.72), "Floor")
 
 
 func _floor_quad(p: Array, uv: Array) -> void:
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		var l := _kit.light_at((p[i] as Vector3) + Vector3.UP * 0.1, Vector3.UP)
-		_floor.set_color(Color(minf(0.13 + l.r * 0.34, 1.0), minf(0.13 + l.g * 0.34, 1.0), minf(0.165 + l.b * 0.34, 1.0)))
+		_floor.set_color(Color(minf(0.09 + l.r * 0.34, 1.0), minf(0.09 + l.g * 0.34, 1.0), minf(0.11 + l.b * 0.34, 1.0)))
 		_floor.set_uv(uv[i])
 		_floor.set_normal(Vector3.UP)
 		_floor.add_vertex(p[i])
@@ -758,6 +833,28 @@ void fragment() {
 	float line = 0.72 + 0.28 * sin(at.y * 60.0 - TIME * 6.0);
 	float dead = step(0.12, hash(floor(TIME * 1.3) + id)) * (0.75 + 0.25 * step(0.3, hash(t)));
 	ALBEDO = (c * 1.1 + COLOR.rgb * 0.07) * line * dead;
+}
+"""
+## Lâmpada falhando: fica acesa, engasga e apaga por um tempo. COLOR.a = a semente dela.
+const DYING := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+varying float lit;
+float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+void vertex() {
+	float seed = COLOR.a * 97.0;
+	float turn = floor(TIME * 0.55 + seed);
+	float awake = step(0.35, hash(turn + seed));
+	lit = awake * (0.35 + 0.65 * step(0.3, hash(floor(TIME * 17.0) + seed))) + (1.0 - awake) * step(0.93, hash(floor(TIME * 21.0) + seed));
+	vec4 c = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	float size = length(MODEL_MATRIX[0].xyz);
+	c.xy += UV2 * size;
+	lit *= exp(c.z * 0.006);
+	POSITION = PROJECTION_MATRIX * c;
+}
+void fragment() {
+	float d = max(0.0, 1.0 - length(UV * 2.0 - 1.0));
+	ALBEDO = COLOR.rgb * d * d * lit;
 }
 """
 ## Fita do trem: âmbar apagado; vermelho no aviso.
@@ -789,7 +886,8 @@ func _commit_paint() -> void:
 	m.render_priority = -1
 	_add(_paint.commit(func(p: Vector3, n: Vector3, c: Color) -> Color:
 		var l := _kit.light_at(p + n * 0.1, n)
-		return Color(minf(c.r * (0.62 + l.r * 1.3), 1.15), minf(c.g * (0.62 + l.g * 1.3), 1.15), minf(c.b * (0.68 + l.b * 1.3), 1.15))), m, "Graffiti")
+		return Color(minf(c.r * (0.36 + l.r * 1.3), 1.15), minf(c.g * (0.36 + l.g * 1.3), 1.15), minf(c.b * (0.4 + l.b * 1.3), 1.15))), m, "Graffiti")
+	_add(_dying.commit(), _shader(DYING), "HaloDying").extra_cull_margin = 12.0
 	var h := _shader(HOLO)
 	h.set_shader_parameter("picture", POSTERS)
 	_add(_holo.commit(Callable()), h, "HoloAds")

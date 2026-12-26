@@ -12,6 +12,7 @@ static var path := "user://corrida.cfg"
 static func store(run: CampaignRun) -> void:
 	var file := ConfigFile.new()
 	file.set_value("run", "format", FORMAT)
+	file.set_value("run", "fights", CampaignRun.LEVEL_COUNT)
 	for key: String in FIELDS:
 		file.set_value("run", key, run.get(key))
 	# Só o nome da carta: o que ela faz é o da versão do jogo que está rodando.
@@ -48,6 +49,8 @@ static func read() -> CampaignRun:
 	if not SkillCatalog.DATA.has(run.skill):
 		run.skill = SkillCatalog.TEMPO
 	run.level = clampi(int(file.get_value("run", "level")), 0, CampaignRun.LEVEL_COUNT - 1)
+	if run.level >= 12 and not file.has_section_key("run", "fights"):  # de quando eram 16 lutas: a LINHA ZERO entrou antes
+		run.level += CampaignRun.PER_MAP
 	run.seed_value = int(file.get_value("run", "seed_value"))
 	run.levels = CampaignRun.generate(run.seed_value)
 	for i: int in file.get_value("run", "sahur"):

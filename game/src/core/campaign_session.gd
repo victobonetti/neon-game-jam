@@ -15,6 +15,15 @@ const BOSS_PALETTES := {
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
 const QuakeFx := preload("res://src/fx/quake_fx.gd")
+## Tinta de palhaço, cada um na sua: roupa e moto; `look` escolhe o cabelo (RivalModel).
+const CLOWNS: Array[Dictionary] = [
+	{"white": Color(0.85, 0.82, 0.72), "blue": Color(0.95, 0.08, 0.5), "navy": Color(0.1, 0.35, 0.12), "gold": Color(0.55, 1.0, 0.1), "look": 0},
+	{"white": Color(0.12, 0.1, 0.14), "blue": Color(0.1, 0.8, 0.75), "navy": Color(0.4, 0.05, 0.35), "gold": Color(1.0, 0.45, 0.05), "look": 1},
+	{"white": Color(0.9, 0.7, 0.08), "blue": Color(0.4, 0.1, 0.85), "navy": Color(0.55, 0.06, 0.08), "gold": Color(0.1, 0.95, 1.0), "look": 2},
+	{"white": Color(0.6, 0.08, 0.06), "blue": Color(1.0, 0.42, 0.04), "navy": Color(0.08, 0.08, 0.25), "gold": Color(1.0, 0.95, 0.2), "look": 1},
+	{"white": Color(0.2, 0.55, 0.15), "blue": Color(0.75, 0.1, 0.9), "navy": Color(0.1, 0.08, 0.1), "gold": Color(1.0, 0.2, 0.6), "look": 0},
+	{"white": Color(0.8, 0.8, 0.85), "blue": Color(0.9, 0.05, 0.08), "navy": Color(0.05, 0.2, 0.5), "gold": Color(0.3, 1.0, 0.5), "look": 2},
+]
 const TRUCK_TIPS := {
 	TruckBrain.Move.BROADSIDE: ["ELE FECHOU A PISTA!", "Passe pela ponta e bata no flanco."],
 	TruckBrain.Move.WINDUP: ["ELE VAI TE ESPREMER!", "Freie: ele passa direto e bate no muro."],
@@ -48,6 +57,8 @@ var _feedback: Node
 var _double := -1  ## índice do falso (O AVESSO, fase 3)
 var _double_back := 0.0
 var _avesso_fx: AvessoFx
+var _gang_next := 0  ## quantos palhaços já entraram
+var _gang_down := 0
 
 
 func _ready() -> void:
@@ -58,8 +69,12 @@ func _ready() -> void:
 	if data.has("boss"):
 		boss_id = data.boss
 		profiles = [boss_id]
-		rival_palettes = [BOSS_PALETTES[boss_id]]
+		rival_palettes = [BOSS_PALETTES.get(boss_id, {})]
 		rival_styles = [boss_id]  # visual próprio de cada chefe (ADR-68, ADR-69)
+		if boss_id == &"palhacos":
+			profiles = CampaignRun.GANG.slice(0, CampaignRun.GANG_AT_ONCE)
+			rival_palettes.assign(CLOWNS.slice(0, profiles.size()))
+			rival_styles.assign(profiles.map(func(_p: StringName) -> StringName: return &"palhaco"))
 	rival_count = profiles.size()
 	player_weapons = run.weapons.duplicate()  # coldres da corrida (ADR-54)
 	bike_stats_override = run.bike_stats(BIKE_STATS)
@@ -68,7 +83,9 @@ func _ready() -> void:
 	super()
 	for i in rivals.size():
 		_configure_rival(i + 1, profiles[i])
-	if boss_id != &"":
+	if boss_id == &"palhacos":
+		_open_gang(float(data.get("dmg_scale", 1.0)))
+	elif boss_id != &"":
 		boss_index = 1
 		# Dano do chefe pela luta (ADR-65): o primeiro bate menos, o segundo mais. A vida já
 		# veio escalada em `_configure_rival`.
@@ -103,6 +120,8 @@ func _ready() -> void:
 		referee.call("grant_boost", 0)
 	if boss_id == &"sahur":
 		Sfx.play(self, &"tung", 2.0)
+	elif boss_id == &"palhacos":
+		Sfx.play(self, &"horn", 0.0, 1.3)
 	overlay.connect("cards_changed", _keep)
 	_keep()
 	setup_map()
@@ -155,6 +174,47 @@ func _configure_player() -> void:
 	me.set("rider", run.rider)
 	me.set("machine", run.machine)
 	referee.set("energy", SkillCatalog.start_charge(perks))
+
+
+## Os Sem Graça (ADR-170): caiu um, entra o próximo, até acabarem os seis.
+func _open_gang(dmg_scale: float) -> void:
+	_gang_next = rivals.size()
+	for i in rivals.size():
+		_make_crew(i + 1, dmg_scale)
+	referee.connect("eliminated", func(index: int) -> void:
+		if index > 0:
+			_clown_down(dmg_scale))
+	if DisplayServer.get_name() != "headless":
+		# Quem entra depois já fica com as malhas prontas: montar um palhaço no meio da luta travaria um quadro.
+		for k in range(_gang_next, CampaignRun.GANG.size()):
+			var model: Node3D = RivalModel.new()
+			model.set("palette", CLOWNS[k])
+			model.set("style", &"palhaco")
+			model.visible = false
+			add_child(model)
+			model.queue_free()
+
+
+func _make_crew(index: int, dmg_scale: float) -> void:
+	var f: Object = referee.get("fighters")[index]
+	f.set("crew", true)
+	f.set("dmg_out", float(f.get("dmg_out")) * dmg_scale)
+
+
+func _clown_down(dmg_scale: float) -> void:
+	_gang_down += 1
+	var left := CampaignRun.GANG.size() - _gang_down
+	if left > 0 and not bool(referee.get("fighters")[0].get("down")):
+		overlay.call("banner", "FALTA 1" if left == 1 else "FALTAM %d" % left, "")
+	if _gang_next >= CampaignRun.GANG.size():
+		return
+	var k := _gang_next
+	_gang_next += 1
+	var me: BikeSim = bike.get("sim")
+	var index := spawn_rival(track.wrap_s(me.s + track.length() * 0.5), 2.0 if k % 2 == 0 else -2.0, 1 if k % 2 == 0 else -1, CLOWNS[k], 60 + k * 17, -1, &"palhaco")
+	_configure_rival(index, CampaignRun.GANG[k])
+	_make_crew(index, dmg_scale)
+	Sfx.play_at(self, &"horn", rivals[index - 1].global_position, 4.0, 1.3)
 
 
 ## O Antípoda (ADR-169): pesado demais para ser arrancado da moto; a onda, o puxão e a moto que voa têm desenho próprio.
@@ -392,9 +452,9 @@ func _boss_phase_two(boss: Object) -> void:
 		overlay.call("banner", "ELA SACOU A PISTOLA!", "Aparada perfeita devolve a bala.")
 
 
-## Cada bastonada do Sahur faz tung, acertando ou aparada (ADR-71).
+## Cada bastonada do Sahur e dos palhaços faz tung, acertando ou aparada (ADR-71).
 func _on_bat(owner: int, _target: int, _extra: Variant, point: Vector3) -> void:
-	if boss_id == &"sahur" and owner == boss_index:
+	if boss_id == &"sahur" and owner == boss_index or boss_id == &"palhacos" and owner > 0:
 		Sfx.play_at(self, &"tung", point, -2.0, 1.15)
 
 

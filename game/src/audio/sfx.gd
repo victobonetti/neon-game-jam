@@ -12,7 +12,7 @@ const BUS := &"Sfx"
 const BUS_DB := -18.0
 ## Teto por som 3D: perto da fonte a atenuação inversa passaria de 0 dB (o padrão do Godot é +3).
 const MAX_DB := 0.0
-const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid", &"shotgun", &"siren", &"bomb_fall", &"nuke", &"button", &"flash", &"hole", &"hole_shut", &"flash_grip", &"flash_on", &"xb_charge", &"xb_shot", &"drone_up", &"drone_shot", &"drone_down", &"train_horn", &"train_run", &"rail"]
+const NAMES: Array[StringName] = [&"clang", &"crit", &"crack", &"thud", &"crash", &"crunch", &"zap", &"whoosh", &"slow_in", &"slow_out", &"shot", &"ricochet", &"mag_out", &"mag_in", &"pickup", &"boost", &"wind", &"flame", &"sizzle", &"fall", &"warp", &"lock", &"locked", &"rocket", &"boom", &"crate", &"slash", &"hum", &"sever", &"void_on", &"tung", &"mg", &"skid", &"shotgun", &"siren", &"bomb_fall", &"nuke", &"button", &"flash", &"hole", &"hole_shut", &"flash_grip", &"flash_on", &"xb_charge", &"xb_shot", &"drone_up", &"drone_shot", &"drone_down", &"train_horn", &"train_run", &"rail", &"horn"]
 
 static var _cache := {}
 static var muted := false  ## o aquecimento cria efeitos sem querer o som deles (ADR-75)
@@ -121,6 +121,9 @@ static func generate(sound: StringName) -> PackedFloat32Array:
 				parts.append(_delay(_bell([410.0, 633.0], 0.12, 34.0), 0.15 + 0.29 * k))
 				parts.append(_delay(_thump(62.0, 0.16, 20.0, 0.55), 0.17 + 0.29 * k))
 			return _mix(parts)
+		&"horn":  # buzina de palhaço (ADR-170): fom, fom
+			var honk := _lowpass(_mix([_sweep(196.0, 176.0, 0.19, 1.2, true), _sweep(247.0, 222.0, 0.19, 1.2, true), _sweep(588.0, 530.0, 0.17, 5.0, true)]), 0.45)
+			return _mix([honk, _delay(honk, 0.24)])
 		&"rail":  # o trilho canta antes de ele chegar
 			return _mix([_lowpass(_noise(rng, 1.95, 0.0, 0.7, true), 0.05), _bell([1310.0, 1975.0], 1.95, 1.4), _thump(33.0, 1.9, 0.9, 0.35)])
 		&"bomb_fall":  # assobio da bomba: o tom despenca

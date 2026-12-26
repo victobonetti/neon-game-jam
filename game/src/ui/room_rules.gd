@@ -29,7 +29,7 @@ var _cells := {}  ## opção → [botão, valor]
 static func saved() -> Dictionary:
 	var out := PvpRules.clean(JSON.parse_string(str(PvpClient.load_pref("rules", "{}"))))
 	# Mapa novo no jogo: quem deixava todos acesos continua com todos.
-	var known := int(PvpClient.load_pref("maps_known", CampaignRun.MAP_ORDER.size()))
+	var known := int(PvpClient.load_pref("maps_known", 4))
 	var all := PvpRules.all_maps()
 	if known < all.size():
 		if (out.maps as Array).size() >= known:

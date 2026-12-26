@@ -221,6 +221,10 @@ func think(dt: float) -> BikeIntent:
 	return _intent
 
 
+var gun_reach := Vector2.ZERO  ## m: de onde até onde atira
+var gun_rest := 0.0  ## s a mais entre um tiro e outro (escopeta)
+
+
 ## Depois de `think`: de longe, com o alvo à frente, saca a pistola, mira com o laser por
 ## `gun_telegraph` s e atira; de perto (ou dando meia-volta) guarda e volta para a lança.
 func update_gun(dt: float) -> void:
@@ -232,8 +236,10 @@ func update_gun(dt: float) -> void:
 	if gun == null or not gun.owned:
 		return
 	gun.step(dt, rules)
+	if gun_reach == Vector2.ZERO:
+		gun_reach = Vector2(rules.gun_min_distance, rules.gun_max_distance)
 	var ahead := along_distance(me, target) if target != null else INF
-	var in_range := ahead >= rules.gun_min_distance and ahead <= rules.gun_max_distance and not me.is_u_turning()
+	var in_range := ahead >= gun_reach.x and ahead <= gun_reach.y and not me.is_u_turning()
 	if head_on() and in_range:
 		# De frente a aproximação é rápida. ADR-53: só começa a mirar se o tiro sai com folga
 		# antes do contato; mira começada vai até o tiro (o aviso na tela nunca é falso), salvo
@@ -253,7 +259,7 @@ func update_gun(dt: float) -> void:
 	_gun_aim += dt
 	if _gun_aim >= rules.gun_telegraph * gun_telegraph_scale:
 		fire_now = gun.fire(rules)
-		_gun_aim = -rng.randf_range(0.15, 0.4)
+		_gun_aim = -rng.randf_range(0.15, 0.4) - gun_rest
 
 
 ## s até o tiro, ou INF se não está mirando (ADR-53: trava da mira).

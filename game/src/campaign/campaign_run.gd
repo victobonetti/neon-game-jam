@@ -1,8 +1,8 @@
 class_name CampaignRun
 extends RefCounted
 ## Uma corrida do modo ROGUELIKE (ADR-64; substitui as 8 lutas fixas da campanha do ADR-45):
-## 16 lutas GERADAS a cada corrida, 4 no Anel, 4 na Serra, 4 no Brejo (ADR-67) e 4 no Universo Torcido (ADR-103). A 4ª luta de
-## cada mapa é sempre um chefe, sorteado entre os liberados para aquele ato (o Blindado só no 3º). Entre as lutas o
+## 20 lutas GERADAS a cada corrida, 4 por mapa (`MAP_ORDER`, ADR-170). A 4ª de cada mapa é sempre um chefe: sorteado nos
+## dois primeiros atos (`DRAWN`), certo nos outros (`FIXED`). Entre as lutas o
 ## jogador escolhe 1 de 3 cartas (duas melhorias e uma arma, ADR-73) e recupera parte da vida.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
 
@@ -11,22 +11,24 @@ const HEAL_RIDER := 30.0  ## cura entre lutas (como no legado)
 const HEAL_MACHINE := 25.0
 const BOSS_HEAL := 50.0  ## depois de um chefe
 
-const LEVEL_COUNT := 16
+const LEVEL_COUNT := 20
 const PER_MAP := 4  ## lutas por mapa; a última de cada mapa é o chefe
 const MAX_RIVALS := 3
 ## Vida dos rivais por luta (ADR-65): sobe ao longo da corrida. O primeiro chefe vem enfraquecido
 ## (×0,75) e o segundo reforçado (×1,3), seja ele a Rainha ou o Aríete.
-const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0, 1.4, 1.5, 1.6, 1.6]
+const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0, 1.4, 1.5, 1.55, 1.2, 1.5, 1.6, 1.7, 1.75]
 ## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
-const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.0}
+const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.0, 19: 1.0}
 
-## Mapas (ADR-50, ADR-67, ADR-103): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo, 13–16 no Universo Torcido.
+## Mapas (ADR-50, ADR-67, ADR-103, ADR-170): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo, 13–16 na LINHA ZERO e
+## 17–20 no Universo Torcido.
 const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO", &"torcido": "UNIVERSO TORCIDO", &"metro": "LINHA ZERO"}
-const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo", &"torcido"]
+const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo", &"metro", &"torcido"]
 
 ## Códigos de luta (ADR-47, revisado pelo ADR-64): a palavra diz a luta; o número, a semente
 ## da corrida (o mesmo código gera as mesmas lutas). "CHIFRE-1234" = luta 4 da corrida 1234.
-const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA", "BREJO", "AURORA", "FAROL", "SUCATA", "VERTIGEM", "ABISMO", "ECLIPSE", "ZENITE"]
+const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", "CICATRIZ", "CROMO", "COROA", "BREJO", "AURORA", "FAROL", "SUCATA",
+	"TRILHO", "VAGAO", "BUEIRO", "PICADEIRO", "VERTIGEM", "ABISMO", "ECLIPSE", "ZENITE"]
 
 ## Chefes: nome, dica e a fala da segunda fase ficam aqui; o que eles fazem, em campaign_session.
 const BOSSES := {
@@ -36,40 +38,47 @@ const BOSSES := {
 	&"blindado": {"name": "O BLINDADO", "hint": "Saia dos círculos e da linha da turbina. Quebre as três partes dele."},
 	## Dos dois primeiros atos (ADR-169).
 	&"antipoda": {"name": "O ANTÍPODA", "hint": "O machado vai e volta, e ele puxa você. Apare para ele cambalear."},
+	## Chefe do 4º ato (ADR-170): não é um, são os seis de `GANG`.
+	&"palhacos": {"name": "OS SEM GRAÇA", "hint": "São seis, três de cada vez. Apare o bastão deles. Derrube todos; o trem também serve."},
 	## Chefe final (ADR-168): só na última luta.
 	&"avesso": {"name": "O AVESSO", "hint": "O rasgo vermelho mostra onde ele vai sair. Apare: ele cai sem guarda."},
 	## Luta igual a um lacaio, com o bastão (ADR-71). Era raro; hoje é sorteado como os outros (ADR-169).
 	&"sahur": {"name": "TUNG TUNG TUNG SAHUR", "hint": "Tung tung tung. Ele bate com o bastão pela esquerda: apare na hora."},
 }
 const DRAWN: Array[StringName] = [&"ariete", &"rainha", &"antipoda", &"sahur"]  ## chefes dos atos 1 e 2, sorteados
-const FIXED: Array[StringName] = [&"blindado", &"avesso"]  ## do 3º ato em diante
+const FIXED: Array[StringName] = [&"blindado", &"palhacos", &"avesso"]  ## do 3º ato em diante
+
+## A gangue de palhaços punk ciborgues (ADR-170), na ordem em que entram; `GANG_AT_ONCE` na pista de cada vez.
+## Todos levam o bastão; dois também atiram, de longe, e dois deixam rastro de fogo.
+const GANG: Array[StringName] = [&"palhaco_bastao", &"palhaco_pistola", &"palhaco_fogo", &"palhaco_escopeta", &"palhaco_bastao", &"palhaco_fogo"]
+const GANG_AT_ONCE := 3
 
 ## Quanto cada rival "custa" no orçamento de uma luta, de que luta em diante pode aparecer e a
 ## dica que ele dá na abertura (a do rival mais caro da luta).
 const POOL := {
 	&"novato": {"cost": 1, "from": 0, "until": 2, "hint": "Baixe a lança no clique e acerte o rival."},
-	&"lacaio": {"cost": 1, "from": 0, "until": 15, "hint": "Fracos, mas em bando. Aparar: {parry}."},
-	&"comum": {"cost": 2, "from": 1, "until": 15, "hint": "Eles atacam de volta. Aparar: {parry}."},
-	&"muralha": {"cost": 3, "from": 2, "until": 15, "hint": "A Muralha apara bem: finte e mude a altura."},
-	&"pistoleiro": {"cost": 3, "from": 2, "until": 15, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
-	&"veterano": {"cost": 3, "from": 4, "until": 15, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
-	&"incendiario": {"cost": 4, "from": 4, "until": 15, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
-	&"espadachim": {"cost": 4, "from": 4, "until": 15, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
-	&"elite": {"cost": 5, "from": 5, "until": 15, "hint": "Campeão: lê suas aparadas. Varie a altura."},
-	&"elite_atirador": {"cost": 6, "from": 6, "until": 15, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
+	&"lacaio": {"cost": 1, "from": 0, "until": 19, "hint": "Fracos, mas em bando. Aparar: {parry}."},
+	&"comum": {"cost": 2, "from": 1, "until": 19, "hint": "Eles atacam de volta. Aparar: {parry}."},
+	&"muralha": {"cost": 3, "from": 2, "until": 19, "hint": "A Muralha apara bem: finte e mude a altura."},
+	&"pistoleiro": {"cost": 3, "from": 2, "until": 19, "hint": "Mira vermelha fechando = tiro em você. Corte de lado ou apare."},
+	&"veterano": {"cost": 3, "from": 4, "until": 19, "hint": "Veteranos fintam: espere a lança baixar antes de aparar."},
+	&"incendiario": {"cost": 4, "from": 4, "until": 19, "hint": "O Incendiário fecha a linha com fogo: desvie do rastro."},
+	&"espadachim": {"cost": 4, "from": 4, "until": 19, "hint": "Espadachim: golpe enorme pela esquerda. Apare na hora do corte."},
+	&"elite": {"cost": 5, "from": 5, "until": 19, "hint": "Campeão: lê suas aparadas. Varie a altura."},
+	&"elite_atirador": {"cost": 6, "from": 6, "until": 19, "hint": "Campeão atirador: corte de lado quando a mira fechar."},
 }
-## Orçamento de cada luta comum (índice da luta). As lutas 4, 8, 12 e 16 são chefes.
-const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0, 15, 17, 18, 0]
+## Orçamento de cada luta comum (índice da luta). A última de cada mapa é o chefe.
+const BUDGET := [2, 4, 6, 0, 7, 9, 11, 0, 12, 14, 16, 0, 14, 15, 17, 0, 16, 17, 18, 0]
 ## Cartas de cada rodada (ADR-73): 2 melhorias + 1 arma. A raridade é a mesma nas duas
 ## melhorias e sai destes pesos [PRATA, OURO, PRISMÁTICA], por ato; depois de chefe, a última linha.
 const HEAVY_LEVEL := 6  ## índice da luta: vencida a 7ª, escolhe-se a pesada e a estreia é no 2º chefe
 const CARDS := 3
-const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [42.0, 45.0, 13.0], [22.0, 50.0, 28.0], [12.0, 48.0, 40.0]]
+const TIER_WEIGHTS := [[70.0, 27.0, 3.0], [46.0, 42.0, 12.0], [29.0, 49.0, 22.0], [19.0, 49.0, 32.0], [12.0, 48.0, 40.0]]
 const BOSS_TIER_WEIGHTS := [0.0, 60.0, 40.0]
 ## Nomes das lutas comuns, sorteados sem repetir.
 const NAMES := ["AQUECIMENTO", "DUPLA", "ESCUDEIROS", "PÓLVORA", "VETERANOS", "ELITE", "BECO SEM SAÍDA", "FAÍSCAS",
 	"NEBLINA", "CROMO E OSSO", "MATILHA", "CONTRAMÃO", "LUZ BAIXA", "ÚLTIMA VOLTA", "FERRUGEM", "CURTO-CIRCUITO",
-	"LAMA", "VAGA-LUMES", "RAIZ PODRE", "NÉVOA VERDE", "FAROL BAIXO", "CHARCO"]
+	"LAMA", "VAGA-LUMES", "RAIZ PODRE", "NÉVOA VERDE", "FAROL BAIXO", "CHARCO", "ÚLTIMO TREM", "TERCEIRO TRILHO", "VÃO DA PLATAFORMA"]
 
 ## Perfis de rival: vida, dano e cérebro (pesos de plano, leitura, finta, tempo da aura).
 const RIVALS := {
@@ -100,6 +109,12 @@ const RIVALS := {
 	## O reflexo: os números da lâmina, dos tiros e do mergulho estão em `avesso_boss.gd`.
 	&"avesso": {"health": 300.0, "dmg": 0.85, "read": 0.0, "feint": 0.0, "line": 0.1, "cruise": 1.0, "sword": 1.0,
 		"weights": {"chest": 0.6, "helmet": 0.4, "early": 0.0, "shield": 0.0, "none": 0.0}},
+	&"palhaco_bastao": {"health": 85.0, "dmg": 0.8, "read": 0.35, "feint": 0.2, "line": 0.25, "cruise": 0.95, "sword": 0.9, "bat": true},
+	&"palhaco_fogo": {"health": 85.0, "dmg": 0.8, "read": 0.35, "feint": 0.2, "line": 0.25, "cruise": 0.95, "sword": 0.85, "bat": true, "fire": 0.8},
+	&"palhaco_pistola": {"health": 75.0, "dmg": 0.8, "read": 0.35, "feint": 0.2, "line": 0.25, "cruise": 0.92, "sword": 0.8, "bat": true,
+		"gun": {"spread": 2.2, "lead": 0.75, "telegraph": 0.95}},
+	&"palhaco_escopeta": {"health": 80.0, "dmg": 0.8, "read": 0.35, "feint": 0.2, "line": 0.25, "cruise": 0.95, "sword": 0.8, "bat": true,
+		"gun": {"kind": WeaponCatalog.SHOTGUN, "spread": 2.0, "lead": 0.8, "telegraph": 0.75}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
@@ -125,7 +140,7 @@ static func map_of(index: int) -> StringName:
 var skill := SkillCatalog.TEMPO  ## escolhida antes da partida (ADR-97)
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
-var levels: Array[Dictionary] = []  ## as 16 lutas geradas desta corrida
+var levels: Array[Dictionary] = []  ## as 20 lutas geradas desta corrida
 var rider := BASE_HEALTH
 var machine := BASE_HEALTH
 var taken: Array[StringName] = []
@@ -165,7 +180,7 @@ static func start(p_seed: int = -1) -> CampaignRun:
 	return current
 
 
-## As 16 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
+## As 20 lutas de uma corrida, a partir da semente: sempre as mesmas para a mesma semente.
 static func generate(p_seed: int) -> Array[Dictionary]:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(p_seed)

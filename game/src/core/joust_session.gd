@@ -258,7 +258,11 @@ func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictio
 	rival.set("target_chooser", func() -> Array:
 		var f: Object = referee.call("choose_target", index)
 		return [f.get("sim"), f.get("lance")] if f != null else [])
-	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void: referee.call("fire", index, origin, dir))
+	rival.connect("fired", func(origin: Vector3, dir: Vector3) -> void:
+		if rival.get("gun_kind") == WeaponCatalog.SHOTGUN:
+			referee.call("fire_volley", index, origin, dir, 0.7)
+		else:
+			referee.call("fire", index, origin, dir))
 	rival.connect("quaked", func(s: float, x: float, reach: float) -> void: referee.call("quake", index, s, x, reach))
 	if rival.has_method("fire_burst") and bullet_fx != null:
 		bullet_fx.shooters.append(rival)  # laser e aviso da metralhadora (ADR-68)

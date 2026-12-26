@@ -4,6 +4,14 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.23", "title": "OS SEM GRAÇA", "lines": [
+		"A corrida agora tem 20 lutas. A LINHA ZERO é o quarto ato, antes do Universo Torcido.",
+		"Chefe novo: Os Sem Graça, uma gangue de palhaços punk ciborgues. São seis, três de cada vez. Derrube todos para vencer.",
+		"Todos batem de bastão. Alguns também atiram de pistola ou escopeta, e outros deixam fogo na pista.",
+		"O trem derruba palhaço também.",
+		"LINHA ZERO mais escura e destruída: lâmpadas falhando, teto caindo e luz de emergência. Vermelho continua sendo o aviso do trem.",
+		"Quem tinha uma corrida parada continua no mesmo ato.",
+	]},
 	{"v": "0.7.22", "title": "O AVESSO", "lines": [
 		"Novo chefe final no Universo Torcido: O AVESSO, o seu reflexo. Ele mergulha no asfalto; o rasgo vermelho mostra onde vai sair.",
 		"Na segunda fase ele copia a sua arma física. No fim, são dois: só o verdadeiro tem sombra. Apare e ele cai sem guarda à sua frente.",
