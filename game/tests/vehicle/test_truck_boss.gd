@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## ADR-68: O BLINDADO. Zonas de acerto escaladas (a torre é o crítico), atropelo, metralhadora
+## ADR-68, ADR-167: O BLINDADO. Zonas de acerto escaladas (a torre é o crítico), atropelo, metralhadora
 ## em rajada e nunca perde a sela.
 
 const JoustReferee := preload("res://src/joust/joust_referee.gd")
@@ -164,7 +164,7 @@ func test_bullet_damage_scales_with_the_shooter() -> void:
 	me.free()
 
 
-## ADR-131: mais forte que no ADR-72, sem voltar ao que era antes dele (atropelo 18 e 24), e sempre com aviso.
+## ADR-131: mais forte que no ADR-72 (e outra vez no ADR-167), sem voltar ao que era antes dele (atropelo 18 e 24), e sempre com aviso.
 func test_truck_hits_harder_but_still_warns() -> void:
 	var p: Dictionary = CampaignRun.RIVALS[&"blindado"]
 	assert_true(float(p.health) > 300.0 and float(p.dmg) > 1.0, "mais vida e dano")
@@ -192,3 +192,106 @@ func test_truck_keeps_to_the_winding_road() -> void:
 		assert_true(far > 300.0, "e andou: %.0f m" % far)
 		t.free()
 		me.free()
+
+
+func _fight(track: RingTrack, me_s: float, truck_s: float, dir: int) -> Array:
+	var ref := JoustReferee.new()
+	ref.rules = JoustRules.new()
+	var me := _bike(track, me_s, 0.0, dir)
+	ref.add_fighter(me, Color.RED)
+	var t := _truck(track, me.sim, ref.rules, truck_s, 0.0)
+	ref.add_fighter(t, Color.BLUE)
+	ref.fighters[1].side = 1
+	t.referee = ref
+	return [ref, me, t]
+
+
+## ADR-167: o míssil avisa onde cai; parado no círculo dói, fora dele não.
+func test_missiles_land_where_they_were_marked() -> void:
+	var track := RingTrack.new()
+	for stay: bool in [true, false]:
+		var fight := _fight(track, 0.0, 80.0, 1)
+		var ref: JoustReferee = fight[0]
+		var hazards: BossHazards = fight[2].hazards
+		var seen := []
+		hazards.placed.connect(func(_id: int, kind: StringName, _p: Vector3, delay: float, _r: float) -> void: seen.append([kind, delay]))
+		fight[1].sim.speed = 0.0
+		hazards.mark(fight[1].sim.world_position(), 1.35, 5.0, 0.5)
+		if not stay:
+			fight[1].sim.s = 9.0
+		for i in 60:
+			hazards.step(1.0 / 60.0, ref, 1)
+		assert_eq(ref.fighters[0].rider, ref.fighters[0].max_rider, "antes da hora, nada")
+		for i in 30:
+			hazards.step(1.0 / 60.0, ref, 1)
+		assert_eq(ref.fighters[0].rider < ref.fighters[0].max_rider, stay)
+		assert_eq(seen, [[&"missile", 1.35]])
+		assert_true(hazards.items.is_empty())
+		fight[2].free()
+		fight[1].free()
+
+
+func test_mines_wait_for_a_bike_and_fade_alone() -> void:
+	var track := RingTrack.new()
+	var fight := _fight(track, 0.0, 80.0, 1)
+	var hazards: BossHazards = fight[2].hazards
+	hazards.mine(track.to_world(0.0, 0.0), 5.0, 0.5)
+	hazards.mine(track.to_world(40.0, 0.0), 5.0, 0.5)
+	hazards.step(0.3, fight[0], 1)
+	assert_eq(hazards.items.size(), 2, "leva um instante para armar")
+	hazards.step(0.5, fight[0], 1)
+	assert_eq(hazards.items.size(), 1, "a que está sob a moto explode")
+	assert_true(fight[0].fighters[0].rider < fight[0].fighters[0].max_rider)
+	assert_eq(fight[0].fighters[1].rider, fight[0].fighters[1].max_rider, "o dono não se fere")
+	hazards.step(20.0, fight[0], 1)
+	assert_true(hazards.items.is_empty(), "a outra apaga")
+	fight[2].free()
+	fight[1].free()
+
+
+## Limpa-trilho, blindagem e torre: cada parte muda a luta.
+func test_parts_break_in_order() -> void:
+	var fight := _fight(RingTrack.new(), 0.0, 80.0, 1)
+	var t: Node3D = fight[2]
+	var f: JoustReferee.Fighter = fight[0].fighters[1]
+	var broke := []
+	t.broke.connect(func(part: int) -> void: broke.append(part))
+	t.wear(1.0, f)
+	assert_true(f.dmg_in < 1.0, "inteiro, a couraça segura")
+	t.wear(0.65, f)
+	assert_almost_eq(f.dmg_in, 1.0, 0.001)
+	assert_almost_eq(t.exposed(), 1.0, 0.001)
+	t.wear(0.35, f)
+	assert_true(t.exposed() > 1.2, "o núcleo à mostra leva mais")
+	t.wear(0.1, f)
+	assert_eq(broke, [1, 2, 3])
+	_in_tree([fight[1], t])
+	t.set("_turret_t", 0.0)
+	for i in 60:
+		t._physics_process(1.0 / 60.0)
+	assert_eq(t.gun_aim, 0.0, "sem torre, sem metralhadora")
+	t.free()
+	fight[1].free()
+
+
+## A turbina avisa, trava a linha e passa direto por quem saiu dela.
+func test_dash_warns_and_locks_the_lane() -> void:
+	var track := RingTrack.new()
+	var me := _bike(track, 0.0, -5.0, 1)
+	var t := _truck(track, me.sim, JoustRules.new(), 110.0, 0.0)
+	_in_tree([me, t])
+	var b: TruckBrain = t.brain
+	b._start_dash()
+	var fast_at := -1.0
+	for i in 200:
+		if i == 50:
+			me.sim.x = 6.0
+		t._physics_process(1.0 / 60.0)
+		if fast_at < 0.0 and t.sim.speed > 60.0:
+			fast_at = i / 60.0
+			assert_true(t.sim.x < 0.0, "a linha é a de antes")
+		if b.move != TruckBrain.Move.DASH:
+			break
+	assert_true(fast_at > TruckBrain.DASH_WARN, "avisa antes de arrancar (%.2f s)" % fast_at)
+	t.free()
+	me.free()
