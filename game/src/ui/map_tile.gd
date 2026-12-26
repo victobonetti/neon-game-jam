@@ -7,6 +7,7 @@ const SIZE := Vector2(116, 58)
 const COLORS := {"treino": Color(0.93, 0.89, 0.8), "anel": Color(0.31, 1.0, 0.88), "serra": Color(1.0, 0.72, 0.36), "brejo": Color(0.45, 0.62, 1.0), "torcido": Color(1.0, 0.2, 0.28), "metro": Color(0.72, 0.42, 1.0)}
 
 static var _plans := {}  ## id → pontos de 0 a 1
+static var _paths := {}  ## id → [começo, fim] de cada caminho por dentro
 
 var id := ""
 var offered := false  ## numa escolha de um só (ADR-165): apagado não quer dizer desligado, então tudo fica legível
@@ -25,28 +26,27 @@ static func plan(map: String) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var box := Rect2()
 	var points: Array = range(97).map(func(i: int) -> Vector3: return track.to_world(track.length() * i / 96.0, 0.0))
-	if track is MetroTrack:
-		points = _metro_plan(track)
+	var flat := func(p: Vector3) -> Vector2: return Vector2(p.x - p.z * 0.35, p.z * 0.6 - p.y)
 	for i in points.size():
-		var p: Vector3 = points[i]
-		var q := Vector2(p.x - p.z * 0.35, p.z * 0.6 - p.y)
+		var q: Vector2 = flat.call(points[i])
 		box = Rect2(q, Vector2.ZERO) if i == 0 else box.expand(q)
 		out.append(q)
+	var scale := maxf(box.size.x / 1.9, box.size.y)
 	for i in out.size():
-		out[i] = (out[i] - box.get_center()) / maxf(box.size.x / 1.9, box.size.y)
+		out[i] = (out[i] - box.get_center()) / scale
+	_paths[map] = []
+	var net := track.field as NetField
+	if net != null:
+		for l in net.links:
+			_paths[map].append([(flat.call(net.at3(l.x)) - box.get_center()) / scale, (flat.call(net.at3(l.y)) - box.get_center()) / scale])
 	_plans[map] = out
 	return out
 
 
-## O círculo e a cruz da LINHA ZERO num traço só: a volta inteira a partir de uma boca, um túnel, um quarto
-## de volta por cima do que já está riscado e o outro túnel.
-static func _metro_plan(track: RingTrack) -> Array:
-	var quarter := track.length() / 4.0
-	var out := range(97).map(func(i: int) -> Vector3: return track.to_world(quarter * (0.5 + i / 24.0), 0.0))
-	out.append(track.to_world(quarter * 2.5, 0.0))
-	out.append_array(range(25).map(func(i: int) -> Vector3: return track.to_world(quarter * (2.5 + i / 24.0), 0.0)))
-	out.append(track.to_world(quarter * 1.5, 0.0))
-	return out
+## Os caminhos por dentro (túneis da LINHA ZERO, passarela do Brejo), na mesma escala de `plan`.
+static func paths(map: String) -> Array:
+	plan(map)
+	return _paths[map]
 
 
 func _init(map: String = "anel") -> void:
@@ -69,6 +69,8 @@ func _draw() -> void:
 	var line := PackedVector2Array()
 	for p in plan(id):
 		line.append(center + p * (size.y - 20.0))
+	for l: Array in paths(id):
+		draw_line(center + (l[0] as Vector2) * (size.y - 20.0), center + (l[1] as Vector2) * (size.y - 20.0), Color(color, 0.75) if button_pressed else Color(TitleLogo.CREAM, 0.5 if offered else 0.25), 1.0, true)
 	draw_polyline(line, Color(color, 0.3) if button_pressed else Color(TitleLogo.CREAM, 0.08), 5.0, true)
 	draw_polyline(line, color.lightened(0.25) if button_pressed else Color(TitleLogo.CREAM, 0.7 if offered else 0.35), 1.5, true)
 	if note != "":

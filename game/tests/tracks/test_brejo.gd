@@ -1,14 +1,15 @@
 extends "res://tests/test_case.gd"
-## ADR-67: o Brejo, mapa do 3º ato. Estádio contínuo, poças que seguram e escorregam, cenário
+## ADR-67: o Brejo, mapa do 3º ato. Traçado sinuoso (ADR-166), poças que seguram e escorregam, cenário
 ## que monta com estrelas, vaga-lumes e asfalto iluminado de verdade (para os faróis).
 
 const BrejoArena := preload("res://src/tracks/brejo_arena.gd")
 const Headlights := preload("res://src/vehicle/headlights.gd")
 
 
-func test_track_is_a_continuous_stadium_without_plateau() -> void:
+func test_track_winds_both_ways_without_a_seam() -> void:
 	var t := BrejoTrack.new()
-	assert_true(t.field == null, "sem platô")
+	assert_true(t.closed_middle(), "sem platô: só a passarela")
+	assert_true(Array(t.bends).min() < -0.02 and Array(t.bends).max() > 0.02, "curvas para os dois lados")
 	var step := 0.5
 	var s := 0.0
 	var prev := t.to_world(0.0, 0.0)
@@ -17,7 +18,7 @@ func test_track_is_a_continuous_stadium_without_plateau() -> void:
 		var p := t.to_world(s, 0.0)
 		assert_true(p.distance_to(prev) < step * 1.2, "sem saltos no traçado (s=%.1f)" % s)
 		prev = p
-	assert_true(t.length() > 500.0 and t.length() < 700.0, "volta de %.0f m" % t.length())
+	assert_true(t.length() > 700.0 and t.length() < 800.0, "volta de %.0f m" % t.length())
 
 
 func test_puddles_slow_and_slip() -> void:
@@ -91,3 +92,53 @@ func test_campaign_uses_brejo_in_the_third_act() -> void:
 	arena.free()
 	s.free()
 	CampaignRun.current = null
+
+
+func _ride(t: BrejoTrack, mouth: int, off: float) -> BikeSim:
+	var f := t.field as NetField
+	var sim := BikeSim.new(BikeStats.new(), t)
+	var a := f.at3(mouth)
+	var b := f.at3(1 - mouth)
+	sim.mode = BikeSim.Mode.FIELD
+	sim.field_pos = a.lerp(b, 0.1)
+	sim.yaw = BikeSim.vector_yaw(b - a) + off
+	sim.speed = 20.0
+	for i in 900:
+		sim.step(BikeIntent.new(0.5), 1.0 / 60.0)
+		if sim.events.has(&"fall") or sim.mode == BikeSim.Mode.TRACK:
+			break
+	return sim
+
+
+## ADR-166: reto, atravessa; torto, cai na água e volta à pista.
+func test_the_plank_is_a_risky_short_cut() -> void:
+	var t := BrejoTrack.new()
+	var f := t.field as NetField
+	for mouth in 2:
+		assert_almost_eq(t.project(f.at3(mouth)).y, -t.half_width, 0.02)
+		assert_false(t.field.guarded(f.mouth_s(mouth)), "a boca é aberta")
+		var sim := _ride(t, mouth, 0.0)
+		assert_eq(sim.mode, BikeSim.Mode.TRACK, "atravessou")
+		assert_true(absf(wrapf(sim.s - f.mouth_s(1 - mouth), -300.0, 300.0)) < 10.0, "e saiu do outro lado")
+	var wet := _ride(t, 0, 0.4)
+	assert_eq(wet.mode, BikeSim.Mode.FALLEN, "torto, cai")
+	for i in 200:
+		wet.step(BikeIntent.new(), 1.0 / 60.0)
+	assert_eq(wet.mode, BikeSim.Mode.TRACK, "e volta à pista")
+	assert_true(f.at3(0).distance_to(f.at3(1)) * 2.0 < absf(wrapf(f.mouth_s(0) - f.mouth_s(1), -t.length() * 0.5, t.length() * 0.5)), "corta mais da metade do caminho")
+
+
+## Jogada para dentro por uma explosão, quem estava na pista cai no meio-fio, como no Anel: a água é só de quem
+## se arrisca na passarela.
+func test_blast_does_not_drown() -> void:
+	var t := BrejoTrack.new()
+	for s: float in [40.0, 300.0, 700.0]:
+		var sim := BikeSim.new(BikeStats.new(), t)
+		sim.s = s
+		sim.x = -8.0
+		sim.speed = 10.0
+		sim.blast(t.outward(s) * -14.0 + Vector3.UP * 9.0)
+		for i in 300:
+			sim.step(BikeIntent.new(), 1.0 / 60.0)
+			assert_true(sim.mode != BikeSim.Mode.FALLEN, "não cai na água")
+		assert_eq(sim.mode, BikeSim.Mode.TRACK)

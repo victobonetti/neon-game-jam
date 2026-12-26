@@ -74,7 +74,10 @@ var _turn_cooldown := 0.0
 ## O trem da LINHA ZERO (ADR-164) e o relógio dele; null nos outros mapas.
 var train: MetroTrain
 var time := 0.0
-var _tunnel := -1  ## boca em que vai entrar ou por onde vai sair
+var _tunnel := -1  ## boca em que vai entrar
+var _exit := -1  ## por dentro: a boca por onde vai sair, o nó à frente e o que ficou para trás
+var _next := -1
+var _last := -1
 var _mouth_seen := -1  ## boca para a qual já decidiu
 var _turn_sign := 0  ## curva de volta em andamento: lado da direção (ADR-72)
 var _turn_from := 1
@@ -138,7 +141,7 @@ func think(dt: float) -> BikeIntent:
 	if hold:
 		_intent.brake = 1.0
 		return _intent
-	if me.track.walled and me.mode != BikeSim.Mode.AIR and _drive_metro():
+	if me.track.field is NetField and me.mode != BikeSim.Mode.AIR and _drive_paths():
 		return _intent
 	if me.is_off_track():
 		# No platô: vai reto para a crista e acelera tudo; depois do salto, volta para a pista.
@@ -340,7 +343,7 @@ func _update_ramp_plan() -> void:
 	_lane_min = -INF
 	_leave_inside = false
 	var field := me.track.field
-	if field == null or me.track.walled:
+	if field == null or not field.banks:
 		return
 	var d := INF
 	for side: float in [1.0, -1.0]:
@@ -360,25 +363,27 @@ func _update_ramp_plan() -> void:
 		_leave_inside = true
 
 
-# --- LINHA ZERO (ADR-164) -------------------------------------------------------------------------
+# --- Caminhos por dentro: LINHA ZERO (ADR-164) e a passarela do Brejo (ADR-166) ------------------
 
-const TUNNEL_CHANCE := 0.22  ## de cortar caminho por um túnel ao passar na boca
+const TUNNEL_CHANCE := 0.22  ## de cortar caminho ao passar na boca
 const TUNNEL_SPEED := 21.0  ## m/s
 
 
-## Túneis e trem. Verdadeiro: já decidiu este passo.
-func _drive_metro() -> bool:
-	var f := me.track.field as MetroField
+## Os túneis e a passarela são atalhos como os do jogador: às vezes entra, e sai por outra boca. Verdadeiro = já dirigiu.
+func _drive_paths() -> bool:
+	var f := me.track.field as NetField
 	if me.mode == BikeSim.Mode.FIELD:
 		_drive_tunnel(f)
 		return true
+	_next = -1
+	_exit = -1
 	if _dodge_train():
 		return true
 	if boosting or _turn_sign != 0:
 		_tunnel = -1
 		return false
 	var length := me.track.length()
-	for k in MetroField.TUNNELS:
+	for k in f.mouths():
 		var ahead := wrapf(f.mouth_s(k) - me.s, -length * 0.5, length * 0.5) * me.direction
 		if ahead < -14.0 or ahead > 45.0:
 			if _mouth_seen == k:
@@ -388,74 +393,130 @@ func _drive_metro() -> bool:
 		if _mouth_seen != k:
 			_mouth_seen = k
 			var rushed := target != null and head_on() and along_distance(me, target) > 0.0 and along_distance(me, target) < 60.0
-			_tunnel = k if not rushed and not _line_busy(MetroField.way(k)) and rng.randf() < TUNNEL_CHANCE else -1
+			_tunnel = k if not rushed and not _line_busy(k, f.neighbours(k)[0]) and rng.randf() < TUNNEL_CHANCE else -1
 		if _tunnel != k:
 			continue
 		if ahead > 13.0:
-			_cruise(me.track.half_width - 1.5)  # abre a curva
+			_cruise(minf(me.track.half_width, 7.0) - 1.5)  # abre a curva
 			_hold_speed(lerpf(12.0, 30.0, clampf((ahead - 13.0) / 25.0, 0.0, 1.0)))
 		else:
-			_aim_at(MetroField.way(k) * 36.0, 12.0)
+			_aim_at(f.at3(k).move_toward(f.at3(f.neighbours(k)[0]), 12.0), 12.0 if me.track.walled else 10.0)
 		return true
 	return false
 
 
-func _drive_tunnel(f: MetroField) -> void:
+func _drive_tunnel(f: NetField) -> void:
 	_turn_sign = 0
 	var p := me.field_pos
-	var r := Vector2(p.x, p.z).length()
-	var arm := MetroField.arm_of(p.x, p.z)
+	var flat := Vector2(p.x, p.z)
+	var room := f.room_of(flat)
 	var k := train.pass_at(time) if train != null else -1
 	if k >= 0 and train.in_line(p, k, 1.5) and train.eta(p, k, time) > -MetroTrain.LENGTH / MetroTrain.SPEED:
-		# Está no trilho: sai pelo lado mais perto, a boca ou o canto da estação.
-		var side := Vector3(-train.way(k).z, 0.0, train.way(k).x)
-		if r > 36.0:
-			var out := MetroField.way(arm)
-			_aim_at(out * 57.0 + Vector3(-out.z, 0.0, out.x) * 16.0 * me.direction, 60.0)
-		else:
-			_aim_at(side * 12.0 * (1.0 if p.dot(side) >= 0.0 else -1.0), 40.0 if r > MetroField.STATION else 24.0)
+		_leave_rail(f, k, room)
 		return
-	if _tunnel < 0:
-		_tunnel = arm
-	if k >= 0 and r <= MetroField.STATION:
-		# Fora do trilho, com o trem vindo: sai pelo túnel do lado em que já está, sem cruzar a linha.
-		for j in MetroField.TUNNELS:
-			if not _line_busy(MetroField.way(j)) and MetroField.way(j).dot(p) > 0.0:
-				_tunnel = j
-		_aim_at(MetroField.way(_tunnel) * (r + 12.0), 14.0)
+	var here := f.links[f.link_at(flat)]
+	if _exit < 0 or room < 0 and here != Vector2i(_last, _next) and here != Vector2i(_next, _last):
+		_choose_way(f, flat)  # acabou de entrar, ou foi empurrado para outro corredor
+	var goal := f.nodes[_next]
+	var left := flat.distance_to(goal)
+	if left < maxf(4.0, f.rooms[_next] * 0.4) and _next != _exit:
+		_last = _next
+		_next = f.next_hop(_next, _exit)
+		goal = f.nodes[_next]
+		left = flat.distance_to(goal)
+	if k >= 0:
+		# Trem a caminho: não entra na linha dele nem chega na sala por onde ele passa.
+		if (_line_busy(_last, _next) or f.rooms[_next] > 0.0 and train.in_line(f.at3(_next), k, 1.0) and left < f.rooms[_next] + 8.0) \
+				and not _beats_train(f.at3(_next), k, left, f.rooms[_next]):
+			_aim_at(p + me.forward_vector(), 0.0)
+			return
+	var from := f.nodes[_last]
+	var way := (goal - from).normalized()
+	var carrot := from + way * ((flat - from).dot(way) + 9.0)
+	if _next == _exit:
+		if left < 9.0:
+			carrot = goal + way * 9.0  # sai reto; a pista vira a moto depois
+		_aim_at(Vector3(carrot.x, 0.0, carrot.y), TUNNEL_SPEED if left > 14.0 else 14.0)
 		return
-	if k >= 0 and r < MetroField.STATION + 7.0 and me.forward_vector().dot(MetroField.way(arm)) < -0.3:
-		_aim_at(p + me.forward_vector(), 0.0)  # chegando à estação: espera ele passar
-		return
-	if r > MetroField.STATION and arm == _tunnel and me.forward_vector().dot(MetroField.way(arm)) < 0.2:
-		_aim_at(MetroField.way(arm) * 6.0, TUNNEL_SPEED)  # entrando
-		return
-	if r <= MetroField.STATION and arm == _tunnel:
-		# Na estação escolhe por onde sai: a boca do lado do alvo, longe do trem.
-		var best := -INF
-		for j in MetroField.TUNNELS:
-			var w := MetroField.way(j)
-			if j == arm or _line_busy(w):
-				continue
-			var score := rng.randf() * 0.6 + (w.dot(target.world_position().normalized()) if target != null else 0.0)
-			if score > best:
-				best = score
-				_tunnel = j
-	var exit := MetroField.way(_tunnel)
-	if r > MetroField.STATION - 3.0 and arm == _tunnel:
-		_aim_at(exit * (r + 12.0), TUNNEL_SPEED if r < 38.0 else 14.0)
-	elif r > 6.0 and arm != _tunnel and p.normalized().dot(exit) < 0.3:
-		_aim_at(exit * 2.0, 13.0)
-	else:
-		_aim_at(exit * MetroField.STATION, 14.0)
+	if left < 9.0:
+		carrot = goal
+	var after := (f.nodes[f.next_hop(_next, _exit)] - goal).normalized()
+	_aim_at(Vector3(carrot.x, 0.0, carrot.y), TUNNEL_SPEED if left > 16.0 or way.dot(after) > 0.9 else 13.0)
 
 
-## O trem vai passar (ou está passando) por esse túnel?
-func _line_busy(w: Vector3) -> bool:
+## De onde está, por qual boca sai (de preferência a do lado do alvo) e por onde começa.
+func _choose_way(f: NetField, flat: Vector2) -> void:
+	var link := f.links[f.link_at(flat)]
+	var ends: Array[int] = [link.x, link.y]
+	if f.nodes[ends[1]].distance_to(flat) < f.nodes[ends[0]].distance_to(flat):
+		ends.reverse()
+	_last = ends[0]  # a ponta por onde entrou
+	_next = ends[1]
+	var to := Vector2.ZERO
+	if target != null:
+		var there := target.world_position()
+		to = Vector2(there.x, there.z)
+	var best := -INF
+	for m in f.mouths():
+		if m == _last:
+			continue
+		var score := rng.randf() * 40.0 - f.nodes[m].distance_to(to)
+		if score > best:
+			best = score
+			_exit = m
+	if f.room_of(flat) == _last:
+		_next = f.next_hop(_last, _exit)  # caiu numa sala
+	elif f.next_hop(_next, _exit) == _last:
+		_next = _last  # a saída é para o outro lado: volta por este corredor
+		_last = ends[1]
+
+
+## Em cima do trilho com o trem vindo: na sala, vai para o canto; no túnel, para a ponta a que chega antes dele.
+func _leave_rail(f: NetField, k: int, room: int) -> void:
+	var p := me.field_pos
+	_exit = -1
+	if room >= 0:
+		var w := train.way(k)
+		var side := Vector3(-w.z, 0.0, w.x)
+		var c := f.at3(room)
+		_aim_at(c + side * (f.rooms[room] - 2.0) * (1.0 if (p - c).dot(side) >= 0.0 else -1.0) + me.forward_vector() * 2.0, 24.0)
+		return
+	var link := f.links[f.link_at(Vector2(p.x, p.z))]
+	var best := link.x
+	var best_time := -INF
+	for n: int in [link.x, link.y]:
+		var gap := p.distance_to(f.at3(n)) - f.rooms[n]
+		var facing := me.forward_vector().dot((f.at3(n) - p).normalized())
+		var spare := train.eta(f.at3(n), k, time) - gap / 28.0 - (0.0 if facing > 0.0 else 1.6)
+		if spare > best_time:
+			best_time = spare
+			best = n
+	var goal := f.at3(best)
+	if f.rooms[best] <= 0.0:
+		var out := (goal - f.at3(f.neighbours(best)[0])).normalized()
+		goal += out * 8.0 + Vector3(-out.z, 0.0, out.x) * 14.0 * me.direction * smoothstep(20.0, 6.0, p.distance_to(goal))
+	_aim_at(goal, 60.0)
+
+
+## Chega a `goal` depois que a cauda passou, ou atravessa a sala dele com folga antes do bico?
+func _beats_train(goal: Vector3, k: int, left: float, room: float) -> bool:
+	var comes := train.eta(goal, k, time)
+	var pace := maxf(me.speed, 14.0)
+	return comes + MetroTrain.LENGTH / MetroTrain.SPEED + 0.2 < maxf(0.0, left - room) / pace or comes > (left + maxf(room, 8.0)) / pace + 1.0
+
+
+## O trem vai passar (ou está passando) pelo corredor entre os nós `a` e `b`?
+func _line_busy(a: int, b: int) -> bool:
 	if train == null:
 		return false
 	var k := train.pass_at(time)
-	return k >= 0 and absf(train.way(k).dot(w)) > 0.9
+	if k < 0:
+		return false
+	for i: int in MetroField.LINE_LINKS[train.line(k)]:
+		var l: Vector2i = MetroField.LINKS[i]
+		if l == Vector2i(a, b) or l == Vector2i(b, a):
+			return true
+	return false
 
 
 ## No corredor, chegando ao cruzamento com o trem a caminho: para antes, ou passa se dá tempo.
@@ -464,10 +525,11 @@ func _dodge_train() -> bool:
 	if k < 0:
 		return false
 	var length := me.track.length()
-	for end: float in [-1.0, 1.0]:
-		var cross := me.track.project(train.way(k) * me.track.radius * end)
-		var ahead := wrapf(cross.x - me.s, -length * 0.5, length * 0.5) * me.direction
-		var comes := train.eta(me.track.to_world(cross.x, 0.0), k, time)
+	var f := me.track.field as NetField
+	for mouth: int in MetroField.LINES[train.line(k)]:
+		var cross_s := f.mouth_s(mouth)
+		var ahead := wrapf(cross_s - me.s, -length * 0.5, length * 0.5) * me.direction
+		var comes := train.eta(me.track.to_world(cross_s, 0.0), k, time)
 		var ends := comes + MetroTrain.LENGTH / MetroTrain.SPEED + 0.3
 		var room := MetroTrain.HALF + 3.0
 		if ends < 0.0 or ahead < -room or ahead > 60.0:

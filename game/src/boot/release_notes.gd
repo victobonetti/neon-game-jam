@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.20", "title": "NOVOS TRAÇADOS", "lines": [
+		"LINHA ZERO redesenhada como um mapa de metrô: cantos fechados, estação fora do centro, cruzamento, sala de máquinas e seis entradas de túnel.",
+		"O trem agora corta duas linhas diferentes. Luz vermelha: saia do trilho.",
+		"O BREJO virou uma estrada sinuosa entre lagoas, com curvas para os dois lados.",
+		"A PASSARELA corta o Brejo ao meio por tábuas estreitas, sem proteção. Quem erra cai na água e perde vida.",
+		"Por dentro da curva o caminho ficou mais curto.",
+	]},
 	{"v": "0.7.19", "title": "SANDBOX EM QUALQUER MAPA", "lines": [
 		"O botão MAPA, nos aprimoramentos do sandbox, agora abre a lista com todos os mapas. Seus aprimoramentos continuam ligados.",
 	]},

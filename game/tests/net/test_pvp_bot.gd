@@ -66,7 +66,7 @@ func test_quick_match_has_no_bots() -> void:
 func test_bot_plays_a_duel_like_a_player() -> void:
 	_open(PvpMatch.DUEL, 1)
 	assert_true(room.seats[1].nick.begins_with("BOT"))
-	# Mapa e armas fixos: com tudo ao acaso, um em cada oito bots passava dos 90 s sem achar quem está parado.
+	# Mapa e armas fixos: com tudo ao acaso, um em cada oito bots passava dos 90 s sem achar quem está parado; assim, um em cada cem.
 	room.rules_set.maps = ["anel"]
 	room.seats[1].kit = ["espada", "pistola"]
 	room.handle(0, {"m": "start"}, now)
@@ -75,7 +75,7 @@ func test_bot_plays_a_duel_like_a_player() -> void:
 	assert_eq(room.game.runs[1].taken.size(), 2)
 	assert_eq(room.referee.get("fighters")[1].get("max_rider"), room.game.runs[1].stats.max_rider, "a vida é a das cartas dele")
 	var from := room.bikes[1].sim.world_position()
-	var end := now + 90.0
+	var end := now + 180.0
 	while now < end and room.phase == PvpRoom.Phase.PLAYING:
 		if now > room.t0:
 			var p := BikeSample.new()

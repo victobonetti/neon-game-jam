@@ -1,18 +1,19 @@
 class_name MetroTrack
-extends RingTrack
-## LINHA ZERO (ADR-164): o corredor de um metrô abandonado, em círculo, com dois túneis em cruz por dentro.
-## Pista chata e estreita (12 m), com muro dos dois lados e teto baixo. O miolo é rocha: só os túneis
-## (`MetroField`) passam por ele.
+extends PathTrack
+## LINHA ZERO (ADR-164): o corredor de um metrô abandonado, riscado como um mapa de metrô (ADR-166), com quinas
+## de 45° e 90°, e túneis por dentro. Pista chata e estreita (12 m), com muro dos dois lados e teto baixo. O
+## miolo é rocha: só os túneis (`MetroField`) passam por ele.
 
-const RADIUS := 55.0
 const HALF_WIDTH := 6.0
 const CEILING := 5.4  ## m
 const SAMPLE := 0.6  ## m entre as amostras de uma linha de tiro
 const SAMPLES_MAX := 48
+const CORNERS: PackedVector3Array = [Vector3(-74, -24, 20), Vector3(-52, -46, 20), Vector3(-10, -46, 20), Vector3(10, -26, 20), Vector3(46, -26, 18),
+		Vector3(62, -42, 18), Vector3(92, -42, 20), Vector3(92, 20, 22), Vector3(56, 56, 22), Vector3(9, 56, 18), Vector3(-13, 34, 18), Vector3(-74, 34, 22)]
 
 
 func _init() -> void:
-	super(RADIUS, HALF_WIDTH, HALF_WIDTH, 0.0)
+	super(CORNERS, 0, 454.0, HALF_WIDTH, HALF_WIDTH, 0.0)
 	field = MetroField.new(self)
 	walled = true
 	ceiling = CEILING
@@ -22,10 +23,10 @@ func _init() -> void:
 func is_free(p: Vector3) -> bool:
 	if p.y < 0.0 or p.y > CEILING:
 		return false
-	var r := Vector2(p.x, p.z).length()
-	if r > RADIUS + HALF_WIDTH:
+	var x := project(p).y
+	if x > HALF_WIDTH:
 		return false
-	return r >= RADIUS - HALF_WIDTH or (field as MetroField).is_open(p.x, p.z, 0.0)
+	return x >= -HALF_WIDTH or (field as MetroField).is_open(p.x, p.z, 0.0)
 
 
 func blocks(from: Vector3, to: Vector3) -> bool:

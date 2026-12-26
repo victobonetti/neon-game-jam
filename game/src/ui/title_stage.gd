@@ -10,7 +10,7 @@ const RivalModel := preload("res://src/characters/rival_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
 const RiderArms := preload("res://src/characters/rider_arms_model.gd")
 
-const SPOT := 15.0 / 24.0  ## fração da volta: a lua inteira, a torre e os cordões de lanternas atrás do piloto
+const SPOT := 0.28  ## fração da volta: a lua, um arco de lanternas e a cidade atrás do piloto
 const SPOT_X := 2.0
 const CAMERA_AT := Vector3(-2.45, 0.3, -5.15)  ## no espaço da moto: baixa, pela frente
 const AIM_AT := Vector3(-0.3, 1.32, 0.0)

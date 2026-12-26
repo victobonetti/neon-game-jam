@@ -18,21 +18,24 @@ func _sim(s: float = 0.0, x: float = 0.0, way: int = 1) -> BikeSim:
 
 
 func test_measures_are_the_ones_agreed() -> void:
-	assert_almost_eq(t.length(), 350.0, 10.0)
+	assert_almost_eq(t.length(), 470.0, 15.0)
 	assert_eq(t.half_width * 2.0, 12.0)
 	assert_eq(MetroField.HALF * 2.0, 8.0)
 	for s: float in [0.0, t.length() * 0.42, t.length() / 3.0, t.length() * 2.0 / 3.0, t.length() * 0.25, t.length() * 0.5, t.length() * 0.75]:
 		assert_true(t.field.guarded(s), "largada em %d longe das bocas" % int(s))
-	for k in MetroField.TUNNELS:
+	assert_eq((t.field as MetroField).mouths().size(), 6)
+	for k in (t.field as MetroField).mouths():
+		assert_almost_eq(t.project((t.field as MetroField).at3(k)).y, -t.half_width, 0.02, "boca %d na borda de dentro" % k)
 		assert_false(t.field.guarded((t.field as MetroField).mouth_s(k)), "boca %d aberta" % k)
 
 
 func test_the_rock_is_solid_and_the_tunnels_are_not() -> void:
-	var w := MetroField.way(0)
-	assert_false(t.blocks(w * 55.0 + Vector3.UP, w * 20.0 + Vector3.UP), "pelo túnel se vê")
-	assert_true(t.blocks(Vector3(55, 1, 0), Vector3(-55, 1, 0)), "pela rocha não")
-	assert_true(t.blocks(Vector3(55, 1, 0), Vector3(55, 9, 0)), "nem pelo teto")
-	assert_true(t.blocks(Vector3(55, 1, 0), Vector3(66, 1, 0)), "nem para fora")
+	var f := t.field as MetroField
+	var gate := t.to_world(f.mouth_s(4), 0.0) + Vector3.UP
+	assert_false(t.blocks(gate, f.at3(0) + Vector3.UP), "pelo túnel se vê")
+	assert_true(t.blocks(t.to_world(f.mouth_s(7), 0.0) + Vector3.UP, f.at3(1) + Vector3.UP), "pela rocha não")
+	assert_true(t.blocks(gate, gate + Vector3.UP * 8.0), "nem pelo teto")
+	assert_true(t.blocks(gate, gate + t.outward(f.mouth_s(4)) * 11.0), "nem para fora")
 	var far := 0.0
 	for i in 200:
 		var s := t.length() * i / 200.0
@@ -42,7 +45,7 @@ func test_the_rock_is_solid_and_the_tunnels_are_not() -> void:
 					break
 				far = maxf(far, t.to_world(0.0, 5.0).distance_to(t.to_world(s, x)))
 				break
-	assert_true(far < 80.0, "do corredor se vê até %.0f m" % far)
+	assert_true(far < 90.0, "do corredor se vê até %.0f m" % far)
 
 
 ## Guidão ao acaso, por muito tempo: a moto nunca entra na parede.
@@ -70,7 +73,7 @@ func test_the_bike_never_leaves_the_open_space() -> void:
 ## De moto, por dentro: entra por uma boca e sai pela oposta.
 func test_a_bike_crosses_the_station() -> void:
 	var f := t.field as MetroField
-	var sim := _sim(f.mouth_s(0), -t.half_width + 0.7)
+	var sim := _sim(f.mouth_s(6), -t.half_width + 0.7)
 	sim.heading = -PI * 0.5 + 0.02
 	sim.speed = 14.0
 	for i in 600:
@@ -78,7 +81,7 @@ func test_a_bike_crosses_the_station() -> void:
 		if i > 60 and sim.mode == BikeSim.Mode.TRACK:
 			break
 	assert_eq(sim.mode, BikeSim.Mode.TRACK, "saiu do outro lado")
-	assert_true(absf(wrapf(sim.s - f.mouth_s(2), -t.length() * 0.5, t.length() * 0.5)) < 14.0, "na boca oposta")
+	assert_true(absf(wrapf(sim.s - f.mouth_s(7), -t.length() * 0.5, t.length() * 0.5)) < 14.0, "na boca oposta")
 
 
 
@@ -103,8 +106,9 @@ func _arena(spots: Array[Vector3]) -> Node:
 func test_train_runs_people_over() -> void:
 	var train := MetroTrain.make(3)
 	var w := train.way(0)
+	var c := (t.field as MetroField).at3(0)
 	var side := w.rotated(Vector3.UP, PI * 0.5)
-	var ref := _arena([-w * 8.0, side * 9.0, w * 2.0, w * 8.0])
+	var ref := _arena([c - w * 8.0, c + side * 9.0, c + w * 2.0, c + w * 8.0])
 	ref.set("train", train)
 	var f: Array = ref.get("fighters")
 	f[2].is_boss = true
@@ -116,7 +120,7 @@ func test_train_runs_people_over() -> void:
 	ref.call("_step_train")
 	assert_eq(hits, [] as Array[int], "no aviso ninguém cai")
 	for i in 40:
-		ref.set("clock", train.eta(-w * 8.0, 0, train.leaves_at(0)) + train.leaves_at(0) + i * 0.02)
+		ref.set("clock", train.eta(c - w * 8.0, 0, train.leaves_at(0)) + train.leaves_at(0) + i * 0.02)
 		ref.call("_step_train")
 	assert_eq(hits, [0, 2] as Array[int], "pegou o rival e o chefe, uma vez cada")
 	assert_eq(f[0].rider, 0.0)
@@ -143,18 +147,18 @@ func test_train_timetable() -> void:
 			assert_eq(train.pass_at(at - MetroTrain.WARN + 0.05), k, "avisa 4 s antes")
 			assert_false(train.moving(at - 0.05))
 			assert_true(train.moving(at + 0.05))
-			assert_eq(train.pass_at(at + MetroTrain.crossing() + 0.05), -1, "linha livre depois")
+			assert_eq(train.pass_at(at + train.crossing(k) + 0.05), -1, "linha livre depois")
 			var w := train.way(k)
-			for end: float in [-1.0, 1.0]:
-				var p := w * 55.0 * end
+			for mouth: int in MetroField.LINES[train.line(k)]:
+				var p := t.to_world((t.field as MetroField).mouth_s(mouth), 0.0)
 				var when := train.eta(p, k, at) + at
 				assert_false(train.hits(p, when - 0.1))
-				assert_true(train.hits(p, when + 0.1), "fura o círculo dos dois lados")
-			assert_false(train.hits(w.rotated(Vector3.UP, PI * 0.5) * 12.0, at + 1.5), "fora do trilho, na estação, se salva")
+				assert_true(train.hits(p, when + 0.1), "fura o corredor dos dois lados")
+			assert_false(train.hits((t.field as MetroField).at3(0) + w.rotated(Vector3.UP, PI * 0.5) * 12.0, at + 1.5), "fora do trilho, na estação, se salva")
 	var seen := {}
 	for k in 40:
 		seen[MetroTrain.make(99).way(k).snappedf(0.1)] = true
-	assert_eq(seen.size(), 4, "os dois túneis, nos dois sentidos")
+	assert_eq(seen.size(), 4, "as duas linhas, nos dois sentidos")
 
 
 func test_nothing_crosses_the_way() -> void:
@@ -168,19 +172,21 @@ func test_nothing_crosses_the_way() -> void:
 			continue
 		var shape := part.mesh.generate_triangle_mesh()
 		for y: float in [0.4, 1.2, 2.2, 3.4]:
-			for i in 173:
+			for i in int(t.length() / 2.0):
 				var s := i * 2.0
 				var from := -5.45 if f.guarded(s) else -6.3
 				var hit := shape.intersect_segment(t.to_world(s, from) + Vector3.UP * y, t.to_world(s, 5.45) + Vector3.UP * y)
 				if not hit.is_empty():
 					hits["%s em s %d" % [part.name, int(s)]] = (hit.position as Vector3).round()
-			for k in MetroField.TUNNELS:
-				for i in 16:
-					var r := 17.0 + i * 2.0
-					var half := f.half_at(r) - 0.6
-					var w := MetroField.way(k)
+			for k in f.links.size():
+				var a := f.at3(f.links[k].x)
+				var w := (f.at3(f.links[k].y) - a).normalized()
+				var long := a.distance_to(f.at3(f.links[k].y))
+				for i in int(long / 2.0):
+					var r := i * 2.0
+					var half := f.half_at(k, r) - 0.75
 					var v := Vector3(-w.z, 0, w.x)
-					var c := w * r + Vector3.UP * y
+					var c := a + w * r + Vector3.UP * y
 					var hit := shape.intersect_segment(c - v * half, c + v * half)
 					if not hit.is_empty():
 						hits["%s no túnel %d a %d m" % [part.name, k, int(r)]] = (hit.position as Vector3).round()

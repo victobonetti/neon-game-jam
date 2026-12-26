@@ -43,6 +43,7 @@ var _wobble_time := 0.0
 const SIDE_PULL := 0.18  ## s: m/s de deriva por m/s² de puxão lateral na fita torcida (ADR-103)
 const SIDE_EASE := 3.0  ## m: perto da borda o puxão lateral some, para não prender a moto nela (ADR-108)
 const CLIMB_KEEP := Vector2(6.0, 18.0)  ## m/s: a subida segura menos quem está devagar, e não para ninguém
+const BEND_SHARE := 0.15  ## parte da curva que o piloto precisa fazer, nas pistas de traçado livre (ADR-166)
 const SCRAPE_KEEP := Vector2(4.0, 14.0)  ## m/s: o mesmo para raspar no muro
 const DROP := 7.0  ## m abaixo da fita: caiu dela
 
@@ -456,7 +457,13 @@ func max_heading() -> float:
 
 func _move(dt: float) -> void:
 	var old_height := track.height(x)
-	s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt)
+	var bend := track.bend_at(s)
+	if bend != 0.0:
+		# Pista de traçado livre (ADR-166): por dentro a curva é mais curta, e a moto não vira sozinha toda ela.
+		s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt / maxf(0.4, 1.0 + bend * x))
+		heading = clampf(heading + direction * bend * ground_speed() * BEND_SHARE * dt, -PI, PI)
+	else:
+		s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt)
 	var new_x := x + direction * ground_speed() * sin(heading) * dt + lateral_velocity * dt
 	lateral_velocity *= exp(-3.0 * dt)
 	_wobble_time += dt
@@ -818,7 +825,7 @@ func _check_landing() -> void:
 			# Sobre o platô: chão de neve, menos na fenda.
 			if f.solid(air_pos.x, air_pos.z):
 				var h := f.height(air_pos.x, air_pos.z)
-				if air_pos.y <= h:
+				if air_pos.y <= h and (f.banks or air_pos.y >= h - 0.6):
 					if air_pos.y < h - 0.6:
 						# Curto demais: bateu na parede da fenda do outro lado e cai de volta nela.
 						var side := f.bank_side(air_pos.x, air_pos.z)
@@ -831,6 +838,9 @@ func _check_landing() -> void:
 						# Pegou a boca até 0,6 m abaixo do piso: a roda sobe no tranco, pouso torto.
 						_land_on_field(air_pos.y < h - 0.2)
 						return
+			elif not f.banks and not _air_from_field and air_pos.y <= track.height(-track.half_width) + 0.2:
+				_land_on_track(t.x, -track.half_width + stats.wall_margin, true)  # jogada para dentro, no Brejo: como no anel
+				return
 		else:
 			if absf(t.y) <= track.half_width and air_pos.y <= track.height(t.y):
 				_land_on_track(t.x, t.y, false)
@@ -848,7 +858,7 @@ func _check_landing() -> void:
 		var t2 := track.project(air_pos)
 		_land_on_track(t2.x, clampf(t2.y, -track.half_width, track.half_width), true)
 		return
-	if f != null and air_pos.y <= SerraField.FALL_Y:
+	if f != null and air_pos.y <= f.fall_y:
 		_fall()
 
 

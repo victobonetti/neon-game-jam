@@ -42,6 +42,9 @@ var _scenery := SceneryBatch.new()
 var _far := SceneryBatch.new()
 var _glow := SceneryBatch.new()
 var _banners := SceneryBatch.new()
+var _gantry_s: Array[float] = []  ## pórticos vermelhos: a largada e a segunda maior reta
+var _bridge_s := 0.0  ## a ponte do relógio
+var _screen_s: Array = []  ## outdoors do lado de fora
 var _lamp_s: PackedFloat32Array = []  ## s dos postes (para as poças de luz)
 var _fireflies: CPUParticles3D
 var _spray: CPUParticles3D
@@ -61,9 +64,15 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	rng.seed = 3301
 	_kit = StreetKit.new(track, 3302)
 	_kit.lantern_people = 0.14
+	var long := _lines(20.0)
+	long.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y - a.x > b.y - b.x)
+	_gantry_s = [6.0, (long[1].x + long[1].y) * 0.5]
+	_bridge_s = (long[3].x + long[3].y) * 0.5
+	for r: Vector2 in [long[0], long[2]]:
+		_screen_s.append(track.wrap_s((r.x + r.y) * 0.5))
 	var steps: Array[Callable] = [_place_lamps, _build_shanty, _build_arches, _build_floating_market, _build_city, _build_water, _build_banks,
 			_build_rail, _build_lamps, _build_gantry, _build_huts, _build_junk, _build_screens, _build_track_panels,
-			_build_hut_neon, _build_trees, _build_markings, _build_floor, _build_puddles]
+			_build_hut_neon, _build_trees, _build_plank, _build_markings, _build_floor, _build_puddles]
 	steps.append_array(_kit.commit_steps(self, shade, LOOK, 1.0))
 	steps.append_array([_commit, _commit_cyber, _build_pools, _build_sky, _build_fireflies, _build_sky_lanterns])
 	return steps
@@ -136,6 +145,38 @@ func lamp_glow(p: Vector3) -> float:
 	return best
 
 
+## Cabe um prédio de `depth` m para fora em `s`? Por fora das curvas que viram para o outro lado, não (ADR-166).
+func _fits(s: float, depth: float) -> bool:
+	return 1.0 + track.bend_at(s) * depth > 0.45 and absf(track.project(track.to_world(s, depth)).y - depth) < 1.0
+
+
+## Trechos seguidos onde cabe a vila de fora.
+func _spans() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var from := -1.0
+	var s := 0.0
+	while s <= track.length():
+		var ok := s < track.length() - 4.0 and _fits(s, track.half_width + 16.0) and _fits(minf(s + 6.0, track.length() - 1.0), track.half_width + 16.0)
+		if ok and from < 0.0:
+			from = s + 4.0
+		elif not ok and from >= 0.0:
+			if s - from > 18.0:
+				out.append(Vector2(from, s - 2.0))
+			from = -1.0
+		s += 2.0
+	return out
+
+
+## Retas de pelo menos `least` m.
+func _lines(least: float) -> Array[Vector2]:
+	return track.straights.filter(func(r: Vector2) -> bool: return r.y - r.x >= least)
+
+
+## m até a passarela, por dentro.
+func _to_plank(p: Vector3) -> float:
+	return -(track.field as NetField).room_at(Vector2(p.x, p.z))
+
+
 func _place_lamps() -> void:
 	var s := 12.0
 	while s < track.length() - 10.0:
@@ -198,20 +239,23 @@ func _build_rail() -> void:
 		# Postes de madeira tortos e duas tábuas.
 		var lean := Vector3(rng.randf_range(-0.06, 0.06), 0, rng.randf_range(-0.06, 0.06))
 		_scenery.beam(_p(s, hw + 0.3, top), _p(s, hw + 0.3, top + 1.1) + lean, 0.14, 0.14, track.tangent(s), WOOD.darkened(rng.randf() * 0.2))
-		_scenery.beam(_p(s, -hw - 0.6, -0.1), _p(s, -hw - 0.6, 0.8) + lean, 0.12, 0.12, track.tangent(s), WOOD.darkened(0.15 + rng.randf() * 0.2))
+		if track.field.guarded(s):
+			_scenery.beam(_p(s, -hw - 0.6, -0.1), _p(s, -hw - 0.6, 0.8) + lean, 0.12, 0.12, track.tangent(s), WOOD.darkened(0.15 + rng.randf() * 0.2))
 		s += 4.0
 	_ribbon(0.0, length, Vector2(hw + 0.3, top + 0.95), Vector2(hw + 0.3, top + 1.1), WOOD)
 	_ribbon(0.0, length, Vector2(hw + 0.3, top + 0.5), Vector2(hw + 0.3, top + 0.62), WOOD.darkened(0.1))
-	_ribbon(0.0, length, Vector2(-hw - 0.6, 0.66), Vector2(-hw - 0.6, 0.78), WOOD.darkened(0.15))
+	_ribbon(0.0, length, Vector2(-hw - 0.6, 0.66), Vector2(-hw - 0.6, 0.78), WOOD.darkened(0.15), 0.0, null, true)
 
 
-func _ribbon(s0: float, s1: float, a: Vector2, b: Vector2, color: Color, jitter: float = 0.0, target: SceneryBatch = null) -> void:
+func _ribbon(s0: float, s1: float, a: Vector2, b: Vector2, color: Color, jitter: float = 0.0, target: SceneryBatch = null, inner_rail: bool = false) -> void:
 	var batch := target if target != null else _scenery
 	var n := maxi(1, ceili((s1 - s0) / STEP))
 	for i in n:
 		var u0 := lerpf(s0, s1, float(i) / n)
 		var u1 := lerpf(s0, s1, float(i + 1) / n)
 		var c := color.darkened(rng.randf() * jitter) if jitter > 0.0 else color
+		if inner_rail and not (track.field.guarded(u0) and track.field.guarded(u1)):
+			continue  # a boca da passarela é aberta
 		batch.quad(_p(u0, a.x, a.y), _p(u1, a.x, a.y), _p(u1, b.x, b.y), _p(u0, b.x, b.y), c)
 
 
@@ -236,7 +280,7 @@ var _light_cones: Array = []
 
 func _build_gantry() -> void:
 	var hw := track.half_width
-	for s: float in [6.0, track.straight * 0.5]:
+	for s in _gantry_s:
 		var y := 7.0
 		# Duas torres de treliça vermelha e a viga com os pendões.
 		for side: float in [-1.0, 1.0]:
@@ -245,7 +289,7 @@ func _build_gantry() -> void:
 			var top := _p(s, x, y + 1.0)
 			for k in 4:
 				var o := Vector3(0.45 if k % 2 == 0 else -0.45, 0, 0.45 if k < 2 else -0.45)
-				_scenery.beam(foot + o, top + o, 0.14, 0.14, Vector3.FORWARD, STEEL_RED)
+				_scenery.beam(foot + o, top + o, 0.14, 0.14, track.tangent(s), STEEL_RED)
 			var h := foot.y
 			while h < y:
 				_scenery.beam(Vector3(foot.x - 0.45, h, foot.z), Vector3(foot.x + 0.45, h + 1.0, foot.z), 0.08, 0.08, Vector3.UP, STEEL_RED.darkened(0.2))
@@ -277,9 +321,7 @@ func _banner(s: float, x: float, top_y: float, width: float, lion: bool) -> void
 
 ## Bares sobre palafitas entre os sobrados, com o neon deles (ADR-70).
 func _build_huts() -> void:
-	var st := track.section_starts()
-	for s: float in [st[0] + 50.0, st[0] + 115.0, st[2] + 40.0, st[2] + 100.0, st[1] + track.arc_length() * 0.5]:
-		_hut_s.append(s)
+	for s in _hut_s:
 		_kit.shop_block(s, track.half_width + 7.2, 2.4, 1.0, 5.2, 1, WATER_Y - 0.5)
 
 
@@ -287,11 +329,12 @@ func _build_huts() -> void:
 
 ## Do lado de fora: passarela com público e alambrado, e sobrados sobre estacas atrás dela.
 func _build_shanty() -> void:
-	var st := track.section_starts()
 	var hw := track.half_width
 	var y := track.bank_height + 0.5
-	var arc := track.arc_length()
-	for span: Vector2 in [Vector2(st[0] + 10.0, st[0] + 146.0), Vector2(st[1] + arc * 0.2, st[1] + arc * 0.8), Vector2(st[2] + 4.0, st[2] + 146.0), Vector2(st[3] + arc * 0.2, st[3] + arc * 0.8)]:
+	var spans := _spans()
+	for span in spans:
+		_hut_s.append(lerpf(span.x, span.y, 0.5 if span.y - span.x < 70.0 else 0.33))
+	for span in spans:
 		_kit.ribbon(span.x, span.y, Vector2(hw + 1.7, y), Vector2(hw + 7.4, y), WOOD.darkened(0.15))
 		_kit.ribbon(span.x, span.y, Vector2(hw + 1.7, y), Vector2(hw + 1.7, y - 0.35), WOOD.darkened(0.35))
 		_kit.fence(span.x, span.y, hw + 1.8, y, 1.0, 1.25)
@@ -307,16 +350,17 @@ func _build_shanty() -> void:
 		while s < span.y - 3.0:
 			var w := _kit.rng.randf_range(5.8, 8.2)
 			var free := true
-			for h: float in [st[0] + 50.0, st[0] + 115.0, st[2] + 40.0, st[2] + 100.0, st[1] + arc * 0.5, st[0] + 75.0, st[2] + 70.0]:
+			for h: float in Array(_hut_s) + _screen_s:
 				free = free and absf(s - h) > w * 0.5 + 4.0
 			if free:
 				_kit.shop_block(s, hw + 7.4, y, 1.0, w, 2 + _kit.rng.randi() % 3, WATER_Y - 0.5)
 			s += w + _kit.rng.randf_range(0.6, 2.4)
 			k += 1
-	# Arquibancadas de frente para as duas retas, do lado de dentro, sobre a água.
-	for span: Vector2 in [Vector2(st[0] + 34.0, st[0] + 58.0), Vector2(st[0] + 92.0, st[0] + 116.0), Vector2(st[2] + 34.0, st[2] + 58.0), Vector2(st[2] + 92.0, st[2] + 116.0)]:
-		_kit.stand(span.x, span.y, -hw - 4.0, 1.0, -1.0, 5, int(span.x) % 3, WATER_Y - 0.5)
-	_kit.clock_bridge(st[2] + track.straight * 0.5, -hw - 2.6, hw + 2.6, 8.6, WATER_Y, track.bank_height)
+	# Arquibancadas de frente para as retas mais longas, do lado de dentro, sobre a água.
+	for span in _lines(26.0):
+		var mid := (span.x + span.y) * 0.5
+		_kit.stand(mid - 11.0, mid + 11.0, -hw - 4.0, 1.0, -1.0, 5, int(span.x) % 3, WATER_Y - 0.5)
+	_kit.clock_bridge(_bridge_s, -hw - 2.6, hw + 2.6, 8.6, WATER_Y, track.bank_height)
 
 
 func p_water(s: float, x: float) -> Vector3:
@@ -328,10 +372,10 @@ func p_water(s: float, x: float) -> Vector3:
 func _build_arches() -> void:
 	var hw := track.half_width
 	var top := track.bank_height
-	var bridge := track.section_starts()[2] + track.straight * 0.5
+	var bridge := _bridge_s
 	for i in _lamp_s.size():
 		var s := _lamp_s[i] + 10.0
-		if absf(s - bridge) < 7.0 or absf(s - track.straight * 0.5) < 5.0:
+		if absf(s - bridge) < 7.0 or _gantry_s.any(func(g: float) -> bool: return absf(s - g) < 5.0) or not track.field.guarded(s + 3.0) or not track.field.guarded(s - 3.0):
 			continue
 		_kit.arch(s, -hw - 2.2, hw + 1.3, WATER_Y, top, 6.4, 11.5, StreetKit.IRON.lerp(STEEL_RED, 0.25 * (i % 3)))
 		_kit.lantern_string(_p(s, -hw - 1.6, 7.4), _p(s, hw + 0.8, 7.4), 0.75, 1.9, 0.34, 1.5)
@@ -360,15 +404,16 @@ func _build_floating_market() -> void:
 	for i in 22:
 		var s := track.length() * (i + _kit.rng.randf_range(0.2, 0.8)) / 22.0
 		var x := -hw - _kit.rng.randf_range(13.0, 26.0)
-		if track.section_at(s) % 2 == 1:
-			x = -hw - _kit.rng.randf_range(6.0, 14.0)
-		_sampan(_p(s, x, WATER_Y), track.angle_at(s) + _kit.rng.randf_range(-0.5, 0.5))
+		var at := _p(s, x, WATER_Y)
+		if track.project(at).y > -hw - 8.0 or _to_plank(at) < 5.0:
+			continue
+		_sampan(at, track.angle_at(s) + _kit.rng.randf_range(-0.5, 0.5))
 	for i in 210:
 		var s := _kit.rng.randf() * track.length()
 		var inside := _kit.rng.randf() < 0.75
 		var x := -hw - _kit.rng.randf_range(3.5, 34.0) if inside else hw + _kit.rng.randf_range(15.0, 30.0)
 		var c := _p(s, x, WATER_Y + 0.28)
-		if absf(track.project(c).y) < hw + 3.0:
+		if absf(track.project(c).y) < hw + 3.0 or _to_plank(c) < 1.0:
 			continue
 		var color: Color = StreetKit.PAPER[i % 3]
 		var b := _kit.solid(s)
@@ -443,7 +488,7 @@ func _spot(side: float, near: float, far: float) -> Vector3:
 		var s := rng.randf() * track.length()
 		var x := side * (track.half_width + rng.randf_range(near, far))
 		var p := _p(s, x, WATER_Y)
-		if absf(track.project(p).y) < track.half_width + near * 0.8:
+		if absf(track.project(p).y) < track.half_width + near * 0.8 or _to_plank(p) < 5.0:
 			continue
 		var ok := true
 		for hs in _hut_s:
@@ -534,7 +579,7 @@ func _build_junk() -> void:
 	# Barreira de aço enferrujada por dentro, emendada no guarda-corpo de madeira.
 	var s := 0.0
 	while s < track.length():
-		if rng.randf() < 0.55:
+		if rng.randf() < 0.55 and track.field.guarded(s) and track.field.guarded(s + 8.0):
 			_ribbon(s, s + 8.0, Vector2(-track.half_width - 0.5, 0.35), Vector2(-track.half_width - 0.5, 0.62), RUST.lerp(Color(0.45, 0.45, 0.48), rng.randf() * 0.5), 0.3, _junk)
 		s += 8.0
 
@@ -551,7 +596,7 @@ func _build_track_panels() -> void:
 	var s := 18.0
 	var k := 0
 	while s < track.length() - 10.0:
-		var side := -1.0 if k % 2 == 0 else 1.0
+		var side := -1.0 if k % 2 == 0 and track.field.guarded(s) else 1.0
 		var hw := track.half_width
 		var x := side * (hw + 1.6)
 		var ground := 0.0 if side < 0.0 else track.bank_height
@@ -593,9 +638,14 @@ func _cable(a: Vector3, b: Vector3, sag: float) -> void:
 
 ## Outdoors de LED em torres de aço enferrujado, de frente para a pista; um caído na água.
 func _build_screens() -> void:
-	var st := track.section_starts()
-	var spots := [[st[0] + 75.0, 1.0], [st[2] + 70.0, 1.0], [st[1] + track.arc_length() * 0.25, -1.0],
-			[st[3] + track.arc_length() * 0.75, -1.0], [st[0] + 20.0, -1.0], [st[2] + 135.0, -1.0]]
+	var spots := []
+	for s in _screen_s:
+		spots.append([s, 1.0])
+	for k in 5:  # por dentro, longe da passarela e das arquibancadas
+		var s := track.length() * (k + 0.5) / 5.0
+		while _to_plank(_p(s, -track.half_width - 13.0, 0.0)) < 12.0 or _lines(26.0).any(func(r: Vector2) -> bool: return s > r.x - 6.0 and s < r.y + 6.0):
+			s += 4.0
+		spots.append([s, -1.0])
 	for i in spots.size():
 		var s: float = spots[i][0]
 		var side: float = spots[i][1]
@@ -626,7 +676,7 @@ func _build_screens() -> void:
 		_screens.append([c + b.z * 0.02, b.x * 5.0, b.y * 2.5, NEON[1], 0.93])
 		_kit.add_light(c + b.z * 2.0, NEON[1], SIGN_REACH)
 	# Letreiros de LED nos pórticos vermelhos (faixa corrida por cima da pista).
-	for gs: float in [6.0, track.straight * 0.5]:
+	for gs in _gantry_s:
 		var c := _p(gs, 0.0, 8.7)
 		var fwd := track.tangent(gs)
 		var right := track.outward(gs) * 5.0
@@ -797,7 +847,7 @@ func _build_trees() -> void:
 		var p := _p(s, x, WATER_Y)
 		# Longe da pista (o miolo é o pântano entre as retas) e das palafitas.
 		var q := track.project(p)
-		if absf(q.y) < track.half_width + (17.0 if q.y > 0.0 else 9.0):
+		if absf(q.y) < track.half_width + (17.0 if q.y > 0.0 else 9.0) or _to_plank(p) < 7.0:
 			continue  # nem dentro dos sobrados
 		_cypress(p, rng.randf_range(9.0, 18.0))
 		placed += 1
@@ -836,6 +886,43 @@ func _cypress(base: Vector3, h: float) -> void:
 					MOSS.darkened(rng.randf() * 0.3))
 
 
+## A PASSARELA (ADR-166): tábuas velhas sobre estacas, sem guarda-corpo. A beira tem um fio de luz e lanternas
+## baixas: é por ali que se cai.
+func _build_plank() -> void:
+	var f := track.field as NetField
+	var a := f.at3(0)
+	var w := (f.at3(1) - a).normalized()
+	var v := Vector3(-w.z, 0.0, w.x)
+	var long := a.distance_to(f.at3(1))
+	var u := -NetField.OVERLAP
+	var k := 0
+	while u < long + NetField.OVERLAP:
+		var h := f.half_at(0, clampf(u, 0.0, long))
+		var c := a + w * (u + 0.42)
+		c.y = f.height(c.x, c.z)
+		var b := _kit._solid[_kit.chunk_at(c)]
+		var tone := WOOD.darkened(rng.randf() * 0.4).lightened(0.06)
+		var off := rng.randf_range(-0.12, 0.12)
+		b.box(c + v * off - Vector3.UP * 0.05, Basis(v * h, Vector3.UP * 0.05, w * 0.38), tone)
+		if k % 5 == 0:
+			for e: float in [-1.0, 1.0]:
+				var foot := c + v * (h - 0.3) * e
+				b.pipe(Vector3(foot.x, WATER_Y - 0.4, foot.z), foot - Vector3.UP * 0.1, 0.17, BARK.darkened(0.2), true, 5)
+			b.beam(c - v * h - Vector3.UP * 0.22, c + v * h - Vector3.UP * 0.22, 0.2, 0.16, Vector3.UP, WOOD.darkened(0.5))
+		if u > 0.0 and u < long:
+			for e: float in [-1.0, 1.0]:
+				b.box(c + v * (h + 0.06) * e, Basis(v * 0.05, Vector3.UP * 0.05, w * 0.42), LAMP * 0.9, false)
+		if k % 10 == 4 and u > 3.0 and u < long - 3.0:
+			for e: float in [-1.0, 1.0]:
+				var post := c + v * (h + 0.35) * e
+				b.pipe(Vector3(post.x, WATER_Y - 0.4, post.z), post + Vector3.UP * 0.9, 0.07, IRON_POST, true, 4)
+				_kit.lantern(post + Vector3.UP * 0.75, 0.24, StreetKit.PAPER[1], 0.5)
+				_kit.add_light(post + Vector3.UP * 1.0, LAMP, 8.0)
+				_floats.append([Vector3(post.x, WATER_Y + 0.02, post.z), 3.0, Color(1.0, 0.5, 0.2)])
+		u += 0.84
+		k += 1
+
+
 # --- Chão --------------------------------------------------------------------------------------
 
 ## Faixas pintadas, já gastas.
@@ -858,8 +945,12 @@ uniform float wet = 0.5;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 #include "res://src/tracks/street_reflection.gdshaderinc"
 varying vec3 world_pos;
+varying vec4 lane;
+varying float bend;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lane = CUSTOM0;
+	bend = UV2.x;
 }
 void fragment() {
 	float fine = texture(detail_tex, world_pos.xz * 0.6).r;
@@ -869,7 +960,7 @@ void fragment() {
 	vec2 ripple = texture(detail_tex, world_pos.xz * 0.13).rg - 0.5;
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION = lamp * COLOR.a * 0.12 + ALBEDO * 0.55;
-	EMISSION += street_glow(world_pos, CAMERA_POSITION_WORLD, up.y < 0.0 ? -up : up, ripple) * (0.45 + 1.1 * wide.b);
+	EMISSION += street_glow_lane(world_pos, CAMERA_POSITION_WORLD, up.y < 0.0 ? -up : up, ripple, lane, bend) * (0.45 + 1.1 * wide.b);
 	ROUGHNESS = clamp(wet + (wide.b - 0.5) * 0.6, 0.15, 0.9);
 	SPECULAR = 0.4;
 }
@@ -904,6 +995,8 @@ func _build_floor() -> void:
 	var verts := PackedVector3Array()
 	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
+	var lanes := PackedFloat32Array()
+	var curve := PackedVector2Array()
 	for i in segments:
 		for j in columns.size() - 1:
 			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
@@ -911,13 +1004,16 @@ func _build_floor() -> void:
 				verts.append(grid[i + corner.x][j + corner.y])
 				colors.append(tint[i + corner.x][j + corner.y])
 				normals.append(track.surface_normal(s, columns[j + corner.y]))
+				_lane(lanes, curve, s, columns[j + corner.y])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_CUSTOM0] = lanes
+	arrays[Mesh.ARRAY_TEX_UV2] = curve
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var node := MeshInstance3D.new()
 	node.name = "Floor"
 	node.mesh = mesh
@@ -931,10 +1027,16 @@ func _build_floor() -> void:
 	add_child(node)
 
 
+## O que o reflexo precisa saber da pista em cada vértice: o lado de fora, a posição e a curva.
+func _lane(lanes: PackedFloat32Array, curve: PackedVector2Array, s: float, x: float) -> void:
+	var out := track.outward(s)
+	lanes.append_array([out.x, out.z, x, s])
+	curve.append(Vector2(track.bend_at(s), 0.0))
+
+
 func _set_glow(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("detail_tex", SceneLook.detail())
-	var glow := {"track_radius": track.radius, "track_half": track.straight * 0.5, "wall_out": track.half_width + 3.0, "wall_in": track.half_width + 3.0,
-			"glow_height": 5.6, "glow_step": 2.7, "glow_neon": 0.3, "glow_power": 1.1}
+	var glow := {"wall_out": track.half_width + 3.0, "wall_in": track.half_width + 3.0, "glow_height": 5.6, "glow_step": 2.7, "glow_neon": 0.3, "glow_power": 1.1}
 	for key: String in glow:
 		m.set_shader_parameter(key, glow[key])
 
@@ -946,7 +1048,13 @@ render_mode cull_disabled;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 #include "res://src/tracks/street_reflection.gdshaderinc"
 varying vec3 world_pos;
-void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying vec4 lane;
+varying float bend;
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lane = CUSTOM0;
+	bend = UV2.x;
+}
 void fragment() {
 	vec2 ripple = texture(detail_tex, world_pos.xz * 0.2 + TIME * 0.02).rg - 0.5;
 	float rim = 1.0 - smoothstep(0.0, 0.07, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y)));
@@ -957,7 +1065,7 @@ void fragment() {
 	SPECULAR = 1.0;
 	METALLIC = 0.2;
 	EMISSION = mix(vec3(0.015, 0.05, 0.07), vec3(0.08, 0.2, 0.24), graze) + vec3(0.12, 0.3, 0.34) * rim;
-	EMISSION += street_glow(world_pos, CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0), ripple) * 1.9;
+	EMISSION += street_glow_lane(world_pos, CAMERA_POSITION_WORLD, vec3(0.0, 1.0, 0.0), ripple, lane, bend) * 1.9;
 }
 """
 
@@ -965,6 +1073,7 @@ void fragment() {
 func _build_puddles() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	for r in track.puddles:
 		var n := maxi(2, int(r.size.x / 2.0))
 		for i in n:
@@ -980,8 +1089,12 @@ func _build_puddles() -> void:
 			var v0 := float(i) / n
 			var v1 := float(i + 1) / n
 			for pair: Array in [[a, Vector2(0, v0)], [b, Vector2(0, v1)], [c, Vector2(1, v1)], [a, Vector2(0, v0)], [c, Vector2(1, v1)], [d, Vector2(1, v0)]]:
+				var at := track.project(pair[0])
+				var out := track.outward(at.x)
 				st.set_normal(Vector3.UP)
 				st.set_uv(pair[1])
+				st.set_uv2(Vector2(track.bend_at(at.x), 0.0))
+				st.set_custom(0, Color(out.x, out.z, at.y, at.x))
 				st.add_vertex(pair[0])
 	var node := MeshInstance3D.new()
 	node.name = "Puddles"

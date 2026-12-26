@@ -11,7 +11,7 @@ const DOLL_DELAY := 1.5  ## o mesmo para um boneco parado
 ## Bonecos parados: [m à frente da largada, x]. Três lado a lado, um sozinho e dois em fila; o meio da pista fica livre.
 const DOLLS := [[90.0, -8.0], [90.0, -4.0], [90.0, 4.0], [170.0, -3.5], [280.0, 4.0], [286.0, 4.0]]
 ## Na LINHA ZERO: três lado a lado, dois em fila, um sozinho e um no trilho, para o trem.
-const METRO_DOLLS := [[82.0, -4.4], [82.0, -1.8], [82.0, 4.2], [130.0, 2.5], [170.0, -3.0], [262.0, 3.6], [268.0, 3.6]]
+const METRO_DOLLS := [[82.0, -4.4], [82.0, -1.8], [82.0, 4.2], [133.0, 2.5], [160.0, -3.0], [213.0, 3.6], [219.0, 3.6]]
 
 var run := SandboxRun.new()
 var panel: SandboxPanel
