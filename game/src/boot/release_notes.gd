@@ -4,6 +4,9 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.15", "title": "COLUNA RETA", "lines": [
+		"O piloto não entorta mais as costas em alta velocidade, nem ao mirar para os lados.",
+	]},
 	{"v": "0.7.14", "title": "MIRA NA SUA MÃO", "lines": [
 		"Celular: a mira automática acabou. Arraste o polegar direito para mirar, como no mouse.",
 		"Celular: botão vermelho ataca, botão ciano apara e mira. Deslizar para cima não apara mais.",
