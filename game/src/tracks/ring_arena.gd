@@ -82,7 +82,7 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	var steps: Array[Callable] = [func() -> void: _sign_atlas = ArenaTextures.sign_atlas(),
 		_build_inner_edge, _build_outer_stands, _build_facade, _build_arches, _build_roof, _build_pipes, _build_bridges,
 		_build_banners, _build_facade_signs, _build_booths, _build_market, _build_city_core, _build_skyline,
-		func() -> void: ClimbWall.build(self, track, light.shade, Color(0.3, 0.32, 0.4)),
+		func() -> void: ClimbWall.build(self, track, light.shade, Color(0.05, 0.07, 0.16), 5.4, Vector2(15.6, 9.4)),
 		_build_floor]  # o chão por último: a luz dele precisa de todas as lâmpadas
 	for i in SECTORS:
 		steps.append(_commit_sector.bind(i))

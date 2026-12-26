@@ -49,11 +49,14 @@ const DROP := 7.0  ## m abaixo da fita: caiu dela
 
 ## Fora da pista (ADR-52, revisado pelo ADR-62): solta no platô da Serra, no ar ou caída do mapa.
 ## Parede de subir (ADR-172).
-const WALL_SPEED := 28.0  ## m/s (~100 km/h): abaixo disso o pneu não segura na parede e a moto escorrega
-const WALL_SLIP := 1.1  ## m/s de descida por m/s que falta
+## Aderência de velódromo (ADR-173): a curva aperta a moto contra a parede com v²/R, e o pneu segura o resto.
+## Quanto mais rápido, mais em pé ela para; perdendo embalo, desce aos poucos até onde ainda segura.
+const WALL_CURVE := 45.0  ## m: raio da conta (menor que o das pistas, para a parede caber no jogo)
+const WALL_GRIP := 0.62  ## rad: o que o pneu segura parado
+const WALL_SPEED := 25.0  ## m/s: a partir daqui segura até em pé (sai da conta)
+const WALL_SINK := Vector3(7.0, 5.0, 7.0)  ## descida: m/s por rad que falta, m/s no máximo, m/s² para chegar lá
 const WALL_STEEP := Vector2(0.72, 1.15)  ## rad: onde o piso começa a ser parede, e onde já é
-const WALL_JUMP := Vector2(6.5, 1.5)  ## m/s: para longe da parede e para cima, ao saltar dela
-const SOFT_LANDING := 1.8  ## × HARD_LANDING: quem saltou da parede pousa preparado
+const SOFT_LANDING := 1.8  ## × HARD_LANDING: quem foi arrancado da parede pousa sem se quebrar
 enum Mode { TRACK, FIELD, AIR, FALLEN }
 const FALL_TIME := 1.3  ## s caindo no abismo antes de voltar para a pista
 const RESPAWN_GHOST := 1.6  ## s depois de voltar sem bater em ninguém nem levar golpe (pisca)
@@ -84,10 +87,10 @@ var events: Array[StringName] = []
 var _last_forward := Vector3.FORWARD
 var _surface_vy := 0.0
 var climbs := true  ## sobe pelas paredes (o Blindado não)
-var wall_slip := 0.0  ## 0 a 1: escorregando da parede por falta de velocidade
+var wall_slip := 0.0  ## 0 a 1: descendo da parede por falta de velocidade
+var _sink := 0.0  ## m/s dessa descida
 var _left_up := Vector3.UP  ## "para cima" de onde a moto decolou: no ar ela se endireita aos poucos
-var _braked := false
-var _jumped := false  ## o voo é um salto da parede
+var _from_wall := false  ## o voo começou na parede (explosão)
 var _smashed := false  ## já bateu na parede da fenda neste voo
 var _air_from_field := false  ## o voo começou no platô (para a mureta segurar do lado certo)
 
@@ -143,19 +146,9 @@ func on_wall() -> float:
 	return smoothstep(WALL_STEEP.x, WALL_STEEP.y, track.wall_angle(s, x)) if track.lift_at(s) > 0.0 else 0.0
 
 
-## O freio, na parede, é o salto: larga dela e cai sobre a pista, com o embalo.
-func _jump_off() -> void:
-	var up := surface_up()
-	_last_forward = forward_vector()
-	air_pos = world_position() + up * 0.1
-	air_vel = _last_forward * speed + up * WALL_JUMP.x + Vector3.UP * WALL_JUMP.y
-	mode = Mode.AIR
-	air_time = 0.0
-	_smashed = false
-	_air_from_field = false
-	_jumped = true
-	_left_up = up
-	events.append(&"launch")
+## A inclinação em que a moto se segura a `v` m/s (rad).
+static func hold_angle(v: float) -> float:
+	return minf(PI * 0.5, atan(v * v / (WALL_CURVE * 9.8)) + WALL_GRIP)
 
 
 func is_off_track() -> bool:
@@ -204,11 +197,6 @@ func step(intent: BikeIntent, dt: float) -> void:
 	safe_s = s
 	safe_x = x
 	safe_dir = direction
-	var pressed := intent.brake > 0.5 and not _braked
-	_braked = intent.brake > 0.5
-	if pressed and on_wall() > 0.6:
-		_jump_off()
-		return
 	_step_ride(intent, dt)
 	_move(dt)
 
@@ -551,12 +539,13 @@ func _move(dt: float) -> void:
 		speed = sqrt(maxf(0.0, speed * speed - 2.0 * stats.gravity * dh * factor))
 
 
-## Na parede (ADR-172): sem velocidade, escorrega de volta; no alto e no fim do trecho, ela mesma traz a moto.
+## Na parede (ADR-173): acima de onde a velocidade segura, desce aos poucos até lá; no alto e no fim do trecho, ela mesma traz a moto.
 func _ride_wall(new_x: float, top: float, dt: float) -> float:
-	var steep := on_wall()
-	if steep > 0.0 and speed < WALL_SPEED:
-		wall_slip = steep * clampf((WALL_SPEED - speed) / 6.0, 0.0, 1.0)
-		new_x -= (WALL_SPEED - speed) * WALL_SLIP * steep * dt
+	var over := track.wall_angle(s, x) - hold_angle(speed) if x > track.wall_from else 0.0
+	_sink = move_toward(_sink, clampf(over * WALL_SINK.x, 0.0, WALL_SINK.y), WALL_SINK.z * dt)
+	wall_slip = clampf(_sink / 2.0, 0.0, 1.0)
+	if x > track.wall_from:
+		new_x -= _sink * dt
 	if new_x > top:
 		new_x = top
 		lateral_velocity = minf(lateral_velocity, 0.0)
@@ -771,7 +760,7 @@ func blast(push: Vector3) -> void:
 		return
 	var off := surface_up() * 0.05
 	if mode != Mode.AIR:
-		_jumped = false
+		_from_wall = on_wall() > 0.3
 		push += surface_up() * 4.0 * on_wall()  # arranca da parede
 		_left_up = surface_up() if on_wall() > 0.3 else Vector3.UP
 		_air_from_field = mode == Mode.FIELD
@@ -821,8 +810,8 @@ func _step_air(dt: float) -> void:
 	air_vel.y -= stats.gravity * dt
 	var from := air_pos
 	air_pos += air_vel * dt
-	if _jumped:
-		# O salto da parede acompanha a curva: reto, a pista fugiria debaixo dele e ele voltaria à parede.
+	if _from_wall:
+		# Quem é arrancado da parede acompanha a curva: reto, a pista fugiria debaixo da moto e ela bateria de volta.
 		var turn := track.angle_at(track.project(air_pos).x) - track.angle_at(track.project(from).x)
 		air_vel = air_vel.rotated(Vector3.UP, -turn)
 		_last_forward = _last_forward.rotated(Vector3.UP, -turn)
@@ -986,7 +975,7 @@ func _land_impact(raw_heading: float, wall: bool, edge: bool = false, impact: fl
 	elif edge or absf(raw_heading) > CROOKED:
 		events.append(&"crooked_land")
 		apply_impact(0.0, 0.7, 1.2, 0.55)
-	elif landing_impact > HARD_LANDING * (SOFT_LANDING if _jumped else 1.0):
+	elif landing_impact > HARD_LANDING * (SOFT_LANDING if _from_wall else 1.0):
 		events.append(&"hard_land")
 		apply_impact(0.0, 0.35, 0.4, 0.85)
 	else:
@@ -994,7 +983,7 @@ func _land_impact(raw_heading: float, wall: bool, edge: bool = false, impact: fl
 		wobble = maxf(wobble, 0.12)
 	air_vel = Vector3.ZERO
 	air_time = 0.0
-	_jumped = false
+	_from_wall = false
 	_left_up = Vector3.UP
 
 

@@ -98,6 +98,7 @@ func setup_map() -> void:
 	if not track.walls.is_empty():
 		var hint := WallHint.new()
 		hint.sim = bike.get("sim")
+		hint.mark_height = 3.0 if track.walled else 9.0
 		ui.add_child(hint)
 	if is_torcido():
 		var gauge := GravityGauge.new()

@@ -179,6 +179,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [170](ADR-170-vinte-lutas-e-os-sem-graca.md) | Vinte lutas: a LINHA ZERO vira o quarto ato, com a gangue Os Sem Graça | Aceito |
 | [171](ADR-171-linha-zero-escura.md) | LINHA ZERO mais escura e mais degradada | Aceito |
 | [172](ADR-172-paredes-de-subir.md) | Paredes de subir em trechos do Anel e da LINHA ZERO (protótipo) | Aceito (protótipo) |
+| [173](ADR-173-aderencia-de-velodromo.md) | Paredes de subir: aderência contínua, como num velódromo, e sinalização | Aceito (protótipo) |
 
 ## Decisões pendentes (ADRs a escrever)
 
