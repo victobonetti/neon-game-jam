@@ -12,7 +12,7 @@ shader_type spatial;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float metal = 0.0;
 uniform float rough = 0.4;
-uniform float kind = 0.0;  // 0 verniz, 1 aço, 2 borracha e couro, 3 madeira, 4 pneu, 5 pano, 6 liso
+uniform float kind = 0.0;  // 0 verniz, 1 aço, 2 borracha e couro, 3 madeira, 4 pneu, 5 pano, 6 liso, 7 ferrugem
 uniform bool baked = false;
 uniform float heat = 0.0;  // brasa (canos e pontas quentes)
 uniform float heat_tint : hint_range(0.0, 1.0) = 0.0;  // quanto a própria cor já virou brasa
@@ -78,6 +78,16 @@ void fragment() {
 		float mm;
 		float rr;
 		plain(n, normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz), clamp(dot(NORMAL, VIEW), 0.0, 1.0), near, c, mm, rr);
+		if (k == 7) {  // a ferrugem é a cor da peça: fica, com uma leitura só
+			vec2 q = abs(n.y) > max(abs(n.x), abs(n.z)) ? obj.xz : (abs(n.x) > abs(n.z) ? obj.zy : obj.xy);
+			float low = texture(detail_tex, q * 0.8).g;
+			float grit = texture(detail_tex, q * 6.0).r;
+			float run = texture(detail_tex, vec2(q.x * 4.0, q.y * 0.5 + 0.17)).g;
+			float eat = low * 0.45 + grit * 0.35 + run * 0.4 + (1.0 - tone.a) * 0.3;
+			c = mix(c * (0.75 + grit * 0.4), vec3(0.42, 0.15, 0.045) * (0.55 + grit * 0.8), smoothstep(0.48, 0.78, eat));
+			mm = 0.0;
+			rr = 0.9;
+		}
 		ALBEDO = clamp(mix(c, vec3(0.8, 0.3, 0.12), heat_tint), 0.0, 1.0) * tone.a;
 		METALLIC = mm * 0.9;
 		ROUGHNESS = rr;
@@ -157,6 +167,22 @@ void fragment() {
 		// Liso (ADR-148): a cor pura, fosca, só com as quinas claras.
 		r = 0.8;
 		glint = edge * 0.5;
+	} else if (k == 7) {
+		// Ferrugem (ADR-169): tinta velha descascando em placas, aço oxidado por baixo e lágrimas escorridas.
+		float drip = texture(detail_tex, vec2(at.x * 5.0, at.y * 0.7 + 0.17)).g;
+		float low = texture(detail_tex, at * 0.8).g;
+		float eaten = low * 0.4 + fine.r * 0.35 + wide.r * 0.2 + drip * 0.15 + edge * 0.5 + (1.0 - ao) * 0.35;
+		float rust = smoothstep(0.5, 0.72, eaten);
+		float deep = smoothstep(0.64, 0.95, eaten + (fine.g - 0.5) * 0.3);
+		float tears = smoothstep(0.56, 0.72, drip) * (1.0 - rust) * 0.6;
+		vec3 oxide = mix(vec3(0.42, 0.15, 0.045), vec3(0.17, 0.06, 0.03), deep) * (0.75 + fine.r * 0.6);
+		col = mix(col * (0.8 + wide.b * 0.35), oxide, max(rust, tears));
+		float lip = smoothstep(0.45, 0.5, eaten) * (1.0 - smoothstep(0.5, 0.54, eaten));
+		col = mix(col, col * 1.7 + 0.03, lip * 0.7);  // a borda da tinta levantada
+		m = mix(m, 0.15, rust);
+		r = mix(0.55, 0.95, rust);
+		bump = (rust * 0.6 + fine.r * 0.7) * near;
+		glint = edge * (1.0 - rust) * 0.4;
 	} else {
 		// Pano: trama fina e dobras largas.
 		float weave = sin(at.x * 900.0) * sin(at.y * 900.0) * near * 0.05;

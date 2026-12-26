@@ -4,6 +4,14 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.22", "title": "O AVESSO", "lines": [
+		"Novo chefe final no Universo Torcido: O AVESSO, o seu reflexo. Ele mergulha no asfalto; o rasgo vermelho mostra onde vai sair.",
+		"Na segunda fase ele copia a sua arma física. No fim, são dois: só o verdadeiro tem sombra. Apare e ele cai sem guarda à sua frente.",
+		"O ANTÍPODA virou sucata: enferrujado, mais rápido e sem mexer na gravidade.",
+		"Ele bate em série, arremessa um machado que volta e puxa você para perto. Aparar interrompe tudo.",
+		"Na metade da vida ele joga a própria moto em você, segue a pé e deixa o núcleo exposto.",
+		"Os chefes dos dois primeiros atos agora saem de quatro: Aríete, Rainha, Antípoda e Tung Tung Tung Sahur. O Antípoda também entra na Caçada.",
+	]},
 	{"v": "0.7.21", "title": "O NOVO BLINDADO", "lines": [
 		"O Blindado foi redesenhado do zero: aço facetado, luz de ponta a ponta e armas escondidas na lataria.",
 		"Ele tem mais vida e três partes que quebram: limpa-trilho, blindagem e torre. Sem a blindagem, o núcleo vermelho fica à mostra e todo golpe dói mais.",

@@ -266,8 +266,15 @@ func _apply_event(e: Array) -> void:
 			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]), float(e[6]) if e.size() > 6 else 1.0)
 		&"down":
 			_on_down(int(e[1]), PvpWire.vector(e[2]))
-		&"spawn", &"phase", &"guard", &"hazard", &"hazard_gone", &"cue", &"part":
+		&"spawn", &"phase", &"guard", &"hazard", &"hazard_gone", &"cue", &"part", &"robot":
 			boss_event.emit(e)
+		&"quake":  # só o desenho: quem fere é o servidor
+			quakes.append({"owner": int(e[1]), "s": float(e[2]), "x": float(e[3]), "r": 0.0, "reach": float(e[4]), "done": range(fighters.size())})
+			quake_started.emit(int(e[1]), fighters[int(e[1])].sim.track.to_world(float(e[2]), float(e[3])))
+		&"quake_hit":
+			quake_hit.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
+		&"quake_parried":
+			quake_parried.emit(int(e[1]), bool(e[2]), PvpWire.vector(e[3]))
 		&"orb", &"orb_taken", &"crate", &"crate_taken":
 			pickup.emit(e)
 

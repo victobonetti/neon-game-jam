@@ -60,7 +60,7 @@ var air_pos := Vector3.ZERO
 var air_vel := Vector3.ZERO
 var air_time := 0.0
 var fall_time := 0.0
-var flip_up := Vector3.ZERO  ## virando a própria gravidade (o Antípoda, ADR-115): o "para cima" dele no salto; zero = não está
+var flip_up := Vector3.ZERO  ## virando a própria gravidade (O AVESSO, ADR-168): o "para cima" dele no mergulho; zero = não está
 var slip := 0.0  ## rad: o corpo atravessado em relação ao rumo, + = nariz para a direita (o Blindado derrapando, ADR-116)
 var brake_scale := 1.0  ## × o freio: quem usou o Pulso para mais depressa (ADR-139)
 var pace := 1.0  ## ritmo da moto: < 1 presa no Pulso de alguém (ADR-138)
@@ -717,7 +717,7 @@ func blast(push: Vector3) -> void:
 		events.append(&"blast")
 
 
-## Salto de um andar para outro da fita (ADR-115), passo a passo: o lugar, a frente e o "para cima" de agora.
+## Conduzida de fora (o mergulho d'O AVESSO, ADR-168), passo a passo: o lugar, a frente e o "para cima" de agora.
 func flip_to(at: Vector3, forward: Vector3, up: Vector3, velocity: Vector3) -> void:
 	mode = Mode.AIR
 	air_pos = at

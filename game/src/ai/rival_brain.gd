@@ -55,7 +55,7 @@ var _start_side := 0  ## margem da fenda em que entrou no platô (0 = ainda na p
 
 var plan: int = Plan.NONE
 var decided := false
-var hold := false  ## parado no lugar, sem golpe (o Antípoda antes e depois do salto, ADR-115)
+var hold := false  ## parado no lugar, sem golpe (O AVESSO mergulhado, ADR-168)
 var lance_down := false
 var shield_up := false
 ## Boost (ADR-49): sem armas, vai para cima do alvo para atropelar.

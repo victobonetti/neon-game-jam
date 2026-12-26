@@ -121,7 +121,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [112](ADR-112-moto-viva.md) | A moto e o piloto se mexem: suspensão, guidão, postura | Aceito |
 | [113](ADR-113-freio-e-curva-de-fabrica.md) | O freio e as curvas dos PNEUS MACIOS viram padrão | Aceito |
 | [114](ADR-114-tutorial.md) | Tutorial na tela inicial: lições, prova e duelo | Aceito |
-| [115](ADR-115-o-antipoda.md) | O Antípoda: o chefe que vira a gravidade | Aceito |
+| [115](ADR-115-o-antipoda.md) | O Antípoda: o chefe que vira a gravidade | Substituído em parte pelo ADR-169 |
 | [116](ADR-116-comboio-do-blindado.md) | O Blindado em comboio: derrapa, bate no muro, espreme | Aceito |
 | [117](ADR-117-configuracoes-e-icones.md) | Painel de configurações e armas em ícones | Aceito |
 | [118](ADR-118-dano-por-velocidade.md) | Golpe em alta velocidade bate mais forte | Aceito |
@@ -174,6 +174,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [165](ADR-165-sandbox-em-qualquer-mapa.md) | Sandbox em qualquer mapa | Aceito |
 | [166](ADR-166-tracados-livres.md) | Traçados livres: LINHA ZERO em mapa de metrô e Brejo sinuoso com passarela | Aceito |
 | [167](ADR-167-blindado-em-tres-partes.md) | O Blindado em três partes que quebram, com mísseis, minas e turbina; visual novo | Aceito |
+| [168](ADR-168-o-avesso.md) | O AVESSO: o chefe final é o seu reflexo | Aceito |
+| [169](ADR-169-antipoda-de-sucata.md) | O Antípoda de sucata: sem gravidade, com arremesso, puxão e núcleo exposto; sorteio dos chefes dos atos 1 e 2 | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

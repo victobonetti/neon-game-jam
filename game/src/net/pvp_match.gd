@@ -29,7 +29,8 @@ const LAST_ROUND_MULT := 2
 
 # Caçada
 const LIVES := 3
-const MINI_BOSSES: Array[StringName] = [&"ariete", &"rainha", &"sahur"]
+const MINI_BOSSES: Array[StringName] = [&"ariete", &"rainha", &"sahur", &"antipoda"]  ## três deles, sorteados, e um par no fim
+const MINI_STAGES := 3
 const BOSS_GROWTH := [0.85, 1.05, 1.25, 1.35, 1.0]  ## vida por etapa
 const DUO_HEALTH := 0.75  ## na última etapa são dois chefes ao mesmo tempo
 
@@ -86,7 +87,7 @@ func _init(p_best_of: int = 5, p_seed: int = -1, p_mode: StringName = DUEL, p_pl
 		_shuffle(maps)
 	var bosses := MINI_BOSSES.duplicate()
 	_shuffle(bosses)
-	for b in bosses:
+	for b in bosses.slice(0, MINI_STAGES):
 		stages.append([b])
 	stages.append([&"blindado"])
 	_shuffle(bosses)

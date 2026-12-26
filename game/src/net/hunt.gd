@@ -5,6 +5,7 @@ extends RefCounted
 ## - ARÍETE: investidas de boost; na metade, perde as placas e chama um lacaio por jogador;
 ## - RAINHA: já começa com a pistola; na metade, solta rastro de fogo;
 ## - SAHUR: na metade, chama outro Sahur e cada bastonada explode;
+## - ANTÍPODA: machado que vai e volta e puxão (ADR-169); na metade, arremessa a moto e segue a pé;
 ## - BLINDADO: mísseis, minas e turbina (ADR-167); na metade, sobrecarga e fogo.
 ## Os clientes só desenham: recebem uma foto de cada um 30 vezes por segundo, como a de um jogador.
 
@@ -65,6 +66,7 @@ func open(bosses: Array, health: float, damage: float) -> void:
 			bot.node.call("arm_gun", 1.8, 0.85, 0.9)
 	room.referee.connect("struck", _on_struck)
 	room.referee.connect("slashed", _on_slashed)
+	room.referee.connect("slash_parried", _on_slash_parried)
 
 
 func close() -> void:
@@ -80,7 +82,13 @@ func _add(profile: StringName, s: float, x: float, direction: int, share: float 
 	bot.profile = profile
 	bot.seed_value = _rng.randi() % 10000
 	bot.spawn = [snappedf(room.track.wrap_s(s), 0.01), x, direction]
-	bot.node = TruckBoss.new() if profile == &"blindado" else RivalBike.new()
+	match profile:
+		&"blindado":
+			bot.node = TruckBoss.new()
+		&"antipoda":
+			bot.node = RobotBoss.new()
+		_:
+			bot.node = RivalBike.new()
 	bot.node.set("server_side", true)
 	bot.node.set("model_style", profile)
 	room.add_child(bot.node)
@@ -98,19 +106,38 @@ func _add(profile: StringName, s: float, x: float, direction: int, share: float 
 		room._push(["impact", bot.index, PvpWire.pack(e), PvpWire.pack(from)], 1))
 	if profile == &"blindado":
 		_arm_truck(bot)
+	elif profile == &"antipoda":
+		_arm_robot(bot)
 	bots.append(bot)
 	return bot
 
 
+## Os truques do Antípoda: aqui valem; cada jogador recebe o que se vê, e puxa a própria moto (ADR-169).
+func _arm_robot(bot: Bot) -> void:
+	_send_hazards(bot)
+	bot.node.connect("quaked", func(s: float, x: float, reach: float) -> void:
+		room.referee.call("quake", bot.index, s, x, reach)
+		room._push(["quake", bot.index, snappedf(s, 0.01), snappedf(x, 0.01), reach], 1))
+	bot.node.connect("cued", func(what: StringName, point: Vector3, seconds: float) -> void:
+		var prey := -1
+		if what == &"pull":
+			prey = (room.referee.get("fighters") as Array).find_custom(func(f: Object) -> bool: return f.get("sim") == bot.node.get("prey"))
+		room._push(["robot", bot.index, prey, str(what), PvpWire.pack(point), snappedf(seconds, 0.01)], 2))
+
+
 ## Os perigos do Blindado: aqui eles contam o tempo e explodem; cada jogador recebe o aviso (ADR-167).
 func _arm_truck(bot: Bot) -> void:
+	_send_hazards(bot)
+	bot.node.connect("cued", func(what: StringName, seconds: float) -> void: room._push(["cue", bot.index, str(what), seconds], 1))
+	bot.node.connect("broke", func(part: int) -> void: room._push(["part", bot.index, part], 1))
+
+
+func _send_hazards(bot: Bot) -> void:
 	bot.node.set("referee", room.referee)
 	var hazards: BossHazards = bot.node.get("hazards")
 	hazards.placed.connect(func(id: int, kind: StringName, point: Vector3, delay: float, radius: float) -> void:
 		room._push(["hazard", bot.index, id, str(kind), PvpWire.pack(point), snappedf(delay, 0.01), radius], 0))
 	hazards.cleared.connect(func(id: int) -> void: room._push(["hazard_gone", bot.index, id], 0))
-	bot.node.connect("cued", func(what: StringName, seconds: float) -> void: room._push(["cue", bot.index, str(what), seconds], 1))
-	bot.node.connect("broke", func(part: int) -> void: room._push(["part", bot.index, part], 1))
 
 
 func _choose(bot: Bot) -> Array:
@@ -155,7 +182,9 @@ func step(dt: float) -> void:
 			if sword.is_swinging() and not b.was_swinging:
 				b.swings = (b.swings + 1) & 255
 			b.was_swinging = sword.is_swinging()
-		if b.profile == &"blindado" and float(b.node.call("exposed")) > 1.0:
+		if b.profile == &"antipoda":
+			b.fighter.set("hit_scale", b.node.get("hit_scale"))
+		if [&"blindado", &"antipoda"].has(b.profile) and float(b.node.call("exposed")) > 1.0:
 			b.fighter.set("open_mult", b.node.call("exposed"))
 			b.fighter.set("open_until", room.t + 0.1)
 		if b.boss and not b.fighter.get("down"):
@@ -168,7 +197,7 @@ func _tricks(b: Bot) -> void:
 	if b.profile == &"ariete":
 		f.set("dmg_in", (1.0 if f.call("opened", clock) else b.armor) * (2.5 if clock <= b.stun_until else 1.0))
 	var left := minf(float(f.get("rider")) / float(f.get("max_rider")), float(f.get("machine")) / float(f.get("max_machine")))
-	f.set("unseat_scale", 0.8 if left <= UNSEAT_BELOW else 0.0)
+	f.set("unseat_scale", 0.8 if left <= UNSEAT_BELOW and b.profile != &"antipoda" else 0.0)
 	if b.profile == &"blindado":
 		b.node.call("wear", left, f)
 	if b.phase == 1 and left <= 0.5:
@@ -203,6 +232,8 @@ func _phase_two(b: Bot) -> void:
 			BossKit.give_fire(b.fighter, 0.8)
 		&"sahur":
 			_reinforce(&"sahur", near.s + length * 0.45, 0.0, -near.direction, 0.45)
+		&"antipoda":
+			b.node.call("overdrive")
 		&"blindado":
 			b.node.call("overdrive")
 			BossKit.give_fire(b.fighter, 0.6)
@@ -211,6 +242,13 @@ func _phase_two(b: Bot) -> void:
 func _reinforce(profile: StringName, s: float, x: float, direction: int, share: float) -> void:
 	if bots.size() < MAX_BOTS:
 		room._push(["spawn", _describe(_add(profile, s, x, direction, share))], 0)
+
+
+## Aparado, o Antípoda perde a série e cambaleia.
+func _on_slash_parried(attacker: int, _target: int, perfect: bool, _point: Vector3) -> void:
+	for b in bots:
+		if b.index == attacker and b.profile == &"antipoda":
+			b.node.call("daze", perfect)
 
 
 ## Aparada perfeita na carga do Aríete: guarda aberta.
@@ -274,7 +312,7 @@ func _sample(b: Bot) -> BikeSample:
 	if brain.gun != null and brain.gun.drawn:
 		p.weapon = WeaponCatalog.GUN
 	elif sword != null:
-		p.weapon = WeaponCatalog.BAT if b.profile == &"sahur" else WeaponCatalog.SWORD
+		p.weapon = {&"sahur": WeaponCatalog.BAT, &"antipoda": WeaponCatalog.AXE}.get(b.profile, WeaponCatalog.SWORD)
 		p.swing_charge = sword.swing_charge
 	p.throttle = want.throttle
 	p.brake = want.brake

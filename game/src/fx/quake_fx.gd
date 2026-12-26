@@ -1,10 +1,8 @@
 extends Node3D
-## Desenho da virada do Antípoda (ADR-115): o alvo azul no asfalto onde ele vai cair, a onda que corre do
-## ponto do pouso e os efeitos de quem leva ou apara. Tudo numa malha só, rente ao piso torcido da fita.
+## Desenho dos golpes do Antípoda (ADR-115, ADR-169): a onda da machadada no chão, o puxão da fornalha do peito e os
+## efeitos de quem leva ou apara. Tudo numa malha só, rente ao piso torcido da fita.
 
-const BLUE := Color(0.1, 0.45, 1.0)
-const BEAM := 26.0  ## m do facho sobre o alvo: é o que se vê de longe
-const TRAIL_LIFE := 1.3
+const EMBER := Color(1.0, 0.36, 0.08)
 const STEPS := 48
 
 var referee: Node
@@ -12,7 +10,6 @@ var boss: Node3D
 var _mesh := ImmediateMesh.new()
 var _time := 0.0
 var _filled := false
-var _trail: Array = []  ## [ponto, para cima, idade] de onde ele passou voando
 
 
 func _ready() -> void:
@@ -35,67 +32,45 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var quakes: Array = referee.get("quakes")
-	var mark: Dictionary = boss.get("marker") if is_instance_valid(boss) else {}
-	_follow(delta)
-	if quakes.is_empty() and mark.is_empty() and _trail.is_empty() and not _filled:
+	var pulling: bool = is_instance_valid(boss) and bool(boss.get("pulling"))
+	if quakes.is_empty() and not pulling and not _filled:
 		return
 	_mesh.clear_surfaces()
 	_filled = false
-	if not mark.is_empty():
-		var beat := 0.65 + 0.35 * sin(_time * lerpf(10.0, 34.0, mark.k))
-		_ring(mark.s, mark.x, mark.reach - 0.9, mark.reach, 0.0, Color(BLUE, 0.5 * beat), Color(0.5, 0.85, 1.0, beat))
-		_ring(mark.s, mark.x, 0.0, mark.reach, 0.0, Color(BLUE, 0.2), Color(BLUE, 0.4 * beat))
-		_beam(mark.s, mark.x, 0.5 + 0.5 * float(mark.k))
-		var close: float = mark.reach * (1.0 - float(mark.k))  # fecha até a hora da queda
-		_ring(mark.s, mark.x, close, close + 0.35, 0.0, Color(0.8, 0.95, 1.0, 0.9), Color(BLUE, 0.4))
-	_draw_trail()
+	_draw_pull()
 	for q: Dictionary in quakes:
 		var fade := 1.0 - 0.6 * float(q.r) / float(q.reach)
-		_ring(q.s, q.x, maxf(0.0, float(q.r) - 4.0), q.r, 0.0, Color(BLUE, 0.0), Color(BLUE, 0.7 * fade))
-		_ring(q.s, q.x, maxf(0.0, float(q.r) - 0.3), q.r, 1.3 * fade, Color(BLUE, 0.15), Color(0.85, 0.96, 1.0, fade))
+		_ring(q.s, q.x, maxf(0.0, float(q.r) - 4.0), q.r, 0.0, Color(EMBER, 0.0), Color(EMBER, 0.7 * fade))
+		_ring(q.s, q.x, maxf(0.0, float(q.r) - 0.3), q.r, 1.3 * fade, Color(EMBER, 0.15), Color(1.0, 0.85, 0.6, fade))
 
 
-## Guarda por onde ele voou e deixa o rastro sumir.
-func _follow(delta: float) -> void:
-	for p: Array in _trail:
-		p[2] += delta
-	while not _trail.is_empty() and float(_trail[0][2]) > TRAIL_LIFE:
-		_trail.pop_front()
-	if is_instance_valid(boss):
-		var sim: BikeSim = boss.get("sim")
-		if sim.flip_up != Vector3.ZERO:
-			_trail.append([sim.world_position() + sim.flip_up * 1.8, sim.flip_up, 0.0])
-
-
-func _draw_trail() -> void:
-	if _trail.size() < 2:
+## O puxão: três fios de brasa do peito dele até a sua moto, correndo para ele.
+func _draw_pull() -> void:
+	if not is_instance_valid(boss) or not bool(boss.get("pulling")):
 		return
-	for turn in 2:  # duas fitas cruzadas: aparece de qualquer lado
-		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in _trail.size():
-			var p: Array = _trail[i]
-			var along := ((_trail[mini(i + 1, _trail.size() - 1)][0] as Vector3) - (_trail[maxi(i - 1, 0)][0] as Vector3)).normalized()
-			var across := along.cross(p[1] as Vector3).normalized() if turn == 0 else p[1] as Vector3
-			var k := 1.0 - float(p[2]) / TRAIL_LIFE
-			for side: float in [-1.0, 1.0]:
-				_mesh.surface_set_color(Color(0.3, 0.75, 1.0, k))
-				_mesh.surface_add_vertex((p[0] as Vector3) + across * side * 1.5 * k)
-		_mesh.surface_end()
-	_filled = true
-
-
-## Facho em pé sobre o alvo, em duas folhas cruzadas.
-func _beam(s: float, x: float, power: float) -> void:
-	var track: RingTrack = (boss.get("sim") as BikeSim).track
-	var foot := track.to_world(s, x)
-	var up := track.up_at(s) * BEAM
+	var sim: BikeSim = boss.get("sim")
+	var prey: BikeSim = boss.get("prey")
+	if prey == null:
+		return
+	var a := sim.pose() * Vector3(0, 2.1, -0.9)
+	var b := prey.pose() * Vector3(0, 0.9, 0)
+	var along := (b - a).normalized()
+	var x := along.cross(sim.world_up()).normalized()
+	var y := x.cross(along)
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for axis: Vector3 in [track.outward(s), track.tangent(s)]:
-		for side: float in [-1.0, 1.0]:
-			var out := axis * side * 2.4
-			for v: Array in [[foot, 1.0], [foot + out, 0.1], [foot + out + up, 0.0], [foot, 1.0], [foot + out + up, 0.0], [foot + up, 0.0]]:
-				_mesh.surface_set_color(Color(0.45, 0.85, 1.0, float(v[1]) * power))
-				_mesh.surface_add_vertex(v[0])
+	for k in 3:
+		var last := a
+		for i in range(1, 17):
+			var u := i / 16.0
+			var bend := sin(u * PI) * 0.9
+			var turn := TAU * (k / 3.0 + u * 1.5) + _time * 14.0
+			var at := a.lerp(b, u) + (x * cos(turn) + y * sin(turn)) * bend
+			var hot := 0.35 + 0.65 * pow(0.5 + 0.5 * sin(u * 40.0 + _time * 38.0), 3.0)
+			for side: Vector3 in [x, y]:
+				for v: Vector3 in [last - side * 0.06, last + side * 0.06, at + side * 0.06, last - side * 0.06, at + side * 0.06, at - side * 0.06]:
+					_mesh.surface_set_color(Color(1.0, 0.45 + 0.4 * hot, 0.12, hot))
+					_mesh.surface_add_vertex(v)
+			last = at
 	_mesh.surface_end()
 	_filled = true
 
@@ -125,8 +100,8 @@ func _ring(s: float, x: float, a: float, b: float, lift: float, inside: Color, o
 func _on_started(_owner: int, point: Vector3) -> void:
 	Sfx.play_at(get_parent(), &"boom", point, 5.0, 0.8)
 	Sfx.play_at(get_parent(), &"crunch", point, 2.0, 0.5)
-	ImpactFx.streaks(get_parent(), point, BLUE, 70, 18.0, 0.5)
-	ImpactFx.light_flash(get_parent(), point, BLUE, 9.0, 20.0, 0.3)
+	ImpactFx.streaks(get_parent(), point, EMBER, 70, 18.0, 0.5)
+	ImpactFx.light_flash(get_parent(), point, EMBER, 9.0, 20.0, 0.3)
 	var me: Object = referee.get("fighters")[0]
 	var near := 1.0 - clampf((me.get("sim") as BikeSim).world_position().distance_to(point) / 70.0, 0.0, 1.0)
 	if near > 0.0 and (me.get("node") as Node).has_method("feel_strike"):
@@ -136,7 +111,7 @@ func _on_started(_owner: int, point: Vector3) -> void:
 
 func _on_hit(_owner: int, target: int, point: Vector3) -> void:
 	Sfx.play_at(get_parent(), &"crash", point, -2.0, 1.1)
-	ImpactFx.streaks(get_parent(), point, BLUE, 40, 12.0, 0.4)
+	ImpactFx.streaks(get_parent(), point, EMBER, 40, 12.0, 0.4)
 	if target == 0:
 		(referee.get("fighters")[0].get("node") as Node).call("feel_strike", 0.2)
 

@@ -229,7 +229,7 @@ func _spawn_rivals() -> void:
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
 ## meio da luta (lacaios do chefe, ADR-45). Com `slot` >= 1, entra no lugar daquele lutador.
 ## `style`: visual de chefe (ADR-69); &"blindado" troca a moto pelo caminhão (ADR-68) e
-## &"antipoda", pelo robô (ADR-115).
+## &"antipoda", pelo robô (ADR-115); &"avesso" é o reflexo (ADR-168).
 func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictionary, seed_value: int, slot: int = -1,
 		style: StringName = &"") -> int:
 	var rival: Node3D
@@ -238,6 +238,8 @@ func spawn_rival(start_s: float, start_x: float, direction: int, palette: Dictio
 			rival = TruckBoss.new()
 		&"antipoda":
 			rival = RobotBoss.new()
+		&"avesso":
+			rival = AvessoBoss.new()
 		&"boneco":
 			rival = DollTarget.new()
 		_:

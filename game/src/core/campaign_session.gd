@@ -9,7 +9,8 @@ const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
 	&"rainha": {"white": Color(0.92, 0.9, 0.95), "blue": Color(0.62, 0.08, 0.32), "navy": Color(0.18, 0.03, 0.1), "gold": Color(1.0, 0.85, 0.4)},
 	&"blindado": {"white": Color(0.86, 0.88, 0.92), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
-	&"antipoda": {"white": Color(0.9, 0.9, 0.93), "blue": Color(0.05, 0.2, 0.75), "navy": Color(0.05, 0.07, 0.14), "gold": Color(0.4, 0.75, 1.0)},
+	&"antipoda": {"white": Color(0.3, 0.27, 0.22), "blue": Color(0.5, 0.16, 0.06), "navy": Color(0.08, 0.06, 0.05), "gold": Color(1.0, 0.5, 0.15)},
+	&"avesso": {"white": Color(0.05, 0.045, 0.055), "blue": Color(0.075, 0.012, 0.018), "navy": Color(0.03, 0.025, 0.035), "gold": Color(1.0, 0.25, 0.15)},
 	&"sahur": {"white": Color(0.42, 0.27, 0.15), "blue": Color(0.85, 0.2, 0.15), "navy": Color(0.3, 0.18, 0.08), "gold": Color(1.0, 0.85, 0.5)},
 }
 const MINION_PALETTE := {"white": Color(0.3, 0.28, 0.25), "blue": Color(0.4, 0.26, 0.1), "navy": Color(0.08, 0.06, 0.05), "gold": Color(0.6, 0.45, 0.2)}
@@ -25,20 +26,28 @@ const TRUCK_PARTS := [
 	["O NÚCLEO APARECEU!", "Todo golpe dói mais agora."],
 	["A TORRE VOOU!", "Sem metralhadora, ele despeja mísseis."],
 ]
-const STUCK_DAMAGE := 1.6  ## × no Antípoda preso no chão depois do salto
+const ROBOT_TIPS := {
+	RobotBoss.Act.WIND: ["LÁ VEM O MACHADO!", "Ele vai e volta. Saia da linha ou apare."],
+	RobotBoss.Act.PULL: ["ELE ESTÁ TE PUXANDO!", "Acelere para longe ou apare o golpe."],
+	RobotBoss.Act.DAZED: ["ELE CAMBALEOU!", "Bata agora."],
+}
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
+const AVESSO_STAGES := Vector2(0.6, 0.25)  ## fração da vida em que ele toma a sua arma e em que se divide
+const DECOY_BACK := 7.0  ## s até o falso voltar
 const END_DELAY := 2.2  ## s (tempo real) para ver a queda antes da tela de fim
 
 var run: CampaignRun
 var boss_index := -1
 var boss_id: StringName = &""
 var boss_phase := 1
-var _boss_leap := 0
-var _told_stuck := false
+var _boss_act := 0
 var _truck_move := 0
 var _told_truck := {}
 var _boss_stun_until := -1.0
 var _feedback: Node
+var _double := -1  ## índice do falso (O AVESSO, fase 3)
+var _double_back := 0.0
+var _avesso_fx: AvessoFx
 
 
 func _ready() -> void:
@@ -70,6 +79,8 @@ func _ready() -> void:
 			_add_quakes(bf)
 		elif boss_id == &"blindado":
 			_arm_truck(bf)
+		elif boss_id == &"avesso":
+			_arm_avesso(bf)
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -146,13 +157,22 @@ func _configure_player() -> void:
 	referee.set("energy", SkillCatalog.start_charge(perks))
 
 
-## O Antípoda (ADR-115): pesado demais para ser arrancado da moto; o alvo e a onda têm desenho próprio.
+## O Antípoda (ADR-169): pesado demais para ser arrancado da moto; a onda, o puxão e a moto que voa têm desenho próprio.
 func _add_quakes(boss: Object) -> void:
 	boss.set("unseat_scale", 0.0)
 	var fx := QuakeFx.new()
 	fx.referee = referee
 	fx.boss = boss.get("node")
 	add_child(fx)
+	var robot := boss.get("node") as RobotBoss
+	robot.referee = referee
+	var marks := HazardFx.new()
+	marks.track = track
+	add_child(marks)
+	marks.follow(robot.hazards)
+	referee.connect("slash_parried", func(owner: int, _target: int, perfect: bool, _p: Vector3) -> void:
+		if owner == boss_index:
+			robot.daze(perfect))
 
 
 ## Mísseis e minas do Blindado (ADR-167).
@@ -168,23 +188,118 @@ func _arm_truck(boss: Object) -> void:
 			overlay.call("banner", TRUCK_PARTS[part - 1][0], TRUCK_PARTS[part - 1][1]))
 
 
-## O salto muda as zonas de acerto dele; preso no chão, ele leva mais dano.
-func _watch_antipoda(boss: Object, clock: float) -> void:
-	var node: Node3D = boss.get("node")
-	boss.set("hit_scale", node.get("hit_scale"))
-	var leap: int = node.get("leap")
-	if leap == _boss_leap:
+## O AVESSO (ADR-168): rasgo e rastro desenhados à parte; aparado, ele cai sem guarda à sua frente.
+func _arm_avesso(boss: Object) -> void:
+	var node := boss.get("node") as AvessoBoss
+	node.fighter = boss
+	boss.set("unseat_scale", 0.0)
+	_avesso_fx = AvessoFx.new()
+	add_child(_avesso_fx)
+	_avesso_fx.follow(node)
+	bullet_fx.shooters.append(node)
+	referee.connect("slash_parried", func(owner: int, target: int, perfect: bool, _p: Vector3) -> void:
+		if owner == boss_index and target == 0:
+			_drop_avesso(perfect))
+	referee.connect("struck", func(attacker: int, defender: int, r: EncounterResolver.Result, _p: Vector3) -> void:
+		if attacker == boss_index and defender == 0 and r.defender.outcome in [EncounterResolver.Outcome.PARRIED, EncounterResolver.Outcome.PERFECT_PARRY]:
+			_drop_avesso(r.defender.outcome == EncounterResolver.Outcome.PERFECT_PARRY))
+	referee.connect("eliminated", func(index: int) -> void:
+		if index == boss_index and _double > 0:
+			_pop_double())
+
+
+func _drop_avesso(perfect: bool) -> void:
+	var node := referee.get("fighters")[boss_index].get("node") as AvessoBoss
+	if node.eliminated:
 		return
-	_boss_leap = leap
-	if leap == RobotBoss.Leap.CHARGE and int(node.get("flips")) == 0:
-		overlay.call("banner", "ELE VIROU A GRAVIDADE!", "Saia do círculo azul no asfalto.")
-	elif leap == RobotBoss.Leap.STUCK:
-		boss.set("open_mult", STUCK_DAMAGE)
-		boss.set("open_until", clock + RobotBoss.STUCK)
-		var gap := RivalBrain.along_distance(bike.get("sim"), node.get("sim"))
-		if not _told_stuck and gap > 0.0 and gap < 95.0:
-			_told_stuck = true
-			overlay.call("banner", "ELE ESTÁ PRESO!", "A cabeça desceu: bata agora.")
+	node.fall_out(perfect)
+	overlay.call("banner", "ELE CAIU DO AVESSO!", "Está à sua frente, sem guarda.")
+
+
+func _watch_avesso(boss: Object, clock: float, left: float, delta: float) -> void:
+	var node := boss.get("node") as AvessoBoss
+	if node.is_open():
+		boss.set("open_mult", AvessoBoss.OPEN)
+		boss.set("open_until", clock + 0.1)
+	if node.stage == 1 and left <= AVESSO_STAGES.x:
+		node.mirror(run.weapon_in(WeaponCatalog.CATEGORIES[0]))
+		boss.set("sword", node.sword)
+		Sfx.play(self, &"warp", 2.0)
+		if node.arms == WeaponCatalog.SWORD:
+			overlay.call("banner", "ELE COPIOU VOCÊ!", "Mais rápido, e com um corte a mais.")
+		else:
+			overlay.call("banner", "ELE COPIOU VOCÊ!", "Agora ele usa a sua arma: %s." % WeaponCatalog.DATA[node.arms].name)
+	if left > AVESSO_STAGES.y:
+		return
+	if node.stage == 2:
+		node.stage = 3
+		_add_double()
+		overlay.call("banner", "SÃO DOIS!", "Só o verdadeiro tem sombra.")
+	elif _double > 0:
+		_step_double(delta)
+
+
+## O falso: mesma luta, dano de mentira. Um golpe e ele some; volta em `DECOY_BACK` s.
+func _add_double() -> void:
+	var real := referee.get("fighters")[boss_index].get("node") as AvessoBoss
+	if _double > 0:
+		var old: Node3D = referee.get("fighters")[_double].get("node")
+		bullet_fx.shooters.erase(old)
+		old.queue_free()
+	var index := spawn_rival(track.wrap_s(real.sim.s + track.length() * 0.4), 0.0, -real.sim.direction, BOSS_PALETTES[&"avesso"],
+			int(referee.get("clock") * 60.0), _double, &"avesso")
+	_double = index
+	var f: Object = referee.get("fighters")[index]
+	BossKit.configure(f, CampaignRun.RIVALS[&"avesso"], 1000.0)
+	var node := f.get("node") as AvessoBoss
+	node.decoy = true
+	node.fighter = f
+	node.mirror(real.arms)
+	node.stage = 3
+	f.set("sword", node.sword)
+	f.set("dmg_out", float(referee.get("fighters")[boss_index].get("dmg_out")) * AvessoBoss.DECOY_DAMAGE)
+	f.set("unseat_scale", 0.0)
+	bullet_fx.shooters.append(node)
+	_avesso_fx.follow(node)
+
+
+func _step_double(delta: float) -> void:
+	var f: Object = referee.get("fighters")[_double]
+	if f.get("down"):
+		_double_back -= delta
+		if _double_back <= 0.0:
+			_add_double()
+	elif float(f.get("rider")) < 1000.0 or float(f.get("machine")) < 1000.0:
+		_pop_double()
+
+
+func _pop_double() -> void:
+	var f: Object = referee.get("fighters")[_double]
+	if f.get("down"):
+		return
+	var node := f.get("node") as AvessoBoss
+	f.set("down", true)
+	node.eliminated = true
+	node.visible = false
+	_double_back = DECOY_BACK
+	ImpactFx.light_flash(self, node.global_position + node.sim.surface_up(), AvessoBoss.RED, 6.0, 12.0, 0.25)
+	Sfx.play_at(self, &"ricochet", node.global_position, 2.0, 0.6)
+
+
+## Zonas de acerto, núcleo exposto e o aviso de cada truque na primeira vez (ADR-169).
+func _watch_antipoda(boss: Object, clock: float) -> void:
+	var node := boss.get("node") as RobotBoss
+	boss.set("hit_scale", node.hit_scale)
+	var open := node.exposed()
+	if open > 1.0 and not (boss.call("opened", clock) and float(boss.get("open_mult")) > open):
+		boss.set("open_mult", open)
+		boss.set("open_until", clock + 0.1)
+	if node.act == _boss_act:
+		return
+	_boss_act = node.act
+	if ROBOT_TIPS.has(node.act) and not _told_truck.has(node.act):
+		_told_truck[node.act] = true
+		overlay.call("banner", ROBOT_TIPS[node.act][0], ROBOT_TIPS[node.act][1])
 
 
 ## Atravessado ou zonzo, o Blindado leva mais (ADR-116). Cada manobra é explicada na primeira vez.
@@ -239,6 +354,9 @@ func _physics_process(delta: float) -> void:
 	var left := minf(float(boss.get("rider")) / float(boss.get("max_rider")), float(boss.get("machine")) / float(boss.get("max_machine")))
 	if boss_id == &"blindado":
 		boss.get("node").call("wear", left, boss)
+	elif boss_id == &"avesso":
+		_watch_avesso(boss, clock, left, delta)
+		return
 	if boss_phase == 1 and left <= 0.5:
 		_boss_phase_two(boss)
 
@@ -256,7 +374,7 @@ func _boss_phase_two(boss: Object) -> void:
 		overlay.call("banner", "TUNG TUNG TUNG!", "Ele ficou bravo.")
 	elif boss_id == &"antipoda":
 		boss.get("node").call("overdrive")
-		overlay.call("banner", "DE PERNAS PARA O AR!", "A onda do pouso vai longe: apare quando ela chegar.")
+		overlay.call("banner", "ELE JOGOU A MOTO!", "A grade abriu: o núcleo está exposto.")
 	elif boss_id == &"blindado":
 		boss.get("node").call("overdrive")
 		overlay.call("banner", "SOBRECARGA!", "Mais rápido, e a metralhadora não para.")

@@ -3,7 +3,7 @@ extends RefCounted
 ## O que viaja entre cliente e servidor no PvP (ADR-76), fora a foto da moto (BikeSample).
 ## Controle e acontecimentos vão em texto (JSON, chave "m"); fotos e placar de vida, em bytes.
 
-const VERSION := 27  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
+const VERSION := 28  ## muda quando o protocolo ou as regras mudam: versões diferentes não jogam
 const SNAPSHOT := 2  ## primeiro byte do placar de vida
 const RELAY := 3  ## [RELAY, lutador] + foto de outro jogador
 const BOT := 4  ## [BOT, lutador, mira, alvo, desvio] + foto de um chefe ou lacaio
@@ -13,7 +13,7 @@ const CODE_SIZE := 4
 ## Avisos do árbitro repassados aos clientes e quantos dos primeiros argumentos são lutadores
 ## (cada cliente se vê como 0: ver `index_for`).
 const RELAYED := {&"struck": 2, &"collided": 2, &"rammed": 2, &"bashed": 2, &"shielded": 2, &"shield_perfect": 2, &"disc_hit": 2, &"slid": 2, &"rearmed": 1, &"shot_hit": 2, &"shot_parried": 2,
-	&"slashed": 2, &"slash_parried": 2, &"bullet_cut": 1, &"exploded": 1, &"blasted": 2, &"perk_fired": 0, &"run_over": 1,
+	&"slashed": 2, &"slash_parried": 2, &"bullet_cut": 1, &"exploded": 1, &"blasted": 2, &"perk_fired": 0, &"run_over": 1, &"quake_hit": 2, &"quake_parried": 1,
 	&"flash_burst": 1, &"hole_opened": 1, &"blinded": 2, &"drone_locked": 1, &"drone_shot": 1, &"drone_struck": 1, &"drone_down": 1}
 
 

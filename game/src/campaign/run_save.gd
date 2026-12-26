@@ -24,7 +24,7 @@ static func store(run: CampaignRun) -> void:
 	file.set_value("run", "rng", [run.rng.seed, run.rng.state])
 	var rare := []
 	for i in run.levels.size():
-		if run.levels[i].get("boss", &"") == &"sahur":
+		if str(run.levels[i].code).begins_with("SAHUR"):  # pedido por código; o sorteado a semente refaz
 			rare.append(i)
 	file.set_value("run", "sahur", rare)
 	file.save(path)

@@ -41,13 +41,16 @@ func test_run_comes_back_the_same() -> void:
 	_done()
 
 
-func test_rare_boss_survives_the_trip() -> void:
+func test_sahur_by_code_survives_the_trip() -> void:
 	_use("sahur")
 	var before := CampaignRun.current
-	var run := CampaignRun.start_at(3, 5)
-	run.make_sahur(3)
-	RunSave.store(run)
-	assert_eq(RunSave.read().levels, run.levels)
+	for seed_value in 12:
+		var run := CampaignRun.start_at(3, seed_value)
+		if seed_value % 2 == 0:
+			run.make_sahur(3)
+		assert_true(run.levels[3].boss != run.levels[7].boss, "sem repetir")
+		RunSave.store(run)
+		assert_eq(RunSave.read().levels, run.levels)
 	CampaignRun.current = before
 	_done()
 

@@ -337,3 +337,40 @@ func test_everyone_starts_with_the_weapons_they_asked_for() -> void:
 	assert_eq(room.game.runs[1].weapons, [WeaponCatalog.SHIELD, WeaponCatalog.FIRE] as Array[StringName])
 	assert_eq(room.game.runs[2].weapons, [WeaponCatalog.LANCE, WeaponCatalog.GUN] as Array[StringName])
 	room.free()
+
+
+## ADR-169: na caçada o Antípoda avisa cada truque, puxa, arremessa a moto na metade da vida e ondula o chão.
+func test_hunt_tells_everyone_the_antipoda_tricks() -> void:
+	_open(PvpMatch.HUNT, 2)
+	room.handle(0, {"m": "start"}, now)
+	room.game.stages[0] = [&"antipoda"]
+	_next_round()
+	_run(PvpRoom.COUNTDOWN + 0.5)
+	var bot: Hunt.Bot = room.hunt.bots[0]
+	for f: Object in room.referee.get("fighters").slice(0, 2):
+		f.set("dmg_in", 0.0)
+		f.set("unseat_scale", 0.0)
+	assert_eq(room.hunt._sample(bot).weapon, WeaponCatalog.AXE)
+	var told := {}
+	var robot := bot.node as RobotBoss
+	robot.cued.connect(func(what: StringName, _p: Vector3, _s: float) -> void: told[what] = true)
+	robot.prey = room.bikes[1].sim
+	robot._enter(RobotBoss.Act.PULL)
+	robot._tell(&"pull", Vector3.ZERO, 1.0)
+	var pull: Array = room._events.back().e
+	assert_eq([pull[0], pull[1], pull[2], pull[3]], ["robot", 2, 1, "pull"], "quem é puxado")
+	assert_eq(PvpWire.seen_by(pull, 1, 2).slice(1, 3), [2, 0], "o segundo jogador se vê como 0")
+	bot.fighter.set("rider", float(bot.fighter.get("max_rider")) * 0.4)
+	_run(RobotBoss.LIFT + 0.3)
+	assert_true(robot.on_foot, "segue a pé")
+	assert_true(told.has(&"lift") and told.has(&"hurl"), "avisou (%s)" % told)
+	room.free()
+
+
+func test_hunt_stages_never_repeat_a_solo_boss() -> void:
+	for seed_value in 30:
+		var m := PvpMatch.new(5, seed_value, PvpMatch.HUNT, 2)
+		assert_eq(m.stages.size(), 5)
+		var seen := m.stages.slice(0, 4).map(func(l: Array) -> StringName: return l[0])
+		for b: StringName in seen:
+			assert_eq(seen.count(b), 1)
