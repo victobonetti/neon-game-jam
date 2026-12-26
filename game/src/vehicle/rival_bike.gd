@@ -50,6 +50,8 @@ var spectral := false  ## o Fantasma é dele: pisca
 ## Espada de neon (ADR-63): só o espadachim tem. `sword_chance`: chance de cortar em cada passada.
 var sword: SwordState = null
 var sword_chance := 0.0
+var gun_kind := WeaponCatalog.GUN  ## pistola ou escopeta (ADR-170)
+var bat := false  ## no lugar da lâmina, um bastão (Sahur, palhaços)
 var _sword: Node3D
 var _sword_roll := false  ## já sorteou se corta nesta passada
 var _sword_go := false
@@ -62,12 +64,13 @@ var _tilt := 0.0  ## rad: moto deitando de lado
 var _rider_thrown := false
 const SLIDE_DECEL := 7.0  ## m/s²: moto deitada arrastando no chão
 const HIDE_AFTER := 9.0
+const SHOTGUN_REACH := Vector2(9.0, 34.0)  ## m: mais perto que isso, bastão
 
 
 ## A arma na mão: decide a couraça (ADR-109).
 func held_weapon() -> StringName:
 	if brain != null and brain.gun != null and brain.gun.drawn:
-		return WeaponCatalog.GUN
+		return gun_kind
 	return WeaponCatalog.SWORD if sword != null else WeaponCatalog.LANCE
 
 
@@ -160,7 +163,7 @@ func _physics_process(delta: float) -> void:
 	if brain.target != null and model.has_method("look_toward"):
 		model.call("look_toward", brain.target.world_position() + brain.target.world_up() * 1.3)
 	if _sword != null:
-		_sword.visible = not eliminated and not boosting
+		_sword.visible = not eliminated and not boosting and not (brain.gun != null and brain.gun.drawn)
 		var b := sword.blade(rules)
 		_sword.call("pose", b[0], b[1])
 		if _sword.visible and model.has_method("hold"):
@@ -180,6 +183,11 @@ func arm_gun(spread: float, lead: float = 0.7, telegraph_scale: float = 1.0) -> 
 	brain.gun_spread = spread
 	brain.gun_lead = lead
 	brain.gun_telegraph_scale = telegraph_scale
+	if gun_kind == WeaponCatalog.SHOTGUN:
+		brain.gun_reach = SHOTGUN_REACH
+		brain.gun_rest = 0.8
+		if not server_side:
+			model.call("carry_shotgun")
 
 
 ## Dá a espada de neon ao rival (ADR-63): a lança fica no coldre e a lâmina raspa à esquerda.
@@ -190,9 +198,9 @@ func arm_sword(chance: float) -> void:
 	if server_side:
 		return
 	# O Tung Tung Tung Sahur usa o bastão dele, com a mesma mecânica (ADR-71).
-	_sword = (load("res://src/weapons/bat_model.gd").new() if model_style == &"sahur" else SwordModel.new()) as Node3D
+	_sword = (load("res://src/weapons/bat_model.gd").new() if bat or model_style == &"sahur" else SwordModel.new()) as Node3D
 	_sword.set("length", rules.sword_length)
-	if model_style != &"sahur":
+	if not (bat or model_style == &"sahur"):
 		var pal: Dictionary = model.get("palette")
 		_sword.set("glow_color", pal.get("blue", Color(0.25, 1.0, 0.95)).lerp(Color(0.3, 1.0, 0.95), 0.4))
 	add_child(_sword)
@@ -216,7 +224,7 @@ func _update_sword(delta: float) -> void:
 	if not _sword_roll:
 		_sword_roll = true
 		_sword_go = _rng.randf() < sword_chance
-	if not _sword_go or not sword.can_swing():
+	if not _sword_go or not sword.can_swing() or brain.gun != null and brain.gun.drawn:
 		return
 	var rel_v := inv.basis * (t.forward_vector() * t.speed * t.pace - sim.forward_vector() * sim.speed * sim.pace)
 	var ahead := local + rel_v * (rules.sword_windup + rules.sword_active * 0.25)
@@ -228,7 +236,7 @@ func _update_sword(delta: float) -> void:
 
 func _update_gun(delta: float) -> void:
 	var drawn := brain.gun != null and brain.gun.drawn and not eliminated
-	lance_state.holstered = drawn
+	lance_state.holstered = drawn or sword != null
 	gun_aim = brain.gun_aim_ratio() if drawn else 0.0
 	if not drawn or (gun_aim <= 0.0 and not brain.fire_now):  # no tick do tiro a mira ainda vale
 		_aim_x = NAN
@@ -251,7 +259,7 @@ func _update_gun(delta: float) -> void:
 		dir = dir.rotated(Vector3.UP, _rng.randf_range(-spread, spread)).rotated(xf.basis.x, _rng.randf_range(-spread, spread))
 		model.call("gun_kick")
 		if is_inside_tree() and not server_side:
-			Sfx.play_at(get_parent(), &"shot", muzzle, -6.0, 0.9)
+			Sfx.play_at(get_parent(), &"shotgun" if gun_kind == WeaponCatalog.SHOTGUN else &"shot", muzzle, -6.0, 0.9)
 			ImpactFx.light_flash(get_parent(), muzzle, Color(1.0, 0.8, 0.4), 3.0, 6.0, 0.06)
 		fired.emit(muzzle, dir.normalized())
 

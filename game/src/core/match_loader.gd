@@ -30,7 +30,7 @@ const MODELS: Array[String] = [
 	"weapons/nuke_box_model", "weapons/torch_model", "tracks/lance_rack",
 ]
 const SLICE := 10000  ## µs de trabalho por quadro antes de devolver a tela
-const PARTS := 48  ## partes em que o cenário se divide, para a barra (as que passarem disso vão juntas)
+const PARTS := 50  ## partes em que o cenário se divide, para a barra (as que passarem disso vão juntas)
 const SHARE := 0.75  ## parte da barra que é daqui; o resto é do aquecimento
 
 static var _arena: Node3D  ## cenário pronto, fora da árvore

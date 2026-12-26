@@ -43,6 +43,13 @@ func test_bosses_have_their_own_parts() -> void:
 	var base := _parts(plain)
 	assert_true(_parts(ram) > base + 500, "Aríete: chifres, cabeça de aríete, placas, fornalha")
 	assert_true(_parts(queen) > base, "Rainha: coroa, capa, asas")
+	for look in 3:
+		var clown: Node3D = RivalModel.new()
+		clown.set("style", &"palhaco")
+		clown.set("palette", preload("res://src/core/campaign_session.gd").CLOWNS[look])
+		clown._ready()
+		assert_true(_parts(clown) > base + 1500 and _parts(clown) < base + 9000, "palhaço: cara, cabelo, gola, buzina (%d)" % (_parts(clown) - base))
+		clown.free()
 	assert_true(ram.scale.x > 1.05, "o Aríete é maior")
 	assert_true(queen.get("_crown") != null, "coroa de neon")
 	assert_true(queen.get("_cape") is Cape, "capa de pano")

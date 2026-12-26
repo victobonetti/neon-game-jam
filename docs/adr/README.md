@@ -176,6 +176,8 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [167](ADR-167-blindado-em-tres-partes.md) | O Blindado em três partes que quebram, com mísseis, minas e turbina; visual novo | Aceito |
 | [168](ADR-168-o-avesso.md) | O AVESSO: o chefe final é o seu reflexo | Aceito |
 | [169](ADR-169-antipoda-de-sucata.md) | O Antípoda de sucata: sem gravidade, com arremesso, puxão e núcleo exposto; sorteio dos chefes dos atos 1 e 2 | Aceito |
+| [170](ADR-170-vinte-lutas-e-os-sem-graca.md) | Vinte lutas: a LINHA ZERO vira o quarto ato, com a gangue Os Sem Graça | Aceito |
+| [171](ADR-171-linha-zero-escura.md) | LINHA ZERO mais escura e mais degradada | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

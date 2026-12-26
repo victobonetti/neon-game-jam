@@ -19,10 +19,13 @@ static func configure(f: Object, p: Dictionary, health: float) -> void:
 	if p.has("fire"):
 		give_fire(f, p.fire)
 	if p.has("sword"):
+		node.set("bat", p.has("bat"))
 		node.call("arm_sword", p.sword)
 		f.set("sword", node.get("sword"))
 	if p.has("gun"):
 		var g: Dictionary = p.gun
+		if g.has("kind"):
+			node.set("gun_kind", g.kind)
 		node.call("arm_gun", g.spread, g.lead, g.telegraph)
 	if p.has("weights"):
 		var w: Dictionary = p.weights

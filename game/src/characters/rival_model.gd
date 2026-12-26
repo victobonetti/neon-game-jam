@@ -62,6 +62,8 @@ var style: StringName = &""
 var _boss_plates: Array[Node3D] = []  ## placas do Aríete que caem na fase 2
 var _crown: Node3D  ## coroa de neon da Rainha (gira sobre o capacete)
 var _crown_mat: StandardMaterial3D
+var _mask: Node3D  ## cara e cabelo de palhaço (ADR-170): vão com a cabeça
+var _ruff: Node3D  ## a gola: vai com o peito
 var _cape: Cape  ## capa de pano da Rainha
 var _furnace_mat: StandardMaterial3D  ## brasa da fornalha do Aríete
 var _boss_light: OmniLight3D
@@ -72,6 +74,7 @@ var lance: Node3D
 var aura: Node3D
 var _gun_pivot: Node3D
 var _gun: Node3D
+var _gun_id := WeaponCatalog.GUN
 var _torch_pivot: Node3D
 var _torch: Node3D
 var rider_pivot: Node3D  ## no quadril
@@ -145,6 +148,12 @@ func _ready() -> void:
 			_build_ariete(gold, steel, rubber)
 		&"rainha":
 			_build_rainha(white, blue, gold)
+		&"palhaco":
+			_mask = ClownLook.head(palette, int(palette.get("look", 0)), ink_color())
+			_ruff = ClownLook.collar(palette, ink_color())
+			_rider_body.add_child(_mask)
+			_rider_body.add_child(_ruff)
+			ClownLook.bike(self, palette)
 	for node: Node3D in [self, _front, _slider, _swing]:
 		LowPoly.fuse(node, [], ink_color(), livery())
 	_size = scale.x
@@ -259,6 +268,17 @@ func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> voi
 	aura.call("set_active", state.shielding)
 
 
+## Troca a pistola pela escopeta remendada (ADR-91), com o pano na cor dele.
+func carry_shotgun() -> void:
+	_gun_id = WeaponCatalog.SHOTGUN
+	_gun_pivot.remove_child(_gun)
+	_gun.free()
+	_gun = ShotgunModel.new()
+	_gun.set("cloth", palette.blue)
+	_gun.scale = Vector3.ONE * 1.4
+	_gun_pivot.add_child(_gun)
+
+
 ## Pistola na mão da lança (ADR-46): `dir` no espaço da moto, para onde ela aponta.
 func show_gun(drawn: bool, dir: Vector3) -> void:
 	if _gun_pivot == null:
@@ -272,7 +292,7 @@ func show_gun(drawn: bool, dir: Vector3) -> void:
 
 
 func _aim_gun() -> void:
-	var pose := HeldArms.aimed(_gun_dir, WeaponCatalog.GUN, _gun_kick)
+	var pose := HeldArms.aimed(_gun_dir, _gun_id, _gun_kick)
 	_gun_pivot.transform = _level() * pose
 
 
@@ -778,6 +798,9 @@ func _animate_boss(delta: float) -> void:
 	if is_instance_valid(_crown) and is_instance_valid(_rider_body):
 		var spin := Basis(Vector3.UP, _time * (1.2 if _phase == 1 else 4.0))
 		_crown.transform = _rider_body.head * Transform3D(spin, CROWN_AT + Vector3.UP * sin(_time * 2.5) * 0.02)
+	if is_instance_valid(_mask) and is_instance_valid(_rider_body):
+		_mask.transform = _rider_body.head * Transform3D(Basis.IDENTITY, ClownLook.HEAD)
+		_ruff.transform = _rider_body.chest
 	if is_instance_valid(_cape) and _cape.is_inside_tree():
 		if is_instance_valid(_rider_body) and _rider_body.is_inside_tree():
 			_cape.anchor = _rider_body.chest

@@ -55,6 +55,22 @@ func test_sahur_by_code_survives_the_trip() -> void:
 	_done()
 
 
+## ADR-170: quem parou no Universo Torcido quando eram 16 lutas continua nele.
+func test_run_from_before_the_metro_keeps_its_act() -> void:
+	_use("metro")
+	var before := CampaignRun.current
+	for at: Array in [[11, 11], [12, 16], [15, 19]]:
+		RunSave.store(CampaignRun.start_at(at[0], 5))
+		assert_eq(RunSave.read().level, at[0], "corrida nova fica onde estava")
+		var file := ConfigFile.new()
+		file.load(RunSave.path)
+		file.erase_section_key("run", "fights")
+		file.save(RunSave.path)
+		assert_eq(RunSave.read().level, at[1])
+	CampaignRun.current = before
+	_done()
+
+
 func test_broken_or_old_file_does_not_break_the_game() -> void:
 	_use("ruim")
 	var before := CampaignRun.current

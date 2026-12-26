@@ -131,9 +131,9 @@ func test_train_runs_people_over() -> void:
 	ref.free()
 
 
-func test_hunt_has_no_metro() -> void:
-	assert_true(PvpRules.all_maps().has("metro"))
-	assert_false(CampaignRun.MAP_ORDER.has(&"metro"), "o roguelike ainda não passa por aqui")
+func test_metro_is_the_fourth_act() -> void:
+	assert_eq(PvpRules.all_maps().count("metro"), 1)
+	assert_eq(CampaignRun.MAP_ORDER.find(&"metro"), 3, "antes do Universo Torcido (ADR-170)")
 
 
 func test_train_timetable() -> void:
