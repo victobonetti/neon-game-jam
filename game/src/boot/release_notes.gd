@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.21", "title": "O NOVO BLINDADO", "lines": [
+		"O Blindado foi redesenhado do zero: aço facetado, luz de ponta a ponta e armas escondidas na lataria.",
+		"Ele tem mais vida e três partes que quebram: limpa-trilho, blindagem e torre. Sem a blindagem, o núcleo vermelho fica à mostra e todo golpe dói mais.",
+		"Mísseis: saia dos círculos vermelhos no chão. Minas: cuidado ao colar na traseira dele.",
+		"Turbina: quando os jatos acenderem, saia da linha.",
+		"A metralhadora não para mais durante as manobras.",
+	]},
 	{"v": "0.7.20", "title": "NOVOS TRAÇADOS", "lines": [
 		"LINHA ZERO redesenhada como um mapa de metrô: cantos fechados, estação fora do centro, cruzamento, sala de máquinas e seis entradas de túnel.",
 		"O trem agora corta duas linhas diferentes. Luz vermelha: saia do trilho.",

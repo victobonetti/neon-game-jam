@@ -5,7 +5,7 @@ extends RefCounted
 ## - ARÍETE: investidas de boost; na metade, perde as placas e chama um lacaio por jogador;
 ## - RAINHA: já começa com a pistola; na metade, solta rastro de fogo;
 ## - SAHUR: na metade, chama outro Sahur e cada bastonada explode;
-## - BLINDADO: na metade, sobrecarga, fogo e foguetes em quem ele mira.
+## - BLINDADO: mísseis, minas e turbina (ADR-167); na metade, sobrecarga e fogo.
 ## Os clientes só desenham: recebem uma foto de cada um 30 vezes por segundo, como a de um jogador.
 
 const RivalBike := preload("res://src/vehicle/rival_bike.gd")
@@ -14,10 +14,8 @@ const SEND_EVERY := 1.0 / 30.0
 const STUN_TIME := 2.5
 const CHARGE_TIME := 3.0  ## s da investida do Aríete
 const CHARGE_EVERY := Vector2(11.0, 15.0)
-const ROCKET_EVERY := 5.0
-const ROCKET_WARNING := 0.9
 const MAX_BOTS := 12
-const HEALTH := {&"ariete": 0.65}  ## as placas dele já cortam metade do dano
+const HEALTH := {&"ariete": 0.65, &"blindado": 0.8}  ## as placas do Aríete já cortam metade do dano; o Blindado cresceu para o roguelike (ADR-167)
 const UNSEAT_BELOW := 0.5  ## fração da vida em que um golpe forte já tira o chefe da moto: antes, ele se segura
 
 
@@ -33,7 +31,6 @@ class Bot:
 	var armor := 1.0
 	var stun_until := -1.0
 	var next_trick := 8.0
-	var warned := false
 	var target := -1
 	var events := 0
 	var swings := 0
@@ -99,8 +96,21 @@ func _add(profile: StringName, s: float, x: float, direction: int, share: float 
 	bot.node.connect("fired", _on_fired.bind(bot))
 	bot.node.connect("impacted", func(e: EncounterResolver.Effect, from: Vector3) -> void:
 		room._push(["impact", bot.index, PvpWire.pack(e), PvpWire.pack(from)], 1))
+	if profile == &"blindado":
+		_arm_truck(bot)
 	bots.append(bot)
 	return bot
+
+
+## Os perigos do Blindado: aqui eles contam o tempo e explodem; cada jogador recebe o aviso (ADR-167).
+func _arm_truck(bot: Bot) -> void:
+	bot.node.set("referee", room.referee)
+	var hazards: BossHazards = bot.node.get("hazards")
+	hazards.placed.connect(func(id: int, kind: StringName, point: Vector3, delay: float, radius: float) -> void:
+		room._push(["hazard", bot.index, id, str(kind), PvpWire.pack(point), snappedf(delay, 0.01), radius], 0))
+	hazards.cleared.connect(func(id: int) -> void: room._push(["hazard_gone", bot.index, id], 0))
+	bot.node.connect("cued", func(what: StringName, seconds: float) -> void: room._push(["cue", bot.index, str(what), seconds], 1))
+	bot.node.connect("broke", func(part: int) -> void: room._push(["part", bot.index, part], 1))
 
 
 func _choose(bot: Bot) -> Array:
@@ -159,6 +169,8 @@ func _tricks(b: Bot) -> void:
 		f.set("dmg_in", (1.0 if f.call("opened", clock) else b.armor) * (2.5 if clock <= b.stun_until else 1.0))
 	var left := minf(float(f.get("rider")) / float(f.get("max_rider")), float(f.get("machine")) / float(f.get("max_machine")))
 	f.set("unseat_scale", 0.8 if left <= UNSEAT_BELOW else 0.0)
+	if b.profile == &"blindado":
+		b.node.call("wear", left, f)
 	if b.phase == 1 and left <= 0.5:
 		_phase_two(b)
 	if clock < b.next_trick:
@@ -170,29 +182,6 @@ func _tricks(b: Bot) -> void:
 				room.referee.call("grant_boost", b.index)
 				f.set("boost_until", clock + CHARGE_TIME)
 				room._push(["boost", b.index, CHARGE_TIME], 1)
-		&"blindado":
-			if b.phase == 2 and b.target >= 0:
-				_rocket(b)
-
-
-## Avisa quem está na mira e, 0,9 s depois, atira.
-func _rocket(b: Bot) -> void:
-	var from: Vector3 = b.node.get("model").call("muzzle_world") + (b.node.get("sim") as BikeSim).world_up() * 0.3
-	var to: Vector3 = room.referee.call("chest_of", b.target)
-	var far := from.distance_to(to)
-	if far < 25.0 or far > 130.0:
-		b.warned = false
-		b.next_trick = room.t + 0.3
-		return
-	if not b.warned:
-		b.warned = true
-		b.next_trick = room.t + ROCKET_WARNING
-		room._push(["lock", b.target], 1, b.target)
-		return
-	b.warned = false
-	b.next_trick = room.t + ROCKET_EVERY
-	room.referee.call("fire_rocket", b.index, from, (to - from).normalized())
-	_tell_shot(b, BikeSample.Shot.ROCKET, from, (to - from).normalized())
 
 
 func _phase_two(b: Bot) -> void:
@@ -217,7 +206,6 @@ func _phase_two(b: Bot) -> void:
 		&"blindado":
 			b.node.call("overdrive")
 			BossKit.give_fire(b.fighter, 0.6)
-			b.next_trick = room.t + 2.0
 
 
 func _reinforce(profile: StringName, s: float, x: float, direction: int, share: float) -> void:

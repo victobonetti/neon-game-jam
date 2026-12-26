@@ -266,7 +266,7 @@ func _apply_event(e: Array) -> void:
 			_rival_shot(int(e[1]), int(e[2]), PvpWire.vector(e[3]), PvpWire.vector(e[4]).normalized(), float(e[5]), float(e[6]) if e.size() > 6 else 1.0)
 		&"down":
 			_on_down(int(e[1]), PvpWire.vector(e[2]))
-		&"spawn", &"phase", &"guard", &"lock":
+		&"spawn", &"phase", &"guard", &"hazard", &"hazard_gone", &"cue", &"part":
 			boss_event.emit(e)
 		&"orb", &"orb_taken", &"crate", &"crate_taken":
 			pickup.emit(e)

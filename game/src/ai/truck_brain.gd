@@ -8,9 +8,11 @@ extends RivalBrain
 ## de lado metralhando ou BROADSIDE (atravessa na pista). Depois do encontro: segue para o próximo ou SPIN
 ## (cavalo de pau) e CHASE: alcança você por trás, WINDUP (abre para o muro dele), LUNGE (vem espremer).
 ## Errou, bate no muro e fica zonzo (STUN): é a hora de bater nele.
+## DASH (ADR-167): acende a turbina, trava a linha em que você está e arranca, de frente ou por trás.
 
-enum Move { RIDE, SWAY, RAM, BROADSIDE, SPIN, CHASE, WINDUP, LUNGE, STUN }
+enum Move { RIDE, SWAY, RAM, BROADSIDE, SPIN, CHASE, WINDUP, LUNGE, STUN, DASH }
 
+const PARTS: Array[float] = [0.3, 0.6, 0.85]  ## vida perdida em que quebram: limpa-trilho, blindagem e torre (ADR-167)
 const LOCK_DISTANCE := 40.0  ## m: daqui em diante o atropelo não corrige mais a mira (ADR-72)
 const MEET := 95.0  ## m: escolhe o que fazer no encontro
 const SIDE_GAP := 3.2  ## m de lado na passada em que só metralha
@@ -18,13 +20,18 @@ const BROADSIDE_SLIP := 1.25  ## rad
 const BROADSIDE_SPEED := 17.0
 const WINDUP_TIME := 0.9
 const LUNGE_SPEED := 19.0  ## m/s de lado
-const STUN_TIME := 1.5
+const STUN_TIME := 1.0  ## ADR-167: 1,5 → 1,0
+const DASH_WARN := 0.75  ## s de turbina acesa antes da arrancada
+const DASH_TIME := 1.7
+const DASH_SPEED := 82.0  ## m/s
+const DASH_FROM := Vector2(38.0, 175.0)  ## m até você
 const CHASE_LIMIT := 11.0  ## s: não alcançou, desiste
 const CLOSE_IN := 11.0  ## m/s: quanto ele se deixa ficar ao fechar em diagonal
 const CHASE_LEAD := 7.0  ## m à sua frente, para você o ver antes de ele vir
 const CHASE_TOP := 72.0  ## m/s
 const WALL_ROOM := 1.6  ## m do muro ao meio do caminhão quando ele encosta
-const EXPOSED := {Move.BROADSIDE: 1.25, Move.STUN: 1.5}  ## × no dano que ele leva
+const EXPOSED := {Move.BROADSIDE: 1.25, Move.STUN: 1.5}
+const CORE := 1.25  ## × no dano que ele leva com o núcleo à mostra  ## × no dano que ele leva
 
 var move := Move.RIDE
 var move_time := 0.0
@@ -45,20 +52,24 @@ var _turned := 1.0
 var _in_place := 0.0
 var _touching := false
 var _line_speed := 0.0
+var core := false  ## a blindagem caiu
+var dash_every := 9.0
+var _dash_wait := 6.0
 
 
 func exposed() -> float:
-	return EXPOSED.get(move, 1.0)
+	return float(EXPOSED.get(move, 1.0)) * (CORE if core else 1.0)
 
 
-## Ocupado demais para atirar.
+## Ocupado demais para atirar: só zonzo. Nas manobras a torre continua (ADR-167).
 func busy() -> bool:
-	return move in [Move.SPIN, Move.WINDUP, Move.LUNGE, Move.STUN]
+	return move == Move.STUN
 
 
 func think(dt: float) -> BikeIntent:
 	_sway_wait -= dt
 	_spin_wait -= dt
+	_dash_wait -= dt
 	move_time += dt
 	if hold or boosting or target == null or me.is_off_track():
 		_to(Move.RIDE)
@@ -84,6 +95,8 @@ func think(dt: float) -> BikeIntent:
 			_lunge(dt)
 		Move.STUN:
 			_stun(dt)
+		Move.DASH:
+			_dash(dt)
 	return _intent
 
 
@@ -121,6 +134,9 @@ func _ride(dt: float) -> void:
 		if rng.randf() < chase_chance and not _shy():
 			_start_spin()
 			return
+	if _can_dash(ahead):
+		_start_dash()
+		return
 	if ahead > MEET + 45.0 and _sway_wait <= 0.0:
 		_start_sway()
 		return
@@ -210,10 +226,10 @@ func _spin(dt: float) -> void:
 	_drive(0.0)
 	var facing := me.slip * _turned
 	if facing >= 0.0 and move_time < 2.0:
-		me.speed = move_toward(me.speed, 3.0, 52.0 * dt)
+		me.speed = move_toward(me.speed, 3.0, 78.0 * dt)
 		# Gira tanto quanto perde embalo: chega a 90° quase parado.
 		var want := lerpf(PI * 0.55, 0.4, clampf(me.speed / 40.0, 0.0, 1.0))
-		_slip_speed = move_toward(_slip_speed, _turned * clampf((want - facing) * 6.0, 1.2, 4.2), 16.0 * dt)
+		_slip_speed = move_toward(_slip_speed, _turned * clampf((want - facing) * 8.0, 1.8, 5.4), 26.0 * dt)
 		me.slip += _slip_speed * dt
 		_shift(side * 5.0, 14.0, dt)
 		if me.slip * _turned >= PI * 0.5:
@@ -224,8 +240,8 @@ func _spin(dt: float) -> void:
 	_side_speed = move_toward(_side_speed, 0.0, 20.0 * dt)
 	me.lateral_velocity = _side_speed
 	_intent.throttle = 1.0
-	me.speed = minf(me.stats.max_speed, me.speed + 24.0 * dt)
-	_slip_speed = move_toward(_slip_speed, _turned * clampf(-facing * 3.6, 0.3, 4.6), 22.0 * dt)
+	me.speed = minf(me.stats.max_speed, me.speed + 42.0 * dt)
+	_slip_speed = move_toward(_slip_speed, _turned * clampf(-facing * 4.6, 0.4, 5.6), 30.0 * dt)
 	me.slip = minf(0.0, facing + absf(_slip_speed) * dt) * _turned
 	if absf(me.slip) < 0.05 or move_time > 4.0:
 		_spin_wait = 1.0 if not head_on() and not _shy() and rng.randf() < 0.9 else 0.0
@@ -253,6 +269,9 @@ func _chase(dt: float) -> void:
 		if not has_wall(side):
 			side = -side
 	_drive(1.0)
+	if _can_dash(ahead):
+		_start_dash()
+		return
 	if ahead > 40.0:
 		if _sway_wait <= 0.0:
 			_shift(side * 13.0, 30.0, dt)
@@ -320,6 +339,39 @@ func _stun(dt: float) -> void:
 		_start_spin()
 	else:
 		_to(Move.RIDE)
+
+
+# --- Arrancada -----------------------------------------------------------------------------------
+
+func _can_dash(ahead: float) -> bool:
+	return _dash_wait <= 0.0 and ahead > DASH_FROM.x and ahead < DASH_FROM.y and not _shy() and absf(me.slip) < 0.4
+
+
+func _start_dash() -> void:
+	_dash_wait = dash_every * rng.randf_range(0.8, 1.2)
+	_lock_x = NAN
+	_to(Move.DASH)
+
+
+## A linha trava quando a turbina pega: saiu dela, ele passa direto. Depois dá meia-volta.
+func _dash(dt: float) -> void:
+	var ahead := along_distance(me, target)
+	_drive(1.0)
+	if move_time < DASH_WARN:
+		me.speed = move_toward(me.speed, 30.0, 30.0 * dt)
+		_go(target.x, 9.0, dt)
+		return
+	if is_nan(_lock_x):
+		_lock_x = clampf(target.x, -_edge(), _edge())
+	me.speed = move_toward(me.speed, DASH_SPEED, 120.0 * dt)
+	_shift(clampf((_lock_x - me.x) * 3.0, -7.0, 7.0), 40.0, dt)
+	_lean_body(0.0, dt)
+	if ahead < -12.0 or move_time > DASH_WARN + DASH_TIME:
+		me.speed = minf(me.speed, me.stats.max_speed)
+		_met = false
+		_to(Move.RIDE)
+		if ahead < 0.0:
+			_start_spin()
 
 
 # --- Peso ----------------------------------------------------------------------------------------

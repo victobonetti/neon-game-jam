@@ -8,7 +8,7 @@ const SCENE := "res://src/core/campaign_session.tscn"
 const BOSS_PALETTES := {
 	&"ariete": {"white": Color(0.12, 0.12, 0.13), "blue": Color(0.55, 0.32, 0.08), "navy": Color(0.05, 0.05, 0.06), "gold": Color(1.0, 0.6, 0.15)},
 	&"rainha": {"white": Color(0.92, 0.9, 0.95), "blue": Color(0.62, 0.08, 0.32), "navy": Color(0.18, 0.03, 0.1), "gold": Color(1.0, 0.85, 0.4)},
-	&"blindado": {"white": Color(0.62, 0.64, 0.66), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
+	&"blindado": {"white": Color(0.86, 0.88, 0.92), "blue": Color(0.9, 0.12, 0.1), "navy": Color(0.08, 0.08, 0.09), "gold": Color(1.0, 0.3, 0.2)},
 	&"antipoda": {"white": Color(0.9, 0.9, 0.93), "blue": Color(0.05, 0.2, 0.75), "navy": Color(0.05, 0.07, 0.14), "gold": Color(0.4, 0.75, 1.0)},
 	&"sahur": {"white": Color(0.42, 0.27, 0.15), "blue": Color(0.85, 0.2, 0.15), "navy": Color(0.3, 0.18, 0.08), "gold": Color(1.0, 0.85, 0.5)},
 }
@@ -18,7 +18,13 @@ const TRUCK_TIPS := {
 	TruckBrain.Move.BROADSIDE: ["ELE FECHOU A PISTA!", "Passe pela ponta e bata no flanco."],
 	TruckBrain.Move.WINDUP: ["ELE VAI TE ESPREMER!", "Freie: ele passa direto e bate no muro."],
 	TruckBrain.Move.STUN: ["ELE FICOU ZONZO!", "Bata agora."],
+	TruckBrain.Move.DASH: ["TURBINA!", "Saia da linha dele."],
 }
+const TRUCK_PARTS := [
+	["LIMPA-TRILHO QUEBRADO!", "A couraça dele acabou."],
+	["O NÚCLEO APARECEU!", "Todo golpe dói mais agora."],
+	["A TORRE VOOU!", "Sem metralhadora, ele despeja mísseis."],
+]
 const STUCK_DAMAGE := 1.6  ## × no Antípoda preso no chão depois do salto
 const STUN_TIME := 2.5  ## s de guarda aberta do Aríete depois de uma aparada perfeita sua
 const END_DELAY := 2.2  ## s (tempo real) para ver a queda antes da tela de fim
@@ -62,6 +68,8 @@ func _ready() -> void:
 		bf.set("is_boss", true)
 		if boss_id == &"antipoda":
 			_add_quakes(bf)
+		elif boss_id == &"blindado":
+			_arm_truck(bf)
 	_configure_player()
 	for child in ui.get_children():
 		if child.get_script() == JoustHud:
@@ -147,6 +155,19 @@ func _add_quakes(boss: Object) -> void:
 	add_child(fx)
 
 
+## Mísseis e minas do Blindado (ADR-167).
+func _arm_truck(boss: Object) -> void:
+	var truck: Node3D = boss.get("node")
+	truck.set("referee", referee)
+	var fx := HazardFx.new()
+	fx.track = track
+	add_child(fx)
+	fx.follow(truck.get("hazards"))
+	truck.connect("broke", func(part: int) -> void:
+		if not bool(referee.get("over")):
+			overlay.call("banner", TRUCK_PARTS[part - 1][0], TRUCK_PARTS[part - 1][1]))
+
+
 ## O salto muda as zonas de acerto dele; preso no chão, ele leva mais dano.
 func _watch_antipoda(boss: Object, clock: float) -> void:
 	var node: Node3D = boss.get("node")
@@ -216,6 +237,8 @@ func _physics_process(delta: float) -> void:
 	elif boss_id == &"blindado":
 		_watch_truck(boss, clock)
 	var left := minf(float(boss.get("rider")) / float(boss.get("max_rider")), float(boss.get("machine")) / float(boss.get("max_machine")))
+	if boss_id == &"blindado":
+		boss.get("node").call("wear", left, boss)
 	if boss_phase == 1 and left <= 0.5:
 		_boss_phase_two(boss)
 
@@ -236,7 +259,7 @@ func _boss_phase_two(boss: Object) -> void:
 		overlay.call("banner", "DE PERNAS PARA O AR!", "A onda do pouso vai longe: apare quando ela chegar.")
 	elif boss_id == &"blindado":
 		boss.get("node").call("overdrive")
-		overlay.call("banner", "SOBRECARGA!", "Espinhos em brasa e a metralhadora não para.")
+		overlay.call("banner", "SOBRECARGA!", "Mais rápido, e a metralhadora não para.")
 	elif boss_id == &"ariete":
 		overlay.call("banner", "AS PLACAS CAÍRAM!", "Ele chamou reforços.")
 		var p := bike.get("sim") as BikeSim

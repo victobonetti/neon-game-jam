@@ -57,6 +57,14 @@ func set_overdrive(_on: bool) -> void:
 	pass
 
 
+func open_bay(_seconds: float) -> void:
+	pass
+
+
+func light_turbine(_seconds: float) -> void:
+	pass
+
+
 func run_over() -> void:
 	pass
 

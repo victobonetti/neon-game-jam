@@ -37,6 +37,7 @@ var _hit_wall := false
 var _shots: Array[Dictionary] = []
 var _crate_nodes := {}  ## número da caixa → nó
 var _crate_maker: Node3D
+var _hazards := {}  ## chefe → HazardFx
 
 
 func _ready() -> void:
@@ -372,17 +373,35 @@ func _on_boss_event(e: Array) -> void:
 			_add_boss(e[1])
 		"guard":
 			overlay.call("banner", "GUARDA ABERTA!", "Ataquem o Aríete agora: dano ×2,5")
-		"lock":
-			overlay.call("banner", "FOGUETE EM VOCÊ!", "Saia da linha.")
-			Sfx.play(self, &"locked", 0.0)
+		"hazard":
+			_hazard_fx(int(e[1])).add(int(e[2]), StringName(str(e[3])), PvpWire.vector(e[4]), float(e[5]), float(e[6]))
+		"hazard_gone":
+			_hazard_fx(int(e[1])).remove(int(e[2]))
+		"cue":
+			var model: Object = referee.get("fighters")[int(e[1])].get("node").get("model")
+			model.call("open_bay" if str(e[2]) == "bay" else "light_turbine", float(e[3]))
+		"part":
+			var text: Array = [["LIMPA-TRILHO QUEBRADO!", "A couraça dele acabou."], ["O NÚCLEO APARECEU!", "Todo golpe dói mais agora."],
+					["A TORRE VOOU!", "Sem metralhadora, ele despeja mísseis."]][clampi(int(e[2]) - 1, 0, 2)]
+			overlay.call("banner", text[0], text[1])
 		"phase":
 			var node: Node3D = referee.get("fighters")[int(e[1])].get("node")
 			node.call("second_phase")
 			var text: Array = {"ariete": ["AS PLACAS CAÍRAM!", "Ele chamou um bando."], "rainha": ["A RAINHA PEGOU FOGO!", "Cuidado com o rastro atrás dela."],
-					"sahur": ["TUNG TUNG TUNG!", "São dois agora, e o bastão explode."], "blindado": ["SOBRECARGA!", "Foguetes: saia da linha quando ele travar."]}.get(str(e[2]), ["", ""])
+					"sahur": ["TUNG TUNG TUNG!", "São dois agora, e o bastão explode."], "blindado": ["SOBRECARGA!", "Mais rápido e em chamas."]}.get(str(e[2]), ["", ""])
 			overlay.call("banner", text[0], text[1])
 			if str(e[2]) == "sahur":
 				Sfx.play(self, &"tung", 2.0)
+
+
+## Cada chefe tem o seu desenhista: os números dos avisos são dele.
+func _hazard_fx(index: int) -> HazardFx:
+	if not _hazards.has(index):
+		var fx := HazardFx.new()
+		fx.track = track
+		add_child(fx)
+		_hazards[index] = fx
+	return _hazards[index]
 
 
 func _on_perk_fired(id: StringName, point: Vector3) -> void:

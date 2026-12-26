@@ -33,7 +33,7 @@ const BOSSES := {
 	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "from_act": 0},
 	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
 	## Chefe do 3º ato (ADR-68).
-	&"blindado": {"name": "O BLINDADO", "hint": "Metralhadora no teto e espinhos: saia da frente e acerte a torre.", "from_act": 2},
+	&"blindado": {"name": "O BLINDADO", "hint": "Saia dos círculos e da linha da turbina. Quebre as três partes dele.", "from_act": 2},
 	## Chefe do 4º ato (ADR-115).
 	&"antipoda": {"name": "O ANTÍPODA", "hint": "Saia do círculo azul. Depois do pouso ele fica preso: bata.", "from_act": 3},
 	## Chefe raro (ADR-71): nunca é sorteado como os outros; em SAHUR_CHANCE das corridas toma o
@@ -90,7 +90,7 @@ const RIVALS := {
 	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
 	&"ariete": {"health": 240.0, "dmg": 1.5, "armor": 0.5, "read": 0.25, "feint": 0.0, "line": 0.2, "cruise": 0.9,
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
-	&"blindado": {"health": 350.0, "dmg": 1.1, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
+	&"blindado": {"health": 520.0, "dmg": 1.25, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	## Sem lança: nunca apara. Os números do machado e do salto estão em `robot_boss.gd`.
 	&"antipoda": {"health": 290.0, "dmg": 1.0, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,

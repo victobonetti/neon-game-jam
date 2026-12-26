@@ -86,15 +86,18 @@ func test_truck_model_has_turret_spikes_and_rider_api() -> void:
 	if t.get("turret") == null:
 		t._ready()  # no runner a árvore ainda não roda o _ready
 	assert_true(t.get("turret") != null, "torre da metralhadora")
-	assert_true(_count_meshes(t) > 15, "espinhos, rodas, barras de luz")
+	assert_true(_count_meshes(t) > 15, "rodas, portas, barras de luz")
 	for m: String in ["show_lance", "show_gun", "show_torch", "torch_nozzle", "knock", "flash", "set_damage", "detach_rider", "gun_kick", "run_over", "set_overdrive", "wreck"]:
 		assert_true(t.has_method(m), "interface do rival: %s" % m)
 	t.call("aim_turret", Vector3(1, 0, 0))
 	assert_almost_eq((t.get("turret") as Node3D).rotation.y, -PI / 2, 0.01, "torre gira para a direita")
 	t.call("set_damage", 0.4, 0.1)
-	assert_eq((t.get("plates") as Array).size(), 3, "as chapas caem conforme ele apanha (ADR-116)")
-	t.call("set_damage", 0.8, 0.8)
-	assert_eq((t.get("plates") as Array).size(), 0, "no fim, nenhuma")
+	assert_true(t.get("plow") == null and not (t.get("plates") as Array).is_empty(), "primeiro cai o limpa-trilho (ADR-167)")
+	t.call("set_damage", 0.4, 0.65)
+	assert_true((t.get("plates") as Array).is_empty() and t.get("turret") != null, "depois a blindagem, e o núcleo aparece")
+	t.call("set_damage", 0.9, 0.8)
+	assert_true(t.get("turret") == null, "por último, a torre")
+	assert_true((t.call("muzzle_world") as Vector3).is_finite())
 	t.free()
 
 
