@@ -95,6 +95,10 @@ func setup_map() -> void:
 		arena.set("follow", bike)
 	elif is_metro():
 		MetroLine.start(self, train_seed())
+	if not track.walls.is_empty():
+		var hint := WallHint.new()
+		hint.sim = bike.get("sim")
+		ui.add_child(hint)
 	if is_torcido():
 		var gauge := GravityGauge.new()
 		gauge.sim = bike.get("sim")

@@ -140,6 +140,9 @@ func _in_the_middle(p: Vector3) -> bool:
 ## Para onde aponta o piso ou o parapeito em `p`, do lado de quem chega com `vel`.
 func _wall(p: Vector3, vel: Vector3) -> Vector3:
 	var track: RingTrack = _ref.fighters[0].sim.track
+	var near := track.wall_point(p)
+	if near.z < 0.3:
+		return track.surface_normal(near.x, near.y)
 	var q := track.project(p)
 	var x := clampf(q.y, -track.half_width, track.half_width)
 	if not track.twisted and q.y > track.half_width + 1.0:

@@ -62,6 +62,7 @@ const MINE_POWER := 0.45
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	super(track, truck_stats(stats), target, p_rules, start_s, start_x, direction, palette, seed_value)
+	sim.climbs = false  # pesado demais para as paredes (ADR-172)
 	bullet_damage = 0.14  ## a rajada da torre não muda com a pistola (ADR-119, ADR-124)
 	brain = TruckBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state

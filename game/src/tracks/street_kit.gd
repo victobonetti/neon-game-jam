@@ -130,7 +130,7 @@ func _init(p_track: RingTrack, seed_value: int) -> void:
 # --- Coordenadas e luz ---------------------------------------------------------------------------
 
 func p(s: float, x: float, y: float) -> Vector3:
-	var w := track.to_world(s, x)
+	var w := track.flat_to_world(s, x)
 	return Vector3(w.x, y, w.z)
 
 

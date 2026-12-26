@@ -224,6 +224,9 @@ const LANCE_SWAY_DAMPING := 11.0
 const VISUAL_LEAN_RATE := 18.0  ## 1/s: suavização só no visual; lenta, o corpo atrasava do comando (ADR-125: era 6)
 const LEAN_FOLLOW := Vector2(0.12, 0.06)  ## fração da inclinação da moto que a câmera acompanha, por dentro e por fora (ADR-120)
 const HEAD_SWAY := 0.3  ## e quanto do balanço da cabeça chega a ela
+const CAMERA_WALL_FACTOR := 0.85
+const VIEW_BANK_RATE := 9.0  ## 1/s: a câmera chega à inclinação do piso um pouco depois da moto
+var _view_bank := 0.0
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
 const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cada lado
 const LOOK_PITCH_UP := deg_to_rad(50.0)
@@ -1110,8 +1113,18 @@ func look_basis() -> Basis:
 	return Basis.from_euler(Vector3(look.y + CAMERA_PITCH, look.x, 0.0))
 
 
+## Quanto a câmera desfaz da inclinação do piso: metade no asfalto inclinado; na parede de subir (ADR-172),
+## quase nada, porque ela é o chão.
+func _bank_roll() -> float:
+	if sim.track.twisted:
+		return sim.world_up().signed_angle_to(sim.surface_up(), sim.visual_forward()) * (1.0 - CAMERA_BANK_FACTOR)
+	return Vector3.UP.signed_angle_to(sim.surface_up(), sim.visual_forward()) * (1.0 - lerpf(CAMERA_BANK_FACTOR, CAMERA_WALL_FACTOR, sim.on_wall()))
+
+
 ## Atualiza o visual; com dt ≤ 0 encaixa direto no estado da simulação.
 func sync_visuals(dt: float) -> void:
+	var bank := _bank_roll()
+	_view_bank = bank if dt <= 0.0 or absf(bank - _view_bank) > 2.0 else lerpf(_view_bank, bank, 1.0 - exp(-VIEW_BANK_RATE * dt / maxf(Engine.time_scale, 0.05)))
 	_visual_lean = sim.lean if dt <= 0.0 else lerpf(_visual_lean, sim.lean, 1.0 - exp(-VISUAL_LEAN_RATE * dt))
 	_update_view(dt)
 	_apply_transform()
@@ -1151,7 +1164,7 @@ func _update_arm(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
 	var goal := SHOULDER_OFFSET
 	_shoulder_hold = maxf(0.0, _shoulder_hold - real)
-	if sim.mode != BikeSim.Mode.TRACK:
+	if sim.mode != BikeSim.Mode.TRACK or _off_wall():
 		_shoulder = 1.0
 	else:
 		var out := sim.track.outward(sim.s)
@@ -1169,6 +1182,11 @@ func _update_arm(dt: float) -> void:
 	_arm = goal if dt <= 0.0 else _arm.lerp(goal, 1.0 - exp(-9.0 * real))
 
 
+## Num trecho de parede de subir, do lado dela: ali o muro é piso e a câmera não precisa caber entre eles.
+func _off_wall() -> bool:
+	return sim.x > 0.0 and sim.track.lift_at(sim.s) > 0.3
+
+
 ## A câmera está fora da moto?
 func seen_from_outside() -> bool:
 	return _chase >= 0.5
@@ -1179,7 +1197,7 @@ func _eye(at: Vector3) -> Vector3:
 	if _chase <= 0.0:
 		return at
 	var back := CHASE_PIVOT + _orbit() * _arm
-	if sim.mode == BikeSim.Mode.TRACK:
+	if sim.mode == BikeSim.Mode.TRACK and not _off_wall():
 		# Entre os dois muros, sempre: apertada, ela encosta na moto e sobe um pouco.
 		var out := (basis * Basis(Vector3.BACK, _camera_roll)).inverse() * sim.track.outward(sim.s)
 		var limit := sim.track.half_width - 0.35
@@ -1219,9 +1237,8 @@ func _apply_transform() -> void:
 	if camera != null and _head == null and _watch == null:
 		# A câmera quase não acompanha a inclinação da moto (ADR-120), e acompanha metade da da parede (R-05).
 		# Na fita torcida (ADR-103) a câmera vai inteira com o asfalto: ele é o chão.
-		var bank_roll := sim.world_up().signed_angle_to(up, forward)
 		var follow := lerpf(LEAN_FOLLOW.x, LEAN_FOLLOW.y, _chase)
-		var roll := lean * (1.0 - follow) + bank_roll * (1.0 - CAMERA_BANK_FACTOR)
+		var roll := lean * (1.0 - follow) + _view_bank
 		_camera_roll = roll
 		camera.basis = Basis(Vector3.BACK, roll) * look_basis()
 		camera.position = _eye(Vector3(0.0, EYE_HEIGHT, EYE_FORWARD))

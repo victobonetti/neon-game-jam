@@ -63,6 +63,7 @@ var _last_trick := Act.PULL
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
 	super(track, heavy_stats(stats), target, axe_rules(p_rules), start_s, start_x, direction, palette, seed_value)
+	sim.climbs = false
 	lance_state.holstered = true
 	brain = RobotBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state

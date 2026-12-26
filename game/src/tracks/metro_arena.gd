@@ -74,7 +74,7 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 		steps.append(_build_wall.bind(k))
 	for k in 2:
 		steps.append(_build_ruin.bind(k))
-	steps.append_array([ _build_rails, _build_floor])
+	steps.append_array([_build_rails, _build_floor])
 	steps.append_array(_kit.commit_steps(self, shade, LOOK, 1.0))
 	steps.append_array([_commit_paint, _commit_alarm])
 	return steps
@@ -724,6 +724,7 @@ func _build_rooms() -> void:
 
 ## Trilho velho na volta, trilho novo nos túneis e as fitas que marcam por onde o trem passa.
 func _build_rails() -> void:
+	ClimbWall.build(self, track, shade, Color(0.62, 0.64, 0.72))
 	var length := track.length()
 	var n := roundi(length / 1.6)
 	for i in n:

@@ -520,7 +520,7 @@ func _open_round() -> void:
 		&"metro":
 			track = MetroTrack.new()
 		_:
-			track = RingTrack.new()
+			track = RingTrack.with_walls()
 	rules = PvpRun.base_rules(mode)
 	referee = Referee.new()
 	referee.set("rules", rules)
@@ -847,7 +847,8 @@ func _step_pickups() -> void:
 	if _orb == Vector2.INF:
 		_orb_left -= dt
 		if _orb_left <= 0.0:
-			_orb = Vector2(zone.inside(_far_s(), t), _rng.randf_range(-0.55, 0.55) * track.half_width)
+			var orb_s := zone.inside(_far_s(), t)
+			_orb = Vector2(orb_s, track.item_x(orb_s, _rng, 0.55))
 			_push(["orb", snappedf(_orb.x, 0.01), snappedf(_orb.y, 0.01)], 0)
 	else:
 		var at := track.to_world(_orb.x, _orb.y) + track.surface_normal(_orb.x, _orb.y) * 1.3

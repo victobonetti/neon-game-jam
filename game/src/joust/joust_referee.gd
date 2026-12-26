@@ -968,7 +968,7 @@ func _buried(p: Vector3) -> bool:
 	if track.twisted:
 		return false
 	var t := track.project(p)
-	return absf(t.y) <= track.half_width + 1.0 and p.y < track.height(clampf(t.y, -track.half_width, track.half_width)) - 0.05
+	return absf(t.y) <= track.half_width + 1.0 and p.y < track.ground_at(t.x, t.y) - 0.05
 
 
 ## A bala volta para o peito de quem atirou (aparada perfeita, HOME RUN).
@@ -1849,8 +1849,8 @@ func throw_shield(owner: int, origin: Vector3, direction: Vector3, force: float)
 			return
 	var own := atk.rules_for(WeaponCatalog.SHIELD, rules)
 	var track := atk.sim.track
-	var at := track.project(origin, atk.sim.s)
-	var up := track.surface_normal(at.x, clampf(at.y, -track.half_width, track.half_width))
+	var at := track.locate(origin, atk.sim.s)
+	var up := track.surface_normal(at.x, clampf(at.y, -track.half_width, track.limit_at(at.x)))
 	var way := direction - up * direction.dot(up)
 	way = way.normalized() if way.length() > 0.05 else atk.sim.forward_vector()
 	if atk.aim_help:
@@ -1943,18 +1943,18 @@ func _step_discs(delta: float) -> void:
 ## Segue o relevo da pista e bate nos muros. No platô da Serra não há muro: segue até virar.
 func _glide(d: Dictionary, to: Vector3, delta: float) -> Vector3:
 	var track := fighters[int(d.owner)].sim.track
-	var at := track.project(to, d.s)
+	var at := track.locate(to, d.s)
 	d.s = at.x
 	d.high = move_toward(float(d.high), DISC_HEIGHT, 6.0 * delta)
-	if track.walled:
+	if track.walled and (at.y <= track.wall_from or track.lift_at(at.x) < 0.5):
 		return _glide_walled(d, to, track)
 	if track.field != null and at.y < -track.half_width and (not track.closed_middle() or not track.field.guarded(at.x)
 			or track.project(d.pos).y < -track.half_width):
 		d.up = Vector3.UP
 		to.y = maxf(to.y, track.field.height(to.x, to.z) + DISC_HEIGHT) if track.field.solid(to.x, to.z) else to.y
 		return to
-	var edge := track.half_width - 0.4
-	var out := track.outward(at.x)
+	var edge := track.limit_at(at.x) - 0.4
+	var out := track.side_at(at.x, at.y)
 	var x := clampf(at.y, -edge if track.closed_middle() else -INF, edge)
 	if x != at.y and not d.back:
 		var side := out * signf(at.y)
@@ -2229,7 +2229,7 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 	if track.walled and track.blocks(from, to):
 		return [track.clip(from, to), -1]
 	var t := track.project(to)
-	if absf(t.y) <= track.half_width + 1.0 and to.y <= track.height(clampf(t.y, -track.half_width, track.half_width)) + 0.05:
+	if absf(t.y) <= track.half_width + 1.0 and to.y <= track.ground_at(t.x, t.y) + 0.05 or track.wall_point(to).z < -0.02:
 		return [to, -1]  # chão
 	if t.y > track.half_width + 1.0 and to.y <= track.bank_height + 1.2:
 		return [to, -1]  # parapeito de fora

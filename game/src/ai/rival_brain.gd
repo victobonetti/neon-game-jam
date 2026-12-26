@@ -79,6 +79,8 @@ var _exit := -1  ## por dentro: a boca por onde vai sair, o nó à frente e o qu
 var _next := -1
 var _last := -1
 var _mouth_seen := -1  ## boca para a qual já decidiu
+var _wall := -1  ## parede de subir que está à frente ou embaixo (ADR-172)
+var _wall_up := false  ## vai subir nela
 var _turn_sign := 0  ## curva de volta em andamento: lado da direção (ADR-72)
 var _turn_from := 1
 var _intent := BikeIntent.new()
@@ -161,6 +163,8 @@ func think(dt: float) -> BikeIntent:
 		return _intent
 	var broken := lance != null and lance.broken
 	var ahead := along_distance(me, target)
+	if _ride_wall(ahead):
+		return _intent
 	if broken:
 		# Sem lança: corre rente ao muro externo até o escudeiro; se cruzar com o jogador
 		# no caminho, acende a aura perto do contato.
@@ -303,8 +307,37 @@ func _roll_plan() -> int:
 	return Plan.NONE
 
 
-func _cruise(desired_x: float) -> void:
+const WALL_CHANCE := 0.5
+const WALL_AHEAD := 40.0  ## m
+
+## Parede de subir (ADR-172): às vezes passa por ela, e sempre que o alvo está lá em cima. Só com
+## velocidade, e nunca em cima da hora do encontro.
+func _ride_wall(ahead: float) -> bool:
+	var track := me.track
+	if track.walls.is_empty() or not me.climbs:
+		return false
+	var i := track.wall_index(track.wrap_s(me.s + me.direction * WALL_AHEAD))
+	if i < 0:
+		i = track.wall_index(me.s)
+	if i != _wall:
+		_wall = i
+		_wall_up = i >= 0 and rng.randf() < WALL_CHANCE
+	if i < 0 or me.speed < BikeSim.WALL_SPEED + 3.0:
+		return false
+	if head_on() and ahead > 0.0 and JoustRules.time_to_contact(ahead, me.speed + target.speed) < 2.2:
+		return false
+	_wall_up = _wall_up or target.on_wall() > 0.5  # decidiu seguir: vai até o fim do trecho
+	if not _wall_up:
+		return false
+	_cruise(me.track.half_width * 3.0, 14.0)
+	_intent.throttle = 1.0
+	return true
+
+
+func _cruise(desired_x: float, side_speed: float = 7.0) -> void:
 	var limit := me.track.half_width - 1.2
+	if me.climbs and me.speed > BikeSim.WALL_SPEED:
+		limit = maxf(limit, me.track.limit_at(me.s) - 1.4)
 	var want := desired_x
 	# Fogo no caminho (ADR-51): sai da linha pelo lado em que já está.
 	if not is_nan(fire_block_x) and absf(want - fire_block_x) < 2.6:
@@ -312,7 +345,7 @@ func _cruise(desired_x: float) -> void:
 	var goal := clampf(want, -INF if _leave_inside else maxf(-limit, _lane_min), limit)
 	var error_right := (goal - me.x) * me.direction
 	# Velocidade lateral desejada → rumo desejado → direção (sem oscilar perto da linha).
-	var lateral_speed := clampf(error_right * 1.6, -7.0, 7.0)
+	var lateral_speed := clampf(error_right * 1.6, -side_speed, side_speed)
 	var desired_heading := asin(clampf(lateral_speed / maxf(me.speed, 1.0), -0.9, 0.9))
 	_intent.steer = clampf((desired_heading - me.heading) * 5.0, -1.0, 1.0)
 	_intent.throttle = 1.0 if me.speed < me.stats.max_speed * cruise_ratio else 0.3

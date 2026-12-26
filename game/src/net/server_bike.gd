@@ -114,7 +114,7 @@ func receive(p: BikeSample, now: float) -> bool:
 	p.vel = p.vel.limit_length(MAX_SPEED)
 	if p.mode == BikeSim.Mode.TRACK:
 		p.s = track.wrap_s(p.s)
-		p.x = clampf(p.x, -track.half_width, track.half_width)
+		p.x = clampf(p.x, -track.half_width, track.limit_at(p.s))
 	elif p.mode == BikeSim.Mode.FIELD and track.field == null:
 		return false
 	else:

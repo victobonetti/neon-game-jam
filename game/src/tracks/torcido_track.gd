@@ -217,7 +217,7 @@ func angle_at(s: float) -> float:
 	return atan2(t.x, -t.z)
 
 
-func to_world(s: float, x: float) -> Vector3:
+func flat_to_world(s: float, x: float) -> Vector3:
 	var u := wrap_s(s) / _step
 	var i := int(u)
 	var n := points.size()

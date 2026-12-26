@@ -432,7 +432,7 @@ func _update_orb(delta: float) -> void:
 			return
 		var length := track.length()
 		var s_at := wrapf(p.s + length * _orb_rng.randf_range(0.25, 0.75), 0.0, length)
-		var x_at := _orb_rng.randf_range(-track.half_width * 0.55, track.half_width * 0.55)
+		var x_at := track.item_x(s_at, _orb_rng, 0.55)
 		orb = BoostOrb.new()
 		add_child(orb)
 		_orb_s = s_at

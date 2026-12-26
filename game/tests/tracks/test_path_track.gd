@@ -8,7 +8,7 @@ func test_project_undoes_to_world() -> void:
 		for i in 300:
 			var s := t.length() * i / 300.0
 			for x: float in [-t.half_width, 0.0, t.half_width]:
-				var q := t.project(t.to_world(s, x))
+				var q := t.project(t.flat_to_world(s, x))
 				worst = maxf(worst, absf(wrapf(q.x - s, -20.0, 20.0)) + absf(q.y - x))
 		assert_true(worst < 0.03, "erro de %.3f m" % worst)
 

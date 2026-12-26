@@ -70,7 +70,7 @@ func angle_at(s: float) -> float:
 	return atan2(t.x, -t.z)
 
 
-func to_world(s: float, x: float) -> Vector3:
+func flat_to_world(s: float, x: float) -> Vector3:
 	var c: Array = _center(s)
 	var t: Vector3 = c[1]
 	return (c[0] as Vector3) + Vector3(-t.z, 0.0, t.x) * x + Vector3.UP * height(x)
