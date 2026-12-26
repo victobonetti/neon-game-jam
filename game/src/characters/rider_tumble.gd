@@ -150,8 +150,8 @@ func lifted(p: Vector3, margin: float) -> Vector3:
 func ground_height(p: Vector3) -> float:
 	if track == null:
 		return 0.0
-	var x := track.project(p).y
-	return track.height(clampf(x, -track.half_width, track.half_width))
+	var at := track.project(p)
+	return track.ground_at(at.x, at.y)
 
 
 ## Muros: o corpo não sai da pista; a componente lateral quica.
@@ -169,8 +169,8 @@ func _keep_inside(p: Vector3) -> Vector3:
 		return kept
 	var sx := track.project(p)
 	var limit := track.half_width - 0.3
-	if absf(sx.y) <= limit:
-		return p
+	if absf(sx.y) <= limit or sx.y > 0.0 and track.wall_point(p).z < INF and p.y > track.bank_height + 0.5:
+		return p  # caindo de uma parede de subir (ADR-172): ainda não chegou na borda
 	var o := track.outward(sx.x)
 	var n := Vector2(o.x, o.z)
 	var lateral := Vector2(velocity.x, velocity.z).dot(n)

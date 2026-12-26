@@ -17,6 +17,10 @@ func _init() -> void:
 	field = MetroField.new(self)
 	walled = true
 	ceiling = CEILING
+	walls = [Vector2(111.0, 170.0), Vector2(284.0, 352.0)]  # entre um portão do trem e o outro (ADR-172)
+	wall_from = 3.55
+	wall_radius = 2.0
+	wall_taper = 14.0
 
 
 ## Cabe alguém (ou uma bala) aqui?
@@ -24,7 +28,7 @@ func is_free(p: Vector3) -> bool:
 	if p.y < 0.0 or p.y > CEILING:
 		return false
 	var x := project(p).y
-	if x > HALF_WIDTH:
+	if x > HALF_WIDTH or x > wall_from and wall_point(p).z < -0.02:
 		return false
 	return x >= -HALF_WIDTH or (field as MetroField).is_open(p.x, p.z, 0.0)
 
@@ -67,6 +71,9 @@ func keep(from: Vector3, to: Vector3, margin: float) -> Vector3:
 
 ## Para onde o muro (ou o chão, ou o teto) empurra quem bateu nele indo de `from` a `to`.
 func wall_normal(from: Vector3, to: Vector3) -> Vector3:
+	var w := wall_point(to)
+	if w.z < 0.05:
+		return surface_normal(w.x, w.y)
 	if to.y < 0.0:
 		return Vector3.UP
 	if to.y > CEILING:

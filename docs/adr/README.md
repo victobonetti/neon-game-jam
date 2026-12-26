@@ -178,6 +178,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [169](ADR-169-antipoda-de-sucata.md) | O Antípoda de sucata: sem gravidade, com arremesso, puxão e núcleo exposto; sorteio dos chefes dos atos 1 e 2 | Aceito |
 | [170](ADR-170-vinte-lutas-e-os-sem-graca.md) | Vinte lutas: a LINHA ZERO vira o quarto ato, com a gangue Os Sem Graça | Aceito |
 | [171](ADR-171-linha-zero-escura.md) | LINHA ZERO mais escura e mais degradada | Aceito |
+| [172](ADR-172-paredes-de-subir.md) | Paredes de subir em trechos do Anel e da LINHA ZERO (protótipo) | Aceito (protótipo) |
 
 ## Decisões pendentes (ADRs a escrever)
 

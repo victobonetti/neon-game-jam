@@ -117,7 +117,7 @@ func angle_at(s: float) -> float:
 	return atan2(t.x, -t.y)
 
 
-func to_world(s: float, x: float) -> Vector3:
+func flat_to_world(s: float, x: float) -> Vector3:
 	var f := _frame(s)
 	var t: Vector2 = f[1]
 	var p: Vector2 = f[0]

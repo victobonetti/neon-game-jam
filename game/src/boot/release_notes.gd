@@ -4,6 +4,14 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.24", "title": "PAREDES (PROTÓTIPO)", "lines": [
+		"Agora dá para andar pelas paredes em alguns trechos do Anel e da LINHA ZERO. Procure as setas ciano e a borda rosa.",
+		"Precisa de velocidade: acima de 100 km/h é só virar para a parede. Devagar demais, a moto escorrega de volta.",
+		"Lá em cima, o freio salta da parede e joga você sobre a pista, sem perder o embalo.",
+		"Às vezes a esfera de boost aparece no alto da parede.",
+		"Os rivais também sobem, e vão atrás de você. O Blindado e o Antípoda são pesados demais.",
+		"É um teste: conte o que achou antes de a gente levar para os outros mapas.",
+	]},
 	{"v": "0.7.23", "title": "OS SEM GRAÇA", "lines": [
 		"A corrida agora tem 20 lutas. A LINHA ZERO é o quarto ato, antes do Universo Torcido.",
 		"Chefe novo: Os Sem Graça, uma gangue de palhaços punk ciborgues. São seis, três de cada vez. Derrube todos para vencer.",

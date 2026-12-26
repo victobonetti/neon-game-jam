@@ -57,6 +57,7 @@ var _thin_crowd := RenderQuality.thin()
 var _people := 0
 var _crowd: Array = []  # por setor: [Array de Transform3D, Array de Color]
 var _sign_atlas: Dictionary
+var _open := false  ## o que está sendo feito some onde há parede de subir (ADR-172)
 var _steam_points: Array[Vector3] = []
 var _plain: ShaderMaterial
 var _crowd_material: ShaderMaterial
@@ -81,6 +82,7 @@ func build_steps(p_track: RingTrack) -> Array[Callable]:
 	var steps: Array[Callable] = [func() -> void: _sign_atlas = ArenaTextures.sign_atlas(),
 		_build_inner_edge, _build_outer_stands, _build_facade, _build_arches, _build_roof, _build_pipes, _build_bridges,
 		_build_banners, _build_facade_signs, _build_booths, _build_market, _build_city_core, _build_skyline,
+		func() -> void: ClimbWall.build(self, track, light.shade, Color(0.3, 0.32, 0.4)),
 		_build_floor]  # o chão por último: a luz dele precisa de todas as lâmpadas
 	for i in SECTORS:
 		steps.append(_commit_sector.bind(i))
@@ -132,7 +134,14 @@ func _arch_gap(s: float) -> float:
 	return minf(m, sp - m)
 
 
+## Nada de grade nem de público neste pedaço: a parede de subir passa ali.
+func _taken(s0: float, s1: float) -> bool:
+	return _open and (track.lift_at(s0) > 0.0 or track.lift_at(s1) > 0.0 or track.lift_at((s0 + s1) * 0.5) > 0.0)
+
+
 func _box(s: float, x: float, y: float, size: Vector3, color: Color, lit: bool = true) -> void:
+	if _taken(s, s):
+		return
 	var c := _p(s, x, y)
 	var f := _frame(s)
 	_batch(c).box(c, Basis(f.x * size.x * 0.5, f.y * size.y * 0.5, f.z * size.z * 0.5), color, lit)
@@ -146,6 +155,8 @@ func _ribbon(p0: Vector2, p1: Vector2, color: Color, facing: Vector3, target: Sc
 	for k in RING_SEGMENTS:
 		var sa := length * k / RING_SEGMENTS
 		var sb := length * (k + 1) / RING_SEGMENTS
+		if _taken(sa, sb):
+			continue
 		var a := _p(sa, p0.x, p0.y)
 		var b := _p(sb, p0.x, p0.y)
 		var c := _p(sb, p1.x, p1.y)
@@ -163,6 +174,8 @@ func _rail(x: float, y: float, radius: float, color: Color) -> void:
 	for k in RING_SEGMENTS:
 		var sa := length * k / RING_SEGMENTS
 		var sb := length * (k + 1) / RING_SEGMENTS
+		if _taken(sa, sb):
+			continue
 		_batch(_p(sa, x, y)).pipe(_p(sa, x, y), _p(sb, x, y), radius, color, true, 4)
 
 
@@ -188,7 +201,7 @@ func _crowd_row(x: float, y: float, spacing: float, fill: float, facing_local: V
 	var count := int(track.length() * r / track.radius / spacing)
 	for i in count:
 		var s := track.length() * (i + rng.randf_range(-0.2, 0.2)) / count
-		if rng.randf() > fill:
+		if rng.randf() > fill or _taken(s, s):
 			continue
 		if avoid_arch > 0.0 and _arch_gap(s) < avoid_arch:
 			continue
@@ -315,6 +328,7 @@ func _build_outer_stands() -> void:
 	var hw := track.half_width
 	var length := track.length()
 	# Parapeito no alto da parede inclinada, alambrado e terraço do público em pé.
+	_open = true
 	_ribbon(Vector2(hw, 3.4), Vector2(hw, TERRACE_Y), CONCRETE, Vector3(-1, 0, 0))
 	_ribbon(Vector2(hw, TERRACE_Y), Vector2(hw + 0.6, TERRACE_Y), CONCRETE.darkened(0.1), Vector3(0, 1, 0))
 	_ribbon(Vector2(hw + 0.6, TERRACE_Y - 0.02), Vector2(18.6, TERRACE_Y - 0.02), Color(0.3, 0.28, 0.3), Vector3(0, 1, 0))
@@ -330,6 +344,8 @@ func _build_outer_stands() -> void:
 		if rng.randf() < 0.3:
 			continue
 		var s := length * i / drapes
+		if _taken(s - w, s + w):
+			continue
 		var color := Color(0.18, 0.28, 0.7) if rng.randf() < 0.75 else Color(0.75, 0.14, 0.12)
 		var x := hw + 0.42
 		var n := -track.outward(s)
@@ -343,6 +359,7 @@ func _build_outer_stands() -> void:
 		_batch(a).quad(e, g, c + n * 0.01, d + n * 0.01, color.lightened(0.35), true, Rect2(0, 0, 1, 1), n)
 	for row in 4:
 		_crowd_row(hw + 1.3 + row * 0.8, TERRACE_Y, 0.64, 0.8 - row * 0.15, Vector3(-1, 0, 0))
+	_open = false
 	# Arquibancada em degraus até o primeiro andar da fachada.
 	for k in 6:
 		var x0 := 18.6 + 2.0 * k
