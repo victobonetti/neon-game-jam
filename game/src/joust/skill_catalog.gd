@@ -106,12 +106,11 @@ static func wish() -> Dictionary:
 
 ## As armas de uma escolha, com a recomendada da classe na frente.
 static func best_first(id: StringName, list: Array[StringName]) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for w in list:
-		if recommends(id, w):
-			out.push_front(w)
-		else:
-			out.append(w)
+	var out: Array[StringName] = list.filter(func(w: StringName) -> bool: return recommends(id, w))
+	for level in range(1, WeaponCatalog.LEVELS.size() + 1):  # as outras, da mais fácil para a mais difícil (ADR-174)
+		for w in list:
+			if WeaponCatalog.level_of(w) == level and not out.has(w):
+				out.append(w)
 	return out
 
 

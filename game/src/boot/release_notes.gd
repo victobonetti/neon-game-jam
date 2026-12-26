@@ -4,6 +4,9 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.28", "title": "DA MAIS FÁCIL À MAIS DIFÍCIL", "lines": [
+		"As armas aparecem em ordem de dificuldade em cada escolha. A recomendada da sua classe continua em primeiro.",
+	]},
 	{"v": "0.7.27", "title": "DIFICULDADE DAS ARMAS", "lines": [
 		"Cada carta de arma mostra se ela é FÁCIL, MÉDIA ou DIFÍCIL de usar, com três traços no alto.",
 		"A dificuldade fala de mira e de tempo certo, não de força.",
