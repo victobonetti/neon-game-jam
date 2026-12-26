@@ -26,6 +26,7 @@ var bosses: Array[Node3D] = []  ## chefes e lacaios da caçada
 var spectator: Node
 var zone: ArenaZone  ## ADR-124; null = o servidor não mandou
 var _zone_told := false
+var _robot_told := {}  ## truques do Antípoda já explicados
 var _next_send := 0.0
 var _swings := 0
 var _thrusts := 0
@@ -206,6 +207,11 @@ func _add_boss(data: Dictionary) -> void:
 	bosses.append(boss)
 	rivals.append(boss)
 	var index: int = referee.call("add_fighter", boss, palette.blue)
+	if profile == &"antipoda":
+		var fx: Node3D = Campaign.QuakeFx.new()
+		fx.set("referee", referee)
+		fx.set("boss", boss)
+		add_child(fx)
 	referee.call("set_max_health", index, float(data.hp), float(data.hp))
 	var f: Object = referee.get("fighters")[index]
 	f.set("side", 1)
@@ -380,6 +386,15 @@ func _on_boss_event(e: Array) -> void:
 		"cue":
 			var model: Object = referee.get("fighters")[int(e[1])].get("node").get("model")
 			model.call("open_bay" if str(e[2]) == "bay" else "light_turbine", float(e[3]))
+		"robot":
+			var fighters: Array = referee.get("fighters")
+			var prey := int(e[2])
+			fighters[int(e[1])].get("node").call("cue", StringName(str(e[3])), fighters[prey].get("sim") if prey >= 0 else null, PvpWire.vector(e[4]), float(e[5]))
+			var tip: Array = {"wind": Campaign.ROBOT_TIPS[RobotBoss.Act.WIND], "pull": Campaign.ROBOT_TIPS[RobotBoss.Act.PULL] if prey == 0 else [],
+					"daze": Campaign.ROBOT_TIPS[RobotBoss.Act.DAZED]}.get(str(e[3]), [])
+			if not tip.is_empty() and not _robot_told.has(str(e[3])):
+				_robot_told[str(e[3])] = true
+				overlay.call("banner", tip[0], tip[1])
 		"part":
 			var text: Array = [["LIMPA-TRILHO QUEBRADO!", "A couraça dele acabou."], ["O NÚCLEO APARECEU!", "Todo golpe dói mais agora."],
 					["A TORRE VOOU!", "Sem metralhadora, ele despeja mísseis."]][clampi(int(e[2]) - 1, 0, 2)]
@@ -388,7 +403,8 @@ func _on_boss_event(e: Array) -> void:
 			var node: Node3D = referee.get("fighters")[int(e[1])].get("node")
 			node.call("second_phase")
 			var text: Array = {"ariete": ["AS PLACAS CAÍRAM!", "Ele chamou um bando."], "rainha": ["A RAINHA PEGOU FOGO!", "Cuidado com o rastro atrás dela."],
-					"sahur": ["TUNG TUNG TUNG!", "São dois agora, e o bastão explode."], "blindado": ["SOBRECARGA!", "Mais rápido e em chamas."]}.get(str(e[2]), ["", ""])
+					"sahur": ["TUNG TUNG TUNG!", "São dois agora, e o bastão explode."], "blindado": ["SOBRECARGA!", "Mais rápido e em chamas."],
+					"antipoda": ["ELE JOGOU A MOTO!", "A grade abriu: o núcleo está exposto."]}.get(str(e[2]), ["", ""])
 			overlay.call("banner", text[0], text[1])
 			if str(e[2]) == "sahur":
 				Sfx.play(self, &"tung", 2.0)

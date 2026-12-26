@@ -7,7 +7,7 @@ const SwordModel := preload("res://src/weapons/sword_model.gd")
 
 ## Tiro da pistola (ADR-46): a sessão repassa ao árbitro. Mundo.
 signal fired(origin: Vector3, direction: Vector3)
-## O chão estourou onde ele pousou (o Antípoda, ADR-115): (s, x) na pista e até onde a onda vai, em m.
+## O chão estourou na machadada (o Antípoda, ADR-115): (s, x) na pista e até onde a onda vai, em m.
 signal quaked(s: float, x: float, reach: float)
 signal impacted(effect: EncounterResolver.Effect, from: Vector3)
 

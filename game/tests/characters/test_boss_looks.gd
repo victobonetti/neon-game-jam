@@ -60,11 +60,16 @@ func test_antipoda_dwarfs_his_bike() -> void:
 	assert_true(_triangles(bot) > 2000, "robô inteiro de peças")
 	var head: Transform3D = bot.transform * (m.get("_trunk") as Node3D).transform * (m.get("_head") as Node3D).transform
 	assert_true(head.origin.y > 2.8, "cabeça a %.1f m do chão" % head.origin.y)
+	var before := _triangles(m)
+	var bike: Node3D = m.call("drop_bike")
+	assert_true(_triangles(bike) > 1000, "a moto inteira sai de baixo dele (ADR-169)")
+	assert_true(_triangles(m) <= before - _triangles(bike) and not (m.get("_front") as Node3D).get_parent() == m, "e nada dela fica")
+	bike.free()
 	var axe: Node3D = (load("res://src/weapons/twin_axe_model.gd") as GDScript).new()
 	axe.call("set_reach", 4.4)
 	axe._ready()
 	assert_eq((axe.get("_edge") as Node3D).find_children("*", "MeshInstance3D", false, false).size(), 4, "duas lâminas, miolo e casca")
-	assert_true((axe.get("tint") as Color).b > 0.9 and (axe.get("tint") as Color).r < 0.3, "azul")
+	assert_true((axe.get("tint") as Color).r > 0.9 and (axe.get("tint") as Color).b < 0.3, "em brasa (ADR-169)")
 	axe.free()
 	m.free()
 

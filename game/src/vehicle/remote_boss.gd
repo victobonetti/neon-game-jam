@@ -3,6 +3,7 @@ extends "res://src/vehicle/remote_bike.gd"
 ## segundo, como as de um jogador, mais a mira dele (laser e aviso de tiro).
 
 const TruckModel := preload("res://src/vehicle/truck_model.gd")
+const RobotModel := preload("res://src/characters/robot_model.gd")
 const TruckBoss := preload("res://src/vehicle/truck_boss.gd")
 
 ## Lidos pelo árbitro, como no Blindado do roguelike.
@@ -10,6 +11,9 @@ var hit_scale := Vector3.ONE
 var body_reach := 0.0
 var crusher := false
 var hull := Vector2.ZERO
+var prey: BikeSim = null  ## quem o Antípoda está puxando
+var pulling := false
+var _rig: RobotRig
 var _slip := 0.0  ## o corpo atravessado que veio na última foto
 var profile: StringName
 var title := ""
@@ -31,7 +35,15 @@ func setup_boss(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: Jo
 		hull = TruckBoss.HULL
 		crusher = true
 		stats = TruckBoss.truck_stats(stats)
+	elif profile == &"antipoda":
+		hit_scale = RobotBoss.STANDING
+		body_reach = 0.7
+		stats = RobotBoss.heavy_stats(stats)
+		arms.weapons.append(WeaponCatalog.AXE)
 	setup_remote(track, stats, target, p_rules, arms, data.at, palette)
+	if profile == &"antipoda":
+		_rules[WeaponCatalog.AXE] = RobotBoss.axe_rules(p_rules)
+		_rig = RobotRig.new(self, sim, model, rules_of(WeaponCatalog.AXE).sword_length)
 	if profile == &"blindado":
 		var fx := TruckBoss.TruckFx.new()
 		fx.sim = sim
@@ -40,7 +52,31 @@ func setup_boss(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: Jo
 
 
 func _make_model() -> Node3D:
+	if profile == &"antipoda":
+		return RobotModel.new()
 	return TruckModel.new() if profile == &"blindado" else super()
+
+
+## Aviso de um truque do Antípoda. `victim`: quem ele puxa.
+func cue(what: StringName, victim: BikeSim, point: Vector3, seconds: float) -> void:
+	if eliminated:
+		return
+	prey = victim if what == &"pull" else null
+	_rig.cue(what, point, seconds)
+
+
+func _step_arms(delta: float) -> void:
+	super(delta)
+	if _rig == null:
+		return
+	for blade: Node3D in _held.swords.values():
+		blade.visible = false
+	lance_state.holstered = true
+	_rig.tick(delta)
+	pulling = prey != null and _rig.pulling()
+	if pulling and prey == brain.target:  # cada um puxa a própria moto: é daqui que ela é conduzida
+		RobotBoss.tug(sim, prey, delta)
+	_rig.show(delta, sword, rules_of(WeaponCatalog.AXE))
 
 
 func receive_boss(data: Dictionary, clock: float, target: BikeSim, target_down: bool) -> void:
@@ -62,6 +98,9 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if eliminated:
 		gun_aim = 0.0
+		pulling = false
+		if _rig != null:
+			_rig.hide()
 		return
 	if profile == &"blindado":
 		lance_state.holstered = true
@@ -79,6 +118,9 @@ func second_phase() -> void:
 		model.call("set_phase", 2)
 	if profile == &"blindado":
 		model.call("set_overdrive", true)
+	elif profile == &"antipoda":
+		hit_scale = RobotBoss.SKATING
+		RobotBoss.quicken(rules_of(WeaponCatalog.AXE))
 
 
 func throw_rider(push: Vector3) -> void:

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito (deixou de ser raro no ADR-169) |
 | **Data** | 2026-12-22 |
 | **Relacionados** | ADR-64 (roguelike), ADR-63 (espada de neon), ADR-68 (chefes por ato), ADR-69 (visual dos chefes) |
 

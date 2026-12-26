@@ -1668,32 +1668,52 @@ func _step_swords() -> void:
 			if def.immune(clock):
 				slash_parried.emit(a, d, false, point)
 				continue
-			var shield_time := def.shield_now()
-			var power := atk.sword.damage_mult(own) * (1.0 + impact_bonus(a, d))
-			var result := slash_result(zone, shield_time, power, own)
-			result.defender.push *= 1.0 + impact_bonus(a, d)
-			var outcome := result.defender.outcome
-			if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
-				var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
+			if _cut(a, d, zone, atk.sword.damage_mult(own), point):
 				atk.sword.parry(own)
-				_apply_effect(result.attacker, a, d)
-				if own.sword_pierce > 0.0 and not perfect:  # o vazio atravessa a aura (ADR-89)
-					var bite := slash_result(zone, 0.0, power * own.sword_pierce, own).defender
-					_hurt(d, a, bite.rider_damage, bite.bike_damage, &"melee")
-				_thorns(d, a)
-				if perfect:
-					_perfect_parry(d)
-				if perfect and def.counter_time > 0.0:
-					def.counter_until = clock + def.counter_time
-				_gain(d, float(rules.focus_gain_defend.get(outcome, 0.0)))
-				slash_parried.emit(a, d, perfect, point)
 				break  # aparado: o golpe acabou
-			_melee_perks(atk, def, weapon, result.defender, point)
-			_apply_effect(result.defender, d, a)
-			_skill_hit(a)
-			_gain(a, float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
-			slashed.emit(a, d, result, point)
-			_hit_stop()
+
+
+## A lâmina de `a` chegou em `d`: aparada ou ferida, com tudo que vem junto. Devolve true se a aura segurou.
+func _cut(a: int, d: int, zone: int, strength: float, point: Vector3) -> bool:
+	var atk := fighters[a]
+	var def := fighters[d]
+	var weapon := atk.melee_id()
+	var own := atk.rules_for(weapon, rules)
+	var power := strength * (1.0 + impact_bonus(a, d))
+	var result := slash_result(zone, def.shield_now(), power, own)
+	result.defender.push *= 1.0 + impact_bonus(a, d)
+	var outcome := result.defender.outcome
+	if outcome == EncounterResolver.Outcome.PARRIED or outcome == EncounterResolver.Outcome.PERFECT_PARRY:
+		var perfect := outcome == EncounterResolver.Outcome.PERFECT_PARRY
+		_apply_effect(result.attacker, a, d)
+		if own.sword_pierce > 0.0 and not perfect:  # o vazio atravessa a aura (ADR-89)
+			var bite := slash_result(zone, 0.0, power * own.sword_pierce, own).defender
+			_hurt(d, a, bite.rider_damage, bite.bike_damage, &"melee")
+		_thorns(d, a)
+		if perfect:
+			_perfect_parry(d)
+		if perfect and def.counter_time > 0.0:
+			def.counter_until = clock + def.counter_time
+		_gain(d, float(rules.focus_gain_defend.get(outcome, 0.0)))
+		slash_parried.emit(a, d, perfect, point)
+		return true
+	_melee_perks(atk, def, weapon, result.defender, point)
+	_apply_effect(result.defender, d, a)
+	_skill_hit(a)
+	_gain(a, float(rules.focus_gain_attack.get(result.attacker.outcome, 0.0)))
+	slashed.emit(a, d, result, point)
+	_hit_stop()
+	return false
+
+
+## Lâmina longe da mão: o machado arremessado do Antípoda (ADR-169). Mesmas regras do golpe.
+func blade_hit(a: int, d: int, zone: int, point: Vector3) -> bool:
+	if over or fighters[a].down or fighters[d].down:
+		return false
+	if fighters[d].immune(clock):
+		slash_parried.emit(a, d, false, point)
+		return false
+	return _cut(a, d, zone, 1.0, point)
 
 
 ## m/s com que as duas motos se encontram: de frente as velocidades somam; correndo juntas, sobra a diferença.

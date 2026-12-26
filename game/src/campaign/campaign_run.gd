@@ -18,7 +18,7 @@ const MAX_RIVALS := 3
 ## (×0,75) e o segundo reforçado (×1,3), seja ele a Rainha ou o Aríete.
 const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.45, 1.0, 1.4, 1.5, 1.6, 1.6]
 ## Dano dos chefes por luta (ADR-65): o primeiro bate menos, o segundo mais.
-const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.25}
+const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.0}
 
 ## Mapas (ADR-50, ADR-67, ADR-103): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo, 13–16 no Universo Torcido.
 const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO", &"torcido": "UNIVERSO TORCIDO", &"metro": "LINHA ZERO"}
@@ -30,17 +30,19 @@ const CODES: Array[String] = ["NEON", "FAISCA", "MURALHA", "CHIFRE", "GATILHO", 
 
 ## Chefes: nome, dica e a fala da segunda fase ficam aqui; o que eles fazem, em campaign_session.
 const BOSSES := {
-	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda.", "from_act": 0},
-	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola.", "from_act": 0},
+	&"ariete": {"name": "O ARÍETE", "hint": "Blindado. Apare a carga para abrir a guarda."},
+	&"rainha": {"name": "A RAINHA", "hint": "Ela apara quase tudo. Na metade, saca a pistola."},
 	## Chefe do 3º ato (ADR-68).
-	&"blindado": {"name": "O BLINDADO", "hint": "Saia dos círculos e da linha da turbina. Quebre as três partes dele.", "from_act": 2},
-	## Chefe do 4º ato (ADR-115).
-	&"antipoda": {"name": "O ANTÍPODA", "hint": "Saia do círculo azul. Depois do pouso ele fica preso: bata.", "from_act": 3},
-	## Chefe raro (ADR-71): nunca é sorteado como os outros; em SAHUR_CHANCE das corridas toma o
-	## lugar do chefe do 1º ou do 2º ato. Luta igual a um lacaio, com o bastão.
-	&"sahur": {"name": "TUNG TUNG TUNG SAHUR", "hint": "Tung tung tung. Ele bate com o bastão pela esquerda: apare na hora.", "from_act": 99},
+	&"blindado": {"name": "O BLINDADO", "hint": "Saia dos círculos e da linha da turbina. Quebre as três partes dele."},
+	## Dos dois primeiros atos (ADR-169).
+	&"antipoda": {"name": "O ANTÍPODA", "hint": "O machado vai e volta, e ele puxa você. Apare para ele cambalear."},
+	## Chefe final (ADR-168): só na última luta.
+	&"avesso": {"name": "O AVESSO", "hint": "O rasgo vermelho mostra onde ele vai sair. Apare: ele cai sem guarda."},
+	## Luta igual a um lacaio, com o bastão (ADR-71). Era raro; hoje é sorteado como os outros (ADR-169).
+	&"sahur": {"name": "TUNG TUNG TUNG SAHUR", "hint": "Tung tung tung. Ele bate com o bastão pela esquerda: apare na hora."},
 }
-const SAHUR_CHANCE := 0.08
+const DRAWN: Array[StringName] = [&"ariete", &"rainha", &"antipoda", &"sahur"]  ## chefes dos atos 1 e 2, sorteados
+const FIXED: Array[StringName] = [&"blindado", &"avesso"]  ## do 3º ato em diante
 
 ## Quanto cada rival "custa" no orçamento de uma luta, de que luta em diante pode aparecer e a
 ## dica que ele dá na abertura (a do rival mais caro da luta).
@@ -92,9 +94,12 @@ const RIVALS := {
 		"weights": {"chest": 0.65, "helmet": 0.0, "early": 0.3, "shield": 0.0, "none": 0.05}},
 	&"blindado": {"health": 520.0, "dmg": 1.25, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
-	## Sem lança: nunca apara. Os números do machado e do salto estão em `robot_boss.gd`.
-	&"antipoda": {"health": 290.0, "dmg": 1.0, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,
+	## Sem lança: nunca apara. Os números do machado e dos truques estão em `robot_boss.gd`.
+	&"antipoda": {"health": 290.0, "dmg": 0.5, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
+	## O reflexo: os números da lâmina, dos tiros e do mergulho estão em `avesso_boss.gd`.
+	&"avesso": {"health": 300.0, "dmg": 0.85, "read": 0.0, "feint": 0.0, "line": 0.1, "cruise": 1.0, "sword": 1.0,
+		"weights": {"chest": 0.6, "helmet": 0.4, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	&"rainha": {"health": 200.0, "dmg": 1.3, "read": 0.95, "feint": 0.55, "line": 0.12, "cruise": 0.9,
 		"shield_timing": Vector2(0.04, 0.16), "weights": {"chest": 0.25, "helmet": 0.4, "early": 0.0, "shield": 0.3, "none": 0.05}},
 }
@@ -165,11 +170,6 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(p_seed)
 	var bosses := pick_bosses(r)
-	# Chefe raro (ADR-71), com sorteio próprio para não mudar o resto da corrida desta semente.
-	var rare := RandomNumberGenerator.new()
-	rare.seed = hash(p_seed) + 7177
-	if rare.randf() < SAHUR_CHANCE:
-		bosses[rare.randi() % 2] = &"sahur"
 	var names: Array = NAMES.duplicate()
 	var out: Array[Dictionary] = []
 	for i in LEVEL_COUNT:
@@ -192,16 +192,13 @@ static func generate(p_seed: int) -> Array[Dictionary]:
 	return out
 
 
-## Um chefe por ato, sem repetir, entre os liberados para aquele ato (`from_act`).
+## Um chefe por ato, sem repetir: os dois primeiros atos sorteiam entre `DRAWN` (ADR-169); os outros têm o seu.
 static func pick_bosses(r: RandomNumberGenerator) -> Array[StringName]:
+	var options := DRAWN.duplicate()
 	var out: Array[StringName] = []
-	for act in LEVEL_COUNT / PER_MAP:
-		var options: Array[StringName] = []
-		for id: StringName in BOSSES:
-			if int(BOSSES[id].from_act) <= act and not out.has(id):
-				options.append(id)
-		# O 4º ato só tem o Antípoda (ADR-115): sem sorteio, para as sementes antigas darem as mesmas lutas.
-		out.append(options[r.randi() % options.size()] if act < 3 else &"antipoda")
+	for act in 2:
+		out.append(options.pop_at(r.randi() % options.size()))
+	out.append_array(FIXED)
 	return out
 
 
@@ -304,6 +301,11 @@ func make_sahur(index: int) -> void:
 	var data: Dictionary = levels[index]
 	if not data.has("boss"):
 		return
+	for other in levels:  # sem repetir na corrida: o que estava aqui troca de lugar com ele
+		if other.get("boss", &"") == &"sahur" and other != data:
+			other.boss = data.boss
+			other.name = data.name
+			other.hint = data.hint
 	data.boss = &"sahur"
 	data.code = "SAHUR-%d" % seed_value
 	data.name = BOSSES[&"sahur"].name

@@ -24,22 +24,24 @@ func test_sixteen_generated_fights_bosses_fourth_on_each_map() -> void:
 		var first_two := [bosses[0], bosses[1]]
 		assert_true(bosses[0] != bosses[1], "sem repetir")
 		for b: StringName in first_two:
-			assert_true(b in [&"ariete", &"rainha", &"sahur"], "atos 1 e 2: Aríete, Rainha ou o raro Sahur")
+			assert_true(b in CampaignRun.DRAWN, "atos 1 e 2: um dos quatro sorteados")
 		assert_eq(bosses[2], &"blindado", "o Blindado só pode sair no 3º ato (ADR-68)")
-		assert_eq(bosses[3], &"antipoda", "o Universo Torcido é do Antípoda (ADR-115)")
+		assert_eq(bosses[3], &"avesso", "o Universo Torcido é d'O AVESSO (ADR-168)")
 		assert_true(levels[15].dmg_scale > levels[3].dmg_scale, "o último chefe bate mais que o primeiro")
 
 
-## ADR-68: um chefe só sai a partir do ato dele; os outros sorteiam a ordem.
-func test_boss_pool_respects_first_act() -> void:
-	var firsts := {}
-	for seed_value in range(40):
-		var r := RandomNumberGenerator.new()
-		r.seed = seed_value
-		var picked := CampaignRun.pick_bosses(r)
-		assert_true(picked[0] != &"blindado" and picked[1] != &"blindado", "Blindado fora dos atos 1 e 2")
-		firsts[picked[0]] = true
-	assert_true(firsts.has(&"ariete") and firsts.has(&"rainha"), "Aríete e Rainha se revezam no 1º ato")
+## ADR-169: nos atos 1 e 2 sai qualquer um dos quatro, sem repetir na mesma corrida.
+func test_first_two_bosses_are_drawn_among_four() -> void:
+	var count := [{}, {}]
+	for seed_value in 400:
+		var levels := CampaignRun.generate(seed_value)
+		assert_true(levels[3].boss != levels[7].boss, "sem repetir")
+		for act in 2:
+			var b: StringName = levels[3 + 4 * act].boss
+			count[act][b] = int(count[act].get(b, 0)) + 1
+	for act in 2:
+		for b: StringName in CampaignRun.DRAWN:
+			assert_true(int(count[act].get(b, 0)) > 60, "%s sai no ato %d (%s de 400)" % [b, act + 1, count[act].get(b, 0)])
 
 
 func test_generation_is_random_but_reproducible() -> void:
@@ -139,24 +141,8 @@ func test_health_scales_with_the_level() -> void:
 		assert_true(second > first, "o segundo chefe tem mais vida que o primeiro (%.0f > %.0f)" % [second, first])
 
 
-## ADR-71: Tung Tung Tung Sahur é raro: nunca no sorteio normal, só em ~8% das corridas no
-## lugar do chefe do 1º ou 2º ato; o código SAHUR leva direto a ele.
-func test_sahur_is_rare_and_reachable_by_code() -> void:
-	var count := 0
-	for seed_value in range(400):
-		var levels := CampaignRun.generate(seed_value)
-		var seen := 0
-		for i in [3, 7, 11]:
-			if levels[i].boss == &"sahur":
-				seen += 1
-				assert_true(i != 11, "nunca no lugar do Blindado")
-		assert_true(seen <= 1, "no máximo um por corrida")
-		count += seen
-	assert_true(count >= 12 and count <= 60, "raro: %d em 400 corridas" % count)
-	var r := RandomNumberGenerator.new()
-	for k in 30:
-		r.seed = k
-		assert_false(CampaignRun.pick_bosses(r).has(&"sahur"), "fora do sorteio normal")
+## ADR-71: o código SAHUR leva direto a ele.
+func test_sahur_is_reachable_by_code() -> void:
 	var code := CampaignRun.parse_code("sahur-12")
 	assert_eq(int(code.level), 3)
 	assert_eq(int(code.seed), 12)
