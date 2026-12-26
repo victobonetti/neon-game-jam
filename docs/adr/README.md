@@ -180,6 +180,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [171](ADR-171-linha-zero-escura.md) | LINHA ZERO mais escura e mais degradada | Aceito |
 | [172](ADR-172-paredes-de-subir.md) | Paredes de subir em trechos do Anel e da LINHA ZERO (protótipo) | Aceito (protótipo) |
 | [173](ADR-173-aderencia-de-velodromo.md) | Paredes de subir: aderência contínua, como num velódromo, e sinalização | Aceito (protótipo) |
+| [174](ADR-174-dificuldade-das-armas.md) | Dificuldade (fácil, média, difícil) nas cartas de arma | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

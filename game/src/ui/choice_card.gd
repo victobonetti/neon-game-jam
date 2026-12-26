@@ -87,6 +87,11 @@ func _setup() -> void:
 		var icon := UpgradeIcon.make(data.id, color, side)
 		icon.position = Vector2(SIZE.x - side - 6.0, art - side - 2.0) if weapon != &"" else Vector2((SIZE.x - side) * 0.5, 28)
 		add_child(icon)
+	if is_weapon():
+		var hard := Level.new()
+		hard.level = WeaponCatalog.level_of(weapon)
+		hard.position = Vector2(SIZE.x - Level.WIDE - 6.0, 18)
+		add_child(hard)
 	best = is_weapon() and SkillCatalog.recommends(run.skill, weapon)
 	if best:
 		tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
@@ -271,6 +276,25 @@ func _draw() -> void:
 		draw_polyline_colors(edge, colors, wide + 0.6, true)
 	else:
 		draw_polyline(edge, Color(color, 0.6 + 0.4 * _lit), wide, true)
+
+
+## Dificuldade da arma (ADR-174): a palavra e três traços inclinados, no alto do palco.
+class Level extends Control:
+	const WIDE := 82.0
+	const INKS: Array[Color] = [MenuPage.GOOD, MenuPage.GOLD, MenuPage.ALERT]
+	var level := 1
+
+	func _init() -> void:
+		size = Vector2(WIDE, 12)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var ink := INKS[level - 1]
+		draw_colored_polygon(PackedVector2Array([Vector2(4, 0), Vector2(WIDE, 0), Vector2(WIDE, 12), Vector2(0, 12)]), Color(TitleFrame.PANEL, 0.72))
+		draw_string(ThemeDB.fallback_font, Vector2(8, 9), WeaponCatalog.LEVELS[level - 1], HORIZONTAL_ALIGNMENT_RIGHT, 36, 8, ink)
+		for i in 3:
+			var x := 49.0 + i * 10.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x + 2, 3), Vector2(x + 9, 3), Vector2(x + 7, 9), Vector2(x, 9)]), ink if i < level else Color(CREAM, 0.2))
 
 
 ## Rótulo, barra ou "antes ▸ depois", e o número à direita.
