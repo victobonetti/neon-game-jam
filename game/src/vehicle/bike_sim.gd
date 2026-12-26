@@ -87,8 +87,7 @@ var events: Array[StringName] = []
 var _last_forward := Vector3.FORWARD
 var _surface_vy := 0.0
 var climbs := true  ## sobe pelas paredes (o Blindado não)
-var wall_slip := 0.0  ## 0 a 1: descendo da parede por falta de velocidade
-var _sink := 0.0  ## m/s dessa descida
+var _sink := 0.0  ## m/s: descendo da parede por falta de velocidade
 var _left_up := Vector3.UP  ## "para cima" de onde a moto decolou: no ar ela se endireita aos poucos
 var _from_wall := false  ## o voo começou na parede (explosão)
 var _smashed := false  ## já bateu na parede da fenda neste voo
@@ -166,7 +165,6 @@ func tumble_track() -> RingTrack:
 
 func step(intent: BikeIntent, dt: float) -> void:
 	hit_wall = false
-	wall_slip = 0.0
 	events.clear()
 	if stagger > 0.0:
 		# Desequilibrada: a direção do piloto quase não responde.
@@ -543,7 +541,6 @@ func _move(dt: float) -> void:
 func _ride_wall(new_x: float, top: float, dt: float) -> float:
 	var over := track.wall_angle(s, x) - hold_angle(speed) if x > track.wall_from else 0.0
 	_sink = move_toward(_sink, clampf(over * WALL_SINK.x, 0.0, WALL_SINK.y), WALL_SINK.z * dt)
-	wall_slip = clampf(_sink / 2.0, 0.0, 1.0)
 	if x > track.wall_from:
 		new_x -= _sink * dt
 	if new_x > top:

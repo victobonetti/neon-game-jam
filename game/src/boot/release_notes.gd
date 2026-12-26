@@ -4,6 +4,10 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.26", "title": "A PAREDE QUE FALTAVA", "lines": [
+		"No Anel, a moto subia por cima da torcida: a parede existia, mas o jogo esquecia de desenhar. Agora ela aparece, com as luzes, as setas no asfalto e as placas.",
+		"Saíram da tela o marcador e os avisos de parede: agora quem avisa é a própria parede.",
+	]},
 	{"v": "0.7.25", "title": "PAREDES, DE NOVO", "lines": [
 		"A moto não despenca mais da parede. Quanto mais rápido, mais alto ela se segura; perdendo embalo, desce rolando até o chão.",
 		"O freio na parede só freia. Ele não joga mais você para fora.",

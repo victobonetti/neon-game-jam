@@ -40,19 +40,6 @@ func train_seed() -> int:
 	return randi() & 0xffffff
 
 
-func _make_track() -> RingTrack:
-	match map_id():
-		&"serra":
-			return SerraTrack.new()
-		&"brejo":
-			return BrejoTrack.new()
-		&"torcido":
-			return TorcidoTrack.new()
-		&"metro":
-			return MetroTrack.new()
-	return super()
-
-
 func _make_arena() -> Node3D:
 	match map_id():
 		&"serra":
@@ -96,10 +83,9 @@ func setup_map() -> void:
 	elif is_metro():
 		MetroLine.start(self, train_seed())
 	if not track.walls.is_empty():
-		var hint := WallHint.new()
-		hint.sim = bike.get("sim")
-		hint.mark_height = 3.0 if track.walled else 9.0
-		ui.add_child(hint)
+		var glow := ClimbGlow.new()
+		glow.sim = bike.get("sim")
+		add_child(glow)
 	if is_torcido():
 		var gauge := GravityGauge.new()
 		gauge.sim = bike.get("sim")
