@@ -1,11 +1,9 @@
-extends "res://src/core/joust_session.gd"
-## Sandbox (ADR-66, ADR-150): o mapa do tutorial com todas as armas do catálogo, motos que não atacam, bonecos parados
+extends "res://src/core/map_session.gd"
+## Sandbox (ADR-66, ADR-150, ADR-165): qualquer mapa, a começar pelo do tutorial, com todas as armas do catálogo, motos que não atacam, bonecos parados
 ## para testar golpes (ADR-153), todos renascem,
 ## jogador invulnerável e munição sem fim. U abre os aprimoramentos: qualquer um, quantos quiser.
 
 const TreinoArena := preload("res://src/tracks/treino_arena.gd")
-const MetroArena := preload("res://src/tracks/metro_arena.gd")
-const MAPS := {&"treino": "TREINO", &"metro": "LINHA ZERO"}  ## ADR-164
 const PATH := "res://src/core/sandbox_session.tscn"
 
 const REVIVE_DELAY := 4.0  ## s de jogo com a moto caída antes de voltar
@@ -60,8 +58,7 @@ func _ready() -> void:
 		if id == &"colapso":
 			_collapse_fx(point))
 	use_upgrades(SandboxRun.kept)
-	if SandboxRun.map == &"metro":
-		MetroLine.start(self, randi() & 0xffffff)
+	setup_map()
 
 
 func _spawn_rivals() -> void:
@@ -90,24 +87,29 @@ func map_id() -> StringName:
 	return SandboxRun.map
 
 
+static func dolls_of(map: StringName) -> Array:
+	return METRO_DOLLS if map == &"metro" else DOLLS
+
+
 func dolls() -> Array:
-	return METRO_DOLLS if SandboxRun.map == &"metro" else DOLLS
-
-
-func _make_track() -> RingTrack:
-	return MetroTrack.new() if SandboxRun.map == &"metro" else super()
+	return dolls_of(SandboxRun.map)
 
 
 func _make_arena() -> Node3D:
-	return MetroArena.new() if SandboxRun.map == &"metro" else TreinoArena.new()
+	return TreinoArena.new() if map_id() == &"treino" else super()
 
 
 func _build_environment() -> void:
-	if SandboxRun.map == &"metro":
-		MetroArena.make_environment(self)
-	else:
-		TreinoArena.make_environment(self)
+	if map_id() != &"treino":
+		super()
+		return
+	TreinoArena.make_environment(self)
 	add_child(RenderQuality.new())
+
+
+## O vento e o gelo da Serra não mexem com os bonecos parados.
+func weather_fighters() -> Array:
+	return (referee.get("fighters") as Array).slice(0, 1 + _movers)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -120,15 +122,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_panel() -> void:
 	if is_instance_valid(panel) or SettingsPanel.is_open(get_tree()):
 		return
-	panel = SandboxPanel.new(run, MAPS[SandboxRun.map])
+	panel = SandboxPanel.new(run, SandboxRun.map)
 	panel.map_picked.connect(_change_map)
 	panel.closed.connect(use_upgrades)
 	ui.add_child(panel)
 
 
-## O outro mapa: a cena recomeça nele, com os mesmos aprimoramentos.
-func _change_map() -> void:
-	SandboxRun.map = &"metro" if SandboxRun.map == &"treino" else &"treino"
+## Outro mapa: a cena recomeça nele, com os mesmos aprimoramentos.
+func _change_map(id: StringName) -> void:
+	SandboxRun.map = id
 	MatchLoader.go(get_tree(), PATH, SandboxRun.map)
 
 
@@ -148,6 +150,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if referee == null:
 		return
+	_update_weather(delta)
 	_protect_player()
 	var fighters: Array = referee.get("fighters")
 	for i in rivals.size():

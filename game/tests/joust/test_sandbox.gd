@@ -107,3 +107,38 @@ func test_the_doll_takes_hits_and_walks_back() -> void:
 	ref.free()
 	me.free()
 	doll.free()
+
+
+## ADR-165: todo mapa do jogo pode ser escolhido, e neles o boneco fica parado, dentro da pista e volta de onde for.
+func test_every_map_can_be_picked() -> void:
+	var picked := []
+	var page := MapPage.new(SandboxRun.maps(), &"serra", func(id: StringName) -> void: picked.append(id))
+	assert_eq(page.tiles.size(), CampaignRun.MAPS.size() + 1, "o do treino e todos os outros")
+	for tile in page.tiles:
+		assert_true(MatchLoader.ARENAS.has(StringName(tile.id)) and MapTile.COLORS.has(tile.id), tile.id)
+		assert_eq(tile.button_pressed, tile.id == "serra", "aceso só o de agora")
+		tile.pressed.emit()
+	assert_eq(picked, SandboxRun.maps())
+	page.free()
+
+
+func test_dolls_stand_still_in_every_map() -> void:
+	const Session := preload("res://src/core/sandbox_session.gd")
+	var tracks := {&"treino": RingTrack, &"anel": RingTrack, &"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack, &"metro": MetroTrack}
+	for map in SandboxRun.maps():
+		var track: RingTrack = tracks[map].new()
+		for spot: Array in Session.dolls_of(map):
+			var doll: Node3D = preload("res://src/vehicle/doll_target.gd").new()
+			doll.setup(track, BikeStats.new(), null, JoustRules.new(), track.wrap_s(spot[0]), spot[1], -1)
+			var sim: BikeSim = doll.sim
+			assert_true(absf(sim.x) < track.half_width - 1.0, "%s: na pista" % map)
+			for i in 120:
+				doll._physics_process(1.0 / 60.0)
+			assert_almost_eq(sim.s, track.wrap_s(spot[0]), 0.3, "%s parado" % map)
+			assert_almost_eq(sim.x, spot[1], 0.3, "%s parado" % map)
+			sim.blast(track.outward(sim.s) * -13.0 + track.up_at(sim.s) * 8.0)
+			for i in 1200:
+				doll._physics_process(1.0 / 60.0)
+			assert_eq(sim.mode, BikeSim.Mode.TRACK, "%s: voltou à pista" % map)
+			assert_almost_eq(sim.x, spot[1], 0.4, "%s: voltou ao lugar" % map)
+			doll.free()

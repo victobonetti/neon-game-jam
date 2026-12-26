@@ -4,7 +4,7 @@ extends Control
 ## desliga, sem limite. O jogo fica parado enquanto está aberto e tudo vale ao fechar.
 
 signal closed(ids: Array[StringName])
-signal map_picked  ## pediram o outro mapa (ADR-164)
+signal map_picked(id: StringName)  ## pediram outro mapa (ADR-165)
 
 const LEFT := 142.0
 const ROW := 40.0
@@ -18,9 +18,10 @@ var _at := ""
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _these: Button
+var _maps: MapPage
 
 
-func _init(run: SandboxRun, map_name: String = "TREINO") -> void:
+func _init(run: SandboxRun, map: StringName = &"treino") -> void:
 	on = run.taken.duplicate()
 	process_mode = PROCESS_MODE_ALWAYS
 	z_index = 70
@@ -37,9 +38,7 @@ func _init(run: SandboxRun, map_name: String = "TREINO") -> void:
 	add_child(page)
 	page.back.text = "TREINAR"
 	page.back.custom_minimum_size.x = 80.0
-	page.foot.add_child(MenuPage.button("MAPA: " + map_name, 116.0, func() -> void:
-		close()
-		map_picked.emit()))
+	page.foot.add_child(MenuPage.button("MAPA: " + MapTile.title_of(map), 116.0, func() -> void: _open_maps(map)))
 	_these = MenuPage.button("", 112.0, _toggle_these)
 	page.foot.add_child(_these)
 	page.foot.add_child(MenuPage.button("LIGAR TUDO", 92.0, func() -> void: _set_many(_all(), true)))
@@ -64,6 +63,17 @@ func _init(run: SandboxRun, map_name: String = "TREINO") -> void:
 	_scroll = _list.get_parent()
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	show_group(tabs.keys()[0])
+
+
+func _open_maps(here: StringName) -> void:
+	_maps = MapPage.new(SandboxRun.maps(), here, func(id: StringName) -> void:
+		close()
+		if id != here:
+			map_picked.emit(id))
+	add_child(_maps)
+	_maps.tree_exited.connect(func() -> void:
+		if is_inside_tree() and not is_queued_for_deletion():
+			(tabs[_at] as Button).grab_focus())
 
 
 func _ready() -> void:
@@ -175,6 +185,8 @@ func _row(u: Dictionary) -> Card:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_maps):
+		return
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause") or opens(event):
 		get_viewport().set_input_as_handled()
 		close()
