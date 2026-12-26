@@ -33,8 +33,12 @@ static func defaults() -> Dictionary:
 	return out
 
 
+## Só do online e do sandbox por enquanto (ADR-164): a corrida tem quatro atos, um por mapa.
+const METRO := &"metro"
+
+
 static func all_maps() -> Array:
-	return CampaignRun.MAP_ORDER.map(func(m: StringName) -> String: return str(m))
+	return (CampaignRun.MAP_ORDER + [METRO] as Array[StringName]).map(func(m: StringName) -> String: return str(m))
 
 
 static func clean(raw: Variant) -> Dictionary:

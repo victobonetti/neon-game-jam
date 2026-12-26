@@ -61,6 +61,7 @@ var code := ""
 var mode := PvpMatch.DUEL
 var public := false  ## partida rápida: qualquer um entra e começa sozinha
 var best_of := 5
+var train: MetroTrain  ## só na LINHA ZERO (ADR-164)
 var rules_set := PvpRules.defaults()  ## mapas e regras do dono (ADR-104)
 var by_hand := false  ## o duelo espera o dono apertar COMEÇAR, para dar tempo de acertar as regras
 var seats: Array[Seat] = []  ## o primeiro é o dono da sala
@@ -516,6 +517,8 @@ func _open_round() -> void:
 			track = BrejoTrack.new()
 		&"torcido":
 			track = TorcidoTrack.new()
+		&"metro":
+			track = MetroTrack.new()
 		_:
 			track = RingTrack.new()
 	rules = PvpRun.base_rules(mode)
@@ -571,6 +574,8 @@ func _open_round() -> void:
 		focus[i] = SkillCatalog.start_charge(game.runs[i].perks())
 	zone = ArenaZone.make(snappedf(_rng.randf() * track.length(), 0.01), track.length(),
 			zone_at + HUNT_EXTRA_TIME if mode == PvpMatch.HUNT else zone_at * float(PvpRules.value(rules_set, &"time")))
+	train = MetroTrain.make(_rng.randi() & 0xffffff) if track is MetroTrack else null
+	referee.set("train", train)
 	_events.clear()
 	_orb = Vector2.INF
 	_orb_left = rules.orb_first_delay / _boost_rate()
@@ -631,7 +636,7 @@ func _send_round(i: int) -> void:
 	seats[i].send({"m": "round", "n": game.round_index, "map": str(game.map_id()), "spawns": _view(i, range(seats.size()).map(_spawn)),
 			"runs": _view(i, game.runs.map(func(r: PvpRun) -> Dictionary: return r.state(false))), "here": _view(i, here),
 			"bots": hunt.roster() if hunt != null else [], "scores": _view(i, game.scores), "match_point": game.is_match_point(),
-			"stage": game.stage, "lives": game.lives, "crown": PvpWire.index_for(game.leader(), i), "zone": [zone.center, zone.begins]})
+			"stage": game.stage, "lives": game.lives, "crown": PvpWire.index_for(game.leader(), i), "zone": [zone.center, zone.begins], "train": train.seed_value if train != null else 0})
 
 
 func _try_go() -> void:

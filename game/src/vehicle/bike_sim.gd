@@ -109,9 +109,9 @@ func drift(by: Vector3) -> void:
 			s = track.wrap_s(s + by.dot(track.tangent(s)))
 			x = clampf(x + by.dot(track.outward(s)), -track.half_width, track.half_width)
 		Mode.FIELD:
-			field_pos += Vector3(by.x, 0.0, by.z)
+			field_pos = track.keep(field_pos, field_pos + Vector3(by.x, 0.0, by.z), stats.wall_margin)
 		Mode.AIR:
-			air_pos += by
+			air_pos = track.keep(air_pos, air_pos + by, stats.wall_margin)
 
 
 ## "Para cima" da gravidade onde a moto está: o do mundo, menos na fita torcida (ADR-103).
@@ -129,6 +129,8 @@ func is_off_track() -> bool:
 func tumble_track() -> RingTrack:
 	if track.twisted:
 		return track if mode != Mode.FALLEN else null
+	if track.walled:
+		return track
 	return null if is_off_track() else track
 
 
@@ -577,6 +579,21 @@ func _air_guard(dt: float) -> void:
 		hit_wall = true
 
 
+## No ar, entre muros e teto (ADR-164): bate, perde o embalo contra a parede e cai ali mesmo.
+func _air_walls(from: Vector3) -> void:
+	var top := track.ceiling - stats.head_height - 0.3
+	if air_pos.y > top:
+		air_pos.y = top
+		air_vel.y = minf(air_vel.y, 0.0)
+	var kept := track.keep(from, air_pos, stats.wall_margin)
+	if kept.is_equal_approx(air_pos):
+		return
+	var out := (kept - air_pos).normalized()
+	air_pos = kept
+	air_vel -= out * minf(0.0, air_vel.dot(out)) * 1.3
+	hit_wall = true
+
+
 ## Imune agora: caindo no abismo ou piscando logo depois de voltar.
 func untouchable() -> bool:
 	return mode == Mode.FALLEN or ghost > 0.0
@@ -596,7 +613,7 @@ func _enter_field() -> void:
 
 func _move_field(dt: float) -> void:
 	var f := track.field
-	if speed > SerraField.MAX_SPEED and boost_speed <= 0.0:
+	if speed > f.top_speed() and boost_speed <= 0.0:
 		# Neve fofa: acima do limite o pneu afunda e a moto perde embalo.
 		speed = move_toward(speed, SerraField.MAX_SPEED, SerraField.SCRUB * dt)
 		events.append(&"scrub")
@@ -607,9 +624,14 @@ func _move_field(dt: float) -> void:
 	_wobble_time += dt
 	wobble *= exp(-2.5 * dt)
 	var np := field_pos + delta
+	if track.walled:
+		var kept := f.confine(np, stats.wall_margin)
+		if not kept.is_equal_approx(np):
+			_scrape_wall((kept - np).normalized(), fwd, dt)
+			np = kept
 	var t := track.project(np)
 	if t.y >= -track.half_width - SerraField.WALL_REACH:
-		if f.guarded(t.x):
+		if f.guarded(t.x) and not track.walled:
 			# Mureta na boca da fenda: escorrega ao longo dela.
 			var out := track.outward(t.x)
 			np = field_pos + delta - out * maxf(0.0, delta.dot(out))
@@ -630,6 +652,16 @@ func _move_field(dt: float) -> void:
 	field_pos = Vector3(np.x, h, np.z)
 	_surface_vy = vy
 	_sync_track_coords(field_pos)
+
+
+## A parede do túnel (ADR-164) segura como o muro da pista: de raspão a moto se alinha; de bico, raspa.
+func _scrape_wall(out: Vector3, fwd: Vector3, dt: float) -> void:
+	hit_wall = true
+	lateral_velocity = -lateral_velocity * 0.3
+	speed = maxf(0.0, speed - _scrape() * dt)
+	var into := -fwd.dot(out)
+	if into > 0.0 and into < 0.7:
+		yaw = rotate_toward(yaw, vector_yaw(fwd + out * into), 7.0 * dt)
 
 
 ## Sai do platô na borda de dentro e volta à pista, no mesmo ponto e com o mesmo rumo (ADR-90).
@@ -710,8 +742,12 @@ func _step_air(dt: float) -> void:
 		_step_air_twisted(dt)
 		return
 	air_vel.y -= stats.gravity * dt
+	var from := air_pos
 	air_pos += air_vel * dt
-	_air_guard(dt)
+	if track.walled:
+		_air_walls(from)
+	else:
+		_air_guard(dt)
 	_turn_nose(dt)
 	# No ar o guidão não muda a trajetória; a moto endireita.
 	steering = move_toward(steering, 0.0, 4.0 * dt)

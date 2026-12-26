@@ -170,6 +170,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [161](ADR-161-coluna-reta-em-alta-velocidade.md) | Coluna reta em alta velocidade | Aceito |
 | [162](ADR-162-logo-do-estudio-e-creditos.md) | Logo do estúdio na abertura e tela de créditos | Aceito |
 | [163](ADR-163-design-system-do-menu-principal.md) | O menu principal é o design system de todas as telas | Aceito |
+| [164](ADR-164-linha-zero.md) | LINHA ZERO: o metrô estreito com um trem que atravessa | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

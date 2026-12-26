@@ -4,6 +4,7 @@ extends Control
 ## desliga, sem limite. O jogo fica parado enquanto está aberto e tudo vale ao fechar.
 
 signal closed(ids: Array[StringName])
+signal map_picked  ## pediram o outro mapa (ADR-164)
 
 const LEFT := 142.0
 const ROW := 40.0
@@ -19,7 +20,7 @@ var _scroll: ScrollContainer
 var _these: Button
 
 
-func _init(run: SandboxRun) -> void:
+func _init(run: SandboxRun, map_name: String = "TREINO") -> void:
 	on = run.taken.duplicate()
 	process_mode = PROCESS_MODE_ALWAYS
 	z_index = 70
@@ -35,10 +36,14 @@ func _init(run: SandboxRun) -> void:
 	page = MenuPage.new("APRIMORAMENTOS", "", close)
 	add_child(page)
 	page.back.text = "TREINAR"
-	_these = MenuPage.button("", 130.0, _toggle_these)
+	page.back.custom_minimum_size.x = 80.0
+	page.foot.add_child(MenuPage.button("MAPA: " + map_name, 116.0, func() -> void:
+		close()
+		map_picked.emit()))
+	_these = MenuPage.button("", 112.0, _toggle_these)
 	page.foot.add_child(_these)
-	page.foot.add_child(MenuPage.button("LIGAR TUDO", 110.0, func() -> void: _set_many(_all(), true)))
-	page.foot.add_child(MenuPage.button("LIMPAR TUDO", 110.0, func() -> void: _set_many(_all(), false)))
+	page.foot.add_child(MenuPage.button("LIGAR TUDO", 92.0, func() -> void: _set_many(_all(), true)))
+	page.foot.add_child(MenuPage.button("LIMPAR TUDO", 96.0, func() -> void: _set_many(_all(), false)))
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 8)

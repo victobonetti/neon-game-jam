@@ -1186,6 +1186,11 @@ func _eye(at: Vector3) -> Vector3:
 		var across := sim.x + out.dot(back)
 		var over := across - clampf(across, -limit, limit)
 		back += Vector3.UP * minf(0.9, absf(over) * 0.6) - out * over
+	elif sim.track.walled:
+		var here := sim.world_position()
+		var turn := (basis * Basis(Vector3.BACK, _camera_roll))
+		var there := here + turn * back
+		back = turn.inverse() * (sim.track.keep(here, there, 0.4) - here)
 	back.y = maxf(back.y, 0.6)
 	return at.lerp(Basis(Vector3.BACK, _camera_roll) * back, smoothstep(0.0, 1.0, _chase))
 
@@ -1414,6 +1419,11 @@ func quake(amount: float) -> void:
 	Input.vibrate_handheld(clampi(int(amount * 300.0), 40, 300))
 
 
+## Tremor contínuo do chão (o trem, ADR-164): sacode a câmera sem abrir o campo de visão nem vibrar o aparelho.
+func rumble(amount: float) -> void:
+	_quake = clampf(maxf(_quake, amount), 0.0, 1.2)
+
+
 ## Golpe dado: o tranco volta pelo braço (tremor curto).
 func feel_strike(amount: float) -> void:
 	_shake = maxf(_shake, amount)
@@ -1533,7 +1543,8 @@ func _watch_fall(jitter: Vector3) -> void:
 	away -= up * away.dot(up)
 	away = (away.normalized() if away.length() > 0.1 else sim.forward_vector() * -1.0) * 4.5 + up * 1.9
 	var k := 1.0 - exp(-get_physics_process_delta_time() * 3.0)
-	camera.global_position = camera.global_position.lerp(body + away, k) + jitter
+	camera.global_position = sim.track.keep(body, camera.global_position.lerp(body + away, k), 0.4) + jitter
+	camera.global_position.y = minf(camera.global_position.y, sim.track.ceiling - 0.4)
 	camera.look_at(body, up)
 
 

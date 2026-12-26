@@ -12,7 +12,7 @@ func test_every_listed_script_exists() -> void:
 func test_arenas_build_in_many_parts() -> void:
 	for map: StringName in MatchLoader.ARENAS:
 		var arena: Node3D = (load(MatchLoader.ARENAS[map]) as GDScript).new()
-		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack}.get(map, RingTrack).new()
+		var track: RingTrack = {&"serra": SerraTrack, &"brejo": BrejoTrack, &"torcido": TorcidoTrack, &"metro": MetroTrack}.get(map, RingTrack).new()
 		var steps: Array[Callable] = arena.call("build_steps", track)
 		var least := 3 if map == &"treino" else 20  # o do tutorial (ADR-114) é tão simples que cabe em três
 		assert_true(steps.size() >= least and steps.size() <= MatchLoader.PARTS, "%s: %d partes" % [map, steps.size()])

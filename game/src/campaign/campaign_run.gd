@@ -21,7 +21,7 @@ const HEALTH_SCALE := [0.8, 0.85, 0.95, 0.75, 1.0, 1.1, 1.2, 1.3, 1.25, 1.35, 1.
 const BOSS_DAMAGE_SCALE := {3: 0.85, 7: 1.15, 11: 1.0, 15: 1.25}
 
 ## Mapas (ADR-50, ADR-67, ADR-103): lutas 1–4 no Anel, 5–8 na Serra, 9–12 no Brejo, 13–16 no Universo Torcido.
-const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO", &"torcido": "UNIVERSO TORCIDO"}
+const MAPS := {&"anel": "O ANEL", &"serra": "A SERRA", &"brejo": "O BREJO", &"torcido": "UNIVERSO TORCIDO", &"metro": "LINHA ZERO"}
 const MAP_ORDER: Array[StringName] = [&"anel", &"serra", &"brejo", &"torcido"]
 
 ## Códigos de luta (ADR-47, revisado pelo ADR-64): a palavra diz a luta; o número, a semente

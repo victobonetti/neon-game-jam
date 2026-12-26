@@ -4,6 +4,7 @@ extends CampaignRun
 ## guardada enquanto o jogo está aberto: sair e voltar ao sandbox não a perde.
 
 static var kept: Array[StringName] = []
+static var map := &"treino"  ## treino ou metro (ADR-164); também fica enquanto o jogo está aberto
 
 
 ## Tudo o que dá para ligar aqui: as da skill escolhida e todas as outras. As que só fazem algo na hora da

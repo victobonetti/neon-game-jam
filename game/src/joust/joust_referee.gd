@@ -51,6 +51,7 @@ signal slash_parried(owner: int, target: int, perfect: bool, world_point: Vector
 signal bullet_cut(owner: int, world_point: Vector3)  ## `owner` cortou uma bala com a lâmina
 ## Blindado (ADR-68): `a` passou por cima de `b`.
 signal crushed(a: int, b: int, world_point: Vector3)
+signal run_over(index: int, world_point: Vector3)  ## o trem da LINHA ZERO pegou `index` (ADR-164)
 ## Skills (ADR-97). `until`: s de relógio do árbitro.
 signal skill_used(index: int, id: StringName, until: float)
 signal skill_denied(wait: float)  ## s que faltam, sem acertar ninguém
@@ -668,6 +669,7 @@ func step(delta: float) -> void:
 	_step_nukes(delta)
 	_step_quakes(delta)
 	gadgets().step(delta)
+	_step_train()
 	_step_jump_events()
 	_step_fire(delta)
 	_step_boosts()
@@ -676,6 +678,36 @@ func step(delta: float) -> void:
 		_check_racks(i)
 	_push_health()
 	_check_end()
+
+
+# --- O trem da LINHA ZERO (ADR-164) ---------------------------------------------------------------
+
+var train: MetroTrain  ## null fora da LINHA ZERO
+var _train_hit := {}  ## lutador → última passagem que o pegou
+
+
+## Quem está no trilho quando o trem passa cai, com aura, boost ou o que for; só o Fantasma e quem acabou de
+## voltar atravessam. Um chefe perde parte da vida. O abate é de quem bateu nele por último.
+func _step_train() -> void:
+	if train == null or over or not train.moving(clock):
+		return
+	var k := train.pass_at(clock)
+	for i in fighters.size():
+		var f := fighters[i]
+		if f.down or f.sim.untouchable() or f.ghosted(clock) or _train_hit.get(i, -1) == k or not train.hits(f.sim.world_position(), clock):
+			continue
+		_train_hit[i] = k
+		var point := chest_of(i)
+		var push := train.way(k) * 24.0 + Vector3.UP * 7.0
+		_let_go(i)
+		if f.is_boss or f.crusher:
+			f.rider -= f.max_rider * MetroTrain.BOSS_BITE
+			f.machine -= f.max_machine * MetroTrain.BOSS_BITE
+		else:
+			f.rider = 0.0
+		f.fall_push = push
+		f.sim.blast(push * 0.6)
+		run_over.emit(i, point)
 
 
 ## Boost (ADR-48): velocidade extra, imortal, choque que machuca quem leva; sem armas.
@@ -1811,6 +1843,8 @@ func throw_shield(owner: int, origin: Vector3, direction: Vector3, force: float)
 			var half := track.project(origin + to * 0.5, at.x)
 			if not track.twisted and track.field == null and absf(half.y) > track.half_width:
 				continue  # do outro lado do miolo: o disco bateria no muro
+			if track.walled and track.blocks(origin, origin + to):
+				continue
 			if to.length() > 1.0 and direction.angle_to(to) < best:
 				best = direction.angle_to(to)
 				way = to.normalized()
@@ -1831,7 +1865,7 @@ func _meet(i: int, from: Vector3, speed: float) -> Vector3:
 	var at := now
 	for k in 5:
 		var t := minf(from.distance_to(at) / speed, 1.6)
-		if sim.mode == BikeSim.Mode.AIR or sim.track.field != null:
+		if sim.mode == BikeSim.Mode.AIR or sim.track.field != null and not (sim.track.walled and sim.mode == BikeSim.Mode.TRACK):
 			at = now + way * t
 		else:
 			at = now + sim.track.to_world(sim.track.wrap_s(sim.s + along * t), sim.x) - sim.track.to_world(sim.s, sim.x)
@@ -1891,6 +1925,8 @@ func _glide(d: Dictionary, to: Vector3, delta: float) -> Vector3:
 	var at := track.project(to, d.s)
 	d.s = at.x
 	d.high = move_toward(float(d.high), DISC_HEIGHT, 6.0 * delta)
+	if track.walled:
+		return _glide_walled(d, to, track)
 	if track.field != null and at.y < -track.half_width:
 		d.up = Vector3.UP
 		to.y = maxf(to.y, track.field.height(to.x, to.z) + DISC_HEIGHT) if track.field.solid(to.x, to.z) else to.y
@@ -1912,6 +1948,28 @@ func _glide(d: Dictionary, to: Vector3, delta: float) -> Vector3:
 		if flat.length() > 0.1:
 			d.vel = flat.normalized() * v.length()
 	return track.to_world(at.x, x) + up * float(d.high)
+
+
+## Entre as paredes da LINHA ZERO (ADR-164): bate em todas elas, no corredor e nos túneis.
+func _glide_walled(d: Dictionary, to: Vector3, track: RingTrack) -> Vector3:
+	to.y = track.height(0.0) + float(d.high)
+	d.up = Vector3.UP
+	if d.back:
+		return to
+	var vel: Vector3 = d.vel
+	var kept := track.keep(d.pos, to, 0.4)
+	if not kept.is_equal_approx(to):
+		var out := (kept - to).normalized()
+		if vel.dot(out) < 0.0:
+			vel -= out * 2.0 * vel.dot(out)
+			d.vel = vel
+			_ricochet(d, kept, Vector3.UP)
+			vel = d.vel
+		to = kept
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	if flat.length() > 0.1:
+		d.vel = flat.normalized() * vel.length()
+	return to
 
 
 ## Gasta um ricochete e procura o próximo rival; sem mais nenhum, volta.
@@ -2111,7 +2169,7 @@ func _step_nukes(delta: float) -> void:
 		if atk.has_perk(&"mirv"):
 			for k in 5:
 				var a := TAU * k / 5.0 + _rng.randf_range(-0.2, 0.2)
-				_pending_blasts.append({"t": 0.35 + 0.14 * k, "owner": owner, "point": NukeState.around(track, point, a, own.blast_radius * 0.9) + NukeState.up(track, point) * 0.3 if track.twisted
+				_pending_blasts.append({"t": 0.35 + 0.14 * k, "owner": owner, "point": NukeState.around(track, point, a, own.blast_radius * 0.9) + NukeState.up(track, point) * 0.3 if track.twisted or track.walled
 						else point + Vector3(cos(a), 0.0, sin(a)) * own.blast_radius * 0.9,
 						"power": 0.45, "radius": own.blast_radius * 0.6, "weapon": WeaponCatalog.NUKE})
 
@@ -2146,6 +2204,8 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 	var track := fighters[0].sim.track
 	if track.twisted:
 		return [to, -1] if track.blocks(from, to) else []
+	if track.walled and track.blocks(from, to):
+		return [track.clip(from, to), -1]
 	var t := track.project(to)
 	if absf(t.y) <= track.half_width + 1.0 and to.y <= track.height(clampf(t.y, -track.half_width, track.half_width)) + 0.05:
 		return [to, -1]  # chão
@@ -2176,6 +2236,8 @@ func explode(owner: int, point: Vector3, direct: int = -1, power: float = 1.0, r
 		var d := center.distance_to(point)
 		if d > radius and i != direct:
 			continue
+		if i != direct and f.sim.track.walled and f.sim.track.blocks(point, center):
+			continue  # a parede segura a explosão (ADR-164)
 		var k := 1.0 - clampf(d / radius, 0.0, 1.0)
 		if i == direct:
 			k = own.blast_direct

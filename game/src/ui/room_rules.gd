@@ -7,7 +7,7 @@ signal changed(rules: Dictionary)
 
 const GOLD := MenuPage.GOLD
 const CELL := Vector2(122, 30)
-const SHORT := {"anel": "ANEL", "serra": "SERRA", "brejo": "BREJO", "torcido": "TORCIDO"}
+const SHORT := {"anel": "ANEL", "serra": "SERRA", "brejo": "BREJO", "torcido": "TORCIDO", "metro": "METRÔ"}
 const STAGES := 5  ## etapas da caçada
 
 var rules := PvpRules.defaults()
@@ -27,7 +27,15 @@ var _cells := {}  ## opção → [botão, valor]
 
 ## As últimas regras usadas neste aparelho.
 static func saved() -> Dictionary:
-	return PvpRules.clean(JSON.parse_string(str(PvpClient.load_pref("rules", "{}"))))
+	var out := PvpRules.clean(JSON.parse_string(str(PvpClient.load_pref("rules", "{}"))))
+	# Mapa novo no jogo: quem deixava todos acesos continua com todos.
+	var known := int(PvpClient.load_pref("maps_known", CampaignRun.MAP_ORDER.size()))
+	var all := PvpRules.all_maps()
+	if known < all.size():
+		if (out.maps as Array).size() >= known:
+			out.maps = all
+		PvpClient.save_pref("maps_known", all.size())
+	return out
 
 
 func _init() -> void:
@@ -94,6 +102,8 @@ func show_rules(p_rules: Dictionary, mode: StringName, p_editable: bool, can_ord
 	editable = p_editable
 	_hunt = mode == PvpMatch.HUNT
 	_order_row.visible = can_order
+	for tile in _tiles:
+		tile.visible = not (_hunt and tile.id == str(PvpRules.METRO))  # o caminhão não cabe lá (ADR-164)
 	if not can_order:
 		rules.order = []
 	_grid.visible = mode != PvpMatch.HUNT  # na caçada só os mapas mudam
