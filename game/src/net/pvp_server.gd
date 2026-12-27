@@ -27,6 +27,7 @@ class Client:
 	var kit := []
 	var nick := "PILOTO"
 	var room: PvpRoom = null
+	var lab: MobilityRoom = null  ## sala do NOVA MOBILIDADE TEST (ADR-181)
 	var opened := 0.0
 	var heard := 0.0
 	var window := 0.0
@@ -45,6 +46,7 @@ class Client:
 var port := DEFAULT_PORT
 var clients: Array[Client] = []
 var rooms: Array[PvpRoom] = []
+var labs: Array[MobilityRoom] = []
 var _tcp := TCPServer.new()
 var _last := 0.0
 var _crypto := Crypto.new()
@@ -89,6 +91,11 @@ func _process(_delta: float) -> void:
 		busy = busy or room.phase == PvpRoom.Phase.PLAYING
 		if room.dead:
 			_close_room(room)
+	for lab: MobilityRoom in labs.duplicate():
+		lab.tick(at)
+		busy = busy or lab.count() > 1
+		if lab.count() == 0:
+			labs.erase(lab)
 	Engine.max_fps = BUSY_FPS if busy else IDLE_FPS
 
 
@@ -137,6 +144,9 @@ func _poll(c: Client, at: float) -> void:
 				c.bad += 20
 				continue
 			_message(c, json.data, at)
+		elif c.lab != null:
+			if not c.lab.state(c, data):
+				c.bad += 1
 		elif c.room != null:
 			var seat := c.room.seat_index(c)
 			if seat < 0 or not c.room.sample(seat, data, at):
@@ -160,6 +170,11 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 			_rejoin(c, str(msg.token), at)
 		return
 	if not c.ready:
+		return
+	if kind.begins_with("lab_"):
+		_lab(c, kind, msg, at)
+		return
+	if c.lab != null:
 		return
 	if c.room != null and c.room.seat_index(c) < 0:
 		c.room = null  # perdeu o lugar (não carregou a tempo)
@@ -190,6 +205,55 @@ func _message(c: Client, msg: Dictionary, at: float) -> void:
 		_:
 			if c.room != null and c.room.seat_index(c) >= 0:
 				c.room.handle(c.room.seat_index(c), msg, at)
+
+
+## As salas do NOVA MOBILIDADE TEST (ADR-181): mensagens próprias, longe das partidas do jogo.
+func _lab(c: Client, kind: String, msg: Dictionary, at: float) -> void:
+	if c.lab != null:
+		match kind:
+			"lab_fire":
+				c.lab.fire(c, msg, at)
+			"lab_leave":
+				c.lab.leave(c)
+				c.lab = null
+		return
+	if c.room != null:
+		return
+	var found: MobilityRoom = null
+	match kind:
+		"lab_quick":
+			for lab in labs:
+				if lab.public and lab.has_place():
+					found = lab
+					break
+			if found == null:
+				found = _new_lab(MobilityTune.profile(MobilityTune.HOVERING).code())
+				found.public = true
+		"lab_create":
+			var tune := MobilityTune.profile(MobilityTune.HOVERING)
+			tune.read(str(msg.get("tune", "")).left(1500))  # o que não vale fica no padrão
+			found = _new_lab(tune.code())
+		"lab_join":
+			var code := PvpWire.clean_code(str(msg.get("code", "")).left(20))
+			for lab in labs:
+				if lab.code == code and lab.has_place():
+					found = lab
+			if found == null:
+				c.send_json({"m": "error", "code": "sala"})
+	if found != null:
+		c.lab = found
+		found.enter(c, c.nick, at)
+
+
+func _new_lab(tune: String) -> MobilityRoom:
+	var lab := MobilityRoom.new()
+	lab.tune = tune
+	while lab.code == "" or labs.any(func(r: MobilityRoom) -> bool: return r.code == lab.code):
+		lab.code = ""
+		for i in PvpWire.CODE_SIZE:
+			lab.code += PvpWire.CODE_CHARS[randi() % PvpWire.CODE_CHARS.length()]
+	labs.append(lab)
+	return lab
 
 
 func _token() -> String:
@@ -261,6 +325,9 @@ func _rejoin(c: Client, token: String, at: float) -> void:
 
 func _gone(c: Client, at: float) -> void:
 	clients.erase(c)
+	if c.lab != null:
+		c.lab.leave(c)
+		c.lab = null
 	if c.room != null:
 		var seat := c.room.seat_index(c)
 		if seat >= 0:

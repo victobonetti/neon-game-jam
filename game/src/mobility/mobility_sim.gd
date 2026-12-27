@@ -36,6 +36,7 @@ var _dash := Vector2.ZERO
 var _held := false
 var _gas_t := 0.0
 var _touching := false
+var _ahead := 0.0  ## m/s para a frente no passo anterior
 
 
 func _init(p_tune: MobilityTune) -> void:
@@ -74,27 +75,32 @@ func reset(at: Vector2, facing: float) -> void:
 	move = Move.NONE
 	move_t = 0.0
 	_gas_t = 0.0
+	_ahead = 0.0
 	_dash = Vector2.ZERO
 
 
 ## `stick`: x = D menos A, y = W menos S. `view`: rumo da câmera. `slide`: Espaço seguro. `dash`: Q apertado agora.
 func step(stick: Vector2, view: float, slide: bool, dash: bool, dt: float) -> void:
 	events.clear()
-	stick = stick.limit_length(1.0)
+	var hover := tune.scheme == MobilityTune.HOVER
+	stick = stick.clampf(-1.0, 1.0) if hover else stick.limit_length(1.0)
 	energy = minf(ENERGY, energy + REGEN * dt)
 	var pressed := slide and not _held
 	_held = slide
 	if move == Move.NONE:
-		if dash and tune.num(&"dash") > 0.0:
+		if (dash or (hover and pressed)) and tune.num(&"dash") > 0.0:
 			_start_dash(stick, view)
-		elif pressed and speed() > 3.0:
+		elif pressed and not hover and speed() > 3.0:
 			_start_slide(stick, view)
 	match move:
 		Move.SLIDE, Move.SPIN:
 			gas = 0.0
 			_step_slide(stick, view, slide, dt)
 		_:
-			_drive(stick, view, dt)
+			if hover:
+				_float(stick, view, dt)
+			else:
+				_drive(stick, view, dt)
 	if move == Move.DASH:
 		_step_dash(dt)
 	_body(dt)
@@ -135,6 +141,20 @@ func _drive(stick: Vector2, view: float, dt: float) -> void:
 	else:
 		vel *= exp(-tune.num(&"coast") * dt)
 	vel = vel.move_toward(Vector2.ZERO, tune.num(&"brake") * brake * dt)
+
+
+## PLANADOR (ADR-181): o nariz vai para a mira e a moto desliza para onde o WASD pede, sem virar.
+func _float(stick: Vector2, view: float, dt: float) -> void:
+	var err := wrapf(view - yaw, -PI, PI) * (1.0 - exp(-tune.num(&"aim") * dt))
+	yaw = wrapf(yaw + err, -PI, PI)
+	yaw_rate = err / dt
+	var nose := dir(yaw)
+	var ahead := stick.y * (top() if stick.y > 0.0 else tune.num(&"back") / 3.6)
+	var want := nose * ahead + dir(yaw + PI * 0.5) * stick.x * tune.num(&"strafe") / 3.6
+	gas = clampf(stick.length(), 0.0, 1.0)
+	vel = vel.lerp(want, 1.0 - exp(-tune.num(&"agility" if gas > 0.05 else &"halt") * dt))
+	if gas <= 0.05 and vel.length() < 0.2:
+		vel = Vector2.ZERO
 
 
 func _start_dash(stick: Vector2, view: float) -> void:
@@ -224,6 +244,14 @@ func _end_slide(nose: float, keep: float, course: float) -> void:
 ## Só desenho: a moto deita pelo giro e pela velocidade; a frente sobe quando o motor entra.
 func _body(dt: float) -> void:
 	var most := deg_to_rad(tune.num(&"lean"))
+	if tune.scheme == MobilityTune.HOVER:
+		var nose := dir(yaw)
+		var across := (vel + _dash * 0.4).dot(dir(yaw + PI * 0.5)) / maxf(1.0, tune.num(&"strafe") / 3.6)
+		lean = lerpf(lean, clampf(across, -1.3, 1.3) * most, 1.0 - exp(-tune.num(&"lean_rate") * dt))
+		var gain := clampf((vel.dot(nose) - _ahead) / dt / 60.0, -1.0, 1.0)
+		_ahead = vel.dot(nose)
+		pitch = lerpf(pitch, gain * deg_to_rad(tune.num(&"wheelie")), 1.0 - exp(-7.0 * dt))
+		return
 	var want := clampf(atan(yaw_rate * speed() / G / 2.5), -most, most)
 	lean = lerpf(lean, want, 1.0 - exp(-tune.num(&"lean_rate") * dt))
 	_gas_t = _gas_t + dt if gas > 0.5 else 0.0

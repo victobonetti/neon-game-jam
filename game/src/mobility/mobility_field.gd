@@ -2,6 +2,7 @@ class_name MobilityField
 extends Node3D
 ## O campo de provas (ADR-179): um plano aberto de 1 km com um slalom, as larguras reais do Anel e da LINHA ZERO
 ## para comparar, e alvos para atirar andando. Coordenadas em (x, z) do mundo; a largada olha para −Z.
+## Com `arena`, é a do PvP (ADR-181): uma roda de 150 m com blocos para se esconder.
 
 const BOUND := 500.0
 const WALL := 1.1
@@ -13,18 +14,52 @@ const LANE_HALF := 6.0  ## a meia largura da LINHA ZERO
 const LANE: Array[Vector2] = [Vector2(-90, 60), Vector2(-90, -70), Vector2(-120, -160), Vector2(-120, -250), Vector2(-75, -330), Vector2(-75, -430)]
 const TARGET_AT := Vector2(0.0, -330.0)
 const TARGET_R := 1.1  ## m em volta do meio que o tiro pega
+const ARENA_R := 75.0
+const COVER_HIGH := 3.2
 const RED := Color(0.95, 0.12, 0.18)
 const CREAM := Color(0.93, 0.87, 0.8)
 const GOLD := Color(1.0, 0.82, 0.32)
 
+var arena := false
+var high := WALL
+var bound := BOUND
 var walls: Array[PackedVector2Array] = []
 var targets: Array[Node3D] = []
 var _lit: Array[float] = []
 var _t := 0.0
 
 
-func _init() -> void:
-	walls = _ring_walls() + _lane_walls()
+func _init(p_arena := false) -> void:
+	arena = p_arena
+	if arena:
+		high = COVER_HIGH
+		bound = ARENA_R + 5.0
+		walls = _arena_walls()
+	else:
+		walls = _ring_walls() + _lane_walls()
+
+
+## Os blocos da arena: [meio, meio tamanho, giro]. Igual para os quatro lados.
+static func covers() -> Array:
+	var out := [[Vector2.ZERO, Vector2(5.0, 5.0), PI / 4.0]]
+	for i in 4:
+		var a := TAU * i / 4.0
+		out.append([Vector2.from_angle(a) * 27.0, Vector2(1.2, 6.0), a])
+		out.append([Vector2.from_angle(a + PI / 4.0) * 46.0, Vector2(3.5, 3.5), a])
+		out.append([Vector2.from_angle(a) * 54.0, Vector2(4.5, 1.2), a])
+	return out
+
+
+static func _arena_walls() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for i in RING_PARTS:
+		out.append(PackedVector2Array([Vector2.from_angle(TAU * i / RING_PARTS) * ARENA_R, Vector2.from_angle(TAU * (i + 1) / RING_PARTS) * ARENA_R]))
+	for c: Array in covers():
+		var half: Vector2 = c[1]
+		var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]
+		for i in 4:
+			out.append(PackedVector2Array([c[0] + (corners[i] as Vector2).rotated(c[2]), c[0] + (corners[(i + 1) % 4] as Vector2).rotated(c[2])]))
+	return out
 
 
 ## Os dois muros do Anel, com uma entrada de frente para a largada.
@@ -62,11 +97,18 @@ func _ready() -> void:
 	_show(floor_mesh, ground)
 	var edge := walls.duplicate()
 	var c := BOUND + 1.0
-	for w: Array in [[-c, -c, c, -c], [c, -c, c, c], [c, c, -c, c], [-c, c, -c, -c]]:
+	for w: Array in [] if arena else [[-c, -c, c, -c], [c, -c, c, c], [c, c, -c, c], [-c, c, -c, -c]]:
 		edge.append(PackedVector2Array([Vector2(w[0], w[1]), Vector2(w[2], w[3])]))
 	_show(_wall_mesh(edge), _flat(true))
-	_posts()
 	_blocks()
+	if arena:
+		for cover: Array in covers():
+			var lid := BoxMesh.new()
+			lid.size = Vector3(cover[1].x * 2.0, 0.1, cover[1].y * 2.0)
+			var top := _show(lid, _flat(false, Color(0.2, 0.15, 0.27)))
+			top.transform = Transform3D(Basis(Vector3.UP, -float(cover[2])), Vector3(cover[0].x, high - 0.06, cover[0].y))
+		return
+	_posts()
 	for spec: Array in [["ANEL  •  28 m", Vector2(125.0, 0.0), RED], ["LINHA ZERO  •  12 m", Vector2(-90.0, 66.0), RED], ["SLALOM", Vector2(0.0, -46.0), CREAM], ["ALVOS", Vector2(0.0, -272.0), GOLD]]:
 		var sign := Label3D.new()
 		sign.text = spec[0]
@@ -103,7 +145,7 @@ func _wall_mesh(list: Array[PackedVector2Array]) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w in list:
-		for band: Array in [[0.0, WALL * 0.86, RED.darkened(0.8)], [WALL * 0.86, WALL, RED]]:
+		for band: Array in [[0.0, high - 0.16, RED.darkened(0.8)], [high - 0.16, high, RED]]:
 			for k: int in [0, 1, 2, 2, 1, 3]:
 				var p := w[k % 2]
 				st.set_color(band[2])
@@ -143,7 +185,7 @@ func _blocks() -> void:
 	for i in 120:
 		var a := TAU * i / 120.0
 		var ray := Vector2.from_angle(a)
-		var at := ray * ((BOUND + rng.randf_range(20.0, 120.0)) / maxf(absf(ray.x), absf(ray.y)))
+		var at := ray * (((110.0 if arena else BOUND) + rng.randf_range(20.0, 120.0)) / maxf(absf(ray.x), absf(ray.y)))
 		var h := rng.randf_range(12.0, 70.0)
 		var w := rng.randf_range(10.0, 26.0)
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a).scaled_local(Vector3(w, h, w)), Vector3(at.x, h * 0.5, at.y)))
@@ -187,18 +229,41 @@ func step(delta: float) -> void:
 			(targets[i].get("material_override") as StandardMaterial3D).albedo_color = GOLD if _lit[i] > 0.0 else RED
 
 
-## O primeiro ponto do raio: um alvo, o chão ou 300 m à frente. Devolve [ponto, alvo ou −1].
-func aim(from: Vector3, way: Vector3) -> Array:
-	var reach := 300.0
-	if way.y < -0.001:
-		reach = minf(reach, -from.y / way.y)
+## O primeiro ponto do raio: um corpo, um muro, o chão ou 300 m à frente. Devolve [ponto, corpo ou −1].
+## `bodies` são os meios deles; `skip`, os metros até passar da própria moto.
+func aim(from: Vector3, way: Vector3, bodies: Array[Vector3], skip: float) -> Array:
+	var reach := clear(from + way * skip, way, 300.0) + skip
 	var found := -1
-	for i in targets.size():
-		var along := (targets[i].position - from).dot(way)
-		if along > 1.0 and along < reach and (from + way * along).distance_to(targets[i].position) < TARGET_R:
+	for i in bodies.size():
+		var along := (bodies[i] - from).dot(way)
+		if along > skip and along < reach and (from + way * along).distance_to(bodies[i]) < TARGET_R:
 			reach = along
 			found = i
 	return [from + way * reach, found]
+
+
+## Quantos metros o raio anda até o chão ou um muro, no máximo `reach`.
+func clear(from: Vector3, way: Vector3, reach: float) -> float:
+	if way.y < -0.001:
+		reach = minf(reach, -from.y / way.y)
+	var a := Vector2(from.x, from.z)
+	var flat := Vector2(way.x, way.z)
+	if flat.length() < 0.001:
+		return reach
+	for w in walls:
+		var cross: Variant = Geometry2D.segment_intersects_segment(a, a + flat * reach, w[0], w[1])
+		if cross != null:
+			var along := a.distance_to(cross) / flat.length()
+			if from.y + way.y * along < high:
+				reach = along
+	return reach
+
+
+func spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for t in targets:
+		out.append(t.position)
+	return out
 
 
 func light(i: int) -> void:

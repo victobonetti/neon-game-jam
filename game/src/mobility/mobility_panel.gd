@@ -1,13 +1,13 @@
 class_name MobilityPanel
 extends Control
-## AJUSTE DA MOTO (ADR-179): os três perfis no alto, os números por assunto, os testes do guia e o código para
+## AJUSTE DA MOTO (ADR-179): os perfis no alto, os números por assunto, os testes do guia e o código para
 ## mandar o ajuste a alguém. Tudo vale na hora; o campo fica parado enquanto está aberto.
 
 signal closed
 signal left
 
 const LEFT := 128.0
-const TESTS := "TESTES DO GUIA"
+const TESTS := "TESTES"
 const CODE := "CÓDIGO"
 
 var tune: MobilityTune
@@ -36,13 +36,13 @@ func _init(p_tune: MobilityTune) -> void:
 	top.add_theme_constant_override("separation", 6)
 	page.body.add_child(top)
 	for i in MobilityTune.NAMES.size():
-		var b := MenuPage.button(MobilityTune.NAMES[i], 82.0, func() -> void:
+		var b := MenuPage.button(MobilityTune.NAMES[i], 74.0, func() -> void:
 			tune.use(i)
 			show_group(_at))
 		_profiles.append(b)
 		top.add_child(b)
-	_scheme = MenuPage.button("", 240.0, func() -> void:
-		tune.scheme = MobilityTune.BARS if tune.scheme == MobilityTune.CAMERA else MobilityTune.CAMERA
+	_scheme = MenuPage.button("", 180.0, func() -> void:
+		tune.scheme = (tune.scheme + 1) % MobilityTune.SCHEMES.size()
 		show_group(_at))
 	top.add_child(_scheme)
 	var columns := HBoxContainer.new()
@@ -51,7 +51,7 @@ func _init(p_tune: MobilityTune) -> void:
 	page.body.add_child(columns)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = LEFT
-	side.add_theme_constant_override("separation", 4)
+	side.add_theme_constant_override("separation", 2)
 	columns.add_child(side)
 	var groups: Array[String] = []
 	for row in MobilityTune.ROWS:
@@ -70,7 +70,7 @@ func _init(p_tune: MobilityTune) -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_list)
-	show_group("DIREÇÃO")
+	show_group("PLANADOR" if tune.scheme == MobilityTune.HOVER else "DIREÇÃO")
 
 
 func _ready() -> void:
@@ -116,7 +116,7 @@ func _refresh() -> void:
 		MenuPage.paint(_profiles[i], i == tune.base)
 	for name: String in _tabs:
 		MenuPage.paint(_tabs[name], name == _at)
-	_scheme.text = "DIREÇÃO: WASD PELA CÂMERA" if tune.scheme == MobilityTune.CAMERA else "DIREÇÃO: A/D NO GUIDÃO, W GÁS, S FREIO"
+	_scheme.text = ["DIREÇÃO: WASD PELA CÂMERA", "DIREÇÃO: PELO GUIDÃO", "DIREÇÃO: DESLIZA DE LADO"][tune.scheme]
 	_scheme.add_theme_font_size_override("font_size", 9)
 	_back_to.text = "VOLTAR AO %s" % MobilityTune.NAMES[tune.base]
 	_back_to.disabled = not tune.is_changed()
@@ -174,10 +174,10 @@ func _dress(slider: HSlider) -> void:
 
 
 func _show_tests() -> void:
-	_line(["TESTE", "GUIA", "ESTE AJUSTE"], 9, Color(TitleLogo.CREAM, 0.6))
+	_line(["TESTE", "ATUAL" if tune.scheme == MobilityTune.HOVER else "GUIA", "ESTE AJUSTE"], 9, Color(TitleLogo.CREAM, 0.6))
 	for r in MobilityTrials.run(tune):
 		_line([r.name, r.guide, r.got], 10, TitleLogo.CREAM)
-	var why := MenuPage.label("O jogo repete os testes da página 11 na conta, sem você pilotar.\nMude um número por vez e volte aqui.", 9, Color(TitleLogo.CREAM, 0.6))
+	var why := MenuPage.label("O jogo faz estes testes na conta, sem você pilotar.\nMude um número por vez e volte aqui.", 9, Color(TitleLogo.CREAM, 0.6))
 	_list.add_child(why)
 
 

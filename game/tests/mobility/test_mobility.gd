@@ -9,7 +9,7 @@ func _run(sim: MobilitySim, stick: Vector2, seconds: float, slide := false, view
 		sim.step(stick, view, slide, false, DT)
 
 
-func _launched(i := 2) -> MobilitySim:
+func _launched(i := 3) -> MobilitySim:
 	var sim := MobilitySim.new(MobilityTune.profile(i))
 	_run(sim, Vector2(0, 1), 1.0)
 	return sim
@@ -17,22 +17,22 @@ func _launched(i := 2) -> MobilitySim:
 
 ## Os números medidos do guia, página 11.
 func test_vespera_hits_the_guide() -> void:
-	var sim := MobilitySim.new(MobilityTune.profile(2))
+	var sim := MobilitySim.new(MobilityTune.profile(3))
 	_run(sim, Vector2(0, 1), 0.5)
 	assert_almost_eq(sim.speed() * 3.6, 133.0, 3.0)
 	_run(sim, Vector2(0, 1), 0.5)
 	assert_almost_eq(sim.speed() * 3.6, 234.0, 3.0)
 	_run(sim, Vector2.ZERO, 0.5)
 	assert_almost_eq(sim.speed() * 3.6, 193.0, 3.0)
-	var turn := MobilityTrials.time_to_turn(MobilityTune.profile(2))
+	var turn := MobilityTrials.time_to_turn(MobilityTune.profile(3))
 	assert_almost_eq(turn.x, 0.71, 0.04)
 	assert_true(turn.y > 0.3, "a trajetória abre")
-	assert_eq(MobilityTrials.run(MobilityTune.profile(2)).size(), 8)
+	assert_eq(MobilityTrials.run(MobilityTune.profile(3)).size(), 8)
 
 
 func test_current_bike_goes_where_the_nose_points() -> void:
-	assert_true(MobilityTrials.time_to_turn(MobilityTune.profile(0)).y < 0.06)
-	var sim := _launched(0)
+	assert_true(MobilityTrials.time_to_turn(MobilityTune.profile(1)).y < 0.06)
+	var sim := _launched(1)
 	assert_almost_eq(sim.speed() * 3.6, 52.0, 3.0)
 
 
@@ -88,25 +88,25 @@ func test_dash_moves_without_turning() -> void:
 
 
 func test_walls_hold_at_any_speed() -> void:
-	var sim := MobilitySim.new(MobilityTune.profile(2))
+	var sim := MobilitySim.new(MobilityTune.profile(3))
 	sim.walls = [PackedVector2Array([Vector2(-50, -20), Vector2(50, -20)])]
 	sim.vel = Vector2(0, -400)
 	sim.step(Vector2.ZERO, 0.0, false, false, 0.05)
 	assert_true(sim.pos.y > -20.0)
 	assert_true(sim.events.has(&"wall"))
-	sim = MobilitySim.new(MobilityTune.profile(2))
+	sim = MobilitySim.new(MobilityTune.profile(3))
 	sim.bound = 30.0
 	_run(sim, Vector2(0, 1), 3.0)
 	assert_almost_eq(sim.pos.y, -30.0, 0.01)
 
 
 func test_code_round_trip() -> void:
-	var a := MobilityTune.profile(1)
+	var a := MobilityTune.profile(2)
 	a.scheme = MobilityTune.CAMERA
 	a.put(&"grip", 7.3)
 	a.put(&"top", 9999.0)
 	var b := MobilityTune.new()
-	b.use(2)
+	b.use(3)
 	assert_true(b.read("  " + a.code() + "\n"))
 	assert_eq(b.values, a.values)
 	assert_eq(b.scheme, a.scheme)
@@ -132,9 +132,11 @@ func test_every_profile_fits_the_table() -> void:
 ## Separado do jogo: a pasta não usa a sessão, o árbitro nem a rede, e o jogo não usa a pasta.
 func test_stays_apart_from_the_game() -> void:
 	for file in DirAccess.get_files_at("res://src/mobility"):
+		if file in ["mobility_net.gd", "mobility_lobby.gd"]:  # endereço e apelido do online (ADR-181)
+			continue
 		if file.ends_with(".gd"):
 			var text := FileAccess.get_file_as_string("res://src/mobility/" + file)
-			for word: String in ["Pvp", "src/core/", "MatchLoader", "CampaignRun"]:
+			for word: String in ["PvpClient", "PvpMatch", "src/core/", "MatchLoader", "CampaignRun"]:
 				assert_false(text.contains(word), "%s usa %s" % [file, word])
 	for file: String in ["res://src/vehicle/bike_sim.gd", "res://src/vehicle/bike.gd", "res://src/vehicle/bike_stats.gd"]:
 		assert_false(FileAccess.get_file_as_string(file).contains("Mobility"), file)
@@ -145,8 +147,137 @@ func test_menu_opens_it() -> void:
 	assert_true(boot.has_node("%MobilityButton"))
 	boot.free()
 	assert_true(ResourceLoader.exists("res://src/mobility/mobility_test.tscn"))
-	var panel := MobilityPanel.new(MobilityTune.profile(2))
-	for name: String in ["MOTOR", "DIREÇÃO", "MANOBRAS", "CORPO E CÂMERA", MobilityPanel.TESTS]:
+	var panel := MobilityPanel.new(MobilityTune.profile(3))
+	for name: String in ["PLANADOR", "MOTOR", "DIREÇÃO", "MANOBRAS", "CORPO E CÂMERA", MobilityPanel.TESTS]:
 		panel.show_group(name)
 		assert_true(panel._list.get_child_count() > 3, name)
 	panel.free()
+
+
+# --- PLANADOR (ADR-181) ------------------------------------------------------------------------------
+
+## Apertar para o lado desliza para o lado; o nariz fica onde a mira está.
+func test_hover_slides_without_turning() -> void:
+	for view: float in [0.0, 1.2, -2.5]:
+		var sim := MobilitySim.new(MobilityTune.profile(MobilityTune.HOVERING))
+		sim.reset(Vector2.ZERO, view)
+		_run(sim, Vector2.LEFT, 1.0, false, view)
+		assert_almost_eq(sim.yaw, view, 0.001)
+		var left := MobilitySim.dir(view - PI / 2)
+		assert_true(sim.pos.normalized().dot(left) > 0.999, "anda reto para a esquerda da mira")
+		assert_true(sim.pos.length() > 15.0)
+		assert_true(sim.lean < -0.2, "deita para o lado em que vai")
+		_run(sim, Vector2.ZERO, 2.0, false, view)
+		assert_eq(sim.speed(), 0.0)
+
+
+func test_hover_nose_follows_the_aim() -> void:
+	var sim := MobilitySim.new(MobilityTune.profile(MobilityTune.HOVERING))
+	_run(sim, Vector2(0, 1), 1.0)
+	_run(sim, Vector2(0, 1), 0.25, false, PI / 2)
+	assert_almost_eq(sim.yaw, PI / 2, 0.03)
+	var now := MobilityTune.profile(MobilityTune.NOW)
+	var fresh := MobilityTune.profile(MobilityTune.HOVERING)
+	assert_true(MobilityTrials.sidestep(fresh, 0.4) > 4.0 * MobilityTrials.sidestep(now, 0.4), "sai de lado bem antes da moto de hoje")
+	assert_eq(MobilityTrials.run(fresh).size(), 8)
+
+
+func test_hover_space_dashes() -> void:
+	var sim := MobilitySim.new(MobilityTune.profile(MobilityTune.HOVERING))
+	sim.step(Vector2.RIGHT, 0.0, true, false, DT)
+	assert_eq(sim.move, MobilitySim.Move.DASH)
+	assert_almost_eq(sim.energy, 75.0, 0.5)
+
+
+# --- PvP (ADR-181) -----------------------------------------------------------------------------------
+
+class Peer:
+	extends RefCounted
+	var heard: Array[Dictionary] = []
+	var states := 0
+	func send_json(d: Dictionary) -> void:
+		heard.append(d)
+	func send_bytes(_b: PackedByteArray) -> void:
+		states += 1
+	func last(kind: String) -> Dictionary:
+		for i in range(heard.size() - 1, -1, -1):
+			if heard[i].m == kind:
+				return heard[i]
+		return {}
+
+
+func _state(x: float, z: float) -> PackedByteArray:
+	return PackedFloat32Array([x, z, 0, 0, 0, 0, 0, 0, 0]).to_byte_array()
+
+
+func test_room_counts_life_and_score() -> void:
+	var room := MobilityRoom.new()
+	var a := Peer.new()
+	var b := Peer.new()
+	room.enter(a, "A", 0.0)
+	room.enter(b, "B", 0.0)
+	assert_eq(b.last("lab_room").players.size(), 2)
+	assert_true((room.seats[0].at as Vector2).distance_to(room.seats[1].at) > 80.0, "nascem longe")
+	assert_true(room.state(a, _state(0, 0)) and room.state(b, _state(10, 0)))
+	assert_eq(b.states, 1)
+	assert_false(room.state(a, _state(NAN, 0)))
+	assert_false(room.state(a, _state(500, 0)))
+	assert_false(room.state(a, PackedByteArray([1, 2, 3])))
+	var shot := {"to": [10.0, 1.0, 0.0], "hit": 1}
+	room.fire(a, shot, 1.0)
+	assert_eq(room.seats[1].hp, 100, "protegido ao voltar")
+	room.fire(a, shot, 2.0)
+	assert_eq(room.seats[1].hp, 80)
+	room.fire(a, shot, 2.05)
+	assert_eq(room.seats[1].hp, 80, "cedo demais")
+	room.fire(a, {"to": [60.0, 1.0, 0.0], "hit": 1}, 3.0)
+	assert_eq(room.seats[1].hp, 80, "longe do alvo")
+	for bad: Dictionary in [{}, {"to": "x"}, {"to": [1, 2]}, {"to": [NAN, 0, 0], "hit": 1}, {"to": [10, 1, 0], "hit": "z"}, {"to": [10, 1, 0], "hit": 7}, {"to": [10, 1, 0], "hit": 0}]:
+		room.fire(a, bad, 4.0)
+	assert_eq(room.seats[1].hp, 80)
+	for i in 4:
+		room.fire(a, shot, 5.0 + i)
+	assert_eq(room.seats[1].hp, 0)
+	assert_eq(int(b.last("lab_kill").by), 0)
+	room.fire(b, {"to": [0.0, 1.0, 0.0], "hit": 0}, 8.5)
+	assert_eq(room.seats[0].hp, 100, "caído não atira")
+	room.tick(9.0)
+	assert_eq(room.seats[1].hp, 0)
+	room.tick(11.0)
+	assert_eq(room.seats[1].hp, 100)
+	assert_eq(room.seats[0].k, 1)
+
+
+func test_room_ends_and_starts_again() -> void:
+	var room := MobilityRoom.new()
+	var a := Peer.new()
+	var b := Peer.new()
+	room.enter(a, "A", 0.0)
+	room.enter(b, "B", 0.0)
+	room.seats[0].k = MobilityRoom.GOAL - 1
+	room.state(b, _state(10, 0))
+	for i in 5:
+		room.fire(a, {"to": [10.0, 1.0, 0.0], "hit": 1}, 2.0 + i)
+	assert_eq(int(b.last("lab_end").winner), 0)
+	room.tick(7.0)
+	assert_eq(room.seats[0].hp, 0)
+	room.tick(12.5)
+	assert_eq(room.seats[0].k, 0)
+	assert_eq(room.seats[0].hp, 100)
+	assert_eq(room.seats[1].hp, 100)
+	room.leave(a)
+	room.leave(b)
+	assert_eq(room.count(), 0)
+
+
+func test_arena_spawns_are_free_and_covers_stop_shots() -> void:
+	var field := MobilityField.new(true)
+	for i in MobilityRoom.SPAWNS:
+		var p := MobilityRoom.spawn(i)
+		for w in field.walls:
+			assert_true(Geometry2D.get_closest_point_to_segment(Vector2(p[0], p[1]), w[0], w[1]).distance_to(Vector2(p[0], p[1])) > 4.0, "lugar %d livre" % i)
+		assert_true(MobilitySim.dir(p[2]).dot(-Vector2(p[0], p[1]).normalized()) > 0.99, "olha para o meio")
+	var behind: Array[Vector3] = [Vector3(0, 1, -15)]
+	assert_eq(field.aim(Vector3(0, 1.4, 15), Vector3.FORWARD, behind, 1.0)[1], -1, "o bloco do meio segura")
+	assert_eq(field.aim(Vector3(0, 1.4, -8), Vector3.FORWARD, behind, 1.0)[1], 0)
+	field.free()

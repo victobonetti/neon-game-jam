@@ -6,6 +6,7 @@ const RANGE := 46.0
 const LOOK := 0.0052
 const BUTTONS := {&"slide": [Vector2(-52, -52), 34.0, "SLIDE"], &"dash": [Vector2(-128, -34), 25.0, "IMPULSO"], &"fire": [Vector2(-44, -128), 25.0, "TIRO"]}
 
+var hover := false  ## no PLANADOR só há um botão de manobra
 var stick := Vector2.ZERO
 var look := Vector2.ZERO
 var held := {}  ## dedo → &"stick", &"look" ou um botão
@@ -64,6 +65,8 @@ func _press(finger: int, at: Vector2) -> void:
 	if at.y < 60.0:
 		return  # os botões do alto
 	for id: StringName in BUTTONS:
+		if hover and id == &"dash":
+			continue
 		if at.distance_to(size + BUTTONS[id][0]) < float(BUTTONS[id][1]) + 6.0:
 			held[finger] = id
 			_tapped[id] = true
@@ -86,8 +89,10 @@ func _draw() -> void:
 	draw_arc(base, RANGE, 0.0, TAU, 32, Color(TitleLogo.CREAM, 0.4), 1.5)
 	draw_circle(base + stick * Vector2(1, -1) * RANGE, 15.0, Color(TitleLogo.CREAM, 0.6))
 	for id: StringName in BUTTONS:
+		if hover and id == &"dash":
+			continue
 		var c: Vector2 = size + BUTTONS[id][0]
 		var r: float = BUTTONS[id][1]
 		draw_circle(c, r, Color(TitleLogo.RED if holds(id) else MenuPage.FIELD, 0.65))
 		draw_arc(c, r, 0.0, TAU, 32, Color(TitleLogo.CREAM, 0.6), 1.5)
-		draw_string(font, c + Vector2(-r, 3.0), BUTTONS[id][2], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 8, TitleLogo.CREAM)
+		draw_string(font, c + Vector2(-r, 3.0), "IMPULSO" if hover and id == &"slide" else BUTTONS[id][2], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 8, TitleLogo.CREAM)

@@ -7,6 +7,12 @@ const PATH := "user://mobilidade.cfg"
 const PREFIX := "NM1:"
 const CAMERA := 0  ## WASD aponta para onde ir, a partir da câmera
 const BARS := 1  ## A e D viram o guidão, W acelera, S freia
+const HOVER := 2  ## o nariz segue a mira; WASD desliza para os lados, sem virar (ADR-181)
+const SCHEMES: Array[String] = ["camera", "guidao", "planador"]  ## no código
+const HOVERING := 0
+const NOW := 1
+const HEAVY := 2
+const VESPERA := 3
 
 ## Uma linha por número: grupo, chave, nome, unidade, menor, maior, passo, e o que muda ao subir.
 const ROWS: Array[Array] = [
@@ -19,6 +25,11 @@ const ROWS: Array[Array] = [
 	["DIREÇÃO", &"response", "RESPOSTA DO CHASSI", "/s", 1.0, 40.0, 0.5, "Alto: o nariz obedece na hora. Baixo: a moto pesa"],
 	["DIREÇÃO", &"grip", "ADERÊNCIA", "/s", 0.5, 40.0, 0.1, "Alto: anda para onde o nariz aponta. Baixo: a trajetória abre"],
 	["DIREÇÃO", &"scrub", "PERDA NA CURVA", "/s", 0.0, 4.0, 0.05, "Velocidade que o pneu gasta quando anda de lado"],
+	["PLANADOR", &"strafe", "VELOCIDADE DE LADO", "km/h", 20.0, 300.0, 1.0, "O teto com A ou D"],
+	["PLANADOR", &"back", "VELOCIDADE DE RÉ", "km/h", 0.0, 300.0, 1.0, "O teto com S"],
+	["PLANADOR", &"agility", "AGILIDADE", "/s", 0.5, 20.0, 0.1, "Alto: obedece na hora. Baixo: ganha embalo aos poucos"],
+	["PLANADOR", &"halt", "FREIO AO SOLTAR", "/s", 0.1, 20.0, 0.1, "Alto: para seco. Baixo: continua deslizando"],
+	["PLANADOR", &"aim", "NARIZ SEGUE A MIRA", "/s", 2.0, 40.0, 0.5, "Alto: aponta junto com o mouse"],
 	["MANOBRAS", &"dash", "IMPULSO: DISTÂNCIA", "m", 0.0, 20.0, 0.5, "Zero desliga o impulso"],
 	["MANOBRAS", &"dash_time", "IMPULSO: DURAÇÃO", "s", 0.08, 0.6, 0.005, ""],
 	["MANOBRAS", &"dash_cost", "IMPULSO: ENERGIA", "EN", 0.0, 100.0, 1.0, "De 100. Volta 25 por segundo"],
@@ -38,27 +49,31 @@ const ROWS: Array[Array] = [
 	["CORPO E CÂMERA", &"fov_open", "ABERTURA NA MÁXIMA", "°", 0.0, 30.0, 1.0, "Quanto o campo de visão abre"],
 ]
 
-const NAMES: Array[String] = ["ATUAL", "PESADA", "VÉSPERA"]
+const NAMES: Array[String] = ["PLANADOR", "ATUAL", "PESADA", "VÉSPERA"]
 const ABOUT: Array[String] = [
+	"Sem rodas: o nariz segue a mira, e A e D deslizam de lado sem virar.",
 	"Imita a moto do jogo: vai sempre para onde o nariz aponta.",
 	"Meio-termo: a trajetória atrasa e a derrapagem guarda mais velocidade.",
 	"Os números do guia. Onde ele não diz, é estimativa: máxima, distância do impulso e aderência.",
 ]
 const PROFILES: Array[Dictionary] = [
+	{"scheme": HOVER, "top": 190.0, "push": 28.0, "coast": 0.22, "brake": 47.5, "turn_slow": 190.0, "turn_fast": 75.0, "response": 7.0, "grip": 6.0, "scrub": 0.3,
+		"dash": 8.0, "dash_time": 0.22, "dash_cost": 25.0, "slide_time": 0.36, "slide_angle": 42.0, "slide_shift": 18.0, "slide_keep": 92.0, "hold_at": 0.16, "spin_time": 0.62, "spin_keep": 65.0,
+		"lean": 26.0, "lean_rate": 9.0, "wheelie": 4.0, "cam_back": 4.8, "cam_pull": 1.0, "fov": 70.0, "fov_open": 10.0, "strafe": 120.0, "back": 90.0, "agility": 3.5, "halt": 4.0, "aim": 18.0},
 	{"scheme": BARS, "top": 209.0, "push": 15.0, "coast": 0.12, "brake": 47.5, "turn_slow": 190.0, "turn_fast": 46.0, "response": 9.0, "grip": 40.0, "scrub": 0.0,
 		"dash": 0.0, "dash_time": 0.205, "dash_cost": 20.0, "slide_time": 0.4, "slide_angle": 46.0, "slide_shift": 0.0, "slide_keep": 75.0, "hold_at": 0.16, "spin_time": 0.82, "spin_keep": 45.0,
-		"lean": 40.0, "lean_rate": 11.0, "wheelie": 0.0, "cam_back": 4.4, "cam_pull": 0.8, "fov": 69.0, "fov_open": 13.0},
+		"lean": 40.0, "lean_rate": 11.0, "wheelie": 0.0, "cam_back": 4.4, "cam_pull": 0.8, "fov": 69.0, "fov_open": 13.0, "strafe": 120.0, "back": 90.0, "agility": 3.5, "halt": 4.0, "aim": 18.0},
 	{"scheme": BARS, "top": 230.0, "push": 28.0, "coast": 0.22, "brake": 47.5, "turn_slow": 190.0, "turn_fast": 75.0, "response": 7.0, "grip": 6.0, "scrub": 0.3,
 		"dash": 4.5, "dash_time": 0.205, "dash_cost": 25.0, "slide_time": 0.36, "slide_angle": 42.0, "slide_shift": 18.0, "slide_keep": 92.0, "hold_at": 0.16, "spin_time": 0.62, "spin_keep": 65.0,
-		"lean": 40.0, "lean_rate": 8.0, "wheelie": 5.0, "cam_back": 4.6, "cam_pull": 1.2, "fov": 69.0, "fov_open": 14.0},
+		"lean": 40.0, "lean_rate": 8.0, "wheelie": 5.0, "cam_back": 4.6, "cam_pull": 1.2, "fov": 69.0, "fov_open": 14.0, "strafe": 120.0, "back": 90.0, "agility": 3.5, "halt": 4.0, "aim": 18.0},
 	{"scheme": CAMERA, "top": 361.0, "push": 77.5, "coast": 0.385, "brake": 60.0, "turn_slow": 170.0, "turn_fast": 140.0, "response": 10.0, "grip": 4.0, "scrub": 0.2,
 		"dash": 7.0, "dash_time": 0.205, "dash_cost": 20.0, "slide_time": 0.32, "slide_angle": 45.0, "slide_shift": 30.0, "slide_keep": 94.0, "hold_at": 0.16, "spin_time": 0.48, "spin_keep": 78.0,
-		"lean": 37.5, "lean_rate": 8.0, "wheelie": 7.0, "cam_back": 4.8, "cam_pull": 1.8, "fov": 68.0, "fov_open": 16.0},
+		"lean": 37.5, "lean_rate": 8.0, "wheelie": 7.0, "cam_back": 4.8, "cam_pull": 1.8, "fov": 68.0, "fov_open": 16.0, "strafe": 120.0, "back": 90.0, "agility": 3.5, "halt": 4.0, "aim": 18.0},
 ]
 
-var scheme := CAMERA
+var scheme := HOVER
 var values := {}  ## chave → número, na unidade da tabela
-var base := 2  ## o perfil de onde ele saiu
+var base := HOVERING  ## o perfil de onde ele saiu
 
 
 static func profile(i: int) -> MobilityTune:
@@ -99,7 +114,7 @@ func title() -> String:
 
 ## O ajuste num texto curto: o perfil e só o que mudou nele.
 func code() -> String:
-	var parts: PackedStringArray = [NAMES[base], "guidao" if scheme == BARS else "camera"]
+	var parts: PackedStringArray = [NAMES[base], SCHEMES[scheme]]
 	for row in ROWS:
 		if changed(row[1]):
 			parts.append("%s=%s" % [row[1], String.num(num(row[1]), 4)])
@@ -113,10 +128,10 @@ func read(text: String) -> bool:
 		return false
 	var parts := text.trim_prefix(PREFIX).split(";")
 	var from := NAMES.find(parts[0])
-	if from < 0 or parts.size() < 2 or not parts[1] in ["guidao", "camera"]:
+	if from < 0 or parts.size() < 2 or not SCHEMES.has(parts[1]):
 		return false
 	var next := MobilityTune.profile(from)
-	next.scheme = BARS if parts[1] == "guidao" else CAMERA
+	next.scheme = SCHEMES.find(parts[1])
 	for part in parts.slice(2):
 		var pair := part.split("=")
 		if pair.size() != 2 or not next.values.has(StringName(pair[0])) or not pair[1].is_valid_float():
@@ -131,12 +146,15 @@ func read(text: String) -> bool:
 func store() -> void:
 	var file := ConfigFile.new()
 	file.set_value("moto", "codigo", code())
+	file.set_value("moto", "planador", true)
 	file.save(PATH)
 
 
+## O último ajuste usado. Na primeira vez com o PLANADOR ele abre na frente, a menos que haja um ajuste próprio.
 static func stored() -> MobilityTune:
-	var t := MobilityTune.profile(2)
+	var t := MobilityTune.profile(HOVERING)
 	var file := ConfigFile.new()
-	if file.load(PATH) == OK:
-		t.read(str(file.get_value("moto", "codigo", "")))
+	if file.load(PATH) == OK and t.read(str(file.get_value("moto", "codigo", ""))):
+		if not t.is_changed() and not file.get_value("moto", "planador", false):
+			t.use(HOVERING)
 	return t
