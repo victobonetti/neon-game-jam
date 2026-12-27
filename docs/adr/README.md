@@ -185,6 +185,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [176](ADR-176-arremesso-e-fenix.md) | Arremesso do escudo e FÊNIX mais fracos | Aceito |
 | [177](ADR-177-braco-acompanha-a-mira.md) | Em primeira pessoa, o tronco gira com a mira | Aceito |
 | [178](ADR-178-drone-a-vista.md) | O drone aparece para quem ele persegue | Aceito |
+| [179](ADR-179-nova-mobilidade-test.md) | NOVA MOBILIDADE TEST: um campo de provas da moto, separado do jogo | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 
