@@ -3,10 +3,10 @@ extends "res://tests/test_case.gd"
 
 
 ## ADR-123: quatro modos, nesta ordem; embaixo, o histórico (ADR-134).
-func test_menu_has_the_four_modes() -> void:
+func test_menu_order() -> void:
 	var boot: Node = (load("res://src/boot/boot.tscn") as PackedScene).instantiate()
 	var names := boot.get_node("Menu").get_children().map(func(n: Node) -> String: return (n as Button).text)
-	assert_eq(names, ["ONLINE", "ROGUELIKE", "TUTORIAL", "SANDBOX", "HISTÓRICO"])
+	assert_eq(names, ["ONLINE", "ROGUELIKE", "TUTORIAL", "SANDBOX", "NOVA MOBILIDADE TEST", "HISTÓRICO"])
 	boot.free()
 
 
