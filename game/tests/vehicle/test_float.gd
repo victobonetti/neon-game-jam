@@ -36,17 +36,16 @@ func test_the_stick_moves_and_the_aim_stays() -> void:
 		var went := (sim.world_position() - from).normalized()
 		assert_true(went.dot(look * way.y + right * way.x) > 0.93, "%s: foi para %s" % [way, went])
 		assert_true(sim.aim.angle_to(look) < 0.02, "%s: continua olhando para o mesmo lugar" % way)
-		if way.y >= 0.0:
-			assert_true(sim.hull_vector().dot(went) > 0.9, "%s: a moto aponta para onde anda" % way)
+		assert_true(sim.pose().basis.z.dot(look) < -0.98, "%s: e a moto continua virada para a mira" % way)
 
 
 func test_turning_the_aim_does_not_turn_the_ride() -> void:
 	var sim := _bike(RingTrack.new(90.0, 40.0, 0.0, 0.0))
 	_go(sim, Vector2(0, 1), 1.0)
-	var hull := sim.hull_vector()
+	var going := sim.forward_vector()
 	sim.turn_aim(0.8)
-	assert_true(sim.hull_vector().angle_to(hull) < 0.01, "o casco fica")
-	assert_almost_eq(sim.aim.angle_to(hull), 0.8, 0.05, "a mira vira")
+	assert_true(sim.forward_vector().angle_to(going) < 0.01, "o embalo fica")
+	assert_almost_eq((-sim.pose().basis.z).angle_to(going), 0.8, 0.05, "a moto vira com a mira")
 
 
 func test_let_go_and_it_stops() -> void:

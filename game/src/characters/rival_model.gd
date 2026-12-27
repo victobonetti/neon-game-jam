@@ -27,10 +27,8 @@ const GLASS := Color(0.25, 0.3, 0.75, 0.5)
 const LANCE_GRIP := LanceState.HAND
 const HIPS := RiderBody.PELVIS
 
-const HULL_PIVOT := Vector3(0, 0, 0.25)  ## o casco gira debaixo do banco (ADR-182)
 const BOB := 0.025  ## m
 const REST := 0.24  ## m do chão, para a moto sem simulação (tela de início)
-const LET_GO := Vector2(0.65, 1.1)  ## rad de casco virado: a mão direita larga o guidão
 const LIVERY_SUN := preload("res://src/vehicle/livery/side_sun.png")
 const LIVERY_BOLT := preload("res://src/vehicle/livery/side_bolt.png")
 const LIVERY_MOON := preload("res://src/vehicle/livery/side_moon.png")
@@ -41,9 +39,8 @@ const SPIN_MAX := 26.0  ## rad/s: acima disso os raios pareceriam parados na tel
 ## A moto se mexe (ADR-112): a frente vira com o guidão, o cartucho do garfo e a balança trabalham.
 var sim: BikeSim  ## de quem é esta moto; sem ela (tela de início) a moto fica parada
 var ride := BikeMotion.new()
-var hull: Node3D  ## tudo que é da moto: vira para onde ela anda, debaixo de quem mira (ADR-182)
+var hull: Node3D  ## tudo que é da moto
 var _front: Node3D
-var _saddle := 0.0  ## rad: quanto as pernas viraram com o banco
 var _mirrors: Array[Node3D] = []  ## caem com a moto muito batida
 var _flames: MeshInstance3D  ## estouro do escape
 var _pop := 0.0
@@ -429,7 +426,6 @@ func _move_bike(delta: float) -> void:
 	ride.step(delta, {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate, "lean": sim.lean, "slide": sim.slide,
 			"air": air, "fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0, "boost": sim.boost_speed > 0.0})
 	_front.transform = ride.bars()
-	hull.transform = LimbIk.about(HULL_PIVOT, Basis(Vector3.UP, -sim.nose)) if sim.hover else Transform3D.IDENTITY
 	_pull = _pull + delta if _accel > 5.0 else (0.0 if _pop > 0.0 else maxf(0.0, _pull - delta * 2.0))
 	if _pull > 0.5 and _accel < 1.0:
 		_pull = 0.0
@@ -438,20 +434,6 @@ func _move_bike(delta: float) -> void:
 	_flames.visible = _pop > 0.0 and fmod(_pop, 0.16) > 0.07
 	if _flames.visible:
 		_flames.scale = Vector3(1, 1, 0.6 + 0.5 * absf(sin(_time * 57.0)))
-
-
-## O corpo mira para um lado e a moto aponta para outro: as pernas vão com o banco, até de costas para ele, e o
-## tronco torce de volta.
-func _sit(delta: float, p: Dictionary) -> void:
-	var goal := sim.nose
-	if absf(goal) > PI * 0.5:
-		goal -= PI * signf(goal)
-	if absf(goal) > 1.2 and goal * _saddle < 0.0:
-		goal = clampf(goal + PI * signf(_saddle), -1.8, 1.8)  # de través, não troca de perna à toa
-	_saddle = lerpf(_saddle, goal, 1.0 - exp(-12.0 * delta))
-	p.saddle = -_saddle
-	p.seat = hull.transform * RiderBody.PELVIS - RiderBody.PELVIS
-	p.loose = smoothstep(LET_GO.x, LET_GO.y, absf(sim.nose))
 
 
 ## Leva do espaço da simulação para o do quadro, que a suspensão tirou do lugar.
@@ -509,9 +491,7 @@ func _measure(delta: float) -> void:
 func _ride(delta: float) -> void:
 	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate}
 	if sim != null:
-		p.merge({"bars": hull.transform * ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
-		if sim.hover:
-			_sit(delta, p)
+		p.merge({"bars": ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
 	_gun_kick = move_toward(_gun_kick, 0.0, delta * 5.0)
 	if _hold is Transform3D:
 		p.grip = _hold

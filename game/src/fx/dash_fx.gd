@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 func _burst(sim: BikeSim, i: int) -> void:
 	var up := sim.surface_up()
 	var at := sim.world_position() + up * 0.35
-	var way := sim.hull_vector()
+	var way := sim.dash_way()
 	var side := way.cross(up)
 	for k in 14:
 		var out := side * randf_range(-3.0, 3.0) - way * randf_range(2.0, 7.0) + up * randf_range(0.2, 1.4)

@@ -4,6 +4,10 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.35", "title": "DE FRENTE PARA A MIRA", "lines": [
+		"A moto voltou a apontar para onde você mira. Andar de lado e de ré não vira mais ela.",
+		"Esquiva, trava de mira e teclas não mudaram.",
+	]},
 	{"v": "0.7.34", "title": "SEM RODAS", "lines": [
 		"A moto que flutua agora é a do jogo todo: ela anda para qualquer lado sem perder a mira. O casco aponta para onde você anda.",
 		"ESPAÇO é a esquiva: salta para o lado em que você anda, ou para a frente. Você fica branco e nada te acerta por um instante. Recarrega em 3 segundos.",

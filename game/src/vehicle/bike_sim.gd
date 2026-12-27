@@ -28,7 +28,6 @@ var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usa
 var hover := false
 var lift := 0.0  ## m acima do piso
 var aim := Vector3.FORWARD  ## mundo, no plano do piso: para onde quem joga olha. WASD é em relação a isto
-var nose := 0.0  ## rad: o casco em relação a `aim`, + = direita
 var dash_wait := 0.0  ## s até ter esquiva de novo
 var dodge := 0.0  ## s sem levar nada, no começo da esquiva
 var _dash_t := INF
@@ -282,7 +281,6 @@ func float_on() -> void:
 ## A mira volta para o sentido em que a moto está na pista (largada, volta de uma queda).
 func face_forward() -> void:
 	aim = forward_vector()
-	nose = 0.0
 	_aim_up = surface_up()
 
 
@@ -318,20 +316,16 @@ func facing() -> int:
 	return (1 if aim.dot(track.tangent(s)) >= 0.0 else -1) if hover else direction
 
 
-## Gira a mira (rad, + = esquerda, como o olhar). O casco fica onde estava no mundo.
+## Gira a mira, e a moto com ela (rad, + = esquerda, como o olhar).
 func turn_aim(by: float) -> void:
 	aim = aim.rotated(surface_up(), by).normalized()
-	nose = wrapf(nose + by, -PI, PI)
 
 
-## A pose de quem leva o golpe: a moto deitada para onde o casco aponta. `pose` é a de quem ataca, na mira.
-func hull_pose() -> Transform3D:
-	return pose() * Transform3D(Basis(Vector3.UP, -nose), Vector3.ZERO) if hover else pose()
-
-
-## Para onde o casco aponta.
-func hull_vector() -> Vector3:
-	return aim.rotated(surface_up(), -nose) if hover else visual_forward()
+## Para onde vai a esquiva. No espelho de outro jogador só dá para ver o rumo em que ele anda.
+func dash_way() -> Vector3:
+	if _dash_t < INF:
+		return _dash_dir
+	return forward_vector() if speed > 4.0 else visual_forward()
 
 
 ## 0 a 1: quanto da esquiva já carregou.
@@ -396,11 +390,8 @@ func _step_float(intent: BikeIntent, dt: float) -> void:
 	if not holding and boost_speed <= 0.0 and next.length() < 0.2:
 		next = Vector3.ZERO
 	_go(next)
-	var goal := atan2(stick.x, stick.y) if holding else (0.0 if boost_speed > 0.0 else nose)
-	var off := wrapf(goal - nose, -PI, PI)
-	nose = wrapf(nose + off * (1.0 - exp(-stats.hover_nose * dt)), -PI, PI)
 	var across := (want - vel).dot(side) / (top * stats.hover_side)
-	steering = lerpf(steering, clampf(off * 1.5, -1.0, 1.0), 1.0 - exp(-12.0 * dt))
+	steering = lerpf(steering, stick.x * 0.4, 1.0 - exp(-12.0 * dt))
 	var tilt := clampf(across * 0.7 + vel.dot(side) / top * 0.35 + _dash.dot(side) * 0.02, -1.0, 1.0)
 	lean = lerpf(lean, tilt * stats.hover_lean, 1.0 - exp(-9.0 * dt))
 
@@ -1149,7 +1140,6 @@ func _step_fallen(dt: float) -> void:
 	air_vel = Vector3.ZERO
 	aim = forward_vector()
 	_aim_up = surface_up()
-	nose = 0.0
 	events.append(&"respawn")
 
 

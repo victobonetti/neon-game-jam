@@ -9,7 +9,7 @@ const TYPE := 1
 const EVENTS: Array[StringName] = [&"launch", &"land", &"hard_land", &"crooked_land", &"smash", &"fall", &"respawn", &"field_in"]
 enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD, FLASH, BOLT, DRONE }  ## NUKE: `origin` é o alvo no chão
 const MAX_SHOTS := 12
-const HEAD_BYTES := 138
+const HEAD_BYTES := 134
 const SHOT_BYTES := 30
 const FLAG_BACK := 1
 const FLAG_ATTACK := 2
@@ -53,7 +53,6 @@ var vel := Vector3.ZERO  ## no ar
 var free_dir := Vector3.FORWARD
 var aim_dir := Vector3.FORWARD  ## mundo: para onde a arma de fogo aponta (visual)
 var body := Vector3.FORWARD  ## mundo: para onde o corpo do piloto está (ADR-182)
-var nose := 0.0  ## o casco, em relação ao corpo
 var dodge := 0.0  ## s que faltam da esquiva
 var assist_yaw := 0.0
 var aim_pitch := 0.0
@@ -76,7 +75,6 @@ func capture_sim(sim: BikeSim) -> void:
 	steering = sim.steering
 	slide = sim.slide
 	body = sim.visual_forward()
-	nose = sim.nose if sim.hover else 0.0
 	dodge = sim.dodge
 	yaw = sim.yaw
 	ghost = sim.ghost
@@ -102,7 +100,6 @@ func apply_sim(sim: BikeSim) -> void:
 	sim.steering = steering
 	sim.slide = slide
 	sim.aim = body
-	sim.nose = nose
 	sim.dodge = dodge
 	sim.yaw = yaw
 	sim.ghost = ghost
@@ -158,7 +155,7 @@ func write() -> PackedByteArray:
 		b.put_float(v)
 	for v: Vector3 in [pos, vel, free_dir, aim_dir, body]:
 		_put_vector(b, v)
-	for v: float in [assist_yaw, aim_pitch, magnet, nose, dodge]:
+	for v: float in [assist_yaw, aim_pitch, magnet, dodge]:
 		b.put_float(v)
 	b.put_u8(mini(shots.size(), MAX_SHOTS))
 	for i in mini(shots.size(), MAX_SHOTS):
@@ -213,7 +210,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.free_dir = _get_vector(b)
 	o.aim_dir = _get_vector(b)
 	o.body = _get_vector(b)
-	for i in 5:
+	for i in 4:
 		f.append(b.get_float())
 	for v in f:
 		if not is_finite(v):
@@ -239,8 +236,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.assist_yaw = clampf(f[11], -0.6, 0.6)
 	o.aim_pitch = clampf(f[12], -0.6, 0.6)
 	o.magnet = clampf(f[13], 0.0, 1.5)
-	o.nose = wrapf(f[14], -PI, PI)
-	o.dodge = clampf(f[15], 0.0, 1.0)
+	o.dodge = clampf(f[14], 0.0, 1.0)
 	b.seek(HEAD_BYTES)
 	for i in count:
 		var kind := b.get_u8()

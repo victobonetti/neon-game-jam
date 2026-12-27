@@ -122,7 +122,6 @@ func _correct() -> void:
 	sim.grip = _probe.grip
 	sim.hit_wall = _probe.hit_wall
 	sim.aim = _probe.aim if turned or gap > SNAP else sim.aim.slerp(_probe.aim, 0.5).normalized()
-	sim.nose = lerp_angle(sim.nose, _probe.nose, 0.4)
 	sim.dodge = _probe.dodge
 
 

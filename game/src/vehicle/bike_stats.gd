@@ -33,7 +33,6 @@ extends Resource
 @export var hover_back: float = 0.5  ## e de ré, a esta
 @export var hover_rate: float = 3.5  ## 1/s: com que rapidez pega o rumo pedido
 @export var hover_halt: float = 4.0  ## 1/s ao soltar
-@export var hover_nose: float = 12.0  ## 1/s: o casco vira para onde ela vai
 @export var hover_lean: float = 0.42  ## rad
 @export var dash_distance: float = 8.0  ## m da esquiva
 @export var dash_time: float = 0.24  ## s
