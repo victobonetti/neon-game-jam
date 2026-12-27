@@ -188,6 +188,10 @@ func _ready() -> void:
 	var fall_warning := FallWarning.new()
 	fall_warning.referee = referee
 	ui.add_child(fall_warning)
+	var drones := DroneAlert.new()
+	drones.referee = referee
+	drones.camera_owner = bike
+	ui.add_child(drones)
 	var incoming := IncomingFire.new()
 	incoming.camera_owner = bike
 	incoming.shooters = bullet_fx.shooters

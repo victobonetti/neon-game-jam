@@ -184,6 +184,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [175](ADR-175-reto-e-reto.md) | A moto segue reto; acompanhar a pista sozinha é opção | Aceito |
 | [176](ADR-176-arremesso-e-fenix.md) | Arremesso do escudo e FÊNIX mais fracos | Aceito |
 | [177](ADR-177-braco-acompanha-a-mira.md) | Em primeira pessoa, o tronco gira com a mira | Aceito |
+| [178](ADR-178-drone-a-vista.md) | O drone aparece para quem ele persegue | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

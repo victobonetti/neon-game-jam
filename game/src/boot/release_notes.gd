@@ -4,6 +4,12 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.30", "title": "DRONE À VISTA", "lines": [
+		"O drone que persegue você agora aparece maior e com um clarão vermelho atrás.",
+		"Quatro cantos na tela mostram a área em que uma bala o derruba. Eles piscam em branco quando você acerta.",
+		"Fora da sua visão, uma seta na borda aponta para ele.",
+		"Força, vida e bateria do drone não mudaram. Um golpe de perto também o derruba.",
+	]},
 	{"v": "0.7.29", "title": "RETO É RETO", "lines": [
 		"A moto não cola mais na pista: soltou a direção, ela segue reto, e a curva é você quem faz.",
 		"Prefere como era? CONFIGURAÇÕES > CURVA DA PISTA: LIVRE, COM AJUDA ou AUTOMÁTICA.",
