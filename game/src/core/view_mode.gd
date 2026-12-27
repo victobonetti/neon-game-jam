@@ -26,6 +26,20 @@ static func agility() -> float:
 	return AGILITY[steer]
 
 
+const CURVES := ["LIVRE", "COM AJUDA", "AUTOMÁTICA"]
+const FOLLOW: Array[float] = [0.0, 0.5, 1.0]
+static var curve: int = clampi(int(_value("curve", 0)), 0, 2)  ## a moto acompanha a curva da pista sozinha? (ADR-175)
+
+
+static func next_curve() -> void:
+	curve = (curve + 1) % CURVES.size()
+	_save("curve", curve)
+
+
+static func follow() -> float:
+	return FOLLOW[curve]
+
+
 static func toggle() -> void:
 	third = not third
 	_save("outside", third)

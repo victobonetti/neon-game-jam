@@ -45,6 +45,9 @@ const PELVIS := Vector3(0.0, 0.86, 0.3)
 const SHOULDER_L := Vector3(-0.21, 1.2, 0.05)
 const SHOULDER_R := Vector3(0.21, 1.19, 0.05)
 const HEAD := Vector3(0.0, 1.42, 0.05)
+const AXIS := Vector3(0.0, 1.2, 0.05)  ## o eixo em que o tronco gira com a mira, embaixo da cabeça
+const HAND_TURN := Vector2(-1.35, 2.0)  ## rad: até onde a mão da arma dá a volta (direita, esquerda)
+const CHEST_TURN := Vector2(-0.75, 1.75)  ## e o tronco: para a direita, a outra mão não larga o guidão
 const UPPER_LEN := 0.33
 const FORE_LEN := 0.31
 const HIP_L := Vector3(-0.14, 0.86, 0.3)
@@ -78,13 +81,18 @@ static func gun_hand_frame() -> Transform3D:
 	return grip_frame(GunModel.GRIP_CENTER, up, Vector3.LEFT, GunModel.GRIP_HALF)
 
 
-## A mão de quem aponta a arma (ADR-110): `hand` é o lugar dela apontando para a frente; olhando para o
-## lado, ela anda em volta do ombro com o braço, em vez de só a arma girar no mesmo ponto.
+## Para onde o corpo gira com a mira (rad, + = esquerda).
+static func aim_yaw(aim: Basis) -> float:
+	return atan2(aim.z.x, aim.z.z)
+
+
+## A mão de quem aponta a arma (ADR-110, ADR-177): `hand` é o lugar dela apontando para a frente; olhando
+## para o lado, ela anda em volta do pescoço com o tronco, e fica no mesmo canto da tela.
 static func aim_hand(hand: Vector3, aim: Basis) -> Vector3:
 	var dir := -aim.z
-	var yaw := clampf(atan2(-dir.x, -dir.z), -0.6, 1.5)
-	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -0.5, 0.6)
-	return SHOULDER_L + Basis.from_euler(Vector3(pitch * 0.6, yaw * 0.8, 0.0)) * (hand - SHOULDER_L)
+	var yaw := clampf(aim_yaw(aim), HAND_TURN.x, HAND_TURN.y)
+	var pitch := asin(clampf(dir.y, -1.0, 1.0))
+	return AXIS + Basis.from_euler(Vector3(clampf(pitch, -0.3, 0.6) * 0.6, yaw, 0.0)) * (hand - AXIS) + Vector3.UP * 0.06 * smoothstep(0.1, 0.9, -pitch)
 
 
 ## Mão num punho do guidão, palma para baixo, dorso para cima e para trás.
@@ -263,7 +271,7 @@ func impulse(kick: Vector3) -> void:
 
 ## Um quadro do corpo. `p` (todos opcionais):
 ## yaw_rate (rad/s), accel (m/s²), ratio (velocidade 0 a 1), throttle, brake, lean (rad),
-## knock (0 a 1), look (Vector2: giro, arfagem do olhar), lance (Transform3D: onde a moto quer a
+## knock (0 a 1), look (Vector2: giro, arfagem do olhar), turn (rad: o tronco acompanha a mira da arma, ADR-177), dive (0 a 1: mirando para baixo, o cotovelo sobe), lance (Transform3D: onde a moto quer a
 ## lança), gun (Transform3D: onde quer a pistola), elbow (Vector3: para onde o cotovelo esquerdo aponta), thrust (0 a 1), parry (0 a 1), lowered (0 a 1),
 ## ads (0 a 1), trigger (0 a 1), right (Transform3D), right_blend, right_grip (0 a 1): mão direita fora do
 ## guidão, na recarga; bars (Transform3D): quanto o guidão virou.
@@ -281,7 +289,7 @@ func animate(dt: float, p: Dictionary) -> void:
 	var target_rot := Vector3(
 		clampf(float(p.get("accel", 0.0)) * 0.008, -0.16, 0.14) + knock * 0.55 - thrust * 0.3 - lowered * 0.12
 				- ads * 0.06 + parry * 0.16 - ratio * 0.1 + float(p.get("brake", 0.0)) * -0.1,
-		clampf(-float(p.get("yaw_rate", 0.0)) * 0.08 + look.x * 0.32, -0.7, 0.7) - thrust * 0.34 - lowered * 0.14
+		clampf(-float(p.get("yaw_rate", 0.0)) * 0.08 + (0.0 if p.has("turn") else look.x * 0.32), -0.7, 0.7) - thrust * 0.34 - lowered * 0.14
 				+ parry * 0.3 + (0.12 if gun_mode else 0.0),
 		float(p.get("lean", 0.0)) * 0.4 - parry * 0.12 + knock * 0.2 * sin(_t * 31.0))
 	target_rot.x += clampf(look.y * 0.25, -0.2, 0.25) * (1.0 if gun_mode else 0.4)
@@ -297,6 +305,8 @@ func animate(dt: float, p: Dictionary) -> void:
 	var shake := Vector3(sin(_t * 97.0) + sin(_t * 61.0 + 2.0), sin(_t * 83.0) + sin(_t * 53.0), 0.0) * 0.0009 * ratio
 	var chest := Transform3D(Basis.IDENTITY, PELVIS + off + shake) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) \
 			* Transform3D(Basis.IDENTITY, -PELVIS)
+	var turn: float = p.get("turn", 0.0)
+	chest = chest * LimbIk.about(AXIS, Basis(Vector3.UP, clampf(turn, CHEST_TURN.x, CHEST_TURN.y)))
 	# Mão esquerda: onde a arma pede (ou no guidão, no boost).
 	var bars: Transform3D = p.get("bars", Transform3D.IDENTITY)
 	var left_target: Transform3D
@@ -321,6 +331,8 @@ func animate(dt: float, p: Dictionary) -> void:
 	var chest_basis := chest.basis
 	# Braço esquerdo: cotovelo para fora e para baixo; mirando, aponta para o chão.
 	var pole_l := chest_basis * (Vector3(-0.45, -0.85, 0.15).lerp(Vector3(0.1, -1.0, 0.2), ads) if gun_mode else Vector3(-0.8, -0.5, 0.3)).normalized()
+	if p.has("turn"):  # o cotovelo é de quem olha: fora da tela, embaixo
+		pole_l = Basis(Vector3.UP, clampf(turn, HAND_TURN.x, HAND_TURN.y)) * Vector3(-0.45, -0.85, 0.15).lerp(Vector3(0.1, -1.0, 0.2), ads).lerp(Vector3(-0.9, -0.15, 0.2), float(p.get("dive", 0.0)) * (1.0 - ads)).normalized()
 	if p.has("elbow"):
 		pole_l = chest_basis * (p.elbow as Vector3).normalized()
 	var wrist_l := _arm_l.solve(shoulder_l, left_target.origin, pole_l)

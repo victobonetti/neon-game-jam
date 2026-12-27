@@ -2465,17 +2465,20 @@ func _is_over() -> bool:
 	return fighters[0].down or alive_rivals().is_empty()
 
 
-## FÊNIX (ADR-73): cairia, mas levanta com 40% da vida, jogando todo mundo para longe.
+const PHOENIX_LIFE := 0.25
+
+
+## FÊNIX (ADR-73): cairia, mas levanta com 25% da vida (ADR-176), empurrando quem está perto.
 func _rise(index: int) -> void:
 	var f := fighters[index]
 	f.phoenix_used = true
 	f.unseated = false
 	f.fall_push = Vector3.ZERO
 	f.burn_until = -1.0
-	f.rider = f.max_rider * 0.4
-	f.machine = maxf(f.machine, f.max_machine * 0.4)
-	grant_boost(index)
-	explode(index, f.sim.world_position() + f.sim.world_up() * 0.5, -1, 0.75, 14.0)
+	f.rider = f.max_rider * PHOENIX_LIFE
+	f.machine = maxf(f.machine, f.max_machine * PHOENIX_LIFE)
+	_free(f)
+	explode(index, f.sim.world_position() + f.sim.world_up() * 0.5, -1, 0.35, 10.0)
 	perk_fired.emit(&"fenix", f.sim.world_position() + f.sim.world_up())
 
 

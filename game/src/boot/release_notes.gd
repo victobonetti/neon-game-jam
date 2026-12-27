@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.29", "title": "RETO É RETO", "lines": [
+		"A moto não cola mais na pista: soltou a direção, ela segue reto, e a curva é você quem faz.",
+		"Prefere como era? CONFIGURAÇÕES > CURVA DA PISTA: LIVRE, COM AJUDA ou AUTOMÁTICA.",
+		"Em primeira pessoa, o braço e a arma de tiro acompanham a mira para os dois lados.",
+		"Escudo: o arremesso aprimorado perdeu força. DISCO AFIADO +20%, TABELA +10% por ricochete, LANÇADOR +35%. A batida não perdeu nada.",
+		"FÊNIX: levanta com 25% de vida, sem fúria de brinde, e a explosão empurra mais do que fere.",
+	]},
 	{"v": "0.7.28", "title": "DA MAIS FÁCIL À MAIS DIFÍCIL", "lines": [
 		"As armas aparecem em ordem de dificuldade em cada escolha. A recomendada da sua classe continua em primeiro.",
 	]},

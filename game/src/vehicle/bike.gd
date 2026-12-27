@@ -199,6 +199,7 @@ var helmet_line := false  ## a ponta vai pegar o capacete: brilho dourado
 var _camera_roll := 0.0
 var _fov_punch := 0.0  ## graus a mais de FOV logo depois de levar um golpe (ADR-39)
 var _arms: Node3D
+var _body_turn := 0.0  ## rad: quanto o tronco girou com a mira
 var _head: RiderTumble  ## câmera voando depois de cair (ADR-35)
 var _spin := 0.0
 var _spin_rate := 0.0
@@ -327,6 +328,7 @@ func _physics_process(delta: float) -> void:
 	_update_nitro()
 	sim.nimble = true
 	sim.agility = ViewMode.agility()
+	sim.follow = ViewMode.follow()
 	sim.step(intent, delta)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
@@ -1814,6 +1816,12 @@ func _update_lance_sway(dt: float) -> void:
 		"right": right_hand.get("xf", Transform3D.IDENTITY), "right_blend": right_hand.get("blend", 0.0),
 		"right_grip": right_hand.get("grip", 0.0),
 	}
+	# Quem aponta uma arma de tiro gira o tronco junto com a mira (ADR-177); ao guardar, volta aos poucos.
+	var pointing := mode == RiderArmsModel.Mode.GUN and (gun.drawn or tube or mg or sg or xb or can)
+	_body_turn = lerpf(_body_turn, RiderArmsModel.aim_yaw(_gun_aim_basis) if pointing else 0.0, 1.0 - exp(-22.0 * dt))
+	if pointing or absf(_body_turn) > 0.02:
+		pose.turn = _body_turn
+		pose.dive = smoothstep(0.1, 0.65, _gun_aim_basis.z.y) if pointing else 0.0
 	if swung:
 		pose.elbow = SwordState.elbow(melee_rules())
 	elif _held == WeaponCatalog.FLASH and mode == RiderArmsModel.Mode.GUN:

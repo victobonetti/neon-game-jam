@@ -124,7 +124,8 @@ func test_phoenix_rises_once() -> void:
 	f[0].rider = -5.0
 	ref._check_end()
 	assert_false(f[0].down, "levantou")
-	assert_almost_eq(f[0].rider, 40.0, 0.01)
+	assert_almost_eq(f[0].rider, 25.0, 0.01)
+	assert_false(f[0].boosted(ref.clock), "sem fúria de brinde")
 	assert_true(f[0].phoenix_used)
 	_done()
 
