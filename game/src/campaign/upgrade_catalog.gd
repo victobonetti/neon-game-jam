@@ -70,7 +70,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"peso_pena", "tier": 1, "alter": true, "name": "PESO PENA", "desc": "+14% de velocidade e +30% de aceleração, mas -30 de vida máxima da moto", "stats": [["max_machine", "+", -30.0]], "bike": [["max_speed", "*", 1.14], ["acceleration", "*", 1.3]]},
 	{"id": &"lastro", "tier": 1, "alter": true, "name": "LASTRO", "desc": "-25% de dano recebido e difícil de arrancar da moto, mas -8% de velocidade", "stats": [["dmg_in", "*", 0.75], ["unseat", "*", 0.7]], "bike": [["max_speed", "*", 0.92]]},
 	# --- Piloto e moto: PRISMÁTICA ---
-	{"id": &"fenix", "tier": 2, "name": "FÊNIX", "desc": "Uma vez por luta: cair de vez vira levantar com 40% de vida, explodindo", "perk": true},
+	{"id": &"fenix", "tier": 2, "name": "FÊNIX", "desc": "Uma vez por luta: cair de vez vira levantar com 25% de vida, empurrando quem está perto", "perk": true},
 	{"id": &"canhao", "tier": 2, "name": "CANHÃO DE VIDRO", "desc": "+50% de dano, -30 de vida máxima (piloto e moto)", "stats": [["dmg_bonus", "+", 0.5], ["max_rider", "+", -30.0], ["max_machine", "+", -30.0]]},
 	{"id": &"fortaleza", "tier": 2, "name": "FORTALEZA", "desc": "+70 de vida máxima (piloto e moto), -6% de velocidade", "stats": [["max_rider", "+", 70.0], ["max_machine", "+", 70.0]], "bike": [["max_speed", "*", 0.94]]},
 	{"id": &"reflexo_total", "tier": 2, "name": "REFLEXO TOTAL", "desc": "Toda aparada é perfeita", "perk": true},
@@ -125,11 +125,11 @@ const ALL: Array[Dictionary] = [
 	{"id": &"temperado", "tier": 1, "weapon": &"escudo", "name": "VIDRO TEMPERADO", "desc": "Segurar dano gasta metade da força. Um foguete já não zera", "mods": [["holo_soak", "*", 2.0]]},
 	{"id": &"muralha", "tier": 1, "weapon": &"escudo", "name": "MURALHA", "desc": "Protege também os lados (200°) e a batida pega 60 cm mais longe", "mods": [["holo_arc", "=", 200.0], ["bash_reach", "+", 0.6]]},
 	{"id": &"embalo", "tier": 1, "weapon": &"escudo", "name": "EMBALO", "desc": "Bater devolve metade da força e quase não freia", "mods": [["holo_refund", "+", 0.5], ["bash_keep", "=", 0.92]]},
-	{"id": &"disco_leve", "tier": 0, "weapon": &"escudo", "name": "DISCO AFIADO", "desc": "+30% de dano do arremesso", "mods": [["disc_rider", "*", 1.3], ["disc_bike", "*", 1.3]]},
-	{"id": &"tabela", "tier": 1, "weapon": &"escudo", "name": "TABELA", "desc": "O disco ricocheteia 3 vezes a mais e ganha 25% de dano a cada uma", "mods": [["disc_bounces", "+", 3], ["disc_gain", "+", 0.25], ["disc_range", "+", 90.0]]},
+	{"id": &"disco_leve", "tier": 0, "weapon": &"escudo", "name": "DISCO AFIADO", "desc": "+20% de dano do arremesso", "mods": [["disc_rider", "*", 1.2], ["disc_bike", "*", 1.2]]},
+	{"id": &"tabela", "tier": 1, "weapon": &"escudo", "name": "TABELA", "desc": "O disco ricocheteia 2 vezes a mais e ganha 10% de dano a cada uma", "mods": [["disc_bounces", "+", 2], ["disc_gain", "+", 0.1], ["disc_range", "+", 60.0]]},
 	{"id": &"espelho", "tier": 2, "weapon": &"escudo", "name": "ESPELHO", "desc": "Com a força cheia, as balas voltam para quem atirou, sem gastar nada", "perk": true},
 	{"id": &"estilhaco", "tier": 2, "weapon": &"escudo", "name": "ESTILHAÇO", "desc": "Quando um golpe zera o escudo, ele estoura e fere todos a 10 m", "perk": true},
-	{"id": &"lancador", "tier": 1, "weapon": &"escudo", "alter": true, "name": "LANÇADOR", "desc": "Arremesso 60% mais forte e mais rápido, mas a batida perde 40%", "mods": [["disc_rider", "*", 1.6], ["disc_bike", "*", 1.6], ["disc_speed", "*", 1.2], ["bash_rider", "*", 0.6], ["bash_bike", "*", 0.6]]},
+	{"id": &"lancador", "tier": 1, "weapon": &"escudo", "alter": true, "name": "LANÇADOR", "desc": "Arremesso 35% mais forte e 20% mais rápido, mas a batida perde 30%", "mods": [["disc_rider", "*", 1.35], ["disc_bike", "*", 1.35], ["disc_speed", "*", 1.2], ["bash_rider", "*", 0.7], ["bash_bike", "*", 0.7]]},
 	{"id": &"broquel", "tier": 1, "weapon": &"escudo", "alter": true, "name": "BROQUEL", "desc": "+35% na batida e força de volta mais rápido, mas o escudo cobre só 72°", "mods": [["holo_arc", "*", 0.6], ["holo_regen", "*", 0.7], ["bash_rider", "*", 1.35], ["bash_bike", "*", 1.35]], "not_with": [&"muralha"]},
 	# --- Pistola ---
 	{"id": &"pente", "tier": 0, "weapon": &"pistola", "name": "PENTE ESTENDIDO", "desc": "+4 balas no pente", "mods": [["gun_ammo", "+", 4]]},

@@ -5,6 +5,7 @@ extends Control
 
 const RED := MenuPage.ALERT
 const WIDE := 253.0
+const SLOW := "Lento? Ligue \"usar aceleração gráfica\" nas configurações do navegador e abra de novo."
 const NOTES := {
 	RenderQuality.Level.AUTO: "O jogo baixa a imagem sozinho quando os quadros caem.",
 	RenderQuality.Level.HIGH: "Imagem cheia. Para placa de vídeo dedicada.",
@@ -20,6 +21,7 @@ var _note: Label
 var _view: Button
 var _hints: Button
 var _steer: Button
+var _curve: Button
 var _dark: Button
 var _leave := Callable()
 var _was_paused := false
@@ -61,6 +63,8 @@ func _ready() -> void:
 	_view = _switch(play, ViewMode.toggle)
 	_hints = _switch(play, ViewMode.toggle_hints)
 	_steer = _switch(play, ViewMode.next_steer)
+	_curve = _switch(play, ViewMode.next_curve)
+	_curve.tooltip_text = "LIVRE: soltou, a moto segue reto. COM AJUDA: ela faz metade da curva. AUTOMÁTICA: acompanha a pista sozinha, como antes."
 	_dark = _switch(play, ViewMode.toggle_dark_flash)
 	_dark.tooltip_text = "A granada de luz escurece a tela em vez de clarear. Para quem tem sensibilidade à luz."
 	if not MobileMode.active():
@@ -88,8 +92,7 @@ func _ready() -> void:
 		get_tree().call_group(&"render_quality", "refresh"))
 	var gpu := RenderQuality.gpu_name()
 	if RenderQuality.is_software(gpu):
-		var warn := MenuPage.label("Seu navegador está desenhando sem o vídeo do computador, e por isso fica lento.\nLigue \"usar aceleração gráfica\" nas configurações dele e abra de novo.", 11, RED)
-		box.add_child(warn)
+		_note.add_theme_color_override("font_color", RED)
 	elif gpu != "":
 		var name_label := MenuPage.label(gpu.left(90), 8, Color(TitleLogo.CREAM, 0.45))
 		box.add_child(name_label)
@@ -123,10 +126,11 @@ func _input(event: InputEvent) -> void:
 func _refresh() -> void:
 	for i in _levels.size():
 		MenuPage.paint(_levels[i], i == RenderQuality.level)
-	_note.text = NOTES[RenderQuality.level]
+	_note.text = SLOW if RenderQuality.is_software(RenderQuality.gpu_name()) else NOTES[RenderQuality.level]
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
 	_steer.text = "DIREÇÃO: %s" % ViewMode.STEERS[ViewMode.steer]
+	_curve.text = "CURVA DA PISTA: %s" % ViewMode.CURVES[ViewMode.curve]
 	_dark.text = "CLARÃO ESCURO: %s" % _yes(ViewMode.dark_flash)
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 

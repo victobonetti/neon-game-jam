@@ -170,3 +170,48 @@ func test_other_side_cancels_the_flip() -> void:
 	assert_true(sim.flipping)
 	sim.step(BikeIntent.new(1.0, 0.0, -1.0), DT)
 	assert_false(sim.flipping)
+
+
+## Segue `seconds` s sem mexer no guidão; devolve quanto a moto virou no mundo (rad).
+func _hands_off(track: RingTrack, follow: float, seconds := 0.5) -> float:
+	var sim := BikeSim.new(BikeStats.new(), track)
+	sim.nimble = true
+	sim.follow = follow
+	sim.s = 130.0  # fora das paredes de subir
+	sim.speed = 40.0
+	var from := sim.forward_vector()
+	for i in int(seconds * 60.0):
+		sim.step(BikeIntent.new(1.0), DT)
+	return from.angle_to(sim.forward_vector())
+
+
+## ADR-175: solta, a moto segue reto no mundo; o jeito antigo continua nas configurações.
+func test_straight_is_straight() -> void:
+	for id: StringName in [&"anel", &"metro"]:
+		assert_true(_hands_off(TrackOf.map(id), 0.0) < 0.02, "%s: livre" % id)
+	var glued := _hands_off(TrackOf.map(&"anel"), 1.0)
+	var half := _hands_off(TrackOf.map(&"anel"), 0.5)
+	assert_true(glued > 0.15 and half > glued * 0.3 and half < glued * 0.7, "ajuda %.2f, colada %.2f" % [half, glued])
+
+
+## Virando para dentro o guidão rende o mesmo que rendia colada: a curva não rouba direção.
+func test_free_bike_can_still_take_the_bend() -> void:
+	var sim := BikeSim.new(BikeStats.new(), TrackOf.map(&"anel"))
+	sim.nimble = true
+	sim.follow = 0.0
+	sim.s = 100.0
+	for i in 60:
+		sim.speed = sim.stats.max_speed
+		sim.step(BikeIntent.new(1.0, 0.0, -1.0), DT)
+	assert_true(sim.x < -1.0, "foi para dentro (x = %.1f)" % sim.x)
+
+
+func test_the_curve_setting_goes_around() -> void:
+	var was := ViewMode.curve
+	var seen: Array[float] = []
+	for i in 3:
+		ViewMode.next_curve()
+		seen.append(ViewMode.follow())
+	assert_eq(ViewMode.curve, was)
+	seen.sort()
+	assert_eq(seen, [0.0, 0.5, 1.0] as Array[float])

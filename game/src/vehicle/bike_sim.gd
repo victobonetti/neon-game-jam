@@ -25,6 +25,7 @@ var grip: float = 1.0  ## 0 a 1: aderência do piso (gelo da Serra, ADR-50); < 1
 ## Virar rápido (ADR-74).
 var slide := 0.0  ## 0 a 1: derrapando (freio + direção); o visual e o som usam
 var nimble := false  ## pilotagem nova (ADR-120): só quem joga; os bots ficam com a de antes
+var follow := 1.0  ## quanto a moto acompanha sozinha a curva da pista (ADR-175): 0 = reto é reto, 1 = colada
 var agility := 1.0  ## SENSIBILIDADE da direção (ADR-125): multiplica o ritmo do guidão e a curva
 var flipping := false  ## completando a meia-volta sozinha (ADR-122)
 var _flip_side := 1.0
@@ -380,12 +381,12 @@ func _steer_and_lean(input: float, ratio: float, dt: float, drift: float = 0.0) 
 		_drift_turned += absf(steer_curve(steering) * turn_cap * dt)
 	elif _align_left > 0.0:
 		# Acabou de inverter o sentido e soltou a direção: a moto termina de alinhar (ADR-74).
-		heading *= exp(-stats.align_rate * dt)
+		heading *= exp(-stats.align_rate * follow * dt)
 	elif absf(heading) < max_heading():
 		# Perto do rumo da pista, solto, a moto se alinha sozinha (como antes). Mais virada que
 		# isso, fica para onde o piloto deixou: a direção é livre (ADR-72).
 		var back := lerpf(stats.flow_return.x, stats.flow_return.y, ratio) if nimble else lerpf(stats.heading_return_slow, stats.heading_return_fast, ratio)
-		heading *= exp(-back * dt)
+		heading *= exp(-back * follow * dt)
 	_wrap_heading()
 
 	var target := steering * maxf(max_lean_at(speed), slide * stats.slide_lean)
@@ -488,12 +489,14 @@ func max_heading() -> float:
 func _move(dt: float) -> void:
 	var old_height := track.rise(s, x)
 	var bend := track.bend_at(s)
+	var s0 := s
 	if bend != 0.0:
 		# Pista de traçado livre (ADR-166): por dentro a curva é mais curta, e a moto não vira sozinha toda ela.
 		s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt / maxf(0.4, 1.0 + bend * x))
-		heading = clampf(heading + direction * bend * ground_speed() * BEND_SHARE * dt, -PI, PI)
+		heading = clampf(heading + direction * bend * ground_speed() * BEND_SHARE * follow * dt, -PI, PI)
 	else:
 		s = track.wrap_s(s + direction * ground_speed() * cos(heading) * dt)
+	_keep_course(s0)
 	var new_x := x + direction * ground_speed() * sin(heading) * dt + lateral_velocity * dt
 	lateral_velocity *= exp(-3.0 * dt)
 	_wobble_time += dt
@@ -535,6 +538,19 @@ func _move(dt: float) -> void:
 	if not is_zero_approx(dh):
 		var factor := 1.0 if dh > 0.0 else stats.descent_bonus
 		speed = sqrt(maxf(0.0, speed * speed - 2.0 * stats.gravity * dh * factor))
+
+
+## Solta, a moto segue reto no mundo e é a pista que vira debaixo dela (ADR-175). Quem vira para dentro da
+## curva recebe a curva de graça: o guidão rende tanto quanto rendia com a moto colada. Numa parede em pé
+## não há curva a fazer, só o caminho reto em volta dela.
+func _keep_course(from: float) -> void:
+	if follow >= 1.0:
+		return
+	var fwd := track.tangent(from) * cos(heading) + track.outward(from) * sin(heading)
+	var turn := wrapf(atan2(fwd.dot(track.outward(s)), fwd.dot(track.tangent(s))) - heading, -PI, PI)
+	if turn * steering < 0.0:
+		turn *= 1.0 - absf(steering)
+	heading += turn * (1.0 - follow) * cos(track.wall_angle(s, x))
 
 
 ## Na parede (ADR-173): acima de onde a velocidade segura, desce aos poucos até lá; no alto e no fim do trecho, ela mesma traz a moto.

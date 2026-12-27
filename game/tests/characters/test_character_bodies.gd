@@ -262,3 +262,13 @@ func test_spine_stays_straight_at_speed() -> void:
 			assert_true(absf(mid.x - lerpf(low.x, top.x, t)) < 0.025, "torta %.3f m (%d°, curva %.1f)" % [mid.x - lerpf(low.x, top.x, t), yaw, turn])
 			assert_true(_bone(b, "hand_r").origin.distance_to(b._bar(true, 0.0).origin) < 0.05, "a direita no guidão")
 	b.free()
+
+
+## ADR-177: olhando para o lado, a mão da arma fica no mesmo lugar para quem olha.
+func test_the_gun_hand_stays_with_the_view() -> void:
+	var front := RiderArms.aim_hand(RiderArms.GUN_HAND, Basis.IDENTITY) - RiderArms.AXIS
+	for yaw: float in [-1.2, 0.6, 1.9]:
+		var aim := Basis(Vector3.UP, yaw)
+		assert_almost_eq(RiderArms.aim_yaw(aim), yaw, 0.001)
+		var seen := aim.inverse() * (RiderArms.aim_hand(RiderArms.GUN_HAND, aim) - RiderArms.AXIS)
+		assert_true(seen.distance_to(front) < 0.01, "a %.1f rad: %s" % [yaw, seen])
