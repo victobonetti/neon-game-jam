@@ -240,7 +240,6 @@ const SHOULDER_SWING := 0.32  ## m: na curva a câmera abre para fora e deixa a 
 const SHOULDER_FOV := Vector2(69.0, 82.0)
 const SHOULDER_ROOM := 0.55  ## m até o muro: menos que isso, a câmera passa para o outro ombro
 const CHASE_RATE := 5.0  ## 1/s da troca de visão
-const HULL_INSIDE := 0.6  ## rad: o máximo que o painel vira na primeira pessoa
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
 
@@ -582,18 +581,18 @@ func _sync_weapons() -> void:
 ## Onde as chamas ficam na pista (mundo): atrás da roda de trás, no rumo do escapamento. O
 ## árbitro põe as chamas aqui (ADR-54; pós-combustor no ADR-72).
 func flame_ground() -> Vector3:
-	var forward := sim.hull_vector()
+	var forward := sim.visual_forward()
 	return sim.world_position() - forward * 1.9 + sim.surface_up() * 0.05
 
 
 ## Boca do escapamento (pós-combustor, ADR-72): o jato sai daqui PARA TRÁS.
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.visual_forward() * 1.15 + sim.surface_up() * 0.55
 
 
 ## Para onde o jato do pós-combustor vai: para trás da moto.
 func flame_direction() -> Vector3:
-	return -sim.hull_vector()
+	return -sim.visual_forward()
 
 
 ## Mira da arma na mão: o olhar (mouse preso), o rival à frente ou reto.
@@ -1839,12 +1838,9 @@ func _update_lance_sway(dt: float) -> void:
 	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
 	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
 	_cockpit.call("set_dials", ratio, _rev)
-	# O painel vira um pouco para onde ela anda; de ré, volta para a frente: por dentro ele não some da vista.
 	var bars: Transform3D = _cockpit.call("move", ride)
-	var turned := LimbIk.about(RivalModel.HULL_PIVOT, Basis(Vector3.UP, -HULL_INSIDE * sin(sim.nose)))
-	_cockpit.transform = turned * _cockpit.transform
 	var pose := {
-		"bars": turned * bars,
+		"bars": bars,
 		"yaw_rate": yaw_rate, "accel": accel, "ratio": ratio, "throttle": _throttle, "brake": _brake,
 		"lean": _visual_lean, "knock": _knock, "look": look, "lance": lance_want, "gun": gun_want,
 		"thrust": clampf(lance_state.thrust / maxf(rules_of(WeaponCatalog.LANCE).thrust_reach, 0.01), 0.0, 1.0),

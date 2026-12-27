@@ -34,7 +34,7 @@ const LESSONS: Array[Dictionary] = [
 		"why": "Só conta se você vier rápido: acima de 90 km/h."},
 	{"id": &"virar", "title": "IR DE LADO", "on": &"gate", "goal": 4, "arms": [LANCE],
 		"do": "Com {steer_left} e {steer_right} a moto desliza de lado. Passe por dentro dos portões.", "touch": "Leve o polegar esquerdo na diagonal: a moto desliza de lado. Passe por dentro dos portões.",
-		"why": "O casco aponta para onde você anda. A mira fica onde você olha."},
+		"why": "A moto fica virada para a mira: dá para rodear o rival sem perder ele de vista."},
 	{"id": &"drift", "title": "ESQUIVA", "on": &"dash", "goal": 3, "arms": [LANCE],
 		"do": "Aperte {dash}: a moto salta para o lado em que você anda. Parado, salta para a frente.", "touch": "Toque no botão das SETAS: a moto salta para o lado do polegar esquerdo.",
 		"why": "No começo dela você fica branco e nada te acerta.", "tip": "Ela leva 3 segundos para carregar. O anel branco mostra quanto falta."},

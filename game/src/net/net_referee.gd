@@ -95,7 +95,7 @@ func _touches(from: Vector3, to: Vector3, owner: int) -> bool:
 		var f := fighters[i]
 		if f.down or allied(i, owner):
 			continue
-		var inv := f.sim.hull_pose().affine_inverse()
+		var inv := f.sim.pose().affine_inverse()
 		if HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), 0.0)[0] != HitZones.Zone.NONE:
 			return true
 	return false

@@ -298,7 +298,6 @@ func throw_rider(push: Vector3) -> void:
 	_rider_thrown = true
 	eliminated = true
 	sim.hover = false  # sem piloto, só arrasta
-	sim.nose = 0.0
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 	_spin_rate = side * lerpf(1.2, 7.5, slow)
@@ -335,11 +334,11 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 
 ## Pós-combustor (ADR-72): o fogo fica na pista atrás da roda de trás.
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.visual_forward() * 1.9 + sim.surface_up() * 0.05
 
 
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.visual_forward() * 1.15 + sim.surface_up() * 0.55
 
 
 func _apply_transform() -> void:

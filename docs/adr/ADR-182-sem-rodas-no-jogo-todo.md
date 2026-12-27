@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito; o casco virado para o movimento saiu (ADR-183) |
 | **Data** | 2026-12-27 |
 | **Substitui** | ADR-179 e ADR-181 (campo de provas e PLANADOR); a direção do ADR-175 deixa de valer para a moto do jogador e dos rivais de moto |
 

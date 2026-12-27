@@ -103,7 +103,7 @@ func throw_rider(push: Vector3) -> void:
 
 
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.visual_forward() * 1.9 + sim.surface_up() * 0.05
 
 
 ## Guarda uma foto nova. Falso: não passou na conferência e foi ignorada.
@@ -206,7 +206,6 @@ func _blend(next: BikeSample, k: float) -> void:
 	sim.heading = lerp_angle(sample.heading, next.heading, k)
 	sim.lean = lerpf(sample.roll, next.roll, k)
 	sim.aim = sample.body.lerp(next.body, k).normalized() if sample.body.dot(next.body) > -0.9 else next.body
-	sim.nose = lerp_angle(sample.nose, next.nose, k)
 
 
 ## O que muda na chegada de uma foto: arma na mão, golpe e estocada (contadores).

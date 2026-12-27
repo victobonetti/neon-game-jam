@@ -779,7 +779,7 @@ func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName,
 			lead -= drop * 0.5 * pow((chest + lead).distance_to(origin) / speed, 2.0)
 		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
 			continue
-		var inv := f.sim.hull_pose().affine_inverse()
+		var inv := f.sim.pose().affine_inverse()
 		var from := origin - lead
 		var straight := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * (from + direction * (chest.distance_to(origin) + 4.0))))
 		targets.append([chest + lead, straight[0] != HitZones.Zone.NONE])
@@ -850,7 +850,7 @@ func _step_bullets(delta: float) -> void:
 			var f := fighters[i]
 			if allied(i, b.owner) or f.down or (b.get("skip", []) as Array).has(i):
 				continue
-			var inv := f.sim.hull_pose().affine_inverse()
+			var inv := f.sim.pose().affine_inverse()
 			var hit := AimHelp.hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
@@ -1024,7 +1024,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		return
 	var own := atk.rules_for(WeaponCatalog.LANCE, rules)
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
-	var def_pose := def.sim.hull_pose()
+	var def_pose := def.sim.pose()
 	var local := to_defender_space(atk.lance.sample_points(own, ratio), atk.sim.pose(), def_pose)
 	if def.hit_scale != Vector3.ONE:
 		for i in local.size():
@@ -2179,7 +2179,7 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 		var f := fighters[i]
 		if allied(i, owner) or f.down or f.sim.untouchable():
 			continue
-		var inv := f.sim.hull_pose().affine_inverse()
+		var inv := f.sim.pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
 		var zone_hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), reach)
 		if zone_hit[0] != HitZones.Zone.NONE:
