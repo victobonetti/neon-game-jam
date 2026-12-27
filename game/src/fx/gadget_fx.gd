@@ -7,6 +7,8 @@ const FLASH_SIZE := 4.0  ## × a da mão: uma bola de 9 cm não se vê a 60 m
 const MINE := Color(0.1, 0.85, 1.0)
 const THEIRS := Color(1.0, 0.13, 0.1)
 const SHOT_TIME := 0.09
+const HUNTER_SIZE := 1.6  ## × o tamanho, só na tela de quem ele persegue (ADR-178)
+const GLOW := 1.7  ## m de lado do clarão atrás dele
 
 var referee: Node
 var _cans: Array[FlashModel] = []
@@ -21,6 +23,7 @@ var _dazed: Array[DazedFx] = []  ## um por lutador que já ficou cego; o primeir
 var _hum: Dictionary = {}  ## id do drone → s até o próximo zumbido
 var _time := 0.0
 var _beam_mat: ShaderMaterial
+var _glows: Array[MeshInstance3D] = []  ## um por drone atrás de você
 
 
 func _ready() -> void:
@@ -30,6 +33,7 @@ func _ready() -> void:
 	_drone(0, 0)
 	_drone(-1, 0)
 	_beam()
+	_glow()
 	_hole()
 	_daze()
 	if referee == null:
@@ -89,6 +93,41 @@ func _new_drone(owner: int, parts: int) -> DroneModel:
 	node.parts = parts
 	node.scale = Vector3.ONE * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1]
 	add_child(node)
+	return node
+
+
+## O clarão vermelho que recorta o drone do fundo, em qualquer mapa.
+func _glow() -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	if _glows.is_empty():
+		var fade := Gradient.new()
+		fade.set_color(0, Color(THEIRS, 0.85))
+		fade.set_color(1, Color(THEIRS, 0.0))
+		fade.add_point(0.35, Color(THEIRS, 0.6))
+		var disc := GradientTexture2D.new()
+		disc.gradient = fade
+		disc.width = 64
+		disc.height = 64
+		disc.fill = GradientTexture2D.FILL_RADIAL
+		disc.fill_from = Vector2(0.5, 0.5)
+		disc.fill_to = Vector2(1.0, 0.5)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		mat.disable_fog = true
+		mat.albedo_texture = disc
+		var quad := QuadMesh.new()
+		quad.size = Vector2(GLOW, GLOW)
+		quad.material = mat
+		node.mesh = quad
+	else:
+		node.mesh = _glows[0].mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = false
+	add_child(node)
+	_glows.append(node)
 	return node
 
 
@@ -168,6 +207,7 @@ func _process(delta: float) -> void:
 		_holes[i].visible = on
 	_show_dazed()
 	var used := {}
+	var lit := 0
 	for d in gadgets.drones:
 		var owner := int(d.owner)
 		var pool: Array = _drones.get(owner, [])
@@ -175,15 +215,23 @@ func _process(delta: float) -> void:
 		used[owner] = k + 1
 		var node: DroneModel = pool[k] if k < pool.size() else _drone(owner, _parts_of(owner))
 		if not node.visible:
-			var parts := _parts_of(owner)
-			node.parts = parts
-			node.scale = Vector3.ONE * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1]
+			node.parts = _parts_of(owner)
 			node.visible = true
+		node.scale = Vector3.ONE * _size_of(d, node.parts)
 		_place(node, d)
+		if int(d.target) == 0:
+			var glow := _glows[lit] if lit < _glows.size() else _glow()
+			lit += 1
+			var at: Vector3 = d.pos
+			glow.global_position = at + (at - eye).normalized() * 0.35  # atrás dele: o casco fica recortado na frente
+			glow.scale = Vector3.ONE * (1.0 + 0.12 * sin(_time * 14.0))
+			glow.visible = true
 		_buzz(d, delta)
 	for owner: int in _drones:
 		for k in range(int(used.get(owner, 0)), (_drones[owner] as Array).size()):
 			(_drones[owner][k] as Node3D).visible = false
+	for i in range(lit, _glows.size()):
+		_glows[i].visible = false
 	for i in _beams.size():
 		_beam_left[i] -= delta
 		_beams[i].visible = _beam_left[i] > 0.0
@@ -214,6 +262,10 @@ func _show_dazed() -> void:
 		_dazed[j].visible = false
 
 
+func _size_of(d: Dictionary, parts: int) -> float:
+	return DroneForm.FLY_SIZE[DroneForm.level(parts) - 1] * (HUNTER_SIZE if int(d.target) == 0 else 1.0)
+
+
 ## Inclina para onde vai e balança um pouco.
 func _place(node: Node3D, d: Dictionary) -> void:
 	var up: Vector3 = d.up
@@ -230,7 +282,7 @@ func _buzz(d: Dictionary, delta: float) -> void:
 	var left := float(_hum.get(d.id, 0.0)) - delta
 	if left <= 0.0 and int(d.target) == 0:
 		left = 0.75
-		Sfx.play_at(self, &"drone_up", d.pos, -10.0, 1.7)
+		Sfx.play_at(self, &"drone_up", d.pos, -6.0, 1.7)
 	_hum[d.id] = left
 
 
@@ -298,7 +350,7 @@ func _on_shot(target: int, id: int, hit: bool) -> void:
 			continue
 		var pose := Transform3D(Basis.looking_at(d.dir, d.up) if absf((d.dir as Vector3).dot(d.up)) < 0.97 else Basis.IDENTITY, d.pos)
 		var parts := _parts_of(int(d.owner))
-		var from := pose * (DroneModel.muzzle(parts) * DroneForm.FLY_SIZE[DroneForm.level(parts) - 1])
+		var from := pose * (DroneModel.muzzle(parts) * _size_of(d, parts))
 		var to: Vector3 = referee.call("chest_of", target) + Vector3(sin(_time * 37.0), sin(_time * 53.0), 0.0) * 0.18
 		_draw_beam(from, to)
 		Sfx.play_at(self, &"drone_shot", from, -5.0 if target != 0 else 0.0, 0.95 + 0.1 * sin(_time * 91.0))
