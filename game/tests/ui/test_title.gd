@@ -6,7 +6,7 @@ extends "res://tests/test_case.gd"
 func test_menu_order() -> void:
 	var boot: Node = (load("res://src/boot/boot.tscn") as PackedScene).instantiate()
 	var names := boot.get_node("Menu").get_children().map(func(n: Node) -> String: return (n as Button).text)
-	assert_eq(names, ["ONLINE", "ROGUELIKE", "TUTORIAL", "SANDBOX", "NOVA MOBILIDADE TEST", "HISTÓRICO"])
+	assert_eq(names, ["ONLINE", "ROGUELIKE", "TUTORIAL", "SANDBOX", "HISTÓRICO"])
 	boot.free()
 
 

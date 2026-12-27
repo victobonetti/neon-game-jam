@@ -74,6 +74,9 @@ static func heavy_stats(stats: BikeStats) -> BikeStats:
 	slow.pivot_turn = 3.6  # apoia o pé e gira: sem isto não cabia na pista (ADR-131)
 	slow.turn_rate_fast = 0.46
 	slow.max_speed *= 1.25  # alcança quem foge
+	slow.hover_rate *= 0.62  # pesado: arranca e muda de rumo devagar, e a esquiva o deixa para trás
+	slow.hover_side = 0.8
+	slow.hover_lean *= 0.5
 	slow.max_lean *= 0.35
 	slow.min_lean *= 0.35
 	return slow
@@ -169,23 +172,21 @@ func _update_sword(delta: float) -> void:
 	sword.step(delta, rules, act in [Act.RIDE, Act.PULL, Act.DAZED] and not boosting, true, sim.speed)
 	var active := sword.phase == SwordState.Phase.ACTIVE
 	if _was_active and not active and _series <= 0 and on_foot and act == Act.RIDE and sim.mode == BikeSim.Mode.TRACK:
-		quaked.emit(sim.track.wrap_s(sim.s + sim.direction * 3.0), sim.x, SLAM)
+		quaked.emit(sim.track.wrap_s(sim.s + sim.aim.dot(sim.track.tangent(sim.s)) * 3.0), sim.x, SLAM)
 	_was_active = active
 	_swing_wait -= delta
 	var t: BikeSim = brain.target
 	if t == null or blind or not (act == Act.RIDE or act == Act.PULL and _act_t > PULL_WARN):
 		return
-	var along := RivalBrain.along_distance(sim, t)
-	if absf(along) > SWING_FROM or t.is_off_track() or sim.is_off_track():
+	if sim.gap_to(t).length() > SWING_FROM or t.is_off_track() or sim.is_off_track():
 		_series = 0
 		return
 	if not sword.can_swing():
 		return
 	# Prepara a tempo de a lâmina passar pela frente quando você chegar. A conta é na pista, não em linha
 	# reta: na fita quase tudo é curva.
-	var closing := sim.speed * cos(sim.heading) - t.speed * cos(t.heading) * t.direction * sim.direction
 	var wait := rules.sword_windup + rules.sword_active * 0.5
-	var ahead := Vector3((t.x - sim.x) * sim.direction, 0.0, -(along - closing * wait))
+	var ahead := sim.local_of(t, wait if sim.gap_to(t).length() > 5.0 else 0.0)  # colados, ele anda com você
 	if _series <= 0:
 		if _swing_wait > 0.0 or (brain as RobotBrain).spent() or not SwordState.in_reach(ahead, rules, -0.4):
 			return
@@ -201,8 +202,7 @@ func _update_sword(delta: float) -> void:
 		_series -= 1
 		if _series <= 0:
 			_swing_wait = rules.sword_windup + rules.sword_active + rules.sword_recover + AGAIN
-			if not brain.head_on():
-				(brain as RobotBrain).blows += 1
+			(brain as RobotBrain).blows += 1
 		if is_inside_tree() and not server_side:
 			Sfx.play_at(get_parent(), &"void_on", global_position + sim.surface_up() * 2.0, 0.0, 0.62)
 
@@ -264,6 +264,7 @@ func _my_index() -> int:
 func _enter(next: int) -> void:
 	act = next as Act
 	_act_t = 0.0
+	(brain as RobotBrain).keep = sim.gap_to(brain.target).length() if next == Act.WIND and brain.target != null else ((brain as RobotBrain).keep if next == Act.FLYING else 0.0)
 	if next == Act.RIDE:
 		_rest = (REST.y if on_foot else REST.x) * _rng.randf_range(0.85, 1.15)
 
@@ -273,9 +274,9 @@ func _pick_trick(t: BikeSim) -> void:
 	_rest = 0.4
 	if t.untouchable() or sim.mode != BikeSim.Mode.TRACK or t.mode != BikeSim.Mode.TRACK:
 		return
-	var along := RivalBrain.along_distance(sim, t)
+	var along := sim.gap_to(t).length()
 	var throw_ok := along > AXE_RANGE.x and along < AXE_RANGE.y
-	var pull_ok := absf(along) > PULL_RANGE.x and absf(along) < PULL_RANGE.y and not brain.head_on()
+	var pull_ok := absf(along) > PULL_RANGE.x and absf(along) < PULL_RANGE.y and brain.closing() < 12.0
 	if throw_ok and (not pull_ok or _last_trick == Act.PULL):
 		_last_trick = Act.WIND
 		_enter(Act.WIND)
@@ -300,10 +301,11 @@ func _loose(t: BikeSim) -> void:
 	_from = sim.pose() * Vector3(-1.1, 2.0, -1.8)
 	axe_at = _from
 	var track := sim.track
-	var ahead := RivalBrain.along_distance(sim, t)
-	var pace := t.direction * t.speed * cos(t.heading)
-	var s := track.wrap_s(t.s + pace * OUT * 0.8 + sim.direction * clampf(ahead * 0.2, 4.0, 12.0))
-	_to = track.to_world(s, clampf(t.x, -track.half_width + 1.0, track.half_width - 1.0)) + track.up_at(s) * 1.1
+	var gap := sim.gap_to(t)
+	var goes := t.course()
+	var past := gap.normalized() * clampf(gap.length() * 0.2, 4.0, 12.0)
+	var s := track.wrap_s(t.s + goes.x * OUT * 0.8 + past.x)
+	_to = track.to_world(s, clampf(t.x + goes.y * OUT * 0.6 + past.y * 0.5, -track.half_width + 1.0, track.half_width - 1.0)) + track.up_at(s) * 1.1
 	_enter(Act.FLYING)
 	_tell(&"axe", _to, OUT)
 
@@ -340,7 +342,7 @@ func _pull_step(dt: float) -> void:
 	if not pulling:
 		return
 	var gone := prey == null or prey.untouchable() or prey.is_off_track() or sim.is_off_track()
-	var gap := INF if gone else absf(RivalBrain.along_distance(sim, prey))
+	var gap := INF if gone else sim.gap_to(prey).length()
 	if gone or _act_t > PULL_TIME or gap > _gap + PULL_BREAK or gap > PULL_RANGE.y + 8.0:
 		_let_prey_go()
 		_enter(Act.RIDE)

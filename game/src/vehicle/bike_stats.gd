@@ -18,8 +18,6 @@ extends Resource
 @export var steer_soft: float = 0.45  ## fração da curva no começo do curso do guidão (1 = linear)
 @export var slide_rate: float = 3.5  ## por segundo: quanto a derrapada leva para entrar (era 7)
 @export var steer_release: float = 6.0  ## por segundo: volta do guidão ao soltar
-@export var counter_response: float = 15.0  ## por segundo: guidão ao virar para o lado oposto, na pilotagem nova (ADR-120)
-@export var counter_lean: float = 13.0  ## 1/s: a moto deita para o outro lado junto
 @export var turn_rate_slow: float = 1.81  ## rad/s de mudança de rumo em baixa (ADR-113: +25% em todas as curvas)
 @export var turn_rate_fast: float = 0.475  ## rad/s de mudança de rumo na máxima
 @export var wheelbase: float = 2.12  ## m: limita a curva em velocidade muito baixa
@@ -29,18 +27,18 @@ extends Resource
 @export var heading_return_slow: float = 3.0  ## 1/s: volta exponencial ao rumo da pista em baixa
 @export var heading_return_fast: float = 1.5  ## 1/s na máxima
 
-@export_group("Direção de quem joga (ADR-125)")
-## O guidão persegue o comando: sai na hora e assenta macio, em vez de andar num ritmo fixo.
-@export var flow_response: Vector2 = Vector2(8.0, 9.0)  ## 1/s: devagar, na máxima
-@export var flow_release: float = 18.0  ## 1/s ao soltar
-@export var flow_soft: Vector2 = Vector2(0.45, 0.65)  ## fração da curva no começo do curso: devagar, na máxima
-@export var flow_turn_fast: float = 0.8  ## rad/s de mudança de rumo na máxima
-@export var flow_pivot_end: float = 38.0  ## m/s: o giro fácil de baixa some mais devagar, sem degrau
-@export var flow_counter: float = 22.0  ## 1/s: virar para o lado oposto
-@export var flow_return: Vector2 = Vector2(4.6, 4.6)  ## 1/s: volta ao rumo da pista ao soltar
-@export var flow_heading_fast: float = 0.5  ## rad: até aqui, na máxima, ela se alinha sozinha ao soltar
-@export var flow_lean: float = 11.0  ## 1/s: a moto deita junto com o comando, em qualquer velocidade
-@export var carve_nose: float = 0.11  ## rad: quanto o nariz entra na curva, só no desenho
+@export_group("Sem rodas (ADR-182)")
+@export var hover_lift: float = 0.24  ## m do chão
+@export var hover_side: float = 0.63  ## de lado anda a esta fração da máxima
+@export var hover_back: float = 0.5  ## e de ré, a esta
+@export var hover_rate: float = 3.5  ## 1/s: com que rapidez pega o rumo pedido
+@export var hover_halt: float = 4.0  ## 1/s ao soltar
+@export var hover_nose: float = 12.0  ## 1/s: o casco vira para onde ela vai
+@export var hover_lean: float = 0.42  ## rad
+@export var dash_distance: float = 8.0  ## m da esquiva
+@export var dash_time: float = 0.24  ## s
+@export var dash_wait: float = 3.0  ## s de uma esquiva à outra
+@export var dash_safe: float = 0.3  ## s sem levar nada
 
 @export_group("Inclinação")
 @export var max_lean: float = 0.7  ## rad (40°) com direção toda na máxima
@@ -60,11 +58,6 @@ extends Resource
 @export var pivot_full_speed: float = 18.0  ## m/s: até aqui a moto gira no máximo
 @export var pivot_end_speed: float = 28.0  ## m/s: daqui para cima, a curva é a normal
 @export var slide_speed: float = 10.0  ## m/s: derrapando, o freio não tira mais que isso (não para a moto)
-@export var drift_ease: float = 0.8  ## pilotagem nova (ADR-122): a volta derrapando é × isso, mais aberta que a clássica
-@export var drift_keep: float = 0.045  ## e a moto guarda esta fração da velocidade de entrada por m/s de `slide_speed`
-@export var drift_scrub: float = 0.6  ## atravessada na pista o pneu patina: anda até esta fração a menos
-@export var drift_nose: float = 0.8  ## rad: quanto a traseira sai, só no desenho
-@export var flip_time: float = 0.5  ## s: acelerar no meio da derrapada completa a meia-volta
 @export var slide_lean: float = 0.42  ## rad de inclinação na derrapada
 @export var regrip_turn: float = 1.2  ## rad girados na derrapada que soltam o pneu por completo (ADR-82)
 @export var regrip_accel: float = 0.4  ## fração da aceleração logo ao sair dela

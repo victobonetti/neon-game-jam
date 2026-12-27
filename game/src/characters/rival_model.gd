@@ -27,8 +27,10 @@ const GLASS := Color(0.25, 0.3, 0.75, 0.5)
 const LANCE_GRIP := LanceState.HAND
 const HIPS := RiderBody.PELVIS
 
-const FRONT_AXLE := Vector3(0, 0.32, -0.72)
-const REAR_AXLE := Vector3(0, 0.32, 0.72)
+const HULL_PIVOT := Vector3(0, 0, 0.25)  ## o casco gira debaixo do banco (ADR-182)
+const BOB := 0.025  ## m
+const REST := 0.24  ## m do chão, para a moto sem simulação (tela de início)
+const LET_GO := Vector2(0.65, 1.1)  ## rad de casco virado: a mão direita larga o guidão
 const LIVERY_SUN := preload("res://src/vehicle/livery/side_sun.png")
 const LIVERY_BOLT := preload("res://src/vehicle/livery/side_bolt.png")
 const LIVERY_MOON := preload("res://src/vehicle/livery/side_moon.png")
@@ -39,21 +41,18 @@ const SPIN_MAX := 26.0  ## rad/s: acima disso os raios pareceriam parados na tel
 ## A moto se mexe (ADR-112): a frente vira com o guidão, o cartucho do garfo e a balança trabalham.
 var sim: BikeSim  ## de quem é esta moto; sem ela (tela de início) a moto fica parada
 var ride := BikeMotion.new()
+var hull: Node3D  ## tudo que é da moto: vira para onde ela anda, debaixo de quem mira (ADR-182)
 var _front: Node3D
-var _slider: Node3D
-var _swing: Node3D
+var _saddle := 0.0  ## rad: quanto as pernas viraram com o banco
 var _mirrors: Array[Node3D] = []  ## caem com a moto muito batida
-var _scrape: CPUParticles3D  ## faíscas da pedaleira
 var _flames: MeshInstance3D  ## estouro do escape
 var _pop := 0.0
 var _pull := 0.0  ## s acelerando: soltar depois disso estoura o escape
 var _size := 1.0
 var _shadow: Node3D
-var _still := 0.0  ## 0 a 1: parado, pé no chão
 var _sash: Sash
 var _glance := 0.0
 var _glance_wait := 1.0
-var _wheels: Array = []  ## as duas rodas: giram com o quanto a moto andou
 var _last_at := Vector3.INF
 
 var palette: Dictionary = PALETTES[0]
@@ -153,8 +152,8 @@ func _ready() -> void:
 			_ruff = ClownLook.collar(palette, ink_color())
 			_rider_body.add_child(_mask)
 			_rider_body.add_child(_ruff)
-			ClownLook.bike(self, palette)
-	for node: Node3D in [self, _front, _slider, _swing]:
+			ClownLook.bike(hull, palette)
+	for node: Node3D in [self, hull, _front]:
 		LowPoly.fuse(node, [], ink_color(), livery())
 	_size = scale.x
 	_add_flash_overlay(self)
@@ -400,7 +399,6 @@ func _process(delta: float) -> void:
 	_time += delta
 	_measure(delta)
 	_move_bike(delta)
-	_spin_wheels(delta)
 	_flash = maxf(0.0, _flash - delta * 4.0)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter("amount", _flash * 0.85)
@@ -414,12 +412,12 @@ func _process(delta: float) -> void:
 		# A moto sacode junto com o golpe.
 		var jolt := Vector3.UP * absf(_hit_amp * exp(-5.0 * _hit_t) * cos(17.0 * _hit_t)) * 0.06
 		if sim == null:
-			position.y = jolt.y
+			position.y = jolt.y + REST + BOB * sin(_time * 2.3)
 			rotation.z = _fall * 1.2
 		else:
-			var at := Transform3D(Basis(Vector3.BACK, _fall * 1.2 + _still * 0.06), jolt) * ride.body()
+			var at := Transform3D(Basis(Vector3.BACK, _fall * 1.2), jolt + Vector3.UP * BOB * sin(_time * 2.3) * (1.0 - _fall)) * ride.body()
 			transform = Transform3D(at.basis * _size, at.origin * _size)
-			_shadow.transform = transform.affine_inverse() * Transform3D(Basis.IDENTITY * _size, Vector3.UP * 0.06)  # fica no chão
+			_shadow.transform = transform.affine_inverse() * Transform3D(Basis.IDENTITY * _size, Vector3.UP * (0.06 - sim.lift))  # fica no chão
 	_animate_boss(delta)
 
 
@@ -431,12 +429,7 @@ func _move_bike(delta: float) -> void:
 	ride.step(delta, {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate, "lean": sim.lean, "slide": sim.slide,
 			"air": air, "fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0, "boost": sim.boost_speed > 0.0})
 	_front.transform = ride.bars()
-	_slider.transform = ride.slider()
-	_swing.transform = ride.arm()
-	_still = move_toward(_still, 1.0 if _speed < 1.2 and not air and not _fallen and rider_pivot != null else 0.0, delta * 3.0)
-	_scrape.emitting = rider_pivot != null and not air and ((absf(sim.lean) > 0.5 and _speed > 22.0) or (sim.slide > 0.7 and _speed > 9.0))
-	if _scrape.emitting:
-		_scrape.position.x = 0.34 * signf(sim.lean)
+	hull.transform = LimbIk.about(HULL_PIVOT, Basis(Vector3.UP, -sim.nose)) if sim.hover else Transform3D.IDENTITY
 	_pull = _pull + delta if _accel > 5.0 else (0.0 if _pop > 0.0 else maxf(0.0, _pull - delta * 2.0))
 	if _pull > 0.5 and _accel < 1.0:
 		_pull = 0.0
@@ -445,6 +438,20 @@ func _move_bike(delta: float) -> void:
 	_flames.visible = _pop > 0.0 and fmod(_pop, 0.16) > 0.07
 	if _flames.visible:
 		_flames.scale = Vector3(1, 1, 0.6 + 0.5 * absf(sin(_time * 57.0)))
+
+
+## O corpo mira para um lado e a moto aponta para outro: as pernas vão com o banco, até de costas para ele, e o
+## tronco torce de volta.
+func _sit(delta: float, p: Dictionary) -> void:
+	var goal := sim.nose
+	if absf(goal) > PI * 0.5:
+		goal -= PI * signf(goal)
+	if absf(goal) > 1.2 and goal * _saddle < 0.0:
+		goal = clampf(goal + PI * signf(_saddle), -1.8, 1.8)  # de través, não troca de perna à toa
+	_saddle = lerpf(_saddle, goal, 1.0 - exp(-12.0 * delta))
+	p.saddle = -_saddle
+	p.seat = hull.transform * RiderBody.PELVIS - RiderBody.PELVIS
+	p.loose = smoothstep(LET_GO.x, LET_GO.y, absf(sim.nose))
 
 
 ## Leva do espaço da simulação para o do quadro, que a suspensão tirou do lugar.
@@ -461,7 +468,7 @@ func wear_out(loss: float) -> void:
 			if is_inside_tree() and visible:
 				var at := piece.global_transform
 				var part: Node3D = preload("res://src/weapons/falling_part.gd").new()
-				remove_child(piece)
+				hull.remove_child(piece)
 				part.add_child(piece)
 				piece.transform = Transform3D(Basis.IDENTITY, -(piece.get_meta(&"at") as Vector3))
 				(get_tree().current_scene if get_tree().current_scene != null else get_tree().root).add_child(part)
@@ -495,13 +502,16 @@ func _measure(delta: float) -> void:
 			_speed = lerpf(_speed, now, k)
 			_yaw_rate = lerpf(_yaw_rate, clampf(wrapf(heading - _last_heading, -PI, PI) / delta, -4.0, 4.0), k)
 	_last_heading = heading
+	_last_at = base.origin
 
 
 ## O corpo montado: para onde a mão vai e para onde ele olha.
 func _ride(delta: float) -> void:
 	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate}
 	if sim != null:
-		p.merge({"bars": ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "still": _still, "dip": ride.front + ride.rear})
+		p.merge({"bars": hull.transform * ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
+		if sim.hover:
+			_sit(delta, p)
 	_gun_kick = move_toward(_gun_kick, 0.0, delta * 5.0)
 	if _hold is Transform3D:
 		p.grip = _hold
@@ -533,42 +543,40 @@ func _ride(delta: float) -> void:
 		_sash.blow(delta, clampf(_speed / 45.0, 0.0, 1.0), clampf(_yaw_rate * 0.5, -0.8, 0.8), _rider_body.hips)
 
 
-func _spin_wheels(delta: float) -> void:
-	if delta <= 0.0:
-		return
-	var here := _base()
-	var at := here.origin
-	if _last_at != Vector3.INF:
-		var speed := (at - _last_at).dot(-here.basis.z.normalized()) / delta
-		var turn := clampf(speed / BikeParts.WHEEL_R, -SPIN_MAX, SPIN_MAX) * delta
-		for w: Node3D in _wheels:
-			w.rotation.x -= turn
-	_last_at = at
-
-
+## Sem rodas (ADR-182): duas placas a seguram no ar, com uma forquilha de lâminas na frente e uma turbina atrás.
 func _bike(white: Material, blue: Material, gold: Material, rubber: Material, steel: Material) -> void:
 	var dark := LowPoly.material(Color(0.13, 0.13, 0.155), 0.55)
-	var chrome := LowPoly.material(Color(0.8, 0.81, 0.85), 0.95)
 	var plastic := LowPoly.material(Color(0.035, 0.035, 0.045))
-	var ink := ink_color()
-	_front = _group(self)
-	_slider = _group(_front)
-	_swing = _group(self)
-	_wheels = [BikeParts.wheel(_slider, FRONT_AXLE, 0.062, white, steel, dark, blue, ink), BikeParts.wheel(_swing, REAR_AXLE, 0.08, white, steel, dark, blue, ink)]
-	BikeParts.fork(_front, FRONT_AXLE, Vector3(0, 0.98, -0.55), chrome, steel, dark, _slider)
-	for side: float in [-1.0, 1.0]:
-		BikeParts.caliper(_slider, FRONT_AXLE + Vector3(side * 0.062, 0, 0), side, -0.45, gold, steel, Vector3(side * 0.1, 0.8, -0.58), rubber)
-	BikeParts.caliper(_swing, REAR_AXLE + Vector3(0.082, 0, 0), 1.0, 2.6, gold, steel, Vector3(0.1, 0.55, 0.3), rubber)
-	BikeParts.fender(_slider, FRONT_AXLE, 0.345, 0.085, 0.35, 2.75, white, steel)
-	BikeParts.engine(self, steel, dark, gold)
-	BikeParts.rear(self, _swing, REAR_AXLE, steel, dark, gold, rubber)
-	BikeParts.radiator(self, Vector3(0, 0.52, -0.33), Vector2(0.3, 0.26), steel, plastic, 0.25)
+	var glow := LowPoly.material(team_glow(palette.blue), 0.0, 2.6)
+	hull = _group(self)
+	_front = _group(hull)
+	BikeParts.engine(hull, steel, dark, gold)
+	BikeParts.radiator(hull, Vector3(0, 0.52, -0.33), Vector2(0.3, 0.26), steel, plastic, 0.25)
 	_fairing(white, blue, gold, plastic, steel)
 	_tail(white, blue, plastic, steel, dark)
 	_lights(plastic, steel)
 	_controls(blue, plastic, rubber, steel)
-	_scrape = ImpactFx.sparks(self, Vector3(0.34, 0.12, 0.2))
-	_flames = LowPoly.part(self, _exhaust_flames(), LowPoly.material(Color(1.0, 0.62, 0.22), 0.0, 3.0))
+	for side: float in [-1.0, 1.0]:
+		LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(side * 0.13, 0.7, -0.62), Vector3(side * 0.19, 0.55, -1.05), Vector3(side * 0.22, 0.48, -1.5), Vector3(side * 0.22, 0.47, -1.72)]),
+				PackedVector2Array([Vector2(0.05, 0.045), Vector2(0.042, 0.038), Vector2(0.034, 0.03), Vector2(0.03, 0.026)]), 8), steel)
+		LowPoly.painted(LowPoly.part(hull, LowPoly.plate(PackedVector2Array([Vector2(-2.02, 0.4), Vector2(-1.86, 0.64), Vector2(-1.52, 0.6), Vector2(-1.42, 0.48), Vector2(-1.56, 0.33), Vector2(-1.9, 0.29)]), 0.04, 0.012,
+				Transform3D(LowPoly.SIDE, Vector3(side * 0.25, 0, 0))), blue))
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.276, 0.46, -1.7), Vector3(0.008, 0.02, 0.4)), glow)
+		LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(side * 0.1, 0.72, 0.42), Vector3(side * 0.14, 0.5, 0.6), Vector3(side * 0.15, 0.33, 0.72)]), PackedVector2Array([Vector2(0.035, 0.05), Vector2(0.032, 0.045), Vector2(0.03, 0.04)]), 8), steel)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.49, -1.42), Vector3(0.46, 0.03, 0.05)), steel)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.46, -0.72), Vector3(0.1, 0.26, 0.12), Basis(Vector3.RIGHT, 0.35)), dark)
+	for pad: Array in [[Vector3(0, 0.3, -0.8), Vector3(0.36, 0.08, 0.56)], [Vector3(0, 0.3, 0.78), Vector3(0.42, 0.09, 0.62)]]:
+		var at: Vector3 = pad[0]
+		var big: Vector3 = pad[1]
+		LowPoly.part(hull, LowPoly.box(at, big), dark)
+		LowPoly.part(hull, LowPoly.box(at + Vector3.UP * 0.045, Vector3(big.x * 0.8, 0.03, big.z * 0.86)), steel)
+		LowPoly.part(hull, LowPoly.box(at - Vector3.UP * (big.y * 0.5 + 0.005), Vector3(big.x * 0.82, 0.012, big.z * 0.86)), glow)
+		for side: float in [-1.0, 1.0]:
+			LowPoly.part(hull, LowPoly.box(at + Vector3(side * big.x * 0.5, 0, 0), Vector3(0.012, 0.022, big.z * 0.9)), glow)
+	# Turbina no lugar da roda de trás.
+	LowPoly.part(hull, LowPoly.lathe(Vector3(0, 0.55, 0.45), Vector3.BACK, PackedVector2Array([Vector2(0, 0), Vector2(0, 0.1), Vector2(0.12, 0.145), Vector2(0.4, 0.15), Vector2(0.62, 0.115), Vector2(0.62, 0.095), Vector2(0.55, 0.09), Vector2(0.55, 0)]), 16), steel)
+	LowPoly.part(hull, LowPoly.lathe(Vector3(0, 0.55, 1.01), Vector3.BACK, PackedVector2Array([Vector2(0, 0.085), Vector2(0.012, 0.06), Vector2(0.016, 0)]), 14), glow)
+	_flames = LowPoly.part(hull, _exhaust_flames(), LowPoly.material(Color(1.0, 0.62, 0.22), 0.0, 3.0))
 	_flames.position = Vector3(0, 0.77, 1.05)
 	_flames.visible = false
 
@@ -590,48 +598,48 @@ static func _exhaust_flames() -> ArrayMesh:
 ## Carenagem da arte original: bico alto, lateral recortada em volta da roda, tanque largo. O sol, o
 ## número, as faixas e as linhas de painel vêm da pintura (`livery`).
 func _fairing(white: Material, blue: Material, gold: Material, plastic: Material, steel: Material) -> void:
-	LowPoly.painted(LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.89, -0.5), Vector3(0, 0.9, -0.72), Vector3(0, 0.87, -0.9), Vector3(0, 0.835, -1.0), Vector3(0, 0.825, -1.03)]),
+	LowPoly.painted(LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(0, 0.89, -0.5), Vector3(0, 0.9, -0.72), Vector3(0, 0.87, -0.9), Vector3(0, 0.835, -1.0), Vector3(0, 0.825, -1.03)]),
 			PackedVector2Array([Vector2(0.2, 0.1), Vector2(0.25, 0.125), Vector2(0.225, 0.115), Vector2(0.185, 0.095), Vector2(0.165, 0.08)]), 10, 4.0), white))
-	LowPoly.painted(LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.88, -0.55), Vector3(0, 0.93, -0.36), Vector3(0, 0.94, -0.12), Vector3(0, 0.9, 0.06), Vector3(0, 0.87, 0.14)]),
+	LowPoly.painted(LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(0, 0.88, -0.55), Vector3(0, 0.93, -0.36), Vector3(0, 0.94, -0.12), Vector3(0, 0.9, 0.06), Vector3(0, 0.87, 0.14)]),
 			PackedVector2Array([Vector2(0.15, 0.09), Vector2(0.2, 0.125), Vector2(0.19, 0.125), Vector2(0.14, 0.09), Vector2(0.09, 0.05)]), 10, 2.7), white))
-	LowPoly.part(self, LowPoly.lathe(Vector3(0, 1.055, -0.24), Vector3.UP, PackedVector2Array([Vector2(0, 0.052), Vector2(0.008, 0.052), Vector2(0.012, 0.046), Vector2(0.012, 0.034), Vector2(0.018, 0.032), Vector2(0.018, 0)]), 16), steel)
-	LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.36, 0.26), Vector3(0, 0.27, 0.0), Vector3(0, 0.28, -0.28), Vector3(0, 0.36, -0.4)]),
+	LowPoly.part(hull, LowPoly.lathe(Vector3(0, 1.055, -0.24), Vector3.UP, PackedVector2Array([Vector2(0, 0.052), Vector2(0.008, 0.052), Vector2(0.012, 0.046), Vector2(0.012, 0.034), Vector2(0.018, 0.032), Vector2(0.018, 0)]), 16), steel)
+	LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(0, 0.36, 0.26), Vector3(0, 0.27, 0.0), Vector3(0, 0.28, -0.28), Vector3(0, 0.36, -0.4)]),
 			PackedVector2Array([Vector2(0.14, 0.05), Vector2(0.19, 0.07), Vector2(0.18, 0.06), Vector2(0.14, 0.03)]), 10, 3.0), blue)
 	var side_line := PackedVector2Array([Vector2(-0.98, 0.79), Vector2(-0.8, 0.94), Vector2(-0.56, 0.985), Vector2(-0.16, 0.89), Vector2(0.12, 0.74), Vector2(0.26, 0.62), Vector2(0.33, 0.34), Vector2(0.25, 0.225), Vector2(-0.24, 0.215),
 			Vector2(-0.35, 0.29), Vector2(-0.39, 0.45), Vector2(-0.46, 0.57), Vector2(-0.58, 0.67), Vector2(-0.74, 0.715), Vector2(-0.93, 0.7)])
 	for side: float in [-1.0, 1.0]:
 		var lean := Basis(Vector3.BACK, side * 0.07)
-		LowPoly.painted(LowPoly.part(self, LowPoly.plate(side_line, 0.034, 0.011, Transform3D(lean * LowPoly.SIDE, Vector3(side * 0.232 - side * 0.04, 0, 0))), blue))
+		LowPoly.painted(LowPoly.part(hull, LowPoly.plate(side_line, 0.034, 0.011, Transform3D(lean * LowPoly.SIDE, Vector3(side * 0.232 - side * 0.04, 0, 0))), blue))
 		# Entrada de ar com grade, no alto da lateral, e o defletor embaixo.
-		LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(-0.72, 0.82), Vector2(-0.6, 0.86), Vector2(-0.42, 0.83), Vector2(-0.5, 0.77), Vector2(-0.68, 0.76)]), 0.012, 0.003, Transform3D(LowPoly.SIDE, Vector3(side * 0.243, 0, 0))), plastic)
+		LowPoly.part(hull, LowPoly.plate(PackedVector2Array([Vector2(-0.72, 0.82), Vector2(-0.6, 0.86), Vector2(-0.42, 0.83), Vector2(-0.5, 0.77), Vector2(-0.68, 0.76)]), 0.012, 0.003, Transform3D(LowPoly.SIDE, Vector3(side * 0.243, 0, 0))), plastic)
 		for k in 3:
-			LowPoly.part(self, LowPoly.box(Vector3(side * 0.249, 0.835 - 0.02 * k, -0.57 + 0.012 * k), Vector3(0.006, 0.006, 0.19 - 0.02 * k), Basis(Vector3.RIGHT, 0.05)), steel)
-		LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(0.28, 0.21), Vector2(-0.26, 0.2), Vector2(-0.33, 0.27), Vector2(-0.24, 0.235), Vector2(0.2, 0.245)]), 0.03, 0.006, Transform3D(LowPoly.SIDE, Vector3(side * 0.226, 0, 0))), plastic)
+			LowPoly.part(hull, LowPoly.box(Vector3(side * 0.249, 0.835 - 0.02 * k, -0.57 + 0.012 * k), Vector3(0.006, 0.006, 0.19 - 0.02 * k), Basis(Vector3.RIGHT, 0.05)), steel)
+		LowPoly.part(hull, LowPoly.plate(PackedVector2Array([Vector2(0.28, 0.21), Vector2(-0.26, 0.2), Vector2(-0.33, 0.27), Vector2(-0.24, 0.235), Vector2(0.2, 0.245)]), 0.03, 0.006, Transform3D(LowPoly.SIDE, Vector3(side * 0.226, 0, 0))), plastic)
 		for at: Vector2 in [Vector2(-0.3, 0.32), Vector2(0.27, 0.36), Vector2(0.2, 0.62), Vector2(-0.14, 0.84), Vector2(-0.86, 0.8)]:
-			LowPoly.part(self, LowPoly.bolt(Vector3(side * (0.212 + (at.y * 0.07 - 0.0) * -1.0 + 0.044), at.y, at.x), Vector3(side, 0, 0), 0.009, 0.005), gold)
+			LowPoly.part(hull, LowPoly.bolt(Vector3(side * (0.212 + (at.y * 0.07 - 0.0) * -1.0 + 0.044), at.y, at.x), Vector3(side, 0, 0), 0.009, 0.005), gold)
 
 
 ## Banco de couro costurado, rabeta alta com número e os dois escapes quadrados embaixo dela.
 func _tail(white: Material, blue: Material, plastic: Material, steel: Material, dark: Material) -> void:
 	for k in 6:
 		var z := 0.1 + 0.066 * k
-		LowPoly.part(self, LowPoly.box(Vector3(0, 0.945 + 0.006 * k, z), Vector3(0.25 - 0.006 * absf(k - 2.0), 0.075, 0.062)), plastic)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 1.045, 0.5), Vector3(0.21, 0.13, 0.05), Basis(Vector3.RIGHT, 0.35)), plastic)
-	LowPoly.painted(LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.88, 0.05), Vector3(0, 0.88, 0.35), Vector3(0, 0.95, 0.58), Vector3(0, 0.985, 0.82), Vector3(0, 1.0, 1.02), Vector3(0, 1.0, 1.06)]),
+		LowPoly.part(hull, LowPoly.box(Vector3(0, 0.945 + 0.006 * k, z), Vector3(0.25 - 0.006 * absf(k - 2.0), 0.075, 0.062)), plastic)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 1.045, 0.5), Vector3(0.21, 0.13, 0.05), Basis(Vector3.RIGHT, 0.35)), plastic)
+	LowPoly.painted(LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(0, 0.88, 0.05), Vector3(0, 0.88, 0.35), Vector3(0, 0.95, 0.58), Vector3(0, 0.985, 0.82), Vector3(0, 1.0, 1.02), Vector3(0, 1.0, 1.06)]),
 			PackedVector2Array([Vector2(0.13, 0.05), Vector2(0.15, 0.07), Vector2(0.145, 0.11), Vector2(0.125, 0.095), Vector2(0.1, 0.06), Vector2(0.08, 0.045)]), 10, 3.4), white))
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.81, 0.62), Vector3(0.12, 0.05, 0.4), Basis(Vector3.RIGHT, -0.16)), dark)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.81, 0.62), Vector3(0.12, 0.05, 0.4), Basis(Vector3.RIGHT, -0.16)), dark)
 	for side: float in [-1.0, 1.0]:
 		# Coletor que sai do motor, sobe e entra no escape quadrado.
-		LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(side * 0.1, 0.62, -0.16), Vector3(side * 0.15, 0.42, -0.24), Vector3(side * 0.16, 0.3, -0.05), Vector3(side * 0.165, 0.38, 0.26), Vector3(side * 0.17, 0.66, 0.42), Vector3(side * 0.165, 0.76, 0.58)]),
+		LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(side * 0.1, 0.62, -0.16), Vector3(side * 0.15, 0.42, -0.24), Vector3(side * 0.16, 0.3, -0.05), Vector3(side * 0.165, 0.38, 0.26), Vector3(side * 0.17, 0.66, 0.42), Vector3(side * 0.165, 0.76, 0.58)]),
 				PackedVector2Array([Vector2.ONE * 0.026, Vector2.ONE * 0.027, Vector2.ONE * 0.028, Vector2.ONE * 0.03, Vector2.ONE * 0.034, Vector2.ONE * 0.04]), 8), steel)
 		var xf := Transform3D(Basis(Vector3.RIGHT, 0.09), Vector3(side * 0.16, 0.79, 0.84))
-		LowPoly.part(self, LowPoly.box(xf.origin, Vector3(0.105, 0.09, 0.42), xf.basis), steel)
+		LowPoly.part(hull, LowPoly.box(xf.origin, Vector3(0.105, 0.09, 0.42), xf.basis), steel)
 		for z: float in [-0.16, 0.12, 0.2]:
-			LowPoly.part(self, LowPoly.box(xf * Vector3(0, 0, z), Vector3(0.112, 0.097, 0.014), xf.basis), dark)
-		LowPoly.part(self, LowPoly.box(xf * Vector3(0, 0, 0.2095), Vector3(0.078, 0.062, 0.006), xf.basis), LowPoly.material(Color(0.008, 0.008, 0.01)))
-		LowPoly.part(self, LowPoly.box(xf * Vector3(side * 0.054, 0, -0.02), Vector3(0.004, 0.05, 0.2), xf.basis), dark)
-		LowPoly.part(self, LowPoly.bolt(Vector3(side * 0.135, 0.93, 0.66), Vector3(side, 0, 0), 0.009, 0.005), steel)
-	LowPoly.part(self, LowPoly.plate(PackedVector2Array([Vector2(0.98, 0.9), Vector2(1.1, 0.68), Vector2(1.09, 0.66), Vector2(0.94, 0.86)]), 0.13, 0.004, Transform3D(LowPoly.SIDE, Vector3.ZERO)), plastic)
+			LowPoly.part(hull, LowPoly.box(xf * Vector3(0, 0, z), Vector3(0.112, 0.097, 0.014), xf.basis), dark)
+		LowPoly.part(hull, LowPoly.box(xf * Vector3(0, 0, 0.2095), Vector3(0.078, 0.062, 0.006), xf.basis), LowPoly.material(Color(0.008, 0.008, 0.01)))
+		LowPoly.part(hull, LowPoly.box(xf * Vector3(side * 0.054, 0, -0.02), Vector3(0.004, 0.05, 0.2), xf.basis), dark)
+		LowPoly.part(hull, LowPoly.bolt(Vector3(side * 0.135, 0.93, 0.66), Vector3(side, 0, 0), 0.009, 0.005), steel)
+	LowPoly.part(hull, LowPoly.plate(PackedVector2Array([Vector2(0.98, 0.9), Vector2(1.1, 0.68), Vector2(1.09, 0.66), Vector2(0.94, 0.86)]), 0.13, 0.004, Transform3D(LowPoly.SIDE, Vector3.ZERO)), plastic)
 
 
 ## Faróis duplos com aro, piscas, lanterna, filetes acesos e o para-brisa com friso.
@@ -639,26 +647,26 @@ func _lights(plastic: Material, steel: Material) -> void:
 	var lamp := LowPoly.material(YELLOW, 0.0, 2.2)
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(side * 0.08, 0.83, -1.04)
-		LowPoly.part(self, LowPoly.lathe(at, Vector3(0, -0.05, -1), PackedVector2Array([Vector2(-0.05, 0.072), Vector2(0.034, 0.075), Vector2(0.04, 0.071), Vector2(0.04, 0.062), Vector2(0.024, 0.06)]), 20), plastic)
-		LowPoly.part(self, LowPoly.lathe(at, Vector3(0, -0.05, -1), PackedVector2Array([Vector2(0.022, 0.061), Vector2(0.032, 0.045), Vector2(0.037, 0.02), Vector2(0.038, 0)]), 18), lamp)
-		LowPoly.part(self, LowPoly.box(at + Vector3(0, 0, -0.04), Vector3(0.115, 0.004, 0.004)), steel)
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.262, 0.78, -0.66), Vector3(0.018, 0.03, 0.075)), LowPoly.material(Color(1.0, 0.5, 0.1), 0.0, 1.2))
+		LowPoly.part(hull, LowPoly.lathe(at, Vector3(0, -0.05, -1), PackedVector2Array([Vector2(-0.05, 0.072), Vector2(0.034, 0.075), Vector2(0.04, 0.071), Vector2(0.04, 0.062), Vector2(0.024, 0.06)]), 20), plastic)
+		LowPoly.part(hull, LowPoly.lathe(at, Vector3(0, -0.05, -1), PackedVector2Array([Vector2(0.022, 0.061), Vector2(0.032, 0.045), Vector2(0.037, 0.02), Vector2(0.038, 0)]), 18), lamp)
+		LowPoly.part(hull, LowPoly.box(at + Vector3(0, 0, -0.04), Vector3(0.115, 0.004, 0.004)), steel)
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.262, 0.78, -0.66), Vector3(0.018, 0.03, 0.075)), LowPoly.material(Color(1.0, 0.5, 0.1), 0.0, 1.2))
 	# Queixo da carenagem com entrada de ar, e o friso claro que separa os faróis.
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.83, -1.045), Vector3(0.012, 0.1, 0.03)), steel)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.745, -0.96), Vector3(0.26, 0.05, 0.12), Basis(Vector3.RIGHT, -0.35)), plastic)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.99, 1.065), Vector3(0.14, 0.034, 0.012)), LowPoly.material(Color(1.0, 0.12, 0.1), 0.0, 2.4))
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.83, -1.045), Vector3(0.012, 0.1, 0.03)), steel)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.745, -0.96), Vector3(0.26, 0.05, 0.12), Basis(Vector3.RIGHT, -0.35)), plastic)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.99, 1.065), Vector3(0.14, 0.034, 0.012)), LowPoly.material(Color(1.0, 0.12, 0.1), 0.0, 2.4))
 	var neon := LowPoly.material(team_glow(palette.blue), 0.0, 1.6)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.243, 0.222, 0.0), Vector3(0.008, 0.01, 0.46)), neon)
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.118, 1.02, 0.9), Vector3(0.008, 0.008, 0.26), Basis(Vector3.RIGHT, -0.05)), neon)
-	LowPoly.part(self, LowPoly.curved_panel(Vector3(0, 0.985, -0.88), Vector3(0, 1.2, -0.62), 0.2, 0.13, 0.12, 8), LowPoly.material(GLASS))
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.243, 0.222, 0.0), Vector3(0.008, 0.01, 0.46)), neon)
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.118, 1.02, 0.9), Vector3(0.008, 0.008, 0.26), Basis(Vector3.RIGHT, -0.05)), neon)
+	LowPoly.part(hull, LowPoly.curved_panel(Vector3(0, 0.985, -0.88), Vector3(0, 1.2, -0.62), 0.2, 0.13, 0.12, 8), LowPoly.material(GLASS))
 	var rim := PackedVector3Array()
 	var rim_r := PackedVector2Array()
 	for i in 9:
 		var u := i / 8.0 * 2.0 - 1.0
 		rim.append(Vector3(u * 0.13, 1.2, -0.62 - 0.12 * (1.0 - u * u)))
 		rim_r.append(Vector2.ONE * 0.0055)
-	LowPoly.part(self, LowPoly.tube(rim, rim_r, 6), plastic)
+	LowPoly.part(hull, LowPoly.tube(rim, rim_r, 6), plastic)
 
 
 ## Guidão, manetes, reservatórios, cabos e retrovisores.
@@ -671,7 +679,7 @@ func _controls(blue: Material, plastic: Material, rubber: Material, steel: Mater
 		LowPoly.part(_front, LowPoly.tube(PackedVector3Array([root + dir * 0.13 + Vector3(0, 0.01, -0.025), root + dir * 0.17 + Vector3(0, 0.008, -0.055), root + dir * 0.28 + Vector3(0, 0.0, -0.05)]), PackedVector2Array([Vector2(0.007, 0.004), Vector2(0.006, 0.004), Vector2(0.004, 0.003)]), 6), steel)
 		LowPoly.part(_front, LowPoly.lathe(root + dir * 0.09 + Vector3(0, 0.02, -0.02), Vector3.UP, PackedVector2Array([Vector2(0, 0.0), Vector2(0, 0.017), Vector2(0.03, 0.017), Vector2(0.032, 0.02), Vector2(0.038, 0.02), Vector2(0.038, 0)]), 12), plastic)
 		LowPoly.part(_front, LowPoly.tube(PackedVector3Array([root + dir * 0.12 + Vector3(0, 0.01, -0.03), Vector3(side * 0.16, 1.03, -0.72), Vector3(side * 0.08, 0.9, -0.7)]), PackedVector2Array([Vector2.ONE * 0.006, Vector2.ONE * 0.006, Vector2.ONE * 0.006]), 6), plastic)
-		var mirror := _group(self)
+		var mirror := _group(hull)
 		mirror.set_meta(&"at", Vector3(side * 0.36, 1.1, -0.72))
 		_mirrors.append(mirror)
 		LowPoly.part(mirror, LowPoly.tube(PackedVector3Array([Vector3(side * 0.21, 0.97, -0.76), Vector3(side * 0.29, 1.05, -0.74), Vector3(side * 0.33, 1.08, -0.72)]), PackedVector2Array([Vector2(0.012, 0.009), Vector2(0.009, 0.008), Vector2(0.008, 0.008)]), 6), plastic)
@@ -689,9 +697,9 @@ func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
 	var bronze := LowPoly.material(palette.blue.lightened(0.15), 0.7)
 	var iron := LowPoly.material(Color(0.1, 0.1, 0.11), 0.6)
 	# Cabeça do aríete: cunha de bronze à frente do garfo, com testa reforçada.
-	LowPoly.part(self, LowPoly.tube(PackedVector3Array([Vector3(0, 0.78, -0.95), Vector3(0, 0.74, -1.35), Vector3(0, 0.66, -1.62)]),
+	LowPoly.part(hull, LowPoly.tube(PackedVector3Array([Vector3(0, 0.78, -0.95), Vector3(0, 0.74, -1.35), Vector3(0, 0.66, -1.62)]),
 			PackedVector2Array([Vector2(0.24, 0.26), Vector2(0.22, 0.22), Vector2(0.12, 0.14)]), 8, 1.4), bronze)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.66, -1.66), Vector3(0.3, 0.22, 0.08)), iron)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.66, -1.66), Vector3(0.3, 0.22, 0.08)), iron)
 	# Chifres enrolados para os lados e para trás.
 	for side: float in [-1.0, 1.0]:
 		var pts := PackedVector3Array()
@@ -701,23 +709,23 @@ func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
 			var a := t * 4.2
 			pts.append(Vector3(side * (0.18 + 0.16 * sin(a) + 0.12 * t), 0.86 + 0.18 * cos(a) - 0.1 * t, -1.3 + 0.2 * t - 0.12 * sin(a)))
 			radii.append(Vector2.ONE * lerpf(0.075, 0.02, t))
-		LowPoly.part(self, LowPoly.tube(pts, radii, 6, 2.0), gold)
+		LowPoly.part(hull, LowPoly.tube(pts, radii, 6, 2.0), gold)
 	# Placas pretas rebitadas nos flancos: caem na fase 2.
 	for side: float in [-1.0, 1.0]:
 		for k in 3:
 			var plate := Node3D.new()
 			plate.position = Vector3(side * 0.31, 0.72, -0.55 + 0.45 * k)
-			add_child(plate)
+			hull.add_child(plate)
 			LowPoly.part(plate, LowPoly.box(Vector3.ZERO, Vector3(0.05, 0.36, 0.42), Basis(Vector3.FORWARD, side * 0.12)), iron)
 			for r in 2:
 				LowPoly.part(plate, LowPoly.box(Vector3(side * 0.03, 0.1 - 0.2 * r, 0.0), Vector3(0.03, 0.04, 0.04)), gold)
 			_boss_plates.append(plate)
 	# Fornalha atrás: grade de ferro e brasa.
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.75, 1.0), Vector3(0.34, 0.3, 0.22)), iron)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.75, 1.0), Vector3(0.34, 0.3, 0.22)), iron)
 	_furnace_mat = LowPoly.material(Color(1.0, 0.45, 0.1), 0.0, 3.0)
-	LowPoly.part(self, LowPoly.box(Vector3(0, 0.75, 1.115), Vector3(0.24, 0.18, 0.02)), _furnace_mat)
+	LowPoly.part(hull, LowPoly.box(Vector3(0, 0.75, 1.115), Vector3(0.24, 0.18, 0.02)), _furnace_mat)
 	for k in 3:
-		LowPoly.part(self, LowPoly.box(Vector3(-0.08 + 0.08 * k, 0.75, 1.125), Vector3(0.02, 0.22, 0.02)), iron)
+		LowPoly.part(hull, LowPoly.box(Vector3(-0.08 + 0.08 * k, 0.75, 1.125), Vector3(0.02, 0.22, 0.02)), iron)
 	_boss_light = _make_boss_light(Color(1.0, 0.55, 0.2), Vector3(0, 1.1, 1.3))
 
 
@@ -738,9 +746,9 @@ func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
 	add_child(_cape)
 	# Asas na carenagem.
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.42, 0.86, -0.25), Vector3(0.36, 0.03, 0.7),
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.42, 0.86, -0.25), Vector3(0.36, 0.03, 0.7),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), white)
-		LowPoly.part(self, LowPoly.box(Vector3(side * 0.56, 0.93, -0.38), Vector3(0.12, 0.035, 0.6),
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.56, 0.93, -0.38), Vector3(0.12, 0.035, 0.6),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), gold)
 	_boss_light = _make_boss_light(Color(1.0, 0.3, 0.75), Vector3(0, 1.9, 0.0))
 

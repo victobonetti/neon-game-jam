@@ -86,6 +86,7 @@ func enter(room: PvpRoom, i: int) -> void:
 	sim.s = spawn[0]
 	sim.x = spawn[1]
 	sim.direction = spawn[2]
+	sim.float_on()
 	room.bikes[i].sim.twin = sim
 	room.referee.get("fighters")[i].set("aim_help", false)  # a mira dele já é a de um bot
 	_lance = LanceState.new()
@@ -94,13 +95,14 @@ func enter(room: PvpRoom, i: int) -> void:
 	_brain.cruise_ratio = _rng.randf_range(0.85, 1.0)
 	_brain.fire_owned = room.game.runs[i].weapons.has(WeaponCatalog.FIRE)
 	_brain.fire_chance = 0.8
+	_brain.dodge_chance = 0.4
 	_clock = 0.0
 	_target = -1
 	_look_at = 0.0
 	weapon = room.game.runs[i].weapons[0]
 	_drawn_at = 0.0
 	_switch_at = 0.0
-	_aim = sim.forward_vector()
+	_aim = sim.aim
 	_seen = 0.0
 	_fire_at = 0.0
 	_burst_until = 0.0
@@ -196,13 +198,10 @@ func _loot_x() -> Variant:
 
 ## Vai ficar fora da zona: volta para o centro dela.
 func _stay_in_zone() -> void:
+	_brain.pull = 0
 	if sim.is_off_track() or not _room.zone.outside(sim.s, _clock + 2.0):
 		return
-	var home := -1 if _room.zone.offset(sim.s) > 0.0 else 1
-	if sim.direction != home and _brain._turn_sign == 0:
-		_brain._turn_sign = 1 if sim.x * sim.direction < 0.0 else -1
-		_brain._turn_from = sim.direction
-	_brain._turn_cooldown = 1.0
+	_brain.pull = -1 if _room.zone.offset(sim.s) > 0.0 else 1
 
 
 # --- Armas --------------------------------------------------------------------------------------
@@ -213,8 +212,8 @@ func _far() -> float:
 
 ## s até cruzar com o alvo; INF se não vêm um para o outro.
 func _meets_in() -> float:
-	var ahead := RivalBrain.along_distance(sim, _brain.target)
-	return JoustRules.time_to_contact(ahead, sim.speed + _brain.target.speed) if _brain.head_on() and ahead > -2.0 else INF
+	var ahead := RivalBrain.ahead_of(sim, _brain.target)
+	return JoustRules.time_to_contact(ahead, _brain.closing()) if _brain.head_on() and ahead > -2.0 else INF
 
 
 func _choose_weapon(bike: ServerBike) -> void:
@@ -274,7 +273,7 @@ func _ready_to_use(id: StringName, bike: ServerBike, far: float) -> bool:
 
 func _in_front() -> bool:
 	var to := _brain.target.world_position() - sim.world_position()
-	return to.length() > 1.0 and to.normalized().dot(sim.forward_vector()) > FRONT \
+	return to.length() > 1.0 and to.normalized().dot(sim.aim) > FRONT \
 			and not _room.track.blocks(sim.pose() * Vector3(0.0, 1.5, 0.0), _brain.target.pose() * Vector3(0.0, 1.5, 0.0))
 
 
@@ -389,7 +388,7 @@ func _scatter(dir: Vector3, degrees: float) -> Vector3:
 
 
 func _melee(p: BikeSample, bike: ServerBike, own: JoustRules) -> void:
-	_aim = sim.forward_vector()
+	_aim = sim.aim
 	var meets := _meets_in()
 	if weapon == WeaponCatalog.LANCE:
 		p.attack = _brain.lance_down
@@ -405,7 +404,7 @@ func _melee(p: BikeSample, bike: ServerBike, own: JoustRules) -> void:
 		return
 	p.shield = _brain.shield_up
 	if bike.sword.is_swinging() and bike.sword.swing_charge >= 0.95 and _clock - _swing_at < 0.4 and bike.run.perks().has(&"onda"):
-		_shoot(p, BikeSample.Shot.WAVE, sim.pose() * LanceState.HAND, sim.forward_vector())
+		_shoot(p, BikeSample.Shot.WAVE, sim.pose() * LanceState.HAND, sim.aim)
 	if not bike.sword.can_swing() or _clock < _swing_at + 0.3:
 		return
 	var t: BikeSim = _brain.target
@@ -453,8 +452,8 @@ func _write(p: BikeSample, want: BikeIntent, idle: bool) -> void:
 		p.shield = false
 	# O braço do bastonete procura o alvo como o de quem joga.
 	var aim: Variant = null
-	if _target >= 0 and _brain.head_on() and RivalBrain.along_distance(sim, _brain.target) > 0.0:
-		aim = (_brain.target.x - sim.x) * -sim.direction
+	if _target >= 0 and _brain.head_on() and RivalBrain.ahead_of(sim, _brain.target) > 0.0:
+		aim = sim.passes_left(_brain.target)
 	_lance.lowered = _room.bikes[_i].lance_state.lowered
 	_lance.aim_assist(aim, _room.rules, DT)
 	p.assist_yaw = _lance.assist_yaw

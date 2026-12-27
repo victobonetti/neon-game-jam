@@ -170,7 +170,7 @@ func test_truck_hits_harder_but_still_warns() -> void:
 	assert_true(float(p.health) > 300.0 and float(p.dmg) > 1.0, "mais vida e dano")
 	var rules := JoustRules.new()
 	assert_true(rules.crush_rider < 18.0 and rules.crush_bike < 24.0, "o atropelo não volta ao exagero")
-	assert_true(TruckBoss.LOCK_DISTANCE >= 40.0, "trava a mira mais cedo: dá para desviar")
+	assert_true(TruckBrain.LOCK_DISTANCE / 60.0 >= 0.4, "da mira travada ao golpe dá para esquivar ou ir de lado (ADR-182)")
 	assert_true(TruckBoss.COOL_TIME > TruckBoss.BURST_TIME * 3.0, "rajadas curtas, pausas longas")
 
 

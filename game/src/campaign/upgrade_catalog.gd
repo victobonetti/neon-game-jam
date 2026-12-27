@@ -35,7 +35,7 @@ const ALL: Array[Dictionary] = [
 	{"id": &"aura_longa", "tier": 0, "name": "AURA LONGA", "desc": "A aura fica acesa 0,25 s a mais", "stats": [["shield_bonus", "+", 0.25]]},
 	{"id": &"celula", "tier": 0, "skill": &"", "name": "CÉLULA EXTRA", "desc": "Sua skill custa 25% menos carga", "stats": [["skill_cost", "*", 0.75]]},
 	{"id": &"motor", "tier": 0, "name": "MOTOR ENVENENADO", "desc": "+8% de velocidade máxima, +20% de aceleração", "bike": [["max_speed", "*", 1.08], ["acceleration", "*", 1.2]]},
-	{"id": &"pneus", "tier": 0, "name": "PNEUS DE PISTA", "desc": "Perde menos velocidade no cavalo de pau e sai dele com o dobro de tração", "bike": [["slide_speed", "*", 1.5], ["regrip_accel", "*", 2.0], ["regrip_time", "*", 0.5]]},
+	{"id": &"pneus", "tier": 0, "name": "PROPULSORES LATERAIS", "desc": "A esquiva carrega 40% mais rápido e a moto muda de rumo mais depressa", "bike": [["dash_wait", "*", 0.6], ["hover_rate", "*", 1.35]]},
 	{"id": &"parachoque", "tier": 0, "name": "PARA-CHOQUE", "desc": "Choques entre motos doem metade", "stats": [["in_collision", "*", 0.5]]},
 	{"id": &"ferro_velho", "tier": 0, "name": "FERRO-VELHO", "desc": "Cada rival que você derruba conserta 25 da moto", "perk": true},
 	{"id": &"folego", "tier": 0, "name": "SEGUNDO FÔLEGO", "desc": "Cada rival que você derruba cura 15 do piloto", "perk": true},

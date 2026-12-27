@@ -6,13 +6,15 @@ const Hints := preload("res://src/ui/control_hints.gd")
 
 func test_keyboard_labels_come_from_input_map() -> void:
 	assert_eq(Hints.key_label(&"accelerate", false), "W", "acelerar")
-	assert_eq(Hints.key_label(&"slow_motion", false), "ESPAÇO", "câmera lenta")
-	assert_eq(Hints.key_label(&"aim_up", false), "↑", "mira para cima")
+	assert_eq(Hints.key_label(&"slow_motion", false), "E", "skill")
+	assert_eq(Hints.key_label(&"aim_up", false), "I", "lança para cima")
 
 
 func test_gamepad_labels() -> void:
-	assert_eq(Hints.key_label(&"slow_motion", true), "A", "câmera lenta no gamepad")
-	assert_eq(Hints.key_label(&"accelerate", true), "RT", "gatilho direito acelera")
+	assert_eq(Hints.key_label(&"slow_motion", true), "A", "skill no gamepad")
+	assert_eq(Hints.key_label(&"dash", false), "ESPAÇO", "esquiva")
+	assert_eq(Hints.key_label(&"lock", false), "F", "travar a mira")
+	assert_eq(Hints.key_label(&"accelerate", true), "L↑", "analógico esquerdo anda")
 
 
 func test_every_row_has_a_label() -> void:

@@ -33,20 +33,20 @@ func test_factory_keys_match_the_input_map() -> void:
 
 func test_new_key_works_is_saved_and_never_doubles() -> void:
 	_use("troca")
-	KeyBindings.assign(&"accelerate", 0, KEY_I)
-	assert_true(InputMap.event_is_action(_key(KEY_I), &"accelerate"))
+	KeyBindings.assign(&"accelerate", 0, KEY_G)
+	assert_true(InputMap.event_is_action(_key(KEY_G), &"accelerate"))
 	assert_false(InputMap.event_is_action(_key(KEY_W), &"accelerate"), "a antiga sai")
-	assert_eq(KeyBindings.assign(&"brake", 0, KEY_F), &"parry", "avisa de quem era")
+	assert_eq(KeyBindings.assign(&"brake", 0, KEY_Q), &"parry", "avisa de quem era")
 	assert_eq(KeyBindings.codes(&"parry"), [-MOUSE_BUTTON_RIGHT, KEY_S], "e as duas trocam")
-	assert_false(InputMap.event_is_action(_key(KEY_F), &"parry"))
+	assert_false(InputMap.event_is_action(_key(KEY_Q), &"parry"))
 	KeyBindings.assign(&"slow_motion", 1, -MOUSE_BUTTON_XBUTTON1)
 	KeyBindings.load_saved()
-	assert_eq(KeyBindings.codes(&"accelerate"), [KEY_I, 0], "guardado")
-	assert_eq(KeyBindings.labels(&"slow_motion"), ["ESPAÇO", "MOUSE 4"] as Array[String])
+	assert_eq(KeyBindings.codes(&"accelerate"), [KEY_G, KEY_UP], "guardado")
+	assert_eq(KeyBindings.labels(&"slow_motion"), ["E", "MOUSE 4"] as Array[String])
 	var pad := InputMap.action_get_events(&"accelerate").filter(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion)
-	assert_eq(pad.size(), 1, "o controle continua valendo")
+	assert_eq(pad.size(), 2, "o controle continua valendo (gatilho e analógico)")
 	KeyBindings.reset()
-	assert_eq(KeyBindings.codes(&"accelerate"), [KEY_W, 0], "padrão de volta")
+	assert_eq(KeyBindings.codes(&"accelerate"), [KEY_W, KEY_UP], "padrão de volta")
 	_done()
 
 
@@ -57,7 +57,7 @@ func test_panel_takes_a_key_and_refuses_the_browsers() -> void:
 		panel._ready()
 	panel._ask(&"parry", 1)
 	panel.take(_key(KEY_F5))
-	assert_eq(KeyBindings.codes(&"parry")[1], KEY_F, "F5 é do sistema")
+	assert_eq(KeyBindings.codes(&"parry")[1], KEY_Q, "F5 é do sistema")
 	panel.take(_key(KEY_G))
 	assert_eq(KeyBindings.codes(&"parry")[1], KEY_G)
 	panel._ask(&"parry", 1)
@@ -68,6 +68,23 @@ func test_panel_takes_a_key_and_refuses_the_browsers() -> void:
 	assert_eq(KeyBindings.codes(&"parry")[1], 0, "Delete esvazia")
 	assert_true(KeyBindings.refusal(KEY_CTRL, true) != "" and KeyBindings.refusal(KEY_CTRL, false) == "", "Ctrl + W fecharia a aba")
 	panel.free()
+	_done()
+
+
+## ADR-182: um arquivo da 0.7.33 ganha as teclas novas, e o que o jogador escolheu fica com ele.
+func test_old_files_get_the_new_keys() -> void:
+	_use("versao")
+	var file := ConfigFile.new()
+	file.set_value("keys", "slow_motion", [KEY_SPACE, 0])
+	file.set_value("keys", "parry", [-MOUSE_BUTTON_RIGHT, KEY_F])
+	file.set_value("keys", "swap_weapon", [KEY_E, 0])  # escolha dele: a skill é que cede o E
+	file.save(KeyBindings.path)
+	KeyBindings.load_saved()
+	assert_eq(KeyBindings.codes(&"dash"), [KEY_SPACE, 0])
+	assert_eq(KeyBindings.codes(&"lock"), [KEY_F, 0])
+	assert_eq(KeyBindings.codes(&"parry"), [-MOUSE_BUTTON_RIGHT, KEY_Q])
+	assert_eq(KeyBindings.codes(&"swap_weapon"), [KEY_E, 0])
+	assert_eq(KeyBindings.codes(&"slow_motion"), [0, 0])
 	_done()
 
 

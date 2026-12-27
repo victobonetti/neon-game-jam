@@ -10,6 +10,10 @@ var _intent := BikeIntent.new()
 ## Clique esquerdo seguro baixa a lança; um toque rápido dá a estocada; o direito acende a aura.
 const MOUSE_SENSITIVITY := 0.0024  ## rad por pixel
 const THRUST_TAP := 0.22  ## s: soltar antes disso é estocada
+const PAD_LOOK := 2.8  ## rad/s com o analógico direito no fim
+const DASH_BUFFER := 0.15  ## s: apertou um pouco antes de carregar, vale
+var _pad := false  ## quem joga está no controle: o analógico direito é a mira (ADR-182)
+var _dash_until := -1.0
 var _look := Vector2.ZERO
 var _left_down := false
 var _left_since := 0.0
@@ -28,6 +32,10 @@ static func mouse_captured() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.4:
+		_pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_pad = false
 	if not mouse_captured():
 		_captured_at = -1.0
 		return
@@ -135,7 +143,14 @@ func get_intent() -> BikeIntent:
 	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
 	if mobile:
 		_look += touch_controls.call("take_look") as Vector2
-	_intent.free_aim = mouse_captured() or mobile  # no toque a mira é sua, como no mouse (ADR-160)
+	if _pad:
+		var tilt := Input.get_vector(&"aim_left", &"aim_right", &"aim_down", &"aim_up")
+		_look += Vector2(-tilt.x, tilt.y * 0.6) * tilt.length() * PAD_LOOK * get_physics_process_delta_time() / maxf(Engine.time_scale, 0.05)
+	_intent.free_aim = mouse_captured() or mobile or _pad  # no toque e no controle a mira é sua, como no mouse
+	var now := Time.get_ticks_msec() / 1000.0
+	if Input.is_action_just_pressed(&"dash") or (touch_controls != null and bool(touch_controls.call("take_dash"))):
+		_dash_until = now + DASH_BUFFER
+	_intent.dash = now < _dash_until
 	_intent.look = _look
 	# A lança só baixa no clique (ADR-35): botão esquerdo com o mouse preso, RB no gamepad e, no
 	# celular, o botão vermelho; um toque rápido estoca ou dá um tiro (ADR-160).
@@ -150,7 +165,7 @@ func get_intent() -> BikeIntent:
 		touch_select = int(touch_controls.call("take_select"))
 	_intent.attack = (_left_down and _intent.free_aim) or Input.is_action_pressed(&"attack") or touch_hold or tap
 	_intent.thrust = (_thrust and _intent.free_aim) or Input.is_action_just_released(&"attack") and _attack_tap() or tap
-	# Aparar (ADR-43): de fábrica, clique direito com o mouse preso, F ou LB; no celular, o botão ciano.
+	# Aparar (ADR-43): de fábrica, clique direito com o mouse preso, Q ou LB; no celular, o botão ciano.
 	_intent.shield = (_right_down and _intent.free_aim) or Input.is_action_pressed(&"parry") or touch_shield
 	_intent.swap = _swap or Input.is_action_just_pressed(&"swap_weapon")
 	_intent.swap_dir = _swap_dir if _swap else 1
@@ -163,6 +178,14 @@ func get_intent() -> BikeIntent:
 	_thrust = false
 	_swap = false
 	return _intent
+
+
+## Pediu para travar ou soltar a mira (ADR-182).
+func take_lock_request() -> bool:
+	var asked := Input.is_action_just_pressed(&"lock")
+	if touch_controls != null and bool(touch_controls.call("take_lock_request")):
+		asked = true
+	return asked
 
 
 ## O jogador pediu para ligar/desligar a câmera lenta (ADR-29): tecla, botão ou toque.

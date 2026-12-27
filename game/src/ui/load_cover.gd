@@ -4,14 +4,14 @@ extends ColorRect
 ## então a troca de um para o outro não aparece.
 
 const TIPS: Array[String] = [
-	"Esterçar fora da mira de um rival é a melhor defesa.",
+	"Espaço esquiva para onde você anda. No começo dela nada te acerta.",
 	"Mirando perto de um rival, a arma procura o peito dele.",
 	"Capacete vale quase o dobro.",
 	"Golpe forte pede velocidade: venha embalado.",
 	"Aparar na hora certa devolve o golpe e enche a skill.",
 	"Metralhadora: rajadas curtas espalham menos.",
 	"Escopeta: chegue perto. O clique no ar também conta.",
-	"Drift com freio e curva vira a moto de uma vez.",
+	"F trava a mira num rival. Puxe o mouse para o lado e ela passa para outro.",
 ]
 
 static var progress := 0.0  ## 0 a 1; segue da carga para o aquecimento

@@ -20,7 +20,7 @@ var course: TutorialCourse
 var panel: TutorialPanel
 var foe_kind := &""
 var _was_fast := false
-var _heading_from := 1
+var _dodging := false
 var _held := WeaponCatalog.LANCE
 var _rockets := 0
 var _foe_wait := 0.0
@@ -97,7 +97,6 @@ func _build_environment() -> void:
 func _begin() -> void:
 	var step := course.step()
 	_was_fast = false
-	_heading_from = (bike.get("sim") as BikeSim).direction
 	_clear_gates()
 	_drop_orb()
 	ammo_crates.call("clear")
@@ -194,12 +193,11 @@ func _watch(delta: float) -> void:
 	elif sim.speed < BRAKED_TO and _was_fast:
 		_was_fast = false
 		course.report(&"stopped")
-	if sim.direction != _heading_from:
-		_heading_from = sim.direction
-		if sim.slide > 0.5:
-			course.report(&"spun")
-		elif course.step().on == &"spun":
-			panel.say("Virou, mas sem derrapar. Venha mais rápido e segure o freio junto.")
+	if sim.dodge > 0.0 and not _dodging:
+		course.report(&"dash")
+	_dodging = sim.dodge > 0.0
+	if locked > 0:
+		course.report(&"locked", delta)
 	var held: StringName = me.call("held")
 	if held != _held:
 		_held = held
@@ -293,6 +291,7 @@ func _bring_foe() -> void:
 	fs.slide = 0.0
 	fs.mode = BikeSim.Mode.TRACK
 	fs.speed = 18.0
+	fs.face_forward()
 	f.set("down", false)
 	node.set("process_mode", Node.PROCESS_MODE_INHERIT)
 	node.set("visible", true)

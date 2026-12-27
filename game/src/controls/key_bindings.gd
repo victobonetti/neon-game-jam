@@ -10,24 +10,32 @@ const NAMES_SECTION := "key_names"
 const SLOTS := 2
 ## [ação, nome na tela, códigos de fábrica]
 const ACTIONS := [
-	[&"accelerate", "ACELERAR", [KEY_W]],
-	[&"brake", "FREAR", [KEY_S]],
-	[&"steer_left", "VIRAR À ESQUERDA", [KEY_A]],
-	[&"steer_right", "VIRAR À DIREITA", [KEY_D]],
+	[&"accelerate", "ANDAR PARA A FRENTE", [KEY_W, KEY_UP]],
+	[&"brake", "RECUAR", [KEY_S, KEY_DOWN]],
+	[&"steer_left", "IR PARA A ESQUERDA", [KEY_A, KEY_LEFT]],
+	[&"steer_right", "IR PARA A DIREITA", [KEY_D, KEY_RIGHT]],
+	[&"dash", "ESQUIVA", [KEY_SPACE]],
+	[&"lock", "TRAVAR A MIRA", [KEY_F]],
 	[&"attack", "ATACAR", [-MOUSE_BUTTON_LEFT]],
-	[&"parry", "APARAR / MIRAR", [-MOUSE_BUTTON_RIGHT, KEY_F]],
-	[&"slow_motion", "SKILL", [KEY_SPACE]],
+	[&"parry", "APARAR / MIRAR", [-MOUSE_BUTTON_RIGHT, KEY_Q]],
+	[&"slow_motion", "SKILL", [KEY_E]],
 	[&"swap_weapon", "TROCAR DE ARMA", [KEY_R]],
 	[&"weapon_1", "ARMA PRIMÁRIA", [KEY_1]],
 	[&"weapon_2", "ARMA SECUNDÁRIA", [KEY_2]],
 	[&"weapon_3", "ARMA PESADA", [KEY_3]],
 	[&"change_view", "1ª / 3ª PESSOA", [KEY_V]],
 	[&"mute_music", "MÚSICA", [KEY_M]],
-	[&"aim_up", "LANÇA PARA CIMA", [KEY_UP]],
-	[&"aim_down", "LANÇA PARA BAIXO", [KEY_DOWN]],
-	[&"aim_left", "LANÇA À ESQUERDA", [KEY_Q]],
-	[&"aim_right", "LANÇA À DIREITA", [KEY_E]],
+	[&"aim_up", "LANÇA PARA CIMA", [KEY_I]],
+	[&"aim_down", "LANÇA PARA BAIXO", [KEY_K]],
+	[&"aim_left", "LANÇA À ESQUERDA", [KEY_J]],
+	[&"aim_right", "LANÇA À DIREITA", [KEY_L]],
 ]
+## As de fábrica até a 0.7.33 (ADR-182): num arquivo antigo, a ação que ficou como veio passa para as novas.
+const VERSION := 2
+const VERSION_KEY := "_version"
+const OLD := {&"accelerate": [KEY_W, 0], &"brake": [KEY_S, 0], &"steer_left": [KEY_A, 0], &"steer_right": [KEY_D, 0],
+		&"parry": [-MOUSE_BUTTON_RIGHT, KEY_F], &"slow_motion": [KEY_SPACE, 0],
+		&"aim_up": [KEY_UP, 0], &"aim_down": [KEY_DOWN, 0], &"aim_left": [KEY_Q, 0], &"aim_right": [KEY_E, 0]}
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "CLIQUE", MOUSE_BUTTON_RIGHT: "CLIQUE DIR.", MOUSE_BUTTON_MIDDLE: "RODA",
 		MOUSE_BUTTON_XBUTTON1: "MOUSE 4", MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
 const KEY_NAMES := {KEY_SPACE: "ESPAÇO", KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ENTER: "ENTER",
@@ -47,9 +55,15 @@ static func load_saved() -> void:
 			_names[int(key)] = str(file.get_value(NAMES_SECTION, key))
 	_bound = {}
 	var used := {}
+	var old := ok and int(file.get_value(SECTION, VERSION_KEY, 1)) < VERSION
+	var chosen := {}
 	for a: Array in ACTIONS:
 		var saved: Variant = file.get_value(SECTION, a[0]) if ok and file.has_section_key(SECTION, a[0]) else null
-		var list := _two(saved if saved is Array else a[2])
+		if saved is Array and not (old and _two(saved) == OLD.get(a[0], [])):
+			chosen[a[0]] = saved
+	# O que o jogador escolheu vem antes: numa tecla disputada, quem cede é a de fábrica.
+	for a: Array in ACTIONS.filter(func(x: Array) -> bool: return chosen.has(x[0])) + ACTIONS.filter(func(x: Array) -> bool: return not chosen.has(x[0])):
+		var list := _two(chosen.get(a[0], a[2]))
 		for i in SLOTS:  # um arquivo mexido à mão não deixa a mesma tecla em duas ações
 			if used.has(list[i]):
 				list[i] = 0
@@ -186,6 +200,7 @@ static func _apply() -> void:
 static func _save() -> void:
 	var file := ConfigFile.new()
 	file.load(path)
+	file.set_value(SECTION, VERSION_KEY, VERSION)
 	for a: Array in ACTIONS:
 		file.set_value(SECTION, a[0], _bound[a[0]])
 	for code: int in _names:

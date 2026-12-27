@@ -59,7 +59,7 @@ func _ready() -> void:
 	_sparks = ImpactFx.sparks(self, Vector3(0, 2.0, -0.3))
 	for side: float in [1.0, -1.0]:
 		_drag.append(ImpactFx.sparks(self, Vector3(side * FOOT.x * SIZE, 0.08, FOOT.z * SIZE + 0.2)))
-	for node: Node3D in [self, _front, _slider, _swing]:
+	for node: Node3D in [self, hull, _front]:
 		LowPoly.fuse(node, [], ink_color(), livery())
 	for child in get_children():  # só depois de juntar as peças: as soltas já não existem
 		if child is Node3D and not child is CPUParticles3D and not [lance_pivot, rider_pivot, aura].has(child):
@@ -277,11 +277,6 @@ func hold(weapon: Transform3D, _size_of: float = 1.0, _elbow_to: Vector3 = Vecto
 
 
 func _move_bike(delta: float) -> void:
-	if not on_foot:
-		super(delta)
-
-
-func _spin_wheels(delta: float) -> void:
 	if not on_foot:
 		super(delta)
 

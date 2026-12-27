@@ -18,6 +18,7 @@ var server_side := false
 
 var bullet_damage := 0.75  ## a pistola de quem joga subiu e a couraça segura menos; a dos rivais fere quase como antes (ADR-124)
 var sim: BikeSim
+var floats := true  ## a moto sem rodas (ADR-182); o Blindado e o Antípoda seguem no chão
 var brain: RivalBrain
 var rules: JoustRules
 var model: Node3D
@@ -82,6 +83,8 @@ func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRu
 	sim.s = start_s
 	sim.x = start_x
 	sim.direction = direction
+	if floats:
+		sim.float_on()
 	brain = RivalBrain.new(sim, target, rules, seed_value)
 	brain.lance = lance_state
 	model = BotStub.new() if server_side else _make_model()
@@ -149,8 +152,8 @@ func _physics_process(delta: float) -> void:
 		_update_sword(delta)
 		lance_state.step(brain.lance_down and sword == null, brain.shield_up, delta, rules)
 	var aim: Variant = null
-	if brain.head_on() and RivalBrain.along_distance(sim, brain.target) > 0.0:
-		aim = (brain.target.x - sim.x) * -sim.direction
+	if brain.head_on() and RivalBrain.ahead_of(sim, brain.target) > 0.0:
+		aim = sim.passes_left(brain.target)
 	lance_state.aim_assist(aim, rules, delta)
 	sim.step(intent, delta)
 	_apply_transform()
@@ -218,7 +221,7 @@ func _update_sword(delta: float) -> void:
 		return
 	var inv := sim.pose().affine_inverse()
 	var local := inv * t.world_position()
-	if local.length() > 40.0:
+	if local.length() > 40.0 or sim.hover and brain.pilot.act == FloatPilot.Act.ORBIT:
 		_sword_roll = false  # passada nova
 		return
 	if not _sword_roll:
@@ -274,10 +277,12 @@ func _track_aim(lead: Vector3, delta: float) -> Vector3:
 		_aim_x = NAN
 		gun_miss = 0.0
 		return lead
+	# Quem segue reto de lado é adiantado (ADR-182): escapa quem muda de rumo ou esquiva com a mira já travada.
+	var goes := t.x + t.course().y * (rules.gun_track_lag + rules.gun_lock_time) * brain.gun_lead
 	if is_nan(_aim_x):
 		_aim_x = t.x
 	elif not gun_locked:
-		_aim_x = lerpf(_aim_x, t.x, 1.0 - exp(-delta / maxf(rules.gun_track_lag, 0.001)))
+		_aim_x = lerpf(_aim_x, goes, 1.0 - exp(-delta / maxf(rules.gun_track_lag, 0.001)))
 	var outward := t.track.outward(t.s)
 	var shifted := lead + outward * (_aim_x - t.x)
 	var right := t.pose().basis.x
@@ -292,6 +297,8 @@ func throw_rider(push: Vector3) -> void:
 		return
 	_rider_thrown = true
 	eliminated = true
+	sim.hover = false  # sem piloto, só arrasta
+	sim.nose = 0.0
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 	_spin_rate = side * lerpf(1.2, 7.5, slow)
@@ -328,11 +335,11 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 
 ## Pós-combustor (ADR-72): o fogo fica na pista atrás da roda de trás.
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.forward_vector() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
 
 
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
 
 
 func _apply_transform() -> void:

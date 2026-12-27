@@ -12,6 +12,7 @@ var _away := 0.0
 
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
+	floats = false  # não anda
 	super(track, stats, target, p_rules, start_s, start_x, direction, palette, seed_value)
 	_home = Vector2(start_s, start_x)
 	sim.speed = 0.0

@@ -5,6 +5,7 @@ extends Node3D
 ## Na justa (`combat`): acelerar baixa a lança, frear acende a aura; impactos sacodem a câmera
 ## e jogam o piloto para trás; a vida aparece no painel (âmbar = piloto, ciano = moto).
 
+const RivalModel := preload("res://src/characters/rival_model.gd")
 const CockpitModel := preload("res://src/vehicle/bike_cockpit_model.gd")
 const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const LanceModel := preload("res://src/joust/lance_model.gd")
@@ -49,7 +50,6 @@ var _lance_rest := Basis.IDENTITY
 var _sway := Vector2.ZERO  ## (arfagem, guinada) em rad
 var _sway_velocity := Vector2.ZERO
 var _sway_time := 0.0
-var _last_heading := 0.0
 var _last_speed := 0.0
 var _lance: Node3D
 var _aura: Node3D
@@ -229,7 +229,6 @@ const CAMERA_WALL_FACTOR := 0.85
 const VIEW_BANK_RATE := 9.0  ## 1/s: a câmera chega à inclinação do piso um pouco depois da moto
 var _view_bank := 0.0
 const CAMERA_BANK_FACTOR := 0.5  ## a câmera acompanha só metade da inclinação da parede
-const LOOK_YAW_LIMIT := deg_to_rad(120.0)  ## o pescoço gira até aqui para cada lado
 const LOOK_PITCH_UP := deg_to_rad(50.0)
 const LOOK_PITCH_DOWN := deg_to_rad(55.0)
 const MOBILE_FAR := 420.0  ## m de alcance da câmera no celular (a névoa esconde o corte)
@@ -241,6 +240,7 @@ const SHOULDER_SWING := 0.32  ## m: na curva a câmera abre para fora e deixa a 
 const SHOULDER_FOV := Vector2(69.0, 82.0)
 const SHOULDER_ROOM := 0.55  ## m até o muro: menos que isso, a câmera passa para o outro ombro
 const CHASE_RATE := 5.0  ## 1/s da troca de visão
+const HULL_INSIDE := 0.6  ## rad: o máximo que o painel vira na primeira pessoa
 const FOV_MIN := 72.0
 const FOV_MAX := 95.0
 
@@ -251,6 +251,7 @@ func setup(track: RingTrack, source: Node, start_s: float, start_x: float) -> vo
 	sim = BikeSim.new(stats, track)
 	sim.s = start_s
 	sim.x = start_x
+	sim.float_on()
 	intent_source = source
 	_apply_transform()
 
@@ -324,12 +325,13 @@ func _physics_process(delta: float) -> void:
 			aim_choice = intent.aim
 			lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
 					sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
-		_line_help(intent)
 	_update_nitro()
-	sim.nimble = true
 	sim.agility = ViewMode.agility()
 	sim.follow = ViewMode.follow()
 	sim.step(intent, delta)
+	if sim.events.has(&"dash"):
+		Sfx.play_at(self, &"whoosh", global_position + Vector3.UP, -5.0, 1.25)
+		_fov_punch = maxf(_fov_punch, 7.0)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
 	_update_camera_fx(delta)
@@ -418,7 +420,7 @@ func weapon_input(intent: BikeIntent, attack: bool) -> bool:
 			else:
 				_arms.call("impulse", Vector3(-1.5, 2.0, 0.0))
 			if perks.has(&"onda") and loadout.holding(WeaponCatalog.SWORD) and sword.swing_charge >= 0.99:
-				var origin := sim.world_position() + sim.surface_up() * 1.1 + sim.forward_vector() * 1.5
+				var origin := sim.world_position() + sim.surface_up() * 1.1 + sim.aim * 1.5
 				wave_fired.emit(origin, (_aim_point(origin) - origin).normalized())
 		_trigger_was = attack
 		return false
@@ -438,7 +440,7 @@ func _throw_shield() -> void:
 		_arms.call("impulse", Vector3(-4.0, -5.0, 2.0))
 		motion.view_kick(Vector3(0.1, -0.7, -0.5))
 	# Sem mouse, sai para a frente: o alvo da pistola pode estar do outro lado da arena. O árbitro corrige para o rival.
-	var dir := (_aim_point(origin) - origin).normalized() if free_aim and camera != null and is_inside_tree() else sim.forward_vector()
+	var dir := (_aim_point(origin) - origin).normalized() if free_aim and camera != null and is_inside_tree() else sim.aim
 	shield_thrown.emit(origin, dir, force)
 
 
@@ -580,18 +582,18 @@ func _sync_weapons() -> void:
 ## Onde as chamas ficam na pista (mundo): atrás da roda de trás, no rumo do escapamento. O
 ## árbitro põe as chamas aqui (ADR-54; pós-combustor no ADR-72).
 func flame_ground() -> Vector3:
-	var forward := sim.forward_vector()
+	var forward := sim.hull_vector()
 	return sim.world_position() - forward * 1.9 + sim.surface_up() * 0.05
 
 
 ## Boca do escapamento (pós-combustor, ADR-72): o jato sai daqui PARA TRÁS.
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.forward_vector() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
 
 
 ## Para onde o jato do pós-combustor vai: para trás da moto.
 func flame_direction() -> Vector3:
-	return -sim.forward_vector()
+	return -sim.hull_vector()
 
 
 ## Mira da arma na mão: o olhar (mouse preso), o rival à frente ou reto.
@@ -907,15 +909,14 @@ func _step_nuke(dt: float) -> void:
 ## O centro do círculo no chão. Com o mouse: o rumo do olhar, e a altura do olhar diz a distância.
 func nuke_point() -> Vector3:
 	var here := sim.world_position()
-	var ahead := sim.forward_vector() * NukeState.REACH
+	var ahead := sim.aim * NukeState.REACH
 	if sim.track.twisted:
 		# Na fita torcida (ADR-103) a distância corre ao longo da rua: em linha reta cairia fora dela.
 		if nuke_target is Vector3 and not free_aim:
 			return NukeState.ground(sim.track, nuke_target)
 		var reach := NukeState.reach_for(look.y) if free_aim else NukeState.REACH
-		var turned := sim.heading - look.x if free_aim else sim.heading
-		return NukeState.ground(sim.track, sim.track.to_world(sim.s + sim.direction * reach * cos(turned),
-				clampf(sim.x + sim.direction * reach * sin(turned), -sim.track.half_width, sim.track.half_width)))
+		return NukeState.ground(sim.track, sim.track.to_world(sim.s + reach * sim.aim.dot(sim.track.tangent(sim.s)),
+				clampf(sim.x + reach * sim.aim.dot(sim.track.side_at(sim.s, sim.x)), -sim.track.half_width, sim.track.half_width)))
 	if free_aim:
 		var flat := global_transform.basis * (Basis(Vector3.UP, look.x) * Vector3.FORWARD)
 		flat.y = 0.0
@@ -1066,13 +1067,54 @@ func _reload_step() -> float:
 
 func _update_look(intent: BikeIntent, delta: float) -> void:
 	free_aim = intent.free_aim and not _fallen
-	if free_aim:
+	if _fallen:
+		return
+	if lock_at is Vector3:
+		_flick(intent.look.x, delta)
+		_hold_lock(delta)
+	elif free_aim:
 		look += intent.look
 		_stick(delta)
 	else:
-		look = look.lerp(Vector2.ZERO, 1.0 - exp(-LOOK_RECENTER_RATE * delta))
-	look.x = clampf(look.x, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
+		# Sem mouse, controle nem toque, a mira vira para o lado em que se anda.
+		look.y = lerpf(look.y, 0.0, 1.0 - exp(-LOOK_RECENTER_RATE * delta))
+		look.x = -intent.steer * KEYS_TURN * delta
 	look.y = clampf(look.y, -LOOK_PITCH_DOWN, LOOK_PITCH_UP)
+	# O olhar é a mira, e a mira é o corpo: quem fica para trás é o casco (ADR-182).
+	sim.turn_aim(look.x)
+	if _soft_seen != Vector2.INF:
+		_soft_seen.x -= look.x  # o próprio giro não é movimento do alvo
+	look.x = 0.0
+
+
+## Mira travada (ADR-182), dada pela sessão a cada passo: o peito de quem está travado, no mundo; nulo = solta.
+var lock_at: Variant = null
+var lock_flick := 0  ## o mouse pediu outro alvo: −1 à esquerda, +1 à direita (a sessão lê e zera)
+var _flicked := 0.0
+var _flick_rest := 0.0
+const KEYS_TURN := 1.5  ## rad/s
+const LOCK_RATE := 11.0  ## 1/s: quanto a mira corre atrás do alvo travado
+const FLICK := 0.22  ## rad num puxão só do mouse
+
+
+func _hold_lock(delta: float) -> void:
+	if camera == null or not is_inside_tree():
+		return
+	var to := global_transform.affine_inverse() * (lock_at as Vector3) - camera.position
+	var off := Vector2(atan2(-to.x, -to.z), asin(clampf(to.normalized().y, -1.0, 1.0)) - CAMERA_PITCH - look.y)
+	var k := 1.0 - exp(-LOCK_RATE * delta / maxf(Engine.time_scale, 0.05))
+	look.x = clampf(off.x * k, -9.0 * delta, 9.0 * delta)
+	look.y += off.y * k
+
+
+## Um puxão do mouse para o lado troca o alvo travado.
+func _flick(by: float, delta: float) -> void:
+	_flick_rest = maxf(0.0, _flick_rest - delta)
+	_flicked = _flicked * exp(-8.0 * delta) + by
+	if absf(_flicked) > FLICK and _flick_rest <= 0.0:
+		lock_flick = -1 if _flicked > 0.0 else 1
+		_flicked = 0.0
+		_flick_rest = 0.35
 
 
 ## A sessão diz em quem o centro da tela está (−1 = ninguém) e onde fica o peito dele.
@@ -1096,14 +1138,6 @@ func _stick(delta: float) -> void:
 	if before == Vector2.INF:
 		return
 	look = AimHelp.follow(look, before, at, delta)
-
-
-## Mãos soltas e arma branca na mão: a moto vai para a linha em que o golpe pega (ADR-98).
-func _line_help(intent: BikeIntent) -> void:
-	if not (aim_lateral is float) or absf(intent.steer) > 0.02 or intent.brake > 0.1 or not loadout.holding_primary() or boosting or _fallen \
-			or sim.mode != BikeSim.Mode.TRACK:
-		return
-	intent.steer = AimHelp.line_steer(aim_lateral, rules.ideal_distance)
 
 
 ## Para onde o piloto olha, no espaço da moto.
@@ -1233,7 +1267,7 @@ func _apply_transform() -> void:
 	var up := sim.surface_up()
 	var look := Basis.looking_at(forward, up)
 	var lean := _visual_lean + sim.wobble_angle()  # positivo em volta de forward baixa o lado direito
-	global_transform = Transform3D(look.rotated(forward, lean), sim.world_position())
+	global_transform = Transform3D(look.rotated(forward, lean), sim.world_position() + up * sim.lift)
 	if _fallen:
 		global_transform = global_transform * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
 	if camera != null and _head == null and _watch == null:
@@ -1579,9 +1613,8 @@ func _pivots() -> Dictionary:
 func _update_lance_sway(dt: float) -> void:
 	if _lance_pivot == null or sim == null or dt <= 0.0:
 		return
-	var yaw_rate := wrapf(sim.heading - _last_heading, -PI * 0.5, PI * 0.5) / dt  # inverter o sentido não é giro
+	var yaw_rate := sim.steering * 2.0
 	var accel := (sim.speed - _last_speed) / dt
-	_last_heading = sim.heading
 	_last_speed = sim.speed
 	var ratio := clampf(sim.speed / sim.stats.max_speed, 0.0, 1.0)
 	_sway_time += dt
@@ -1806,8 +1839,12 @@ func _update_lance_sway(dt: float) -> void:
 	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
 	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
 	_cockpit.call("set_dials", ratio, _rev)
+	# O painel vira um pouco para onde ela anda; de ré, volta para a frente: por dentro ele não some da vista.
+	var bars: Transform3D = _cockpit.call("move", ride)
+	var turned := LimbIk.about(RivalModel.HULL_PIVOT, Basis(Vector3.UP, -HULL_INSIDE * sin(sim.nose)))
+	_cockpit.transform = turned * _cockpit.transform
 	var pose := {
-		"bars": _cockpit.call("move", ride),
+		"bars": turned * bars,
 		"yaw_rate": yaw_rate, "accel": accel, "ratio": ratio, "throttle": _throttle, "brake": _brake,
 		"lean": _visual_lean, "knock": _knock, "look": look, "lance": lance_want, "gun": gun_want,
 		"thrust": clampf(lance_state.thrust / maxf(rules_of(WeaponCatalog.LANCE).thrust_reach, 0.01), 0.0, 1.0),

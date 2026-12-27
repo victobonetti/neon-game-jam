@@ -54,6 +54,7 @@ func setup(track: RingTrack, stats: BikeStats, p_rules: JoustRules, p_run: PvpRu
 	sim.s = spawn[0]
 	sim.x = spawn[1]
 	sim.direction = spawn[2]
+	sim.float_on()  # ADR-182
 	sim.recording = true
 	sim.respawn = false
 	for id in run.weapons:
@@ -102,7 +103,7 @@ func throw_rider(push: Vector3) -> void:
 
 
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.forward_vector() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
 
 
 ## Guarda uma foto nova. Falso: não passou na conferência e foi ignorada.
@@ -127,9 +128,23 @@ func receive(p: BikeSample, now: float) -> bool:
 	var back_to_track := p.events & (1 << BikeSample.EVENTS.find(&"respawn")) != 0 and before != null and before.mode != BikeSim.Mode.TRACK
 	if not back_to_track and from.distance_to(p.world_position(track)) > MAX_SPEED * maxf(since, 0.0) + 5.0:
 		return false  # andou mais do que qualquer moto anda
+	_check_dodge(p)
 	last_t = p.t
 	_queue.append(p)
 	return true
+
+
+const DODGE_SLACK := 0.4  ## s de folga na carga da esquiva
+var _dodged_at := -INF  ## quando começou a última esquiva que valeu
+
+
+## Ninguém fica intocável além da esquiva, nem esquiva antes de carregar (ADR-182).
+func _check_dodge(p: BikeSample) -> void:
+	if p.dodge <= 0.0:
+		return
+	if p.t - _dodged_at > sim.stats.dash_wait - DODGE_SLACK:
+		_dodged_at = p.t
+	p.dodge = clampf(sim.stats.dash_safe + 0.03 - (p.t - _dodged_at), 0.0, p.dodge)
 
 
 ## Onde a moto estava na última foto: na fita torcida (ADR-103) diz de que andar ela voou.
@@ -190,6 +205,8 @@ func _blend(next: BikeSample, k: float) -> void:
 	sim.speed = lerpf(sample.speed, next.speed, k)
 	sim.heading = lerp_angle(sample.heading, next.heading, k)
 	sim.lean = lerpf(sample.roll, next.roll, k)
+	sim.aim = sample.body.lerp(next.body, k).normalized() if sample.body.dot(next.body) > -0.9 else next.body
+	sim.nose = lerp_angle(sample.nose, next.nose, k)
 
 
 ## O que muda na chegada de uma foto: arma na mão, golpe e estocada (contadores).

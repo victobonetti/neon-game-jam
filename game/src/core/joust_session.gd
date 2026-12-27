@@ -17,7 +17,7 @@ const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
 const FireFx := preload("res://src/weapons/fire_fx.gd")
-const SlideFx := preload("res://src/fx/slide_fx.gd")
+const DashFx := preload("res://src/fx/dash_fx.gd")
 const IncomingFire := preload("res://src/ui/incoming_fire.gd")
 const WeaponBar := preload("res://src/ui/weapon_bar.gd")
 const RocketFx := preload("res://src/weapons/rocket_fx.gd")
@@ -88,9 +88,9 @@ func _ready() -> void:
 	fire_fx.set("referee", referee)
 	fire_fx.set("ui", ui)
 	add_child(fire_fx)
-	var slide_fx := SlideFx.new()
-	slide_fx.referee = referee
-	add_child(slide_fx)
+	var dash_fx := DashFx.new()
+	dash_fx.referee = referee
+	add_child(dash_fx)
 	referee.connect("launched", _on_launched)
 	referee.connect("landed", _on_landed)
 	referee.connect("fell", _on_fell)
@@ -142,7 +142,6 @@ func _ready() -> void:
 	referee.connect("rearmed", _on_rearmed)
 	referee.connect("boost_changed", _on_boost_changed)
 	referee.connect("rammed", _on_rammed)
-	referee.connect("slid", _on_slid)
 	referee.connect("bashed", _on_bashed)
 	referee.connect("shielded", _on_shielded)
 	referee.connect("disc_thrown", func(_i: int, p: Vector3) -> void:
@@ -347,6 +346,8 @@ func _process(_delta: float) -> void:
 		return
 	if controller.call("take_slow_request"):
 		referee.call("use_skill")
+	if controller.call("take_lock_request"):
+		toggle_lock()
 	# Som da câmera lenta e música abafada só quando o jogador a liga (ADR-37).
 	var slow: bool = referee.get("slow_active")
 	if slow != _was_slow:
@@ -358,7 +359,8 @@ func _process(_delta: float) -> void:
 	var touch: Control = controller.get("touch_controls")
 	var me: Object = referee.get("fighters")[0]
 	touch.set("energy", referee.get("energy"))
-	touch.set("flipping", (bike.get("sim") as BikeSim).flipping)
+	touch.set("dash_ready", (bike.get("sim") as BikeSim).dash_ready())
+	touch.set("locked", locked > 0)
 	touch.set("skill", me.get("skill"))
 	touch.set("slow_min", me.get("skill_cost"))
 	touch.set("slow_active", slow or bool(referee.call("skill_active", 0)))
@@ -392,6 +394,7 @@ func _physics_process(_delta: float) -> void:
 		drop = ahead.world_position() + ahead.forward_vector() * ahead.speed * (bike.call("rules_of", WeaponCatalog.NUKE) as JoustRules).nuke_delay
 	bike.set("nuke_target", drop)
 	bike.set("aim_lateral", aim)
+	_step_lock(_delta)
 	_mark_soft_target()
 	bike.set("aim_strength", strength)
 	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") and slow_speeds_lance else 1.0)
@@ -404,10 +407,92 @@ func _physics_process(_delta: float) -> void:
 	_update_rival_fire()
 
 
+# --- Mira travada (ADR-182) ----------------------------------------------------------------------
+
+const LOCK_RANGE := 150.0  ## m
+const LOCK_CONE := 42.0  ## graus do centro da tela em que ela procura alguém
+const LOCK_LOST := 1.5  ## s sem ver o alvo até soltar
+var locked := -1  ## índice de quem está na mira travada
+var _lock_lost := 0.0
+
+
+func toggle_lock() -> void:
+	if locked > 0:
+		_lock_on(-1)
+		return
+	var found := _lock_find(deg_to_rad(LOCK_CONE))
+	if found > 0:
+		_lock_on(found)
+	else:
+		Sfx.play(self, &"crack", -20.0, 1.6)
+
+
+func _lock_on(i: int) -> void:
+	if i != locked:
+		Sfx.play(self, &"locked" if i > 0 else &"slow_out", -10.0, 1.3)
+	locked = i
+	_lock_lost = 0.0
+	bike.set("lock_at", referee.call("chest_of", i) if i > 0 else null)
+
+
+func _step_lock(delta: float) -> void:
+	if locked < 0:
+		return
+	var fighters: Array = referee.get("fighters")
+	if bool(referee.get("over")) or bool(fighters[0].get("down")):
+		_lock_on(-1)
+		return
+	if locked >= fighters.size() or bool(fighters[locked].get("down")):
+		_lock_on(_lock_find(PI))  # caiu: passa para o mais perto da mira
+		return
+	_lock_lost = 0.0 if _can_lock(locked, LOCK_RANGE * 1.15) else _lock_lost + delta
+	if _lock_lost > LOCK_LOST:
+		_lock_on(-1)
+		return
+	var side := int(bike.get("lock_flick"))
+	bike.set("lock_flick", 0)
+	if side != 0:
+		var other := _lock_find(PI, side)
+		if other > 0:
+			_lock_on(other)
+	bike.set("lock_at", referee.call("chest_of", locked))
+
+
+func _can_lock(i: int, reach: float) -> bool:
+	var f: Object = referee.get("fighters")[i]
+	if f.get("down") or referee.call("allied", 0, i) or f.call("ghosted", referee.get("clock")):
+		return false
+	var from: Vector3 = referee.call("chest_of", 0)
+	var to: Vector3 = referee.call("chest_of", i)
+	return from.distance_to(to) < reach and not track.blocks(from, to)
+
+
+## O rival mais perto do centro da tela, até `cone` rad. Com `side` (−1 ou 1), só os daquele lado de quem está travado.
+func _lock_find(cone: float, side: int = 0) -> int:
+	var camera: Camera3D = bike.get("camera")
+	if camera == null or not camera.is_inside_tree():
+		return -1
+	var best := -1
+	var best_angle := cone
+	for i in range(1, (referee.get("fighters") as Array).size()):
+		if i == locked or not _can_lock(i, LOCK_RANGE):
+			continue
+		var to := camera.global_basis.inverse() * ((referee.call("chest_of", i) as Vector3) - camera.global_position)
+		var angle := Vector3.FORWARD.angle_to(to)
+		if side != 0:
+			if atan2(to.x, -to.z) * side <= 0.0:
+				continue
+			angle = absf(atan2(to.x, -to.z))
+		if angle < best_angle:
+			best_angle = angle
+			best = i
+	return best
+
+
 ## Quem está mais perto do centro da tela: é nele que a mira acompanha (ADR-98).
 func _mark_soft_target() -> void:
 	var camera: Camera3D = bike.get("camera")
-	if camera == null or not camera.is_inside_tree() or not bool(bike.get("free_aim")):
+	if camera == null or not camera.is_inside_tree() or not bool(bike.get("free_aim")) or locked > 0:
 		bike.call("follow_target", -1, Vector3.ZERO)
 		return
 	var fighters: Array = referee.get("fighters")
@@ -560,18 +645,6 @@ func _on_boost_changed(index: int, on: bool) -> void:
 		Sfx.play(self, &"boost", -6.0)
 	else:
 		Sfx.play(self, &"slow_out", -14.0, 1.3)
-
-
-## A traseira pegou alguém (ADR-120).
-func _on_slid(a: int, _b: int, precise: bool, point: Vector3) -> void:
-	var color := ImpactFx.CRIT_GOLD if precise else ImpactFx.SPARK
-	ImpactFx.streaks(self, point, color, 60 if precise else 36, 14.0, 0.4)
-	ImpactFx.light_flash(self, point, color, 6.0, 8.0, 0.15)
-	Sfx.play_at(self, &"crunch", point, -2.0, 0.9)
-	if precise:
-		Sfx.play_at(self, &"crit", point, -4.0)
-	if a == 0:
-		bike.call("feel_strike", 0.16 if precise else 0.09)
 
 
 func _on_rammed(_a: int, _b: int, point: Vector3) -> void:
