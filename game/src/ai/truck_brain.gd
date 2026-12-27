@@ -13,13 +13,13 @@ extends RivalBrain
 enum Move { RIDE, SWAY, RAM, BROADSIDE, SPIN, CHASE, WINDUP, LUNGE, STUN, DASH }
 
 const PARTS: Array[float] = [0.3, 0.6, 0.85]  ## vida perdida em que quebram: limpa-trilho, blindagem e torre (ADR-167)
-const LOCK_DISTANCE := 40.0  ## m: daqui em diante o atropelo não corrige mais a mira (ADR-72)
+const LOCK_DISTANCE := 27.0  ## m: daqui em diante o atropelo não corrige mais a mira (ADR-72)
 const MEET := 95.0  ## m: escolhe o que fazer no encontro
 const SIDE_GAP := 3.2  ## m de lado na passada em que só metralha
 const BROADSIDE_SLIP := 1.25  ## rad
 const BROADSIDE_SPEED := 17.0
 const WINDUP_TIME := 0.9
-const LUNGE_SPEED := 19.0  ## m/s de lado
+const LUNGE_SPEED := 23.0  ## m/s de lado
 const STUN_TIME := 1.0  ## ADR-167: 1,5 → 1,0
 const DASH_WARN := 0.75  ## s de turbina acesa antes da arrancada
 const DASH_TIME := 1.7
@@ -30,6 +30,9 @@ const CLOSE_IN := 11.0  ## m/s: quanto ele se deixa ficar ao fechar em diagonal
 const CHASE_LEAD := 7.0  ## m à sua frente, para você o ver antes de ele vir
 const CHASE_TOP := 72.0  ## m/s
 const WALL_ROOM := 1.6  ## m do muro ao meio do caminhão quando ele encosta
+const SLOW := 11.0  ## m/s pela pista: abaixo disso você é um alvo parado, e ele vem por cima (ADR-182)
+const RUN_OUT := 0.9  ## s que ele segue depois de cruzar, antes do cavalo de pau: volta com embalo, e você o vê vir
+const DASH_TRACK := 32.0  ## m: a arrancada corrige a linha até aqui
 const EXPOSED := {Move.BROADSIDE: 1.25, Move.STUN: 1.5}
 const CORE := 1.25  ## × no dano que ele leva com o núcleo à mostra  ## × no dano que ele leva
 
@@ -49,6 +52,8 @@ var _spin_wait := 0.0
 var _met := false
 var _lock_x := NAN
 var _turned := 1.0
+var _turn_back := false
+var _spun := false  ## no cavalo de pau, já virou
 var _in_place := 0.0
 var _touching := false
 var _line_speed := 0.0
@@ -66,7 +71,7 @@ func busy() -> bool:
 	return move == Move.STUN
 
 
-func think(dt: float) -> BikeIntent:
+func _plan(dt: float) -> BikeIntent:
 	_sway_wait -= dt
 	_spin_wait -= dt
 	_dash_wait -= dt
@@ -100,6 +105,18 @@ func think(dt: float) -> BikeIntent:
 	return _intent
 
 
+## Você andando pela pista no sentido dele (m/s); de lado ou parado dá quase zero.
+func _pace_of() -> float:
+	return target.course().x * me.direction
+
+
+## Quem quase não anda pela pista não foge nem vem: se está à frente, é encontro (ADR-182).
+func head_on() -> bool:
+	if absf(_pace_of()) < SLOW:
+		return along_distance(me, target) > -10.0
+	return _pace_of() < 0.0
+
+
 func _to(next: Move) -> void:
 	if next == move:
 		return
@@ -112,7 +129,12 @@ func _to(next: Move) -> void:
 
 ## Tem muro nesse lado? Na Serra a borda de dentro é aberta: lá ele não encosta.
 func has_wall(at_side: float) -> bool:
-	return at_side > 0.0 or me.track.field == null or me.track.field.guarded(me.s)
+	if at_side > 0.0 or me.track.field == null:
+		return true
+	for soon: float in [0.0, 0.4, 0.8]:  # e continua tendo até ele encostar
+		if not me.track.field.guarded(me.track.wrap_s(me.s + me.direction * me.speed * soon)):
+			return false
+	return true
 
 
 # --- De longe e de frente ------------------------------------------------------------------------
@@ -120,6 +142,8 @@ func has_wall(at_side: float) -> bool:
 func _ride(dt: float) -> void:
 	var ahead := along_distance(me, target)
 	if not head_on():
+		if _met and ahead < 0.0:
+			_spin_wait = RUN_OUT
 		_met = false
 		if ahead > 4.0 and _spin_wait <= 0.0 and not _shy():
 			_to(Move.CHASE)
@@ -131,9 +155,12 @@ func _ride(dt: float) -> void:
 	if ahead < -10.0 and _met:
 		_met = false
 		_to(Move.RIDE)
-		if rng.randf() < chase_chance and not _shy():
-			_start_spin()
-			return
+		_turn_back = rng.randf() < chase_chance
+		_spin_wait = RUN_OUT
+	if ahead < -10.0 and _spin_wait <= 0.0 and (_turn_back or absf(_pace_of()) < SLOW) and not _shy():
+		_turn_back = false
+		_start_spin()  # você ficou para trás: ele volta em vez de dar a volta na pista
+		return
 	if _can_dash(ahead):
 		_start_dash()
 		return
@@ -219,13 +246,14 @@ func _broadside(dt: float) -> void:
 func _start_spin(turn: float = 0.0) -> void:
 	_turned = turn if turn != 0.0 else (1.0 if me.x * me.direction < 0.0 else -1.0)
 	side = _turned * me.direction  # a traseira varre para o outro lado, e pode levar o muro junto
+	_spun = false
 	_to(Move.SPIN)
 
 
 func _spin(dt: float) -> void:
 	_drive(0.0)
 	var facing := me.slip * _turned
-	if facing >= 0.0 and move_time < 2.0:
+	if not _spun and move_time < 2.0:
 		me.speed = move_toward(me.speed, 3.0, 78.0 * dt)
 		# Gira tanto quanto perde embalo: chega a 90° quase parado.
 		var want := lerpf(PI * 0.55, 0.4, clampf(me.speed / 40.0, 0.0, 1.0))
@@ -236,6 +264,7 @@ func _spin(dt: float) -> void:
 			me.direction = -me.direction
 			me.heading = 0.0
 			me.slip -= PI * _turned
+			_spun = true
 		return
 	_side_speed = move_toward(_side_speed, 0.0, 20.0 * dt)
 	me.lateral_velocity = _side_speed
@@ -252,7 +281,7 @@ func _spin(dt: float) -> void:
 # --- Perseguição ---------------------------------------------------------------------------------
 
 func _shy() -> bool:
-	return target.is_off_track() or target.untouchable() or target.speed < 9.0
+	return target.is_off_track() or target.untouchable()
 
 
 ## Vem por trás pelo lado com mais pista, jogando o corpo no muro enquanto está longe.
@@ -273,7 +302,7 @@ func _chase(dt: float) -> void:
 		_start_dash()
 		return
 	if ahead > 40.0:
-		if _sway_wait <= 0.0:
+		if _sway_wait <= 0.0 and has_wall(side):
 			_shift(side * 13.0, 30.0, dt)
 			_lean_body(side * me.direction * 0.34, dt)
 			if me.hit_wall:
@@ -281,7 +310,7 @@ func _chase(dt: float) -> void:
 				_sway_wait = rng.randf_range(2.2, 3.4)
 		else:
 			_go(target.x + side * 3.0, 7.0, dt)
-		me.speed = move_toward(me.speed, minf(CHASE_TOP, target.speed + 34.0), 26.0 * dt)
+		me.speed = move_toward(me.speed, minf(CHASE_TOP, _pace_of() + 34.0), 26.0 * dt)
 		return
 	_go(target.x + side * 4.9, 9.0, dt)
 	_pace(ahead + CHASE_LEAD, dt)
@@ -301,7 +330,7 @@ func _windup(dt: float) -> void:
 	_lean_body(side * me.direction * 0.3, dt)
 	if move_time >= WINDUP_TIME * (0.8 if furious else 1.0):
 		landed = false
-		_line_speed = target.speed
+		_line_speed = _pace_of()
 		_to(Move.LUNGE)
 
 
@@ -364,14 +393,17 @@ func _dash(dt: float) -> void:
 	if is_nan(_lock_x):
 		_lock_x = clampf(target.x, -_edge(), _edge())
 	me.speed = move_toward(me.speed, DASH_SPEED, 120.0 * dt)
-	_shift(clampf((_lock_x - me.x) * 3.0, -7.0, 7.0), 40.0, dt)
+	if ahead > DASH_TRACK:
+		_lock_x = move_toward(_lock_x, clampf(target.x, -_edge(), _edge()), 16.0 * dt)
+	_shift(clampf((_lock_x - me.x) * 4.0, -15.0, 15.0), 60.0, dt)
 	_lean_body(0.0, dt)
 	if ahead < -12.0 or move_time > DASH_WARN + DASH_TIME:
 		me.speed = minf(me.speed, me.stats.max_speed)
 		_met = false
 		_to(Move.RIDE)
 		if ahead < 0.0:
-			_start_spin()
+			_turn_back = true
+			_spin_wait = RUN_OUT * 0.6
 
 
 # --- Peso ----------------------------------------------------------------------------------------
@@ -400,7 +432,7 @@ func _go(goal: float, fastest: float, dt: float) -> void:
 
 ## Emparelha: `gap` = m que faltam para o lugar.
 func _pace(gap: float, dt: float) -> void:
-	me.speed = move_toward(me.speed, clampf(target.speed + clampf(gap * 1.4, -14.0, 22.0), 6.0, CHASE_TOP), 34.0 * dt)
+	me.speed = move_toward(me.speed, clampf(_pace_of() + clampf(gap * 1.4, -14.0, 22.0), 6.0, CHASE_TOP), 34.0 * dt)
 
 
 func _rebound(speed: float) -> void:

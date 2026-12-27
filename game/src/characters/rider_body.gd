@@ -40,6 +40,7 @@ var _shift := Spring3.new(3.2, 0.7)
 var _gaze := Spring3.new(3.0, 0.8)
 var _fidget := -5.0  ## s: a mão direita se ajeita no punho quando chega a 0
 var _foot_out := [0.0, 0.0]
+var _saddle := 0.0
 var _t := 0.0
 var _phase := 0.0
 var _limbs: Array[Dictionary] = []
@@ -66,7 +67,8 @@ func _joint(name: StringName) -> Vector3:
 ## Um quadro montado. `p`: speed (m/s), accel (m/s²), yaw_rate (rad/s, + = esquerda), grip
 ## (Transform3D: punho esquerdo; ausente = no guidão), elbow (Vector3: para onde o cotovelo aponta),
 ## look (Vector3: para onde olha), bars (Transform3D: guidão virado), air (bool), still (0 a 1: parado, pé no
-## chão), dip (m: quanto a suspensão afundou), right e right_blend (o punho direito fora do guidão).
+## chão), dip (m: quanto a suspensão afundou), right e right_blend (o punho direito fora do guidão), saddle (rad:
+## as pernas viradas com o banco, + = esquerda), seat (Vector3: quanto o banco saiu do lugar), loose (0 a 1: sem mão no guidão).
 func animate(dt: float, p: Dictionary) -> void:
 	_t += dt
 	var speed: float = p.get("speed", 0.0)
@@ -106,13 +108,20 @@ func animate(dt: float, p: Dictionary) -> void:
 	var left: Transform3D = p.get("grip", bars * _bar(false, 0.0))
 	var right := bars * _bar(true, -0.35 * clampf(accel * 0.12, 0.0, 1.0))
 	right.origin += Vector3(0.0, 0.035, 0.02) * sin(PI * clampf(_fidget / 0.6, 0.0, 1.0)) * (1.0 - brake)
+	_saddle = p.get("saddle", 0.0)
+	var seat: Vector3 = p.get("seat", Vector3.ZERO)
+	var loose_grip: float = p.get("loose", 0.0)
+	if loose_grip > 0.0:  # o guidão virou para longe: a mão pousa na coxa
+		right = right.interpolate_with(Transform3D(_bar(true, 0.0).basis, seat + PELVIS + Basis(Vector3.UP, _saddle * 0.6) * Vector3(0.27, 0.12, -0.3)), loose_grip)
+		if on_bar:
+			left = left.interpolate_with(Transform3D(_bar(false, 0.0).basis, seat + PELVIS + Basis(Vector3.UP, _saddle * 0.6) * Vector3(-0.27, 0.12, -0.3)), loose_grip)
 	var busy: float = p.get("right_blend", 0.0)
 	if busy > 0.0:  # a segunda mão na arma (a corda da besta, ADR-143)
 		right = right.interpolate_with(p.right, busy)
 	# Mão longe demais: o tronco inteiro se inclina até ela a partir da bacia, um pouco em cada junta (ADR-161).
 	# Empurrar só o peito entortava a coluna.
 	var bend := Vector3.ZERO
-	var slid := _shift.value + buzz
+	var slid := _shift.value + buzz + seat
 	_stack(rot, breath, bend, slid)
 	for k in 4:
 		var miss := _miss(&"arm_l", left.origin, 0.97) + _miss(&"arm_r", right.origin, 0.985)
@@ -141,18 +150,21 @@ func animate(dt: float, p: Dictionary) -> void:
 		_foot_out[i] = lerpf(_foot_out[i], smoothstep(1.3, 2.0, inner) * smoothstep(6.0, 14.0, speed), 1.0 - exp(-7.0 * dt))
 		var out: float = _foot_out[i]
 		var hip := pelvis * _joint(StringName("thigh_" + s))
-		var ankle := _joint(StringName("foot_" + s)) + Vector3(side * 0.24, -0.27, -0.24) * out
+		var sat := Transform3D(Basis.IDENTITY, seat) * LimbIk.about(PELVIS, Basis(Vector3.UP, _saddle))
+		var ankle := sat * (_joint(StringName("foot_" + s)) + Vector3(side * 0.24, -0.27, -0.24) * out)
 		if i == 0:
 			ankle = ankle.lerp(Vector3(-0.4, 0.1, 0.12), smoothstep(0.0, 1.0, still))
-		_leg(s, hip, ankle, Vector3(side * (0.4 + inner * 0.5 + 1.1 * maxf(0.0, -hang * side)), 0.25, -1.0), -0.25 * out)
+		_leg(s, hip, ankle, sat.basis * Vector3(side * (0.4 + inner * 0.5 + 1.1 * maxf(0.0, -hang * side)), 0.25, -1.0), -0.25 * out, sat.basis)
 
 
 ## Bacia, cintura e peito, cada junta presa na de baixo. `rot`: a pose; `bend`: a inclinação para alcançar.
 func _stack(rot: Vector3, breath: float, bend: Vector3, slid: Vector3) -> void:
-	hips = LimbIk.about(PELVIS, _turned(bend * 0.4) * _pose(rot, SPINE - PELVIS, 0.4, 0.2))
+	var back := _saddle * 0.5  # o que as pernas viraram, a cintura e o peito desviram
+	hips = LimbIk.about(PELVIS, _turned(bend * 0.4) * _pose(rot, SPINE - PELVIS, 0.4, 0.2) * Basis(Vector3.UP, _saddle))
 	hips.origin += slid
-	waist = hips * LimbIk.about(SPINE, _turned(bend * 0.32) * _pose(rot, CHEST - SPINE, 0.32, 0.35))
-	chest = waist * LimbIk.about(CHEST, _turned(bend * 0.28) * _pose(rot + Vector3(breath, 0.0, 0.0), NECK - CHEST, 0.28, 0.45))
+	var half := Basis(Vector3.UP, -back)
+	waist = hips * LimbIk.about(SPINE, half * (half.inverse() * _turned(bend * 0.32) * half) * _pose(rot, CHEST - SPINE, 0.32, 0.35))
+	chest = waist * LimbIk.about(CHEST, half * _turned(bend * 0.28) * _pose(rot + Vector3(breath, 0.0, 0.0), NECK - CHEST, 0.28, 0.45))
 
 
 ## A parte de uma junta: inclina `lean` da pose e torce `twist` dela em volta da própria coluna (`along`). Em volta
@@ -200,10 +212,10 @@ func _place_arm(s: String, shoulder: Vector3, elbow: Vector3, wrist: Vector3, ha
 	skin.place(pad, Transform3D(chest.basis * Basis(Quaternion.IDENTITY.slerp(moved, 0.45)), shoulder) * Transform3D(skin.rest(pad).basis, Vector3.ZERO))
 
 
-func _leg(s: String, hip: Vector3, ankle: Vector3, pole: Vector3, toe: float) -> void:
+func _leg(s: String, hip: Vector3, ankle: Vector3, pole: Vector3, toe: float, sat: Basis) -> void:
 	var foot: int = _id[StringName("foot_" + s)]
 	var to := LimbIk.reach(hip, ankle, THIGH, SHIN)
-	_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, pole), to, Basis(Vector3.RIGHT, toe) * skin.rest(foot).basis)
+	_place_leg(s, hip, LimbIk.middle(hip, to, THIGH, SHIN, pole), to, sat * Basis(Vector3.RIGHT, toe) * skin.rest(foot).basis)
 
 
 func _place_leg(s: String, hip: Vector3, knee: Vector3, ankle: Vector3, foot: Basis) -> void:

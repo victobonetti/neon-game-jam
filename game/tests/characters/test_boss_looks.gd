@@ -146,17 +146,11 @@ func test_truck_hull_faces_point_outward() -> void:
 
 
 ## ADR-85: as rodas giram com o caminho andado, sem passar do limite em que parecem paradas.
-func test_rival_wheels_turn_with_the_road() -> void:
+## ADR-182: nenhuma moto tem roda.
+func test_rivals_have_no_wheels() -> void:
 	var m := _model(&"")
 	(Engine.get_main_loop() as SceneTree).root.add_child(m)
-	var wheel: Node3D = (m.get("_wheels") as Array)[0]
-	m.call("_spin_wheels", 0.01)
-	m.position += Vector3(0, 0, -0.032)
-	m.call("_spin_wheels", 0.01)
-	assert_almost_eq(wheel.rotation.x, -0.1, 0.001, "0,032 m numa roda de 0,32 m")
-	m.position += Vector3(0, 0, -5.0)
-	m.call("_spin_wheels", 0.01)
-	assert_true(wheel.rotation.x > -0.4, "a 500 m/s não dispara")
+	assert_true(m.get("_wheels") == null or (m.get("_wheels") as Array).is_empty())
 	m.free()
 
 

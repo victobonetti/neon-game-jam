@@ -34,6 +34,7 @@ func setup_boss(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: Jo
 		body_reach = 0.9
 		hull = TruckBoss.HULL
 		crusher = true
+		floats = false
 		stats = TruckBoss.truck_stats(stats)
 	elif profile == &"antipoda":
 		hit_scale = RobotBoss.STANDING

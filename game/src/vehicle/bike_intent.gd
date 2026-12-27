@@ -5,6 +5,8 @@ extends RefCounted
 var throttle: float = 0.0  ## 0 a 1
 var brake: float = 0.0  ## 0 a 1
 var steer: float = 0.0  ## −1 (esquerda) a 1 (direita), relativo ao piloto
+var dash: bool = false  ## esquiva (só neste tick, ADR-182): para o lado do WASD, ou para a frente
+var lock: bool = false  ## travar ou soltar a mira num rival (só neste tick, ADR-182)
 var aim_side: float = 0.0  ## lança para os lados à mão: −1 esquerda, +1 direita (ADR-33)
 ## Modo mouse (ADR-34): o mouse gira a câmera e a lança aponta para onde se olha.
 var free_aim: bool = false
@@ -23,3 +25,8 @@ func _init(p_throttle: float = 0.0, p_brake: float = 0.0, p_steer: float = 0.0) 
 	throttle = p_throttle
 	brake = p_brake
 	steer = p_steer
+
+
+## O WASD como um direcional: x = direita, y = frente.
+func stick() -> Vector2:
+	return Vector2(clampf(steer, -1.0, 1.0), clampf(throttle - brake, -1.0, 1.0))

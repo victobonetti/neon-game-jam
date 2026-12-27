@@ -64,7 +64,7 @@ func _ready() -> void:
 	_hints = _switch(play, ViewMode.toggle_hints)
 	_steer = _switch(play, ViewMode.next_steer)
 	_curve = _switch(play, ViewMode.next_curve)
-	_curve.tooltip_text = "LIVRE: soltou, a moto segue reto. COM AJUDA: ela faz metade da curva. AUTOMÁTICA: acompanha a pista sozinha, como antes."
+	_curve.tooltip_text = "LIVRE: a mira só vira com você. COM AJUDA: ela faz metade da curva da pista. AUTOMÁTICA: acompanha a pista inteira."
 	_dark = _switch(play, ViewMode.toggle_dark_flash)
 	_dark.tooltip_text = "A granada de luz escurece a tela em vez de clarear. Para quem tem sensibilidade à luz."
 	if not MobileMode.active():
@@ -129,8 +129,8 @@ func _refresh() -> void:
 	_note.text = SLOW if RenderQuality.is_software(RenderQuality.gpu_name()) else NOTES[RenderQuality.level]
 	_fps.text = "MOSTRAR FPS: %s" % _yes(RenderQuality.show_fps)
 	_view.text = ViewMode.label()
-	_steer.text = "DIREÇÃO: %s" % ViewMode.STEERS[ViewMode.steer]
-	_curve.text = "CURVA DA PISTA: %s" % ViewMode.CURVES[ViewMode.curve]
+	_steer.text = "RESPOSTA DA MOTO: %s" % ViewMode.STEERS[ViewMode.steer]
+	_curve.text = "MIRA NA CURVA: %s" % ViewMode.CURVES[ViewMode.curve]
 	_dark.text = "CLARÃO ESCURO: %s" % _yes(ViewMode.dark_flash)
 	_hints.text = "AJUDA DOS COMANDOS: %s" % _yes(ViewMode.hints)
 

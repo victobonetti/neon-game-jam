@@ -28,15 +28,15 @@ func _cleanup() -> void:
 	_nodes.clear()
 
 
-func test_target_is_the_nearest_coming_head_on() -> void:
-	# 0 anda para +s; 1 vem de frente a 60 m; 2 vem de frente a 20 m; 3 vai no mesmo sentido.
+func test_target_is_the_nearest_ahead() -> void:
+	# 0 anda para +s; 1 vem de frente a 60 m; 2 vem de frente a 20 m; 3 vai no mesmo sentido. Rival encara quem está na mira, ande ele para onde andar (ADR-182).
 	var ref := _arena([[0.0, 0.0, 1], [60.0, 0.0, -1], [20.0, 0.0, -1], [10.0, 0.0, 1]])
 	var fighters: Array = ref.get("fighters")
-	assert_eq(ref.call("choose_target", 0), fighters[2], "o de frente mais perto")
-	assert_eq(ref.call("next_opponent"), fighters[2])
-	fighters[2].down = true
-	assert_eq(ref.call("choose_target", 0), fighters[1], "caído não conta")
-	assert_eq(ref.call("choose_target", 3), fighters[1], "quem vai no mesmo sentido mira quem vem de frente")
+	assert_eq(ref.call("choose_target", 0), fighters[3], "o mais perto à frente dele")
+	assert_eq(ref.call("next_opponent"), fighters[3])
+	assert_eq(ref.call("choose_target", 3), fighters[2])
+	fighters[3].down = true
+	assert_eq(ref.call("choose_target", 0), fighters[2], "caído não conta")
 	_cleanup()
 
 

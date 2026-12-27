@@ -176,6 +176,7 @@ func _place_bike() -> void:
 	sim.s = float(spawn[0])
 	sim.x = float(spawn[1])
 	sim.direction = int(spawn[2])
+	sim.face_forward()
 	bike.call("sync_visuals", 0.0)
 
 

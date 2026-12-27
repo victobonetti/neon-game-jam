@@ -9,7 +9,7 @@ const TYPE := 1
 const EVENTS: Array[StringName] = [&"launch", &"land", &"hard_land", &"crooked_land", &"smash", &"fall", &"respawn", &"field_in"]
 enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD, FLASH, BOLT, DRONE }  ## NUKE: `origin` é o alvo no chão
 const MAX_SHOTS := 12
-const HEAD_BYTES := 118
+const HEAD_BYTES := 138
 const SHOT_BYTES := 30
 const FLAG_BACK := 1
 const FLAG_ATTACK := 2
@@ -52,6 +52,9 @@ var pos := Vector3.ZERO  ## no platô, no ar ou caindo
 var vel := Vector3.ZERO  ## no ar
 var free_dir := Vector3.FORWARD
 var aim_dir := Vector3.FORWARD  ## mundo: para onde a arma de fogo aponta (visual)
+var body := Vector3.FORWARD  ## mundo: para onde o corpo do piloto está (ADR-182)
+var nose := 0.0  ## o casco, em relação ao corpo
+var dodge := 0.0  ## s que faltam da esquiva
 var assist_yaw := 0.0
 var aim_pitch := 0.0
 var magnet := 0.0
@@ -72,6 +75,9 @@ func capture_sim(sim: BikeSim) -> void:
 	stagger = sim.stagger
 	steering = sim.steering
 	slide = sim.slide
+	body = sim.visual_forward()
+	nose = sim.nose if sim.hover else 0.0
+	dodge = sim.dodge
 	yaw = sim.yaw
 	ghost = sim.ghost
 	fall_time = sim.fall_time
@@ -95,6 +101,9 @@ func apply_sim(sim: BikeSim) -> void:
 	sim.stagger = stagger
 	sim.steering = steering
 	sim.slide = slide
+	sim.aim = body
+	sim.nose = nose
+	sim.dodge = dodge
 	sim.yaw = yaw
 	sim.ghost = ghost
 	sim.fall_time = fall_time
@@ -147,9 +156,9 @@ func write() -> PackedByteArray:
 		b.put_8(int(clampf(v, -1.0, 1.0) * 127.0))
 	for v: float in [t, s, x, speed, heading, roll, lateral, stagger, yaw, ghost, fall_time]:
 		b.put_float(v)
-	for v: Vector3 in [pos, vel, free_dir, aim_dir]:
+	for v: Vector3 in [pos, vel, free_dir, aim_dir, body]:
 		_put_vector(b, v)
-	for v: float in [assist_yaw, aim_pitch, magnet]:
+	for v: float in [assist_yaw, aim_pitch, magnet, nose, dodge]:
 		b.put_float(v)
 	b.put_u8(mini(shots.size(), MAX_SHOTS))
 	for i in mini(shots.size(), MAX_SHOTS):
@@ -203,17 +212,19 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.vel = _get_vector(b)
 	o.free_dir = _get_vector(b)
 	o.aim_dir = _get_vector(b)
-	for i in 3:
+	o.body = _get_vector(b)
+	for i in 5:
 		f.append(b.get_float())
 	for v in f:
 		if not is_finite(v):
 			return null
-	if not (o.pos.is_finite() and o.vel.is_finite() and o.free_dir.is_finite() and o.aim_dir.is_finite()):
+	if not (o.pos.is_finite() and o.vel.is_finite() and o.free_dir.is_finite() and o.aim_dir.is_finite() and o.body.is_finite()):
 		return null
-	if o.free_dir.length() < 0.5 or o.aim_dir.length() < 0.5:
+	if o.free_dir.length() < 0.5 or o.aim_dir.length() < 0.5 or o.body.length() < 0.5:
 		return null
 	o.free_dir = o.free_dir.normalized()
 	o.aim_dir = o.aim_dir.normalized()
+	o.body = o.body.normalized()
 	o.t = f[0]
 	o.s = f[1]
 	o.x = f[2]
@@ -228,6 +239,8 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.assist_yaw = clampf(f[11], -0.6, 0.6)
 	o.aim_pitch = clampf(f[12], -0.6, 0.6)
 	o.magnet = clampf(f[13], 0.0, 1.5)
+	o.nose = wrapf(f[14], -PI, PI)
+	o.dodge = clampf(f[15], 0.0, 1.0)
 	b.seek(HEAD_BYTES)
 	for i in count:
 		var kind := b.get_u8()

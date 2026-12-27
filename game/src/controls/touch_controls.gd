@@ -1,39 +1,33 @@
 extends Control
 ## Controles na tela (ADR-28, ADR-130, ADR-160): "polegar esquerdo pilota, polegar direito luta".
-## - polegar esquerdo, metade esquerda: um direcional que nasce onde o dedo toca. Para cima acelera, para
-##   baixo freia, para os lados vira. O gás fica preso até o dedo descer do centro: curvando com a mão
-##   torta a moto não perde força. Freio e lado = cavalo de pau; dali, jogar o dedo para cima completa a volta.
+## - polegar esquerdo, metade esquerda: um direcional que nasce onde o dedo toca (ADR-182). A moto vai para
+##   onde ele aponta, em relação à mira, tão depressa quanto ele for longe; soltou, ela para.
 ## - polegar direito, metade direita (ADR-160): arrastar em qualquer lugar mira, como o mouse; um toque
 ##   curto dá um golpe ou um tiro. O botão vermelho é o botão esquerdo do mouse (toque: estocada ou tiro;
 ##   segurar: lança baixada ou fogo contínuo) e o ciano, o direito (aparar, mirar, abrir o escudo). Quem
 ##   segura um dos dois e arrasta continua mirando.
 ## - coluna da direita: botões das armas (desenhados pela WeaponBar) e, no canto, o botão dourado da
 ##   skill (ADR-29; o anel mostra a energia).
+## - IMPULSO (a esquiva) e TRAVAR (a mira presa num rival) ficam à esquerda do de atacar.
 ## Toques no terço de cima ficam para os botões da interface. Aparece em tela de toque
 ## (ou no primeiro toque, se a detecção falhar).
 
+const JoustHud := preload("res://src/ui/joust_hud.gd")
 const RED := Color(1.0, 0.34, 0.24)
 const CYAN := Color(0.31, 1.0, 0.88)
 const IDLE := Color(0.08, 0.09, 0.18, 0.35)
 const ZONE_TOP := 0.3  ## fração da altura: acima disso o toque é da interface
-const STEER_RANGE := 56.0  ## px de arrasto para virar tudo
-const STEER_DEAD := 7.0  ## px sem efeito no centro
-const STEER_EXPONENT := 1.4  ## fino perto do centro, cheio no fim do curso
-const PEDAL_RANGE := 30.0  ## px de curso para cima e para baixo; depois o centro acompanha o dedo
-const GAS_ON := 8.0  ## px acima do centro: acelera
-const GAS_KEEP := 4.0  ## acelerando, só solta quando o dedo desce isso do centro
-const BRAKE_ON := 18.0  ## px abaixo do centro: freia (longe, para não frear virando)
-const BRAKE_KEEP := 8.0  ## freando, só solta acima disso
-const FLICK_TIME := 0.35  ## s: do freio ao gás mais rápido que isso é um toque no acelerador
-const FLICK_HOLD := 0.1  ## s que o freio ainda vale nesse toque: é ele que completa a meia-volta (ADR-122)
+const STICK_RANGE := 52.0  ## px de arrasto para ir com tudo; depois o centro acompanha o dedo
+const STICK_DEAD := 7.0  ## px sem efeito no centro
 const EDGE := 24.0  ## px de margem das bordas (entalhe do iPhone deitado)
 const SLOW_RADIUS := 24.0
-const GREEN := Color(0.45, 1.0, 0.5)
 const LOOK := 0.0052  ## rad por px de arrasto
 const TAP_TIME := 0.2  ## s: toque mais curto que isso, sem sair do lugar, é um golpe
 const TAP_MOVE := 8.0  ## px que o dedo pode escorregar e ainda ser um toque
 const ATTACK_RADIUS := 32.0
 const GUARD_RADIUS := 21.0
+const DASH_RADIUS := 25.0
+const LOCK_RADIUS := 18.0
 const WEAPON_W := 104.0
 const WEAPON_H := 24.0
 const WEAPON_GAP := 4.0
@@ -41,7 +35,7 @@ const ONE_COLUMN := 6  ## mais armas que isso: duas colunas
 const MANY_W := 84.0
 const MANY_TOP := 46.0  ## abaixo da engrenagem
 
-var gas := 0.0  ## 1 com o polegar esquerdo para cima (ADR-130)
+var gas := 0.0  ## quanto o polegar esquerdo empurra para a frente
 var brake := 0.0
 var steer := 0.0
 var slow_available := false  ## a justa tem câmera lenta (mostra o botão)
@@ -49,11 +43,10 @@ var slow_min := 1.0  ## carga mínima para o botão acender
 var skill := SkillCatalog.TEMPO  ## desenho e cor do botão (ADR-97)
 var energy := 0.0  ## 0 a 1, só para desenhar
 var slow_active := false
-var flipping := false:  ## a moto está completando a meia-volta (a sessão avisa)
-	set(on):
-		if on and not flipping:
-			_steer_origin.x = _steer_finger.x  # o dedo ficou de lado: o centro vem até ele, e a moto sai reta
-		flipping = on
+var dash_ready := 1.0  ## 0 a 1: carga da esquiva
+var locked := false  ## a mira está presa em alguém
+var _dash_requested := false
+var _lock_requested := false
 var weapon_count := 0  ## botões de arma na coluna da direita (a sessão atualiza)
 var clock := -1.0  ## relógio forçado (testes); −1 usa o relógio real
 var tap_pending := false  ## toque rápido do polegar direito ainda não lido
@@ -63,27 +56,15 @@ var _select := -1
 var _steer_touch := -1
 var _steer_origin := Vector2.ZERO
 var _steer_finger := Vector2.ZERO
-var _pedal := 0  ## 1 gás, 0 solto, −1 freio
-var _brake_left := -10.0  ## quando soltou o freio pela última vez
-var _flick_until := -1.0
 var _look := Vector2.ZERO  ## giro pedido desde a última leitura
 var _aimed := false  ## já arrastou uma vez: a dica some
 var _fingers := {}  ## polegar direito: dedo → {"on": &"look", &"attack" ou &"guard", "at", "from", "since", "moved"}
 
 
-## Direção a partir do deslocamento horizontal do dedo (px), de −1 a 1.
-static func steer_from_drag(dx: float) -> float:
-	var past := maxf(0.0, absf(dx) - STEER_DEAD) / (STEER_RANGE - STEER_DEAD)
-	return signf(dx) * pow(minf(past, 1.0), STEER_EXPONENT)
-
-
-## Gás (1), solto (0) ou freio (−1) com o dedo `up` px acima do centro, vindo de `was`.
-static func pedal(was: int, up: float) -> int:
-	if up > GAS_ON or (was == 1 and up > -GAS_KEEP):
-		return 1
-	if up < -BRAKE_ON or (was == -1 and up < -BRAKE_KEEP):
-		return -1
-	return 0
+## Para onde a moto vai com o dedo a `off` px do centro: x = direita, y = frente, no máximo 1 de comprimento.
+static func stick_from_drag(off: Vector2) -> Vector2:
+	var past := maxf(0.0, off.length() - STICK_DEAD) / (STICK_RANGE - STICK_DEAD)
+	return Vector2(off.x, -off.y).normalized() * minf(past, 1.0)
 
 
 ## Botão da skill, no canto de baixo à direita.
@@ -99,6 +80,15 @@ static func attack_center(view: Vector2) -> Vector2:
 ## Aparar e mirar, entre o de atacar e o da skill.
 static func guard_center(view: Vector2) -> Vector2:
 	return Vector2(view.x - 112.0, view.y - 34.0)
+
+
+## Esquiva: um palmo à esquerda do de atacar.
+static func dash_center(view: Vector2) -> Vector2:
+	return Vector2(view.x - 236.0, view.y - 40.0)
+
+
+static func lock_center(view: Vector2) -> Vector2:
+	return Vector2(view.x - 240.0, view.y - 104.0)
 
 
 ## Botão da arma `i` de `count`, empilhados acima da câmera lenta (a WeaponBar desenha). Com o arsenal inteiro
@@ -128,6 +118,18 @@ static func weapon_at(pos: Vector2, count: int, view: Vector2) -> int:
 func take_slow_request() -> bool:
 	var asked := _slow_requested
 	_slow_requested = false
+	return asked
+
+
+func take_dash() -> bool:
+	var asked := _dash_requested
+	_dash_requested = false
+	return asked
+
+
+func take_lock_request() -> bool:
+	var asked := _lock_requested
+	_lock_requested = false
 	return asked
 
 
@@ -210,6 +212,10 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 					_steer_finger = touch.position
 			elif slow_available and touch.position.distance_to(slow_center(view)) < SLOW_RADIUS * 1.4:
 				_slow_requested = true
+			elif touch.position.distance_to(dash_center(view)) < DASH_RADIUS * 1.25:
+				_dash_requested = true
+			elif touch.position.distance_to(lock_center(view)) < LOCK_RADIUS * 1.4:
+				_lock_requested = true
 			else:
 				var on := &"look"
 				if touch.position.distance_to(attack_center(view)) < ATTACK_RADIUS * 1.15:
@@ -230,13 +236,10 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _steer_touch:
 			_steer_finger = drag.position
-			# Passou do fim do curso: o centro acompanha, para voltar a virar sem atraso.
-			var dx := _steer_finger.x - _steer_origin.x
-			if absf(dx) > STEER_RANGE:
-				_steer_origin.x = _steer_finger.x - signf(dx) * STEER_RANGE
-			var dy := _steer_finger.y - _steer_origin.y
-			if absf(dy) > PEDAL_RANGE:
-				_steer_origin.y = _steer_finger.y - signf(dy) * PEDAL_RANGE
+			# Passou do fim do curso: o centro acompanha, para voltar sem atraso.
+			var off := _steer_finger - _steer_origin
+			if off.length() > STICK_RANGE:
+				_steer_origin = _steer_finger - off.normalized() * STICK_RANGE
 		elif _fingers.has(drag.index):
 			var f: Dictionary = _fingers[drag.index]
 			if not f.moved and drag.position.distance_to(f.from) > TAP_MOVE:
@@ -255,16 +258,10 @@ func _process(_delta: float) -> void:
 
 
 func _update() -> void:
-	steer = steer_from_drag(_steer_finger.x - _steer_origin.x) if _steer_touch != -1 else 0.0
-	var now := _now()
-	var was := _pedal
-	_pedal = pedal(was, _steer_origin.y - _steer_finger.y) if _steer_touch != -1 else 0
-	if was == -1 and _pedal != -1:
-		_brake_left = now
-	if was != 1 and _pedal == 1 and now - _brake_left < FLICK_TIME:
-		_flick_until = now + FLICK_HOLD
-	gas = 1.0 if _pedal == 1 else 0.0
-	brake = 1.0 if _pedal == -1 or (_pedal == 1 and now < _flick_until) else 0.0
+	var stick := stick_from_drag(_steer_finger - _steer_origin) if _steer_touch != -1 else Vector2.ZERO
+	steer = stick.x
+	gas = maxf(0.0, stick.y)
+	brake = maxf(0.0, -stick.y)
 	if is_inside_tree():
 		queue_redraw()
 
@@ -293,6 +290,7 @@ func _draw_fight(view: Vector2) -> void:
 	draw_arc(g, GUARD_RADIUS, 0.0, TAU, 28, Color(CYAN, 1.0 if up else 0.7), 2.5)
 	var plate := PackedVector2Array([g + Vector2(-8, -9), g + Vector2(8, -9), g + Vector2(8, 1), g + Vector2(0, 11), g + Vector2(-8, 1), g + Vector2(-8, -9)])
 	draw_polyline(plate, Color(CYAN.lerp(Color.WHITE, 0.4), 1.0 if up else 0.8), 2.0)
+	_draw_moves(view)
 	for f: Dictionary in _fingers.values():
 		if f.on == &"look" and f.moved:
 			draw_arc(f.at, 20.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
@@ -300,13 +298,24 @@ func _draw_fight(view: Vector2) -> void:
 		var hint := Vector2(view.x * (0.68 if weapon_count <= ONE_COLUMN else 0.6), view.y * 0.47)
 		var dim := Color(1, 1, 1, 0.5)
 		draw_arc(hint, 14.0, 0.0, TAU, 24, dim, 2.0)
-		_arrow(hint + Vector2(-26, 0), -1.0, dim)
-		_arrow(hint + Vector2(26, 0), 1.0, dim)
+		_arrow(hint + Vector2(-26, 0), Vector2.LEFT, dim)
+		_arrow(hint + Vector2(26, 0), Vector2.RIGHT, dim)
 		_word("ARRASTE PARA MIRAR", hint + Vector2(0, 32), dim)
 
 
-func _chevron(c: Vector2, r: float, color: Color) -> void:
-	draw_polyline(PackedVector2Array([c + Vector2(-r, r * 0.6), c, c + Vector2(r, r * 0.6)]), color, 4.0)
+## Esquiva, com o anel da carga, e o cadeado da mira.
+func _draw_moves(view: Vector2) -> void:
+	var d := dash_center(view)
+	var ready := dash_ready >= 1.0
+	draw_circle(d, DASH_RADIUS, IDLE)
+	draw_arc(d, DASH_RADIUS, 0.0, TAU, 32, Color(1, 1, 1, 0.2), 2.5)
+	draw_arc(d, DASH_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * dash_ready, 32, Color(1, 1, 1, 0.9 if ready else 0.45), 2.5)
+	JoustHud.paint_dash(self, d, 9.0, Color(1, 1, 1, 0.95 if ready else 0.35))
+	var l := lock_center(view)
+	var tint := RED if locked else Color(1, 1, 1, 0.75)
+	draw_circle(l, LOCK_RADIUS, Color(RED, 0.35) if locked else IDLE)
+	draw_arc(l, LOCK_RADIUS, 0.0, TAU, 24, tint, 2.0)
+	JoustHud.paint_lock(self, l, 8.0, tint, 1.5)
 
 
 ## Botão da skill, com o desenho dela; o anel em volta enche com a carga.
@@ -320,42 +329,25 @@ func _draw_slow(view: Vector2) -> void:
 
 
 func _draw_wheel(view: Vector2) -> void:
-	var white := Color(1, 1, 1, 0.8)
-	var dim := Color(1, 1, 1, 0.3)
-	if _steer_touch == -1:
-		# Dica parada no canto: onde o polegar esquerdo vai. O gás pulsa: sem ele a moto não anda.
-		var hint := Vector2(EDGE + 70.0, view.y - 76.0)
-		var beat := 0.55 + 0.35 * sin(Time.get_ticks_msec() / 220.0)
-		draw_arc(hint, 26.0, 0.0, TAU, 24, Color(1, 1, 1, 0.25), 2.0)
-		_arrow(hint + Vector2(-42, 0), -1.0, dim)
-		_arrow(hint + Vector2(42, 0), 1.0, dim)
-		_chevron(hint + Vector2(0, -44), 10.0, Color(GREEN, beat))
-		_word("ACELERAR", hint + Vector2(0, -50), Color(GREEN, beat))
-		_bars(hint + Vector2(0, 38), Color(CYAN, 0.5))
-		_word("FREAR", hint + Vector2(0, 60), Color(CYAN, 0.6))
-		return
-	var origin := _steer_origin
-	var off := _steer_finger - origin
-	draw_line(origin + Vector2(-STEER_RANGE, 0), origin + Vector2(STEER_RANGE, 0), dim, 3.0)
-	draw_arc(origin, 30.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
-	_arrow(origin + Vector2(-STEER_RANGE - 12, 0), -1.0, white if steer < -0.05 else dim)
-	_arrow(origin + Vector2(STEER_RANGE + 12, 0), 1.0, white if steer > 0.05 else dim)
-	_chevron(origin + Vector2(0, -PEDAL_RANGE - 20), 12.0, Color(GREEN, 0.95) if _pedal > 0 else Color(GREEN, 0.35))
-	_bars(origin + Vector2(0, PEDAL_RANGE + 18), Color.WHITE if _pedal < 0 else Color(CYAN, 0.4))
-	var knob := GREEN if _pedal > 0 else (CYAN if _pedal < 0 else Color.WHITE)
-	draw_circle(origin + Vector2(clampf(off.x, -STEER_RANGE, STEER_RANGE), clampf(off.y, -PEDAL_RANGE, PEDAL_RANGE)), 20.0, Color(knob, 0.55))
-
-
-## Duas barras: frear.
-func _bars(c: Vector2, color: Color) -> void:
-	draw_rect(Rect2(c + Vector2(-6, -7), Vector2(4, 14)), color)
-	draw_rect(Rect2(c + Vector2(2, -7), Vector2(4, 14)), color)
+	var held := _steer_touch != -1
+	var at := _steer_origin if held else Vector2(EDGE + 70.0, view.y - 76.0)
+	var stick := Vector2(steer, brake - gas)
+	draw_arc(at, STICK_RANGE * 0.75, 0.0, TAU, 32, Color(1, 1, 1, 0.35 if held else 0.25), 2.0)
+	for k in 4:
+		var way := Vector2.from_angle(k * PI / 2.0)
+		var lit := clampf(stick.dot(way), 0.0, 1.0)
+		_arrow(at + way * (STICK_RANGE * 0.75 + 14.0), way, Color(1, 1, 1, lerpf(0.3, 0.95, lit)))
+	if held:
+		draw_circle(at + (_steer_finger - at).limit_length(STICK_RANGE), 20.0, Color(1, 1, 1, 0.5))
+	else:  # parada no canto: onde o polegar esquerdo vai
+		draw_circle(at, 13.0, Color(1, 1, 1, 0.12 + 0.08 * sin(Time.get_ticks_msec() / 220.0)))
+		_word("ANDAR", at + Vector2(0, 3), Color(1, 1, 1, 0.6))
 
 
 func _word(text: String, at: Vector2, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font, at + Vector2(-50, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 100.0, 9, color)
 
 
-func _arrow(tip_base: Vector2, side: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([tip_base + Vector2(side * 8, 0), tip_base + Vector2(-side * 4, -8),
-			tip_base + Vector2(-side * 4, 8)]), color)
+func _arrow(c: Vector2, way: Vector2, color: Color) -> void:
+	var side := Vector2(-way.y, way.x)
+	draw_colored_polygon(PackedVector2Array([c + way * 8.0, c - way * 4.0 + side * 8.0, c - way * 4.0 - side * 8.0]), color)

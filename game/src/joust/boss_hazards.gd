@@ -77,7 +77,7 @@ func _blow(h: Dictionary, referee: Object, owner: int) -> void:
 static func ahead_of(who: BikeSim, t: float, side: float = 0.0) -> Vector3:
 	if who.mode == BikeSim.Mode.TRACK:
 		var edge := who.track.half_width - 1.5
-		var s := who.track.wrap_s(who.s + who.direction * who.speed * cos(who.heading) * t)
-		return who.track.to_world(s, clampf(who.x + side, -edge, edge))
+		var s := who.track.wrap_s(who.s + who.course().x * t)
+		return who.track.to_world(s, clampf(who.x + who.course().y * t * 0.7 + side, -edge, edge))
 	var at := who.world_position() + who.forward_vector() * who.speed * t
 	return NukeState.ground(who.track, at)

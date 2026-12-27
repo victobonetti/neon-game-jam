@@ -6,19 +6,18 @@ const PlayerInput := preload("res://src/controls/player_input.gd")
 const VIEW := Vector2(640, 360)
 
 
-func test_drag_steers_with_dead_zone_and_full_lock() -> void:
-	assert_eq(TouchControls.steer_from_drag(0.0), 0.0)
-	assert_eq(TouchControls.steer_from_drag(TouchControls.STEER_DEAD - 1.0), 0.0, "zona morta")
-	assert_almost_eq(TouchControls.steer_from_drag(TouchControls.STEER_RANGE), 1.0, 0.001, "direita toda")
-	assert_almost_eq(TouchControls.steer_from_drag(-TouchControls.STEER_RANGE * 2.0), -1.0, 0.001, "esquerda, limitada")
-	var half := TouchControls.steer_from_drag(TouchControls.STEER_RANGE * 0.5)
-	assert_true(half > 0.0 and half < 0.5, "fino no meio do curso (%.2f)" % half)
+## ADR-182: o polegar esquerdo é um analógico de verdade: anda para qualquer lado.
+func test_the_stick_goes_anywhere() -> void:
+	assert_eq(TouchControls.stick_from_drag(Vector2(TouchControls.STICK_DEAD - 1.0, 0)), Vector2.ZERO, "zona morta")
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2(1, -1).normalized()]:
+		var out := TouchControls.stick_from_drag(way * TouchControls.STICK_RANGE * 1.5)
+		assert_true(absf(out.length() - 1.0) < 0.01 and out.normalized().dot(Vector2(way.x, -way.y)) > 0.99, "%s: %s" % [way, out])
 
 
 func test_touches_drive_the_controls() -> void:
 	var touch: Control = TouchControls.new()
 	_touch(touch, 0, Vector2(150, 280), true)
-	_drag(touch, 0, Vector2(150 + TouchControls.STEER_RANGE, 280))
+	_drag(touch, 0, Vector2(150 + TouchControls.STICK_RANGE, 280))
 	assert_almost_eq(float(touch.get("steer")), 1.0, 0.001, "polegar esquerdo vira")
 	_touch(touch, 0, Vector2(150, 280), false)
 	assert_eq(float(touch.get("steer")), 0.0, "soltar endireita")
@@ -40,67 +39,30 @@ func test_right_column_layout() -> void:
 	assert_eq(TouchControls.weapon_at(Vector2(VIEW.x * 0.6, VIEW.y * 0.6), 3, VIEW), -1)
 
 
-## ADR-130: para cima acelera, para baixo freia; curvando com o dedo caindo um pouco, o gás fica.
-func test_left_thumb_is_gas_and_brake() -> void:
+func test_left_thumb_walks_and_buttons_dodge_and_lock() -> void:
 	var touch: Control = TouchControls.new()
 	var at := Vector2(150, 260)
 	touch.set("clock", 10.0)
 	touch.call("_update")
-	assert_eq(_pedals(touch), [0.0, 0.0], "sem dedo não acelera")
+	assert_eq(_pedals(touch), [0.0, 0.0], "sem dedo não anda")
 	_touch(touch, 0, at, true)
-	assert_eq(_pedals(touch), [0.0, 0.0], "encostar não acelera")
-	_drag(touch, 0, at + Vector2(0, -20))
+	_drag(touch, 0, at + Vector2(0, -TouchControls.STICK_RANGE))
 	assert_eq(_pedals(touch), [1.0, 0.0])
-	_drag(touch, 0, at + Vector2(60, 2))
-	assert_eq(_pedals(touch), [1.0, 0.0], "curvando com a mão torta, segue acelerando")
-	assert_eq(float(touch.get("steer")), 1.0)
-	_drag(touch, 0, at + Vector2(60, 12))
-	assert_eq(_pedals(touch), [0.0, 0.0], "abaixo do centro solta")
-	_drag(touch, 0, at + Vector2(60, 24))
-	assert_eq(_pedals(touch), [0.0, 1.0], "e puxando freia")
+	_drag(touch, 0, at + Vector2(0, TouchControls.STICK_RANGE * 2.0))
+	assert_eq(_pedals(touch)[0], 0.0)
+	assert_true(_pedals(touch)[1] > 0.9, "para baixo recua")
+	_touch(touch, 1, TouchControls.dash_center(VIEW), true)
+	assert_true(bool(touch.call("take_dash")) and not bool(touch.call("take_dash")), "uma esquiva por toque")
+	_touch(touch, 2, TouchControls.lock_center(VIEW), true)
+	assert_true(bool(touch.call("take_lock_request")) and not bool(touch.call("take_lock_request")))
+	assert_false(bool(touch.call("attack_held")), "nenhum dos dois atira")
 	_touch(touch, 0, at, false)
 	assert_eq(_pedals(touch), [0.0, 0.0], "soltar solta tudo")
 	touch.free()
 
 
 func _pedals(touch: Control) -> Array:
-	return [float(touch.get("gas")), float(touch.get("brake"))]
-
-
-## ADR-130 com ADR-122: puxar para baixo e para o lado derrapa; jogar o dedo para cima completa a meia-volta.
-func test_drift_and_flick_with_one_thumb() -> void:
-	MobileMode.force(1)
-	var touch: Control = TouchControls.new()
-	var input: Node = PlayerInput.new()
-	input.set("touch_controls", touch)
-	var sim := BikeSim.new(BikeStats.new(), RingTrack.new(90.0, 40.0, 0.0, 0.0))
-	sim.nimble = true
-	sim.s = 50.0
-	sim.speed = 45.0
-	var from := sim.direction
-	var at := Vector2(150, 260)
-	touch.set("clock", 10.0)
-	_touch(touch, 0, at, true)
-	_drag(touch, 0, at + Vector2(0, -28))
-	var flipped := false
-	for i in 240:
-		touch.set("clock", 10.0 + i / 120.0)
-		if i == 20:
-			_drag(touch, 0, at + Vector2(56, 30))
-		elif i == 60:
-			_drag(touch, 0, at + Vector2(56, 0))  # o dedo leva 0,1 s para subir
-		elif i == 72:
-			_drag(touch, 0, at + Vector2(56, -28))
-		sim.step(input.call("get_intent"), 1.0 / 120.0)
-		touch.set("flipping", sim.flipping)
-		flipped = flipped or sim.flipping
-	assert_true(flipped, "o toque no gás completa a volta")
-	assert_eq(sim.direction, -from, "meia-volta dada")
-	assert_true(absf(sim.heading) < 0.1, "e sai reta, com o dedo ainda de lado (%.2f)" % sim.heading)
-	assert_true(sim.speed > 8.0, "sem parar a moto (%.1f)" % sim.speed)
-	MobileMode.force(-1)
-	input.free()
-	touch.free()
+	return [snappedf(float(touch.get("gas")), 0.001), snappedf(float(touch.get("brake")), 0.001)]
 
 
 ## ADR-160: no treino, com o arsenal inteiro, todo botão de arma responde, e nenhum fica fino demais.
@@ -165,8 +127,14 @@ func test_fight_buttons_do_not_overlap() -> void:
 		var cyan := TouchControls.guard_center(view)
 		assert_true(red.distance_to(cyan) > TouchControls.ATTACK_RADIUS + TouchControls.GUARD_RADIUS)
 		assert_true(cyan.distance_to(TouchControls.slow_center(view)) > TouchControls.GUARD_RADIUS + TouchControls.SLOW_RADIUS)
+		var round := {red: TouchControls.ATTACK_RADIUS, cyan: TouchControls.GUARD_RADIUS, TouchControls.slow_center(view): TouchControls.SLOW_RADIUS,
+				TouchControls.dash_center(view): TouchControls.DASH_RADIUS, TouchControls.lock_center(view): TouchControls.LOCK_RADIUS}
+		for a: Vector2 in round:
+			for b: Vector2 in round:
+				assert_true(a == b or a.distance_to(b) > round[a] + round[b], "%s e %s" % [a, b])
 		for i in 4:
 			var r := TouchControls.weapon_rect(i, 4, view)
+			assert_false(r.grow(TouchControls.DASH_RADIUS).has_point(TouchControls.dash_center(view)) or r.grow(TouchControls.LOCK_RADIUS).has_point(TouchControls.lock_center(view)))
 			assert_false(r.grow(TouchControls.ATTACK_RADIUS).has_point(red) or r.grow(TouchControls.GUARD_RADIUS).has_point(cyan))
 
 

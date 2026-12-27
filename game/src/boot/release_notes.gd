@@ -4,6 +4,15 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.34", "title": "SEM RODAS", "lines": [
+		"A moto que flutua agora é a do jogo todo: ela anda para qualquer lado sem perder a mira. O casco aponta para onde você anda.",
+		"ESPAÇO é a esquiva: salta para o lado em que você anda, ou para a frente. Você fica branco e nada te acerta por um instante. Recarrega em 3 segundos.",
+		"F trava a mira num rival. Puxe o mouse para passar para outro, aperte de novo para soltar.",
+		"A habilidade foi para o E, e aparar para o Q.",
+		"No celular, o polegar esquerdo anda para todos os lados. Esquiva e trava de mira têm botões próprios.",
+		"Rivais, bots e chefes pilotam do mesmo jeito: rodeiam, passam de lado e esquivam. O Blindado continua com rodas.",
+		"NOVA MOBILIDADE TEST saiu do menu. O tutorial ensina a pilotagem nova.",
+	]},
 	{"v": "0.7.33", "title": "PLANADOR", "lines": [
 		"Em NOVA MOBILIDADE TEST há uma moto nova, sem rodas: o nariz segue o mouse, e A e D deslizam de lado sem virar. Espaço dá um impulso.",
 		"O teste ganhou PVP: até 4 pessoas numa arena com blocos para se esconder. Partida rápida ou sala com código.",

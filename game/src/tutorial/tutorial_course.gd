@@ -26,18 +26,21 @@ const BAZOOKA := WeaponCatalog.BAZOOKA
 ## `why`: para que serve; `tip`: ajuda a quem travou; `foe`: rival (alvo parado de guarda, lança); `arms`: armas
 ## (a primeira começa na mão).
 const LESSONS: Array[Dictionary] = [
-	{"id": &"acelerar", "title": "ACELERAR", "on": &"fast", "goal": 1, "arms": [LANCE],
-		"do": "Segure {accelerate} até passar de 120 km/h.", "touch": "Polegar esquerdo na tela, empurre PARA CIMA e segure até passar de 120 km/h.",
+	{"id": &"acelerar", "title": "ANDAR", "on": &"fast", "goal": 1, "arms": [LANCE],
+		"do": "Segure {accelerate} até passar de 120 km/h. A moto vai para onde você olha.", "touch": "Polegar esquerdo na tela, empurre PARA CIMA e segure até passar de 120 km/h.",
 		"why": "Quem chega mais rápido bate mais forte."},
-	{"id": &"frear", "title": "FREAR", "on": &"stopped", "goal": 1, "arms": [LANCE],
-		"do": "Pegue velocidade e segure {brake} até quase parar.", "touch": "Correndo, puxe o polegar esquerdo PARA BAIXO até quase parar.",
+	{"id": &"frear", "title": "PARAR", "on": &"stopped", "goal": 1, "arms": [LANCE],
+		"do": "Pegue velocidade e solte tudo: ela para sozinha. Com {brake}, para antes e dá ré.", "touch": "Correndo, solte o polegar esquerdo: ela para sozinha. Puxando PARA BAIXO, para antes e dá ré.",
 		"why": "Só conta se você vier rápido: acima de 90 km/h."},
-	{"id": &"virar", "title": "FAZER CURVA", "on": &"gate", "goal": 4, "arms": [LANCE],
-		"do": "Vire com {steer_left} e {steer_right} e passe por dentro dos portões.", "touch": "Acelerando, leve o polegar esquerdo para os lados e passe por dentro dos portões.",
-		"why": "Solte a direção e a moto se endireita sozinha.", "tip": "Devagar ela vira mais fechado."},
-	{"id": &"drift", "title": "CAVALO DE PAU", "on": &"spun", "goal": 2, "arms": [LANCE],
-		"do": "Correndo, segure {brake} e vire junto. A moto dá meia-volta derrapando.", "touch": "Correndo, puxe o polegar esquerdo para baixo E para um lado até dar meia-volta.",
-		"why": "É assim que você volta para cima de quem acabou de passar.", "tip": "Não solte nem o freio nem a direção até apontar para o outro lado. No meio da derrapada, um toque no acelerador (no celular, polegar para cima) completa a volta."},
+	{"id": &"virar", "title": "IR DE LADO", "on": &"gate", "goal": 4, "arms": [LANCE],
+		"do": "Com {steer_left} e {steer_right} a moto desliza de lado. Passe por dentro dos portões.", "touch": "Leve o polegar esquerdo na diagonal: a moto desliza de lado. Passe por dentro dos portões.",
+		"why": "O casco aponta para onde você anda. A mira fica onde você olha."},
+	{"id": &"drift", "title": "ESQUIVA", "on": &"dash", "goal": 3, "arms": [LANCE],
+		"do": "Aperte {dash}: a moto salta para o lado em que você anda. Parado, salta para a frente.", "touch": "Toque no botão das SETAS: a moto salta para o lado do polegar esquerdo.",
+		"why": "No começo dela você fica branco e nada te acerta.", "tip": "Ela leva 3 segundos para carregar. O anel branco mostra quanto falta."},
+	{"id": &"travar", "title": "TRAVAR A MIRA", "on": &"locked", "goal": 3, "unit": "s", "arms": [LANCE], "foe": &"alvo",
+		"do": "Olhe para o rival e aperte {lock}. Fique 3 segundos com ele preso na mira.", "touch": "Olhe para o rival e toque no botão dos QUATRO CANTOS. Fique 3 segundos com ele preso na mira.",
+		"why": "Ande em volta dele: a mira vai junto. Aperte de novo para soltar.", "tip": "Ele precisa estar perto do meio da tela na hora de travar."},
 	{"id": &"lanca", "title": "LANÇA", "on": &"lance_hit", "goal": 2, "arms": [LANCE], "foe": &"alvo",
 		"do": "Segure {attack} para baixar a lança e acerte com a ponta. Deixe o rival passar à sua esquerda.", "touch": "Arraste o polegar direito para mirar e segure o botão VERMELHO para baixar a lança. Deixe o rival passar à sua esquerda.",
 		"why": "Para depois: no CAPACETE dói mais, mas a lança quebra por 4 s. Um TOQUE rápido é a ESTOCADA: alcança mais.", "tip": "Baixe a lança uns 2 segundos antes de cruzar."},
@@ -78,7 +81,7 @@ const LESSONS: Array[Dictionary] = [
 
 ## A prova: `ask` não diz a tecla. A resposta é a da lição `of`.
 const EXAM: Array[Dictionary] = [
-	{"id": &"p_drift", "of": &"drift", "ask": "Meia-volta derrapando!", "goal": 1, "time": 18.0},
+	{"id": &"p_drift", "of": &"drift", "ask": "Esquive!", "goal": 1, "time": 12.0},
 	{"id": &"p_lanca", "of": &"lanca", "ask": "Acerte o rival com a lança!", "goal": 1, "time": 30.0},
 	{"id": &"p_aparar", "of": &"aparar", "ask": "Ele vai atacar. Defenda-se!", "goal": 1, "time": 30.0},
 	{"id": &"p_couraca", "of": &"trocar", "ask": "Vem tiro! Feche a couraça!", "goal": 1, "time": 12.0, "on": &"plate", "arms": [GUN, LANCE], "foe": &"tiro",

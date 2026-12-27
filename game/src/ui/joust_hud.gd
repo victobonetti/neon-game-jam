@@ -175,6 +175,8 @@ func _draw() -> void:
 	_draw_boost()
 	_draw_lance_regen()
 	_draw_skill()
+	_draw_dash()
+	_draw_lock(camera)
 	_draw_outside_panel()
 	var target: Object = referee.get("player_aim_target")
 	if camera == null or target == null:
@@ -384,7 +386,9 @@ func _draw_outside_panel() -> void:
 	const W := 116.0
 	var origin := Vector2(view.x * 0.5 + 46.0, view.y - 57.0)  # ao lado da moto, sem cobrir a legenda nem o tanque de fogo
 	if MobileMode.active():
-		origin.x = minf(origin.x, view.x - 336.0)  # antes do botão de atacar (ADR-160)
+		origin.x = minf(origin.x, view.x - 392.0)  # antes dos botões do polegar direito (ADR-160)
+	else:
+		origin.x = minf(origin.x, view.x - (310.0 if bool(referee.get("skills_allowed")) else 270.0))  # antes do selo da esquiva (ADR-182)
 	# No ombro esquerdo (rente ao muro, ADR-122) a moto passa para a direita da tela, e as barras saem dali: para cima
 	# das armas ou, no celular (sem legenda dos comandos), para a esquerda.
 	var arm: Variant = camera_owner.get("_arm")
@@ -413,6 +417,48 @@ func _draw_outside_panel() -> void:
 			var way := -1.0 if side == 0 else 1.0
 			var c := Vector2(view.x * 0.5 + way * view.x * 0.4, view.y * 0.5)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(way * 9, 0), c + Vector2(-way * 5, -9), c + Vector2(-way * 5, 9)]), Color(leds[2], 0.85))
+
+
+## A carga da esquiva (ADR-182), ao lado do selo da skill. No toque, o botão já mostra.
+func _draw_dash() -> void:
+	if camera_owner == null or MobileMode.active() or bool(referee.call("player").down):
+		return
+	var sim: BikeSim = camera_owner.get("sim")
+	var k := sim.dash_ready()
+	var view := get_viewport_rect().size
+	var c := Vector2(view.x - (166.0 if bool(referee.get("skills_allowed")) else 126.0), view.y - 26.0)
+	draw_circle(c, 15.0, Color(0.02, 0.02, 0.06, 0.6))
+	draw_arc(c, 13.5, 0.0, TAU, 28, Color(1, 1, 1, 0.12), 2.5)
+	draw_arc(c, 13.5, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.5), 2.5)
+	paint_dash(self, c, 7.0, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.35))
+	if sim.dodge > 0.0:
+		_flash_now(Color.WHITE, 0.7 * sim.dodge / sim.stats.dash_safe)
+
+
+## Duas pontas para a direita: o impulso.
+static func paint_dash(on: CanvasItem, c: Vector2, r: float, color: Color) -> void:
+	for x: float in [-0.75, 0.15]:
+		on.draw_polyline(PackedVector2Array([c + Vector2(x, -0.75) * r, c + Vector2(x + 0.65, 0.0) * r, c + Vector2(x, 0.75) * r]), color, maxf(1.5, r * 0.28))
+
+
+## Quatro cantos em volta de um ponto: a mira travada.
+static func paint_lock(on: CanvasItem, c: Vector2, r: float, color: Color, width: float) -> void:
+	for k in 4:
+		var d := Vector2(1 if k % 2 == 0 else -1, 1 if k < 2 else -1)
+		on.draw_polyline(PackedVector2Array([c + Vector2(d.x * r * 0.4, d.y * r), c + d * r, c + Vector2(d.x * r, d.y * r * 0.4)]), color, width)
+	on.draw_circle(c, maxf(1.0, r * 0.14), color)
+
+
+func _draw_lock(camera: Camera3D) -> void:
+	if camera == null:
+		return
+	var at: Variant = camera_owner.get("lock_at")
+	if not at is Vector3 or camera.is_position_behind(at):
+		return
+	var r := clampf(330.0 / camera.global_position.distance_to(at), 9.0, 34.0)
+	var c := camera.unproject_position(at)
+	paint_lock(self, c, r, Color(0, 0, 0, 0.55), 3.5)
+	paint_lock(self, c, r, RED, 1.5)
 
 
 ## Skill (ADR-97): o selo com a carga em volta e, no alto, o que está valendo em você.

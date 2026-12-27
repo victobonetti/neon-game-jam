@@ -12,7 +12,6 @@ const PvpLobby := preload("res://src/ui/pvp_lobby.gd")
 @onready var _tutorial_button: Button = %TutorialButton
 @onready var _campaign_button: Button = %CampaignButton
 @onready var _sandbox_button: Button = %SandboxButton
-@onready var _mobility_button: Button = %MobilityButton
 @onready var _pvp_button: Button = %PvpButton
 @onready var _history_button: Button = %HistoryButton
 @onready var _credits_button: Button = %CreditsButton
@@ -44,13 +43,12 @@ func _ready() -> void:
 	_history_button.pressed.connect(func() -> void: _give_back(HistoryPage.open(self), _history_button))  # ADR-134
 	_sandbox_button.pressed.connect(_choose_skill.bind(func() -> void: MatchLoader.go(get_tree(), "res://src/core/sandbox_session.tscn", SandboxRun.map), false, false))
 	_pvp_button.pressed.connect(_open_pvp)
-	_mobility_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://src/mobility/mobility_test.tscn"))  # ADR-179
 	_tutorial_button.pressed.connect(func() -> void: MatchLoader.go(get_tree(), "res://src/core/tutorial_session.tscn", &"treino"))  # ADR-114
 	if PvpClient.web_param("sala") != "" and not PvpLobby.link_used:
 		_open_pvp.call_deferred()  # veio por um convite (ADR-77)
 	(%KeyHint as Label).visible = not MobileMode.active()
 	_add_corner()
-	for b: Button in [_pvp_button, _campaign_button, _tutorial_button, _sandbox_button, _mobility_button, _history_button]:
+	for b: Button in [_pvp_button, _campaign_button, _tutorial_button, _sandbox_button, _history_button]:
 		_frame.dress(b)
 	if TutorialCourse.is_done():
 		_campaign_button.grab_focus()

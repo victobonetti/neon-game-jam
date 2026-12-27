@@ -290,22 +290,24 @@ func _draw() -> int:
 func _choose_exit() -> void:
 	var t: BikeSim = brain.target
 	var track := sim.track
-	var pace := t.direction * t.speed * cos(t.heading)
-	var there := t.s + pace * (UNDER + RISE)  # onde você vai estar quando ele sair
+	var goes := t.course()
+	var d := t.facing()  # à sua frente ou às suas costas, ande para onde andar
+	var there := t.s + goes.x * (UNDER + RISE)  # onde você vai estar quando ele sair
 	var edge := track.half_width - 2.0
+	var tx := clampf(t.x + goes.y * (UNDER + RISE) * 0.6, -edge, edge)
 	match _next:
 		AvessoBrain.Act.COMBO:
-			_land = Vector3(track.wrap_s(there - t.direction * BEHIND), clampf(t.x + t.direction * AvessoBrain.SIDE, -edge, edge), t.direction)
+			_land = Vector3(track.wrap_s(there - d * BEHIND), clampf(tx + d * AvessoBrain.SIDE, -edge, edge), d)
 			return
 		AvessoBrain.Act.FALLEN:
-			_land = Vector3(track.wrap_s(there + t.direction * clampf(t.speed * 0.7, 12.0, 26.0)), clampf(t.x + t.direction * 1.2, -edge, edge), t.direction)
+			_land = Vector3(track.wrap_s(there + d * clampf(t.speed * 0.7, 12.0, 26.0)), clampf(tx + d * 1.2, -edge, edge), d)
 			return
 		AvessoBrain.Act.GUNS:
 			if _find_perch(track.wrap_s(there), t):
 				return
 			_next = AvessoBrain.Act.CHARGE
 	var gap := maxf(45.0, (t.speed + sim.stats.max_speed * 0.85) * MEET)
-	_land = Vector3(track.wrap_s(there + t.direction * gap), clampf(t.x - t.direction * AvessoBrain.SIDE, -edge, edge), -t.direction)
+	_land = Vector3(track.wrap_s(there + d * gap), clampf(tx - d * AvessoBrain.SIDE, -edge, edge), -d)
 
 
 ## Outro trecho da fita (parede ou teto, para você) com a mira livre. Sem outro andar, à sua frente.
@@ -313,7 +315,7 @@ func _find_perch(there: float, t: BikeSim) -> bool:
 	var track := sim.track
 	var length := track.length()
 	var chest := track.to_world(there, t.x) + track.up_at(there) * LanceState.CHEST_HEIGHT
-	var ahead := track.tangent(there) * t.direction
+	var ahead := track.tangent(there) * t.facing()
 	var best := INF
 	for k in 48:
 		var s := track.wrap_s(there + length * (k + 0.5) / 48.0)
@@ -329,7 +331,7 @@ func _find_perch(there: float, t: BikeSim) -> bool:
 			_land = Vector3(s, 0.0, 1.0 if _rng.randf() < 0.5 else -1.0)
 	if best < INF:
 		return true
-	_land = Vector3(track.wrap_s(there + t.direction * 48.0), clampf(-t.x, -5.0, 5.0), t.direction)
+	_land = Vector3(track.wrap_s(there + t.facing() * 48.0), clampf(-t.x, -5.0, 5.0), t.facing())
 	return not track.twisted
 
 
@@ -346,9 +348,7 @@ func _update_sword(delta: float) -> void:
 	var t: BikeSim = brain.target
 	if t == null or blind or dive != Dive.RIDE or b.done or not sword.can_swing() or t.untouchable():
 		return
-	var ahead := RivalBrain.along_distance(sim, t)
-	var closing := sim.speed * cos(sim.heading) - t.speed * cos(t.heading) * t.direction * sim.direction
-	var at := Vector3((t.x - sim.x) * sim.direction, 0.0, -(ahead - closing * (rules.sword_windup + rules.sword_active * 0.4)))
+	var at := sim.local_of(t, rules.sword_windup + rules.sword_active * 0.4)
 	var go := false
 	match b.act:
 		AvessoBrain.Act.CHARGE:

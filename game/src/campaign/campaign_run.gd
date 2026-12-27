@@ -95,7 +95,7 @@ const RIVALS := {
 	&"elite_atirador": {"health": 120.0, "dmg": 1.2, "read": 0.7, "feint": 0.35, "line": 0.2, "cruise": 0.9,
 		"gun": {"spread": 1.8, "lead": 0.85, "telegraph": 0.85}},
 	&"incendiario": {"health": 95.0, "dmg": 0.95, "read": 0.45, "feint": 0.25, "line": 0.3, "cruise": 0.85, "fire": 0.75},
-	&"espadachim": {"health": 95.0, "dmg": 1.0, "read": 0.5, "feint": 0.3, "line": 0.25, "cruise": 0.85, "sword": 0.8},
+	&"espadachim": {"health": 95.0, "dmg": 1.0, "read": 0.5, "feint": 0.3, "line": 0.25, "cruise": 0.85, "sword": 0.6},
 	&"lacaio": {"health": 50.0, "dmg": 0.7, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8},
 	## Cérebro de lacaio, mais vida (é chefe) e o bastão no lugar da lança (mecânica da espada).
 	&"sahur": {"health": 170.0, "dmg": 0.8, "read": 0.2, "feint": 0.1, "line": 0.5, "cruise": 0.8, "sword": 0.9},
@@ -104,7 +104,7 @@ const RIVALS := {
 	&"blindado": {"health": 520.0, "dmg": 1.25, "armor": 1.0, "read": 0.0, "feint": 0.0, "line": 0.0, "cruise": 1.0, "truck": true,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	## Sem lança: nunca apara. Os números do machado e dos truques estão em `robot_boss.gd`.
-	&"antipoda": {"health": 290.0, "dmg": 0.5, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,
+	&"antipoda": {"health": 290.0, "dmg": 0.42, "read": 0.0, "feint": 0.0, "line": 0.2, "cruise": 1.0, "sword": 1.0,
 		"weights": {"chest": 1.0, "helmet": 0.0, "early": 0.0, "shield": 0.0, "none": 0.0}},
 	## O reflexo: os números da lâmina, dos tiros e do mergulho estão em `avesso_boss.gd`.
 	&"avesso": {"health": 300.0, "dmg": 0.85, "read": 0.0, "feint": 0.0, "line": 0.1, "cruise": 1.0, "sword": 1.0,

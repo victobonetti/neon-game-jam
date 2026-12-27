@@ -13,6 +13,7 @@ static func configure(f: Object, p: Dictionary, health: float) -> void:
 	var brain: RivalBrain = node.get("brain")
 	brain.read_chance = p.read
 	brain.feint_chance = p.feint
+	brain.dodge_chance = 0.12 + 0.4 * float(p.read)  # quem lê melhor esquiva mais (ADR-182)
 	brain.line_error = p.line
 	brain.cruise_ratio = p.cruise
 	brain.shield_timing = p.get("shield_timing", brain.shield_timing)

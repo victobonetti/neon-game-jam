@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Substituído pelo ADR-182 |
 | **Data** | 2026-12-27 |
 | **Complementa** | ADR-66 (sandbox), ADR-123 (menu), ADR-175 (direção livre) |
 

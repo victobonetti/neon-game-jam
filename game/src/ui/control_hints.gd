@@ -8,15 +8,15 @@ const INK := Color(0.93, 0.92, 0.88)
 const FONT_SIZE := 9
 const BRIGHT_TIME := 12.0  ## s de legenda forte no começo
 const DIM := 0.25
-const LABEL_X := 60.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
+const LABEL_X := 66.0  ## coluna dos rótulos, alinhada depois da tecla mais larga
 
 enum Device { KEYBOARD, GAMEPAD }
 
 ## [ação ou ações, rótulo]. As teclas vêm de `KeyBindings` (ADR-133).
 const ROWS := [
-	[[&"accelerate"], "acelerar"],
-	[[&"brake"], "frear"],
-	[[&"steer_left", &"steer_right"], "virar · com o freio: derrapa e fere quem encostar"],
+	[[&"accelerate", &"steer_left", &"brake", &"steer_right"], "andar para qualquer lado"],
+	[[&"dash"], "esquiva · para onde você anda"],
+	[[&"lock"], "travar a mira no rival"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
 	[[&"slow_motion"], "skill"],
@@ -28,8 +28,9 @@ const MOUSE_ROWS := [
 	[["MOUSE"], "olhar · apontar a lança"],
 	[[&"attack"], "segurar: lança · toque: estocada"],
 	[[&"parry"], "aparar · arma de tiro: mirar"],
-	[[&"accelerate", &"brake"], "acelerar / frear"],
-	[[&"steer_left", &"steer_right"], "virar · com o freio: derrapa e fere quem encostar"],
+	[[&"accelerate", &"steer_left", &"brake", &"steer_right"], "andar para qualquer lado"],
+	[[&"dash"], "esquiva · para onde você anda"],
+	[[&"lock"], "travar a mira no rival"],
 	[[&"slow_motion"], "skill"],
 ]
 const CLICK_ROW := [["CLIQUE"], "mirar com o mouse"]
@@ -40,8 +41,8 @@ const FIRE_ROW := [[&"attack"], "com as chamas: segurar solta fogo para trás"] 
 const BAZOOKA_ROW := [[&"attack"], "arma pesada: munição nas caixas da pista"]  ## ADR-55
 const SWORD_ROW := [[&"attack"], "corpo a corpo: toque dá um golpe · segurar gira até cansar"]  ## ADR-63, ADR-106
 const GAMEPAD_KEYS := {
-	&"accelerate": "RT", &"brake": "LT", &"steer_left": "L←", &"steer_right": "L→",
-	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"change_view": "R3",
+	&"accelerate": "L↑", &"brake": "L↓", &"steer_left": "L←", &"steer_right": "L→", &"dash": "B", &"lock": "R3",
+	&"aim_up": "R↑", &"aim_down": "R↓", &"aim_left": "R←", &"aim_right": "R→", &"slow_motion": "A", &"attack": "RB", &"parry": "LB", &"swap_weapon": "Y", &"change_view": "L3",
 }
 const ARROWS := {"↑": Vector2.UP, "↓": Vector2.DOWN, "←": Vector2.LEFT, "→": Vector2.RIGHT}
 const WEAPONS_ROW := [[&"weapon_1", &"weapon_2", &"weapon_3"], "primária · secundária · pesada"]  ## ADR-54

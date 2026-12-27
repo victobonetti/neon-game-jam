@@ -9,7 +9,6 @@ extends Node
 signal struck(attacker: int, defender: int, result: EncounterResolver.Result, world_point: Vector3)
 signal collided(a: int, b: int, world_point: Vector3)
 signal boost_changed(index: int, on: bool)  ## ADR-48
-signal slid(a: int, b: int, precise: bool, world_point: Vector3)  ## a, derrapando, acertou b com a moto (ADR-120)
 signal bashed(a: int, b: int, power: float, world_point: Vector3)  ## a, de escudo aberto, bateu em b (ADR-136)
 signal shielded(index: int, owner: int, left: float, world_point: Vector3)  ## o escudo segurou um golpe; `left`: reserva que sobrou
 signal disc_thrown(owner: int, point: Vector3)  ## ADR-137
@@ -80,6 +79,7 @@ const HIT_STOP_MS := 60
 const END_SLOW_MS := 1600
 const PREDICT_STEP := 0.05  ## s entre amostras da previsão do golpe
 const RACK_X_MARGIN := 0.8  ## m do muro externo até o escudeiro
+const FACING := 0.6  ## cosseno: até onde, para os lados da mira, alguém está "à frente"
 const CHASE_GAP := 0.9  ## s entre duas espetadas em quem vai no mesmo sentido
 const QUAKE_SPEED := 30.0  ## m/s: a onda no chão
 const CHASE_POWER := 0.55  ## a força vem do encontro: por trás ela é menor
@@ -128,8 +128,6 @@ class Fighter:
 	var melee_hits := 0
 	var phoenix_used := false
 	var broken_for := 0.0
-	var slide_for := 0.0  ## s nesta derrapagem; 0 = não está
-	var slid_into: Array[int] = []  ## quem ela já acertou: uma vez cada
 	var down := false
 	var unseated := false  ## arrancado da moto por um golpe (ADR-35)
 	var fall_push := Vector3.ZERO  ## m/s no mundo: para onde o corpo voa ao cair
@@ -384,6 +382,9 @@ func allied(a: int, b: int) -> bool:
 
 ## Distância de `to` à frente de `from` (positiva = à frente), só quando vêm de frente.
 static func approach(from: BikeSim, to: BikeSim) -> float:
+	if from.hover:  # quem joga encara quem está na mira, ande para onde andar (ADR-182)
+		var to_him := to.world_position() - from.world_position()
+		return to_him.length() if to_him.normalized().dot(from.aim) > FACING else INF
 	if from.direction == to.direction:
 		return INF
 	var d := RivalBrain.along_distance(from, to)
@@ -422,6 +423,12 @@ func choose_target(index: int) -> Fighter:
 
 ## Distância lateral, para a esquerda de `from`, em que `to` vai passar.
 static func lateral_left_of(from: BikeSim, to: BikeSim) -> float:
+	if from.hover:
+		var gap := to.world_position() - from.world_position()
+		var vel := to.forward_vector() * to.speed * to.pace - from.forward_vector() * from.speed * from.pace
+		if vel.length() > 4.0:
+			gap += vel * clampf(-gap.dot(vel) / vel.length_squared(), 0.0, 1.5)
+		return -gap.dot(from.aim.cross(from.surface_up()))
 	return (to.x - from.x) * -from.direction
 
 
@@ -772,7 +779,7 @@ func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName,
 			lead -= drop * 0.5 * pow((chest + lead).distance_to(origin) / speed, 2.0)
 		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
 			continue
-		var inv := f.sim.pose().affine_inverse()
+		var inv := f.sim.hull_pose().affine_inverse()
 		var from := origin - lead
 		var straight := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * (from + direction * (chest.distance_to(origin) + 4.0))))
 		targets.append([chest + lead, straight[0] != HitZones.Zone.NONE])
@@ -843,7 +850,7 @@ func _step_bullets(delta: float) -> void:
 			var f := fighters[i]
 			if allied(i, b.owner) or f.down or (b.get("skip", []) as Array).has(i):
 				continue
-			var inv := f.sim.pose().affine_inverse()
+			var inv := f.sim.hull_pose().affine_inverse()
 			var hit := AimHelp.hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
@@ -1004,8 +1011,8 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 	var def := fighters[d]
 	var key := "%d>%d" % [a, d]
 	# Indo no mesmo sentido (ADR-98): quem joga também espeta quem alcança, uma vez a cada CHASE_GAP s.
-	var chase := atk.sim.direction == def.sim.direction
-	if atk.down or def.down or (chase and not atk.aim_help) or atk.lance.holstered or def.immune(clock) \
+	var chase := atk.sim.direction == def.sim.direction and not atk.sim.hover
+	if atk.down or def.down or (chase and not atk.aim_help and not atk.sim.hover) or atk.lance.holstered or def.immune(clock) \
 			or atk.sim.untouchable() or def.sim.untouchable():
 		_prev.erase(key)
 		_struck.erase(key)
@@ -1017,14 +1024,14 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		return
 	var own := atk.rules_for(WeaponCatalog.LANCE, rules)
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
-	var def_pose := def.sim.pose()
+	var def_pose := def.sim.hull_pose()
 	var local := to_defender_space(atk.lance.sample_points(own, ratio), atk.sim.pose(), def_pose)
 	if def.hit_scale != Vector3.ONE:
 		for i in local.size():
 			local[i] = def.zone_space(local[i])
 	var prev: PackedVector3Array = _prev.get(key, PackedVector3Array())
 	_prev[key] = local
-	if chase and _struck.get(key, false) and clock - float(_chase_at.get(key, -INF)) > CHASE_GAP:
+	if (chase or atk.sim.hover) and _struck.get(key, false) and clock - float(_chase_at.get(key, -INF)) > CHASE_GAP:
 		_struck.erase(key)
 	if over or _struck.get(key, false):
 		return
@@ -1032,9 +1039,11 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		var hit := sweep(prev, local, atk.lance_reach())
 		if hit[0] != HitZones.Zone.NONE:
 			_struck[key] = true
+			_chase_at[key] = clock
 			if chase:
-				_chase_at[key] = clock
 				ratio *= CHASE_POWER
+			if atk.sim.hover:  # de lado ou recuando, vale a velocidade do encontro
+				ratio = minf(ratio, closing_speed(atk.sim, def.sim) / atk.sim.stats.max_speed)
 			var index: int = hit[1]
 			# Reflexo (ADR-45): a janela perfeita fica maior para quem tem `parry_bonus`.
 			var shield_time := def.shield_now()
@@ -1164,45 +1173,7 @@ func _apply_strike(a: int, d: int, result: EncounterResolver.Result, ratio: floa
 	_gain(d, float(rules.focus_gain_defend.get(result.defender.outcome, 0.0)))
 
 
-## Quem joga e está derrapando bate com a moto atravessada (ADR-120). Só no começo da derrapagem: ficar
-## girando no lugar não vale. Os bots não têm.
-func can_slide_hit(index: int) -> bool:
-	var f := fighters[index]
-	return f.aim_help and f.slide_for > 0.0 and f.slide_for <= rules.slide_hit_time \
-			and f.sim.speed >= rules.slide_hit_speed and f.sim.stagger <= 0.0 and f.hull == Vector2.ZERO and not f.boosted(clock)
-
-
-func _step_slides(delta: float) -> void:
-	for f in fighters:
-		if f.sim.slide >= rules.slide_hit_from and not f.down:
-			f.slide_for += delta
-		elif f.slide_for > 0.0:
-			f.slide_for = 0.0
-			f.slid_into.clear()
-
-
-## Quem derrapa sai inteiro; o outro perde moto, velocidade e a linha. Quanto mais rápido o choque, pior.
-func _slide_hit(a: int, b: int, point: Vector3) -> void:
-	var atk := fighters[a]
-	var precise := atk.slide_for >= rules.slide_precise.x and atk.slide_for <= rules.slide_precise.y
-	var pace := rules.impact_part(closing_speed(atk.sim, fighters[b].sim))
-	var e := EncounterResolver.Effect.new()
-	e.outcome = EncounterResolver.Outcome.COLLISION
-	e.bike_damage = lerpf(rules.slide_damage.x, rules.slide_damage.y, pace) * (1.5 if precise else 1.0)
-	e.push = lerpf(5.0, 9.0, pace)
-	e.stagger = 0.42 if precise else 0.22
-	e.wobble = 0.36
-	e.speed_keep = 0.54 if precise else 0.72
-	e.knockback = 0.5
-	atk.slid_into.append(b)
-	_apply_effect(e, b, a)
-	_gain(a, 0.09 if precise else 0.05)
-	slid.emit(a, b, precise, point)
-	_hit_stop()
-
-
 func _check_collisions(delta: float) -> void:
-	_step_slides(delta)
 	for a in fighters.size():
 		for b in range(a + 1, fighters.size()):
 			var key := "%d<%d" % [a, b]
@@ -1218,10 +1189,6 @@ func _check_collisions(delta: float) -> void:
 			var long_reach := 1.4 * (rules.boost_collision_scale if ram_a or ram_b else 1.0) + 2.0 * (fa.body_reach + fb.body_reach)
 			if fa.sim.flip_up != Vector3.ZERO or fb.sim.flip_up != Vector3.ZERO:
 				continue  # está no ar, entre dois andares (ADR-115)
-			var slide_a := can_slide_hit(a) and not fb.crusher and not ram_b and not fb.immune(clock) and not fa.slid_into.has(b)
-			var slide_b := can_slide_hit(b) and not fa.crusher and not ram_a and not fa.immune(clock) and not fb.slid_into.has(a)
-			if slide_a != slide_b:
-				reach += rules.slide_reach  # atravessada, a moto fecha mais pista
 			var bash_a := _can_bash(a, b)
 			var bash_b := _can_bash(b, a)
 			if bash_a or bash_b:  # o escudo vai na frente da moto e é mais largo que ela
@@ -1243,9 +1210,6 @@ func _check_collisions(delta: float) -> void:
 						continue
 				if fa.crusher != fb.crusher:
 					_crush(a if fa.crusher else b, b if fa.crusher else a, point)
-					continue
-				if slide_a != slide_b:
-					_slide_hit(a if slide_a else b, b if slide_a else a, point)
 					continue
 				if ram_a != ram_b:
 					_ram(a if ram_a else b, b if ram_a else a, point)
@@ -2215,7 +2179,7 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 		var f := fighters[i]
 		if allied(i, owner) or f.down or f.sim.untouchable():
 			continue
-		var inv := f.sim.pose().affine_inverse()
+		var inv := f.sim.hull_pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
 		var zone_hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), reach)
 		if zone_hit[0] != HitZones.Zone.NONE:

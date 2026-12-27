@@ -95,7 +95,7 @@ func _touches(from: Vector3, to: Vector3, owner: int) -> bool:
 		var f := fighters[i]
 		if f.down or allied(i, owner):
 			continue
-		var inv := f.sim.pose().affine_inverse()
+		var inv := f.sim.hull_pose().affine_inverse()
 		if HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), 0.0)[0] != HitZones.Zone.NONE:
 			return true
 	return false
@@ -211,8 +211,6 @@ func _apply_event(e: Array) -> void:
 			run_over.emit(int(e[1]), PvpWire.vector(e[2]))
 		&"rammed":
 			rammed.emit(int(e[1]), int(e[2]), PvpWire.vector(e[3]))
-		&"slid":
-			slid.emit(int(e[1]), int(e[2]), bool(e[3]), PvpWire.vector(e[4]))
 		&"rearmed":
 			fighters[int(e[1])].lance.rearm()
 			rearmed.emit(int(e[1]), PvpWire.vector(e[2]))

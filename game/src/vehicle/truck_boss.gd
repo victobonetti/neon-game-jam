@@ -61,6 +61,7 @@ const MINE_POWER := 0.45
 
 func setup(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: JoustRules, start_s: float, start_x: float,
 		direction: int = -1, palette: Dictionary = {}, seed_value: int = 7) -> void:
+	floats = false
 	super(track, truck_stats(stats), target, p_rules, start_s, start_x, direction, palette, seed_value)
 	sim.climbs = false  # pesado demais para as paredes (ADR-172)
 	bullet_damage = 0.14  ## a rajada da torre não muda com a pistola (ADR-119, ADR-124)
@@ -204,7 +205,7 @@ func _update_arsenal(delta: float) -> void:
 			hazards.mark(at, MISSILE_FALL, MISSILE_RADIUS, MISSILE_POWER)
 	_mine_t -= delta
 	var ahead := RivalBrain.along_distance(sim, t)
-	if _mine_t <= 0.0 and t.direction == sim.direction and -ahead > MINE_GAP.x and -ahead < MINE_GAP.y and sim.mode == BikeSim.Mode.TRACK and not safe:
+	if _mine_t <= 0.0 and not brain.head_on() and -ahead > MINE_GAP.x and -ahead < MINE_GAP.y and sim.mode == BikeSim.Mode.TRACK and not safe:
 		_mine_t = MINE_EVERY
 		var s := sim.track.wrap_s(sim.s - sim.direction * 4.2)
 		hazards.mine(sim.track.to_world(s, clampf(sim.x + _rng.randf_range(-1.5, 1.5), -sim.track.half_width + 1.0, sim.track.half_width - 1.0)), MINE_RADIUS, MINE_POWER)

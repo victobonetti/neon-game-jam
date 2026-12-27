@@ -46,7 +46,7 @@ var _flame_left := 0.0
 var _fire_rolled := false
 var _chase_fire_cooldown := 0.0
 ## Salto da represa (ADR-52): chance de pegar o desvio em cada aproximação da junção.
-var jump_chance := 0.5
+var jump_chance := 0.35
 var _ramp_choice := 0  ## 0 = ainda não decidiu nesta aproximação, 1 = vai saltar, −1 = não
 var _lane_goal: Variant = null
 var _lane_min := -INF
@@ -84,6 +84,8 @@ var _wall_up := false  ## vai subir nela
 var _turn_sign := 0  ## curva de volta em andamento: lado da direção (ADR-72)
 var _turn_from := 1
 var _intent := BikeIntent.new()
+var pilot := FloatPilot.new()  ## a moto sem rodas (ADR-182)
+var pull := 0  ## sentido em que tem de andar já (a zona do online); 0 = livre
 
 
 func _init(p_me: BikeSim, p_target: BikeSim, p_rules: JoustRules, seed_value: int = 7) -> void:
@@ -91,6 +93,7 @@ func _init(p_me: BikeSim, p_target: BikeSim, p_rules: JoustRules, seed_value: in
 	target = p_target
 	rules = p_rules
 	rng.seed = seed_value
+	_dodge_rng.seed = seed_value * 31 + 5
 	_pick_line()
 
 
@@ -99,6 +102,11 @@ static func along_distance(from: BikeSim, to: BikeSim) -> float:
 	var length := from.track.length()
 	var d := wrapf(to.s - from.s, -length * 0.5, length * 0.5)
 	return d * from.direction
+
+
+## O mesmo, pela mira de quem encara (ADR-182): positivo se `to` está à frente dela, ande a moto para onde andar.
+static func ahead_of(from: BikeSim, to: BikeSim) -> float:
+	return -from.local_of(to).z if from.hover else along_distance(from, to)
 
 
 ## Troca de alvo (vários rivais no anel, ADR-29). Um alvo novo recomeça o encontro.
@@ -111,7 +119,35 @@ func set_target(p_target: BikeSim, p_lance: LanceState) -> void:
 
 
 func head_on() -> bool:
+	if me.hover:
+		return me.gap_to(target).length() * FACE < ahead_of(me, target)
 	return me.direction != target.direction
+
+
+const FACE := 0.6  ## cosseno: até onde, para os lados da mira, ele está encarando
+
+
+## m/s com que os dois se aproximam.
+func closing() -> float:
+	if not me.hover:
+		return me.speed + target.speed
+	var gap := me.gap_to(target)
+	return (me.course() - target.course()).dot(gap) / maxf(gap.length(), 0.1)
+
+
+func armed() -> bool:
+	return gun != null and gun.owned
+
+
+## Acabou o encontro: no próximo escolhe tudo de novo.
+func release() -> void:
+	_reset_encounter()
+
+
+func clear_of_fire(want: float) -> float:
+	if is_nan(fire_block_x) or absf(want - fire_block_x) >= 2.6:
+		return want
+	return fire_block_x + (3.0 if want >= fire_block_x else -3.0)
 
 
 ## Postura visível agora (para o chevron e testes).
@@ -126,6 +162,9 @@ func stance() -> int:
 ## Curva para voltar (ADR-72): freia até caber na pista, direção toda, e solta quando já
 ## anda no outro sentido e quase alinhado.
 func _steer_around() -> void:
+	if me.hover:
+		_turn_sign = 0  # não precisa de curva para voltar
+		return
 	_intent.steer = float(_turn_sign)
 	_intent.brake = 1.0 if me.speed > 14.0 else 0.0
 	_intent.throttle = 0.6 if me.speed < 9.0 else 0.0
@@ -133,7 +172,51 @@ func _steer_around() -> void:
 		_turn_sign = 0
 
 
+var dodge_chance := 0.0  ## de esquivar quando alguém o segura na mira
+var _watched := 0.0
+var _dodge_rest := 0.0
+var _dodge_rng := RandomNumberGenerator.new()
+const WATCH_TIME := 0.45  ## s na mira até notar
+const WATCH_RANGE := Vector2(9.0, 75.0)  ## m
+
+
+## O alvo aponta para mim há tempo bastante, e desta vez eu esquivo?
+func watched(dt: float) -> bool:
+	_dodge_rest = maxf(0.0, _dodge_rest - dt)
+	if dodge_chance <= 0.0 or _dodge_rest > 0.0 or boosting or target == null or not target.hover or me.is_off_track() or me.dash_wait > 0.0:
+		_watched = 0.0
+		return false
+	var to := me.world_position() - target.world_position()
+	var far := to.length()
+	if far < WATCH_RANGE.x or far > WATCH_RANGE.y or to.normalized().dot(target.aim) < 0.985:
+		_watched = 0.0
+		return false
+	_watched += dt
+	if _watched < WATCH_TIME:
+		return false
+	_watched = 0.0
+	_dodge_rest = _dodge_rng.randf_range(2.0, 5.0)
+	return _dodge_rng.randf() < dodge_chance
+
+
 func think(dt: float) -> BikeIntent:
+	_intent.dash = false
+	pilot.reset()
+	_plan(dt)
+	if me.hover:
+		pilot.fly(me, _intent, dt)
+		if not hold and watched(dt):  # está na mira de alguém: às vezes salta de lado
+			_intent.steer = pilot.side if me.on_wall() < 0.5 else 0.0
+			var there := me.x + me.surface_up().cross(me.aim).dot(me.track.side_at(me.s, me.x)) * -_intent.steer * me.stats.dash_distance
+			if absf(there) > me.track.half_width - 1.0:
+				_intent.steer = -_intent.steer
+			_intent.throttle = 0.0
+			_intent.brake = 0.0
+			_intent.dash = true
+	return _intent
+
+
+func _plan(dt: float) -> BikeIntent:
 	_turn_cooldown = maxf(0.0, _turn_cooldown - dt)
 	_intent.throttle = 0.0
 	_intent.brake = 0.0
@@ -156,13 +239,17 @@ func think(dt: float) -> BikeIntent:
 		_steer_around()
 		return _intent
 	_update_ramp_plan()
+	if boosting and me.hover:
+		pilot.go = FloatPilot.world(me, me.gap_to(target)).normalized()
+		_intent.throttle = 1.0
+		return _intent
 	if boosting:
 		# Berserk: mira o x do alvo e acelera tudo; quem estiver na frente leva o choque.
 		_cruise(target.x)
 		_intent.throttle = 1.0
 		return _intent
 	var broken := lance != null and lance.broken
-	var ahead := along_distance(me, target)
+	var ahead := ahead_of(me, target)
 	if _ride_wall(ahead):
 		return _intent
 	if broken:
@@ -174,9 +261,15 @@ func think(dt: float) -> BikeIntent:
 				decided = true
 				plan = Plan.SHIELD
 				_shield_at = rng.randf_range(shield_timing.x, shield_timing.y)
-			shield_up = JoustRules.time_to_contact(ahead, me.speed + target.speed) <= _shield_at
+			shield_up = JoustRules.time_to_contact(ahead, closing()) <= _shield_at
 		else:
 			_reset_encounter()
+		return _intent
+	if me.hover:
+		_intent.throttle = maxf(cruise_ratio, 0.8)
+		pilot.duel(self, dt)
+		if head_on() and ahead < DUEL_RANGE:
+			_fence(JoustRules.time_to_contact(ahead, closing()))
 		return _intent
 	if not head_on() or ahead < -2.0:
 		# Mesmo sentido, ou já cruzou: segue e dá meia-volta para o próximo encontro.
@@ -209,6 +302,15 @@ func think(dt: float) -> BikeIntent:
 	# De frente: alinha para o alvo passar à minha esquerda (esquerda = −x no meu sentido).
 	var gap := rules.ideal_distance if is_nan(pass_distance) else pass_distance
 	_cruise(target.x + me.direction * (gap + _line_offset))
+	_fence(ttc)
+	return _intent
+
+
+const DUEL_RANGE := 90.0  ## m
+
+
+## A lança e a aura no encontro: escolhe um plano e o cumpre pelo tempo que falta.
+func _fence(ttc: float) -> void:
 	if not decided and ttc <= 3.2:
 		_decide()
 	# Lê o jogador (ADR-17: telegrafar honesto): lança já baixada a 1,2-1,5 s do contato pede a
@@ -222,10 +324,10 @@ func think(dt: float) -> BikeIntent:
 			lance_down = ttc <= _lower_at
 		Plan.SHIELD:
 			shield_up = ttc <= _shield_at
-	return _intent
 
 
 var gun_reach := Vector2.ZERO  ## m: de onde até onde atira
+const FLOAT_REST := 0.7  ## s: contornando, ele tem você na mira o tempo todo (ADR-182)
 var gun_rest := 0.0  ## s a mais entre um tiro e outro (escopeta)
 
 
@@ -242,13 +344,13 @@ func update_gun(dt: float) -> void:
 	gun.step(dt, rules)
 	if gun_reach == Vector2.ZERO:
 		gun_reach = Vector2(rules.gun_min_distance, rules.gun_max_distance)
-	var ahead := along_distance(me, target) if target != null else INF
-	var in_range := ahead >= gun_reach.x and ahead <= gun_reach.y and not me.is_u_turning()
+	var ahead := ahead_of(me, target) if target != null else INF
+	var in_range := ahead >= gun_reach.x and ahead <= gun_reach.y and (head_on() if me.hover else not me.is_u_turning())
 	if head_on() and in_range:
 		# De frente a aproximação é rápida. ADR-53: só começa a mirar se o tiro sai com folga
 		# antes do contato; mira começada vai até o tiro (o aviso na tela nunca é falso), salvo
 		# se o contato ficar a menos de 0,35 s.
-		var ttc := JoustRules.time_to_contact(ahead, me.speed + target.speed)
+		var ttc := JoustRules.time_to_contact(ahead, closing())
 		var aiming := _gun_aim > 0.0
 		in_range = ttc > 0.35 if aiming else ttc > rules.gun_telegraph * gun_telegraph_scale + 0.3
 	if not in_range:
@@ -263,7 +365,7 @@ func update_gun(dt: float) -> void:
 	_gun_aim += dt
 	if _gun_aim >= rules.gun_telegraph * gun_telegraph_scale:
 		fire_now = gun.fire(rules)
-		_gun_aim = -rng.randf_range(0.15, 0.4) - gun_rest
+		_gun_aim = -rng.randf_range(0.15, 0.4) - gun_rest - (FLOAT_REST if me.hover else 0.0)
 
 
 ## s até o tiro, ou INF se não está mirando (ADR-53: trava da mira).
@@ -335,6 +437,10 @@ func _ride_wall(ahead: float) -> bool:
 
 
 func _cruise(desired_x: float, side_speed: float = 7.0) -> void:
+	if me.hover:
+		pilot.travel(me, me.direction, clear_of_fire(desired_x))
+		_intent.throttle = cruise_ratio
+		return
 	var limit := me.track.half_width - 1.2
 	if me.climbs and me.speed > BikeSim.WALL_SPEED:
 		limit = maxf(limit, me.track.limit_at(me.s) - 1.4)
@@ -371,6 +477,9 @@ func _drive_field() -> void:
 				break
 			ahead += me.direction * 10.0
 		goal = me.track.to_world(ahead, -4.0)
+	if me.hover:
+		pilot.go = (goal - p).normalized()
+		return
 	var desired := BikeSim.vector_yaw(goal - p)
 	_intent.steer = clampf(wrapf(desired - me.yaw, -PI, PI) * 2.2, -1.0, 1.0)
 
@@ -431,7 +540,7 @@ func _drive_paths() -> bool:
 			continue
 		if _mouth_seen != k:
 			_mouth_seen = k
-			var rushed := target != null and head_on() and along_distance(me, target) > 0.0 and along_distance(me, target) < 60.0
+			var rushed := target != null and head_on() and ahead_of(me, target) > 0.0 and ahead_of(me, target) < 60.0
 			_tunnel = k if not rushed and not _line_busy(k, f.neighbours(k)[0]) and rng.randf() < TUNNEL_CHANCE else -1
 		if _tunnel != k:
 			continue
@@ -595,6 +704,10 @@ func _dodge_train() -> bool:
 ## Vira para um ponto do mundo e procura a velocidade `speed`.
 func _aim_at(goal: Vector3, speed: float) -> void:
 	var way := goal - me.world_position()
+	if me.hover:
+		pilot.go = way.normalized()
+		_intent.throttle = clampf(speed / me.stats.max_speed, 0.0, 1.0)
+		return
 	var now := BikeSim.vector_yaw(me.forward_vector())
 	var off := wrapf(BikeSim.vector_yaw(way) - now, -PI, PI)
 	_intent.steer = clampf(off * 2.4, -1.0, 1.0)
@@ -632,15 +745,23 @@ func update_fire(dt: float) -> void:
 		return
 	if fire_fuel < 0.5:
 		return
-	var ahead := along_distance(me, target)
+	var ahead := ahead_of(me, target)
 	if head_on() and ahead > 25.0 and ahead < 90.0 and not _fire_rolled:
 		_fire_rolled = true
 		if rng.randf() < fire_chance:
 			_flame_left = rng.randf_range(0.6, 1.3)
-	elif not head_on() and ahead < -3.0 and ahead > -30.0 and absf(target.x - me.x) < 3.0 and _chase_fire_cooldown <= 0.0:
+	elif _behind_me(ahead) and _chase_fire_cooldown <= 0.0:
 		_chase_fire_cooldown = 2.5
 		if rng.randf() < fire_chance:
 			_flame_left = 0.9
+
+
+## O alvo vem no meu rastro?
+func _behind_me(ahead: float) -> bool:
+	if me.hover:
+		var gap := me.gap_to(target)
+		return me.speed > 8.0 and gap.length() < 30.0 and gap.normalized().dot(me.course().normalized()) < -0.8
+	return not head_on() and ahead < -3.0 and ahead > -30.0 and absf(target.x - me.x) < 3.0
 
 
 func _reset_encounter() -> void:

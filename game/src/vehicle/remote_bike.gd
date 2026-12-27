@@ -8,7 +8,6 @@ const MAX_AHEAD := 0.4  ## s que a previsão aceita andar
 const SNAP := 7.0  ## m: diferença maior que isso pula em vez de deslizar
 const PROBE_DT := 1.0 / 60.0
 
-var _drift := 0.0
 var run: PvpRun
 var weapon := WeaponCatalog.LANCE
 var sample: BikeSample
@@ -29,6 +28,8 @@ func setup_remote(track: RingTrack, stats: BikeStats, target: BikeSim, p_rules: 
 	run = p_run
 	setup(track, run.bike_stats(stats), target, p_rules, float(spawn[0]), float(spawn[1]), int(spawn[2]), palette)
 	_probe = BikeSim.new(sim.stats, track)
+	if floats:
+		_probe.float_on()
 	for id in run.weapons:
 		_rules[id] = WeaponStats.rules_for(rules, id, run.weapon_mods(id))
 	weapon = run.weapons[0]
@@ -120,6 +121,9 @@ func _correct() -> void:
 	sim.wobble = 0.0
 	sim.grip = _probe.grip
 	sim.hit_wall = _probe.hit_wall
+	sim.aim = _probe.aim if turned or gap > SNAP else sim.aim.slerp(_probe.aim, 0.5).normalized()
+	sim.nose = lerp_angle(sim.nose, _probe.nose, 0.4)
+	sim.dodge = _probe.dodge
 
 
 func _physics_process(delta: float) -> void:
@@ -139,13 +143,6 @@ func _physics_process(delta: float) -> void:
 	(model as Node3D).visible = not (sim.mode == BikeSim.Mode.FALLEN and sim.fall_time > 0.6) \
 			and not (sim.ghost > 0.0 and fmod(sim.ghost, 0.16) < 0.06) \
 			and not (spectral and Engine.get_physics_frames() % 6 < 2)
-
-
-## A derrapada dos outros aparece igual à sua (ADR-122).
-func _apply_transform() -> void:
-	super()
-	_drift = sim.drift_yaw() if not eliminated else 0.0
-	global_transform = global_transform * RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle())
 
 
 func _step_arms(delta: float) -> void:
@@ -168,8 +165,6 @@ func _step_arms(delta: float) -> void:
 	if guard.opened_now and is_inside_tree():
 		Sfx.play_at(get_parent(), &"void_on", global_position + Vector3.UP, -4.0, 1.9)
 	model.call("show_lance", lance_state, rules_of(WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
-	if _drift != 0.0:
-		RiderOutside.aim_lance(model, RiderOutside.drifted(_drift, sim.lean + sim.wobble_angle()).basis)
 	if run.weapons.has(WeaponCatalog.SHOTGUN):
 		_shotgun.step(delta, rules_of(WeaponCatalog.SHOTGUN), weapon == WeaponCatalog.SHOTGUN)
 	model.call("look_toward", global_position + p.aim_dir * 40.0 if p.aim_dir.length() > 0.1 else null)

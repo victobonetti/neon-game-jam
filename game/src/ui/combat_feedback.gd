@@ -66,8 +66,6 @@ func _ready() -> void:
 		if referee.has_signal("slashed"):
 			referee.connect("slashed", _on_slashed)
 			referee.connect("slash_parried", _on_slash_parried)
-		if referee.has_signal("slid"):
-			referee.connect("slid", _on_slid)
 		if referee.has_signal("disc_hit"):
 			referee.connect("disc_hit", func(a: int, b: int, _k: float, _p: Vector3) -> void:
 				if a == 0:
@@ -313,16 +311,6 @@ func _on_shot_parried(owner: int, target: int, perfect: bool, _point: Vector3) -
 			_mark(owner)
 	elif owner == 0:
 		_add_label(target, "DEVOLVIDA!" if perfect else "DESVIADA", CYAN, 13)
-
-
-## Derrapagem que ataca (ADR-120): o rótulo vai no centro, com o dano.
-func _on_slid(a: int, b: int, precise: bool, _point: Vector3) -> void:
-	if a == 0:
-		_mark(b)
-		_floaters.append({"text": "DERRAPADA PERFEITA!" if precise else "DERRAPADA!", "color": GOLD if precise else WHITE, "size": 14,
-			"t": 0.0, "life": 1.3, "screen": true, "anchor": Vector2(0.5, 0.34), "jitter": Vector2(0, 34), "node": null, "still": true})
-	elif b == 0:
-		_add_label(0, "DERRAPADA!", RED, 17)
 
 
 func _on_collided(a: int, b: int, _point: Vector3) -> void:
