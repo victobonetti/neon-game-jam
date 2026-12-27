@@ -4,6 +4,9 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.32", "title": "PAREDES LIMPAS", "lines": [
+		"Saíram as setas e as placas das paredes em que dá para andar, no Anel e na LINHA ZERO. As luzes e a borda rosa continuam.",
+	]},
 	{"v": "0.7.31", "title": "NOVA MOBILIDADE TEST", "lines": [
 		"Item novo no menu: um campo aberto para testar outros jeitos de a moto andar. É só um teste: a moto das lutas não mudou.",
 		"Três motos para comparar com as teclas 1, 2 e 3: ATUAL, PESADA e VÉSPERA.",

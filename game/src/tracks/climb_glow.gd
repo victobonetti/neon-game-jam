@@ -1,6 +1,6 @@
 class_name ClimbGlow
 extends Node
-## As setas da parede de subir acendem até a altura que a velocidade do jogador segura, e um sopro marca a
+## A parede de subir clareia até a altura que a velocidade do jogador segura, e um sopro marca a
 ## subida e a descida. Nada na tela: a parede fala por si (ADR-173).
 
 var sim: BikeSim
