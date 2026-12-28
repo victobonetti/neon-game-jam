@@ -14,7 +14,7 @@ const ACTIONS := [
 	[&"brake", "RECUAR", [KEY_S, KEY_DOWN]],
 	[&"steer_left", "IR PARA A ESQUERDA", [KEY_A, KEY_LEFT]],
 	[&"steer_right", "IR PARA A DIREITA", [KEY_D, KEY_RIGHT]],
-	[&"dash", "ESQUIVA", [KEY_SPACE]],
+	[&"dash", "ESQUIVA E TURBO", [KEY_SPACE]],
 	[&"lock", "TRAVAR A MIRA", [KEY_F]],
 	[&"attack", "ATACAR", [-MOUSE_BUTTON_LEFT]],
 	[&"parry", "APARAR / MIRAR", [-MOUSE_BUTTON_RIGHT, KEY_Q]],

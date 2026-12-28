@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 		_way = Vector2(d.dot(sim.aim.cross(sim.surface_up())), 0.0)
 	_burst = move_toward(_burst, 0.0, real * 3.4)
 	var boosted := float(f.get("boost_until")) > float(referee.get("clock"))  # o boost já tem a visão dele (ADR-49)
-	_speed = lerpf(_speed, 0.0 if down or boosted else amount(sim), 1.0 - exp(-6.0 * real))
+	_speed = lerpf(_speed, 0.0 if down or boosted else maxf(amount(sim), 0.75 if sim.bursting else 0.0), 1.0 - exp(-6.0 * real))
 	visible = _speed > 0.03 or _burst > 0.0
 	if not visible:
 		return

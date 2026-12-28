@@ -20,6 +20,7 @@ var _movers := 0  ## quantos dos `rivals` andam; os outros são bonecos parados
 var _start_s := 0.0
 var _way := 1
 var _open_button: Button
+var _camera_button: Button
 
 
 func _ready() -> void:
@@ -54,6 +55,15 @@ func _ready() -> void:
 	_open_button.offset_top = 40.0
 	_open_button.offset_bottom = 66.0 if MobileMode.active() else 60.0
 	ui.add_child(_open_button)
+	_camera_button = MenuPage.button("", 150.0, toggle_camera)
+	_camera_button.focus_mode = Control.FOCUS_NONE
+	_camera_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_camera_button.offset_left = -75.0
+	_camera_button.offset_right = 75.0
+	_camera_button.offset_top = _open_button.offset_bottom + 3.0
+	_camera_button.offset_bottom = _camera_button.offset_top + (26.0 if MobileMode.active() else 20.0)
+	ui.add_child(_camera_button)
+	_show_camera()
 	referee.connect("perk_fired", func(id: StringName, point: Vector3) -> void:
 		if id == &"colapso":
 			_collapse_fx(point))
@@ -115,8 +125,23 @@ func weather_fighters() -> Array:
 func _unhandled_input(event: InputEvent) -> void:
 	if SandboxPanel.opens(event):
 		open_panel()
+	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_C:
+		toggle_camera()
 	else:
 		super(event)
+
+
+## Prende ou solta a moto da câmera (ADR-185). Solta, só faz sentido de fora.
+func toggle_camera() -> void:
+	SandboxRun.free_camera = not SandboxRun.free_camera
+	if SandboxRun.free_camera and not ViewMode.third:
+		ViewMode.toggle()
+	_show_camera()
+
+
+func _show_camera() -> void:
+	(bike.get("sim") as BikeSim).free_hull = SandboxRun.free_camera
+	_camera_button.text = "CÂMERA SOLTA: %s%s" % ["SIM" if SandboxRun.free_camera else "NÃO", "" if MobileMode.active() else "  (C)"]
 
 
 func open_panel() -> void:

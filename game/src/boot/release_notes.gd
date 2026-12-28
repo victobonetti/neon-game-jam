@@ -4,6 +4,11 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.37", "title": "TURBO", "lines": [
+		"Segure o botão da esquiva para ligar o turbo: a moto corre mais, para qualquer lado, e a carga vai sendo gasta aos poucos. Solte quando quiser.",
+		"Um toque rápido continua sendo a esquiva, que gasta a carga toda. Só ela deixa você intocável.",
+		"No sandbox há uma opção nova, CÂMERA SOLTA (tecla C): o mouse só olha e aponta, a moto segue o WASD, e o piloto vira o corpo para atirar para o lado ou para trás.",
+	]},
 	{"v": "0.7.36", "title": "PÉ NA TÁBUA", "lines": [
 		"A moto arranca mais forte e, segurando para a frente, embala acima da máxima. Em alta, as beiras da tela borram e passam riscos de vento.",
 		"A esquiva ficou bem mais rápida e vai mais longe, com rastro de vento. Para a frente, ela ainda dá um impulso que dura um instante.",

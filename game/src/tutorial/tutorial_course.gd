@@ -37,7 +37,7 @@ const LESSONS: Array[Dictionary] = [
 		"why": "A moto fica virada para a mira: dá para rodear o rival sem perder ele de vista."},
 	{"id": &"drift", "title": "ESQUIVA", "on": &"dash", "goal": 3, "arms": [LANCE],
 		"do": "Aperte {dash}: a moto salta para o lado em que você anda. Parado, salta para a frente.", "touch": "Toque no botão das SETAS: a moto salta para o lado do polegar esquerdo.",
-		"why": "No começo dela você fica branco e nada te acerta.", "tip": "Ela leva 3 segundos para carregar. O anel branco mostra quanto falta."},
+		"why": "No começo dela você fica branco e nada te acerta.", "tip": "Segurar o botão liga o TURBO, que gasta a mesma carga aos poucos. Cheia de novo em 3 segundos: o anel branco mostra."},
 	{"id": &"travar", "title": "TRAVAR A MIRA", "on": &"locked", "goal": 3, "unit": "s", "arms": [LANCE], "foe": &"alvo",
 		"do": "Olhe para o rival e aperte {lock}. Fique 3 segundos com ele preso na mira.", "touch": "Olhe para o rival e toque no botão dos QUATRO CANTOS. Fique 3 segundos com ele preso na mira.",
 		"why": "Ande em volta dele: a mira vai junto. Aperte de novo para soltar.", "tip": "Ele precisa estar perto do meio da tela na hora de travar."},

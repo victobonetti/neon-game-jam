@@ -30,6 +30,9 @@ var lift := 0.0  ## m acima do piso
 var aim := Vector3.FORWARD  ## mundo, no plano do piso: para onde quem joga olha. WASD é em relação a isto
 var nose := 0.0  ## rad: a moto e o piloto em relação a `aim`, + = direita (ADR-184)
 var turns_hull := true  ## falso: chefes que sempre encaram, e o espelho de quem joga em outro aparelho
+var free_hull := false  ## CÂMERA SOLTA (sandbox, ADR-185): o casco só segue o WASD, e atacar não o vira para a mira
+var bursting := false  ## no turbo
+var _burst_spent := false  ## acabou a carga: só liga de novo se soltar o botão
 var _nose_v := 0.0
 var _square := 0.0  ## s que ainda fica de frente para a mira
 var rush := 0.0  ## 0 a 1: embalo de quem segura em frente
@@ -336,6 +339,11 @@ func square_up() -> void:
 	_square = stats.hull_hold
 
 
+## Atacou agora há pouco?
+func attacking() -> bool:
+	return _square > 0.0
+
+
 ## A moto e quem está nela, viradas para onde andam. É a pose de quem leva o golpe e a do desenho; `pose` é a de
 ## quem ataca, sempre na mira.
 func hull_pose() -> Transform3D:
@@ -353,7 +361,9 @@ func _turn_hull(stick: Vector2, dt: float) -> void:
 		return
 	var goal := clampf(nose, -1.75, 1.75)
 	var w := stats.hull_ease
-	if _square > 0.0:
+	if free_hull:
+		goal = atan2(stick.x, stick.y) if stick.length() > 0.1 else nose
+	elif _square > 0.0:
 		goal = 0.0
 		w = stats.hull_snap
 	elif stick.length() > 0.1:
@@ -390,18 +400,18 @@ func _carry_aim() -> void:
 
 ## Esquiva (ADR-182): um empurrão curto para o lado do WASD, ou para a frente. No começo nada acerta a moto.
 func _step_dash(intent: BikeIntent, dt: float) -> void:
-	dash_wait = maxf(0.0, dash_wait - dt)
+	_step_burst(intent, dt)
 	dodge = maxf(0.0, dodge - dt)
 	var grounded := mode == Mode.TRACK or mode == Mode.FIELD
 	surge = maxf(0.0, surge - dt / stats.surge_time)
 	if intent.dash and grounded and dash_wait <= 0.0 and stagger <= 0.0:
 		var stick := intent.stick()
-		_dash_dir = (aim * stick.y + aim.cross(surface_up()) * stick.x).normalized() if stick.length() > 0.2 else aim
+		_dash_dir = (aim * stick.y + aim.cross(surface_up()) * stick.x).normalized() if stick.length() > 0.2 else hull_vector() if free_hull else aim
 		_dash_t = 0.0
 		dash_wait = stats.dash_wait
 		dodge = stats.dash_safe
 		events.append(&"dash")
-		if stick.y > 0.5 or stick.length() <= 0.2:  # para a frente, sai dela embalado
+		if stick.y > 0.5 or stick.length() <= 0.2 or free_hull:  # para a frente, sai dela embalado
 			surge = 1.0
 			_go((forward_vector() * speed + _dash_dir * stats.surge_kick).limit_length(maxf(speed, stats.max_speed * (1.0 + stats.surge_top))))
 	_dash = Vector3.ZERO
@@ -411,6 +421,26 @@ func _step_dash(intent: BikeIntent, dt: float) -> void:
 	var before := _dash_ease(_dash_t / stats.dash_time)
 	_dash_t += dt
 	_dash = _dash_dir * stats.dash_distance * (_dash_ease(_dash_t / stats.dash_time) - before) / dt
+
+
+## O turbo (ADR-185): segurar o botão gasta a carga da esquiva aos poucos e a moto corre mais, para qualquer lado.
+func _step_burst(intent: BikeIntent, dt: float) -> void:
+	if not intent.burst:
+		_burst_spent = false
+	var able := intent.burst and not _burst_spent and stagger <= 0.0 and (mode == Mode.TRACK or mode == Mode.FIELD)
+	if able and not bursting:
+		able = dash_ready() >= stats.burst_least
+		if able:
+			events.append(&"burst")
+	bursting = able
+	if not bursting:
+		dash_wait = maxf(0.0, dash_wait - dt)
+		return
+	dash_wait += dt * stats.dash_wait / stats.burst_time
+	if dash_wait >= stats.dash_wait:
+		dash_wait = stats.dash_wait
+		bursting = false
+		_burst_spent = true
 
 
 ## Sai forte e assenta.
@@ -423,15 +453,23 @@ static func _dash_ease(k: float) -> float:
 func _step_float(intent: BikeIntent, dt: float) -> void:
 	var side := aim.cross(surface_up()).normalized()
 	var stick := intent.stick()
+	if bursting and stick.length() <= 0.1:  # turbo sem direção: para a frente
+		var ahead := hull_vector() if free_hull else aim
+		stick = Vector2(ahead.dot(side), ahead.dot(aim))
 	var holding := stick.length() > 0.1
+	var forth := stick.length() if free_hull else stick.y  # com a câmera solta, todo lado é a frente dela
 	var vel := forward_vector() * speed
 	var top := stats.max_speed if mode != Mode.FIELD else minf(stats.max_speed, track.field.top_speed())
-	rush = move_toward(rush, 1.0 if stick.y > 0.6 and speed > stats.max_speed * 0.7 else 0.0, dt / (stats.rush_time if stick.y > 0.6 else 0.6))
+	rush = move_toward(rush, 1.0 if forth > 0.6 and speed > stats.max_speed * 0.7 else 0.0, dt / (stats.rush_time if forth > 0.6 else 0.6))
 	if mode != Mode.FIELD:
 		top *= 1.0 + maxf(rush * stats.rush_top, surge * stats.surge_top)
-	var want := (aim * stick.y * (1.0 if stick.y > 0.0 else stats.hover_back) + side * stick.x * stats.hover_side) * top
+	if bursting:
+		top *= 1.0 + stats.burst_top * (0.5 if mode == Mode.FIELD else 1.0)
+	var want := (aim * stick.y * (1.0 if stick.y > 0.0 or free_hull else stats.hover_back) + side * stick.x * (1.0 if free_hull else stats.hover_side)) * top
 	want = want.limit_length(top)
 	var rate := stats.hover_rate * stats.acceleration / 15.0 * lerpf(stats.hover_punch, 1.0, clampf(vel.dot(want) / maxf(want.length_squared(), 0.01), 0.0, 1.0))
+	if bursting:
+		rate *= stats.burst_punch
 	if boost_speed > 0.0:
 		want = (want.normalized() if holding else aim) * boost_speed
 	elif not holding:
@@ -446,6 +484,8 @@ func _step_float(intent: BikeIntent, dt: float) -> void:
 	steering = lerpf(steering, clampf(_nose_v * 0.12, -0.6, 0.6), 1.0 - exp(-12.0 * dt))
 	var tilt := clampf(across * 0.7 + vel.dot(side) / top * 0.35 + _dash.dot(side) * 0.02, -1.0, 1.0)
 	tilt *= absf(cos(nose))  # virada para onde vai, ela não deita de lado: acelera
+	if free_hull:
+		tilt = clampf(_nose_v * 0.22, -1.0, 1.0) * clampf(speed / 25.0, 0.0, 1.0)  # deita para dentro da curva
 	lean = lerpf(lean, tilt * stats.hover_lean, 1.0 - exp(-9.0 * dt))
 
 

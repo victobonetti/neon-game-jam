@@ -84,8 +84,9 @@ func _init(host: Node3D, p_model: Node3D, weapons: Array, rules_of: Callable, cl
 		heavies[id] = gun
 
 
-## Mostra a arma `weapon` na mão. `aim`: para onde aponta, no espaço da moto.
+## Mostra a arma `weapon` na mão. `aim`: para onde aponta, no espaço da moto (com o corpo virado, no do peito).
 func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting: bool, aim: Vector3) -> void:
+	var turned := RiderBody.twist_frame(model.get("twist"))
 	model.call("show_torch", false, false)
 	model.call("show_gun", weapon == WeaponCatalog.GUN and not boosting, aim)
 	var pivot: Variant = model.get("lance_pivot")
@@ -98,6 +99,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 			continue
 		var at := sword.blade(_rules_of.call(id))
 		blade.call("pose", at[0], at[1])
+		blade.transform = turned * blade.transform
 		model.call("hold", blade.transform, 1.0, SwordState.elbow(_rules_of.call(id)))
 		blade.set("charge", sword.swing_charge if sword.is_swinging() else sword.charge)
 		blade.set("swinging", sword.phase in [SwordState.Phase.WINDUP, SwordState.Phase.ACTIVE, SwordState.Phase.SPIN])
@@ -105,6 +107,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 	if holo != null:
 		holo.show_state(guard if weapon == WeaponCatalog.SHIELD and not boosting else null, _rules_of.call(WeaponCatalog.SHIELD), pace, _host.get_process_delta_time())
 		if holo.visible:
+			holo.transform = turned
 			aim = Vector3(0.0, 0.05, -1.0)  # soca para a frente
 	for id: StringName in heavies:
 		if not is_instance_valid(heavies[id]):
@@ -114,7 +117,7 @@ func show(weapon: StringName, sword: SwordState, shotgun: ShotgunState, boosting
 		if gun.visible and aim.length() > 0.1:
 			var size := gun.scale
 			_kick[id] = move_toward(_kick.get(id, 0.0), 0.0, _host.get_process_delta_time() * 5.0)
-			gun.transform = aimed(aim, id, _kick[id])
+			gun.transform = turned * aimed(aim, id, _kick[id])
 			gun.basis = gun.basis.scaled(size)
 			if id == WeaponCatalog.FLASH:
 				if not _led:

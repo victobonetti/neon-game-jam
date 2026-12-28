@@ -4,6 +4,7 @@ extends CampaignRun
 ## guardada enquanto o jogo está aberto: sair e voltar ao sandbox não a perde.
 
 static var kept: Array[StringName] = []
+static var free_camera := false  ## CÂMERA SOLTA (ADR-185): o mouse só olha e aponta, e a moto segue o WASD
 static var map := &"treino"  ## um de `maps()`; também fica enquanto o jogo está aberto
 
 
