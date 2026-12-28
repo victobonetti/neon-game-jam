@@ -155,6 +155,8 @@ func _physics_process(delta: float) -> void:
 	if brain.head_on() and RivalBrain.ahead_of(sim, brain.target) > 0.0:
 		aim = sim.passes_left(brain.target)
 	lance_state.aim_assist(aim, rules, delta)
+	if lance_state.lowered > 0.02 or lance_state.shielding or gun_aim > 0.0 or brain.fire_now or sword != null and sword.is_swinging():
+		sim.square_up()
 	sim.step(intent, delta)
 	_apply_transform()
 	if server_side:
@@ -255,7 +257,7 @@ func _update_gun(delta: float) -> void:
 	lead = _track_aim(lead, delta)
 	gun_aim_from = muzzle
 	gun_aim_to = lead
-	model.call("show_gun", true, xf.basis.inverse() * (lead - muzzle).normalized())
+	model.call("show_gun", true, sim.pose().basis.inverse() * (lead - muzzle).normalized())
 	if brain.fire_now:
 		var spread := deg_to_rad(brain.gun_spread)
 		var dir := (lead - muzzle).normalized()
@@ -298,6 +300,7 @@ func throw_rider(push: Vector3) -> void:
 	_rider_thrown = true
 	eliminated = true
 	sim.hover = false  # sem piloto, só arrasta
+	sim.nose = 0.0
 	var slow := 1.0 - clampf(sim.speed / 30.0, 0.0, 1.0)
 	var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 	_spin_rate = side * lerpf(1.2, 7.5, slow)
@@ -334,15 +337,15 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 
 ## Pós-combustor (ADR-72): o fogo fica na pista atrás da roda de trás.
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.visual_forward() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
 
 
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.visual_forward() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
 
 
 func _apply_transform() -> void:
-	global_transform = sim.pose() * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
+	global_transform = sim.hull_pose() * Transform3D(Basis(Vector3.UP, _spin) * Basis(Vector3.FORWARD, _tilt), Vector3.ZERO)
 
 
 func _set_boost_look(on: bool) -> void:

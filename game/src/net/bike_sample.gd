@@ -9,7 +9,7 @@ const TYPE := 1
 const EVENTS: Array[StringName] = [&"launch", &"land", &"hard_land", &"crooked_land", &"smash", &"fall", &"respawn", &"field_in"]
 enum Shot { GUN, GUN_TWIN, MACHINE_GUN, ROCKET, WAVE, SHOTGUN, SHOTGUN_AIR, NUKE, SHIELD, FLASH, BOLT, DRONE }  ## NUKE: `origin` é o alvo no chão
 const MAX_SHOTS := 12
-const HEAD_BYTES := 134
+const HEAD_BYTES := 138
 const SHOT_BYTES := 30
 const FLAG_BACK := 1
 const FLAG_ATTACK := 2
@@ -18,6 +18,7 @@ const FLAG_FREE := 8
 const FLAG_FLAME := 16
 const FLAG_WALL := 32
 const FLAG_ICE := 64
+const FLAG_LOCK := 128
 
 var t := 0.0
 var mode := BikeSim.Mode.TRACK
@@ -53,6 +54,8 @@ var vel := Vector3.ZERO  ## no ar
 var free_dir := Vector3.FORWARD
 var aim_dir := Vector3.FORWARD  ## mundo: para onde a arma de fogo aponta (visual)
 var body := Vector3.FORWARD  ## mundo: para onde o corpo do piloto está (ADR-182)
+var nose := 0.0  ## a moto em relação à mira (ADR-184)
+var aim_locked := false
 var dodge := 0.0  ## s que faltam da esquiva
 var assist_yaw := 0.0
 var aim_pitch := 0.0
@@ -75,6 +78,7 @@ func capture_sim(sim: BikeSim) -> void:
 	steering = sim.steering
 	slide = sim.slide
 	body = sim.visual_forward()
+	nose = sim.nose if sim.hover else 0.0
 	dodge = sim.dodge
 	yaw = sim.yaw
 	ghost = sim.ghost
@@ -100,6 +104,7 @@ func apply_sim(sim: BikeSim) -> void:
 	sim.steering = steering
 	sim.slide = slide
 	sim.aim = body
+	sim.nose = nose
 	sim.dodge = dodge
 	sim.yaw = yaw
 	sim.ghost = ghost
@@ -142,7 +147,7 @@ func write() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(TYPE)
 	b.put_u8((FLAG_BACK if direction < 0 else 0) | (FLAG_ATTACK if attack else 0) | (FLAG_SHIELD if shield else 0)
-			| (FLAG_FREE if free_aim else 0) | (FLAG_FLAME if flame else 0) | (FLAG_WALL if hit_wall else 0) | (FLAG_ICE if iced else 0))
+			| (FLAG_FREE if free_aim else 0) | (FLAG_FLAME if flame else 0) | (FLAG_WALL if hit_wall else 0) | (FLAG_ICE if iced else 0) | (FLAG_LOCK if aim_locked else 0))
 	b.put_u8(mode)
 	b.put_u8(maxi(0, WeaponCatalog.DATA.keys().find(weapon)))
 	b.put_u8(events)
@@ -155,7 +160,7 @@ func write() -> PackedByteArray:
 		b.put_float(v)
 	for v: Vector3 in [pos, vel, free_dir, aim_dir, body]:
 		_put_vector(b, v)
-	for v: float in [assist_yaw, aim_pitch, magnet, dodge]:
+	for v: float in [assist_yaw, aim_pitch, magnet, dodge, nose]:
 		b.put_float(v)
 	b.put_u8(mini(shots.size(), MAX_SHOTS))
 	for i in mini(shots.size(), MAX_SHOTS):
@@ -187,6 +192,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.flame = flags & FLAG_FLAME != 0
 	o.hit_wall = flags & FLAG_WALL != 0
 	o.iced = flags & FLAG_ICE != 0
+	o.aim_locked = flags & FLAG_LOCK != 0
 	var m := b.get_u8()
 	var w := b.get_u8()
 	if m > BikeSim.Mode.FALLEN or w >= WeaponCatalog.DATA.size():
@@ -210,7 +216,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.free_dir = _get_vector(b)
 	o.aim_dir = _get_vector(b)
 	o.body = _get_vector(b)
-	for i in 4:
+	for i in 5:
 		f.append(b.get_float())
 	for v in f:
 		if not is_finite(v):
@@ -237,6 +243,7 @@ static func read(data: PackedByteArray) -> BikeSample:
 	o.aim_pitch = clampf(f[12], -0.6, 0.6)
 	o.magnet = clampf(f[13], 0.0, 1.5)
 	o.dodge = clampf(f[14], 0.0, 1.0)
+	o.nose = wrapf(f[15], -PI, PI)
 	b.seek(HEAD_BYTES)
 	for i in count:
 		var kind := b.get_u8()

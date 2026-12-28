@@ -212,6 +212,7 @@ func _update_sword(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
+	sim.turns_hull = false  # ele sempre encara
 	if eliminated:
 		if act == Act.PULL:
 			_let_prey_go()

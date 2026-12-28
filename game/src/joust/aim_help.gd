@@ -24,6 +24,8 @@ const MAGNET := {
 	WeaponCatalog.BAZOOKA: [6.0, 4.0],
 	WeaponCatalog.CROSSBOW: [4.0, 2.4],
 }
+const HEAD := 0.33  ## m do peito ao capacete
+const LOCKED := 0.35  ## do ímã que sobra com a mira travada: ela já segue o alvo
 const NEAR_MISS := 0.7  ## m: de perto, errar por menos que isso também dobra
 
 const STICK_ANGLE := 13.0  ## graus do centro da tela em que a mira acompanha
@@ -60,22 +62,22 @@ static func hit(a: Vector3, b: Vector3, grow: float) -> Array:
 
 
 ## O tiro com o ímã. `targets`: [ponto onde o peito vai estar, já acerta sozinho?], um por adversário.
-static func bend(origin: Vector3, direction: Vector3, weapon: StringName, targets: Array) -> Vector3:
+static func bend(origin: Vector3, direction: Vector3, weapon: StringName, targets: Array, share: float = 1.0) -> Vector3:
 	if not MAGNET.has(weapon) or targets.is_empty():
 		return direction
 	var best := Vector3.ZERO
 	var best_angle := INF
-	var pull := deg_to_rad(MAGNET[weapon][1])
+	var pull := deg_to_rad(MAGNET[weapon][1]) * share
 	for t: Array in targets:
 		if t[1]:
 			return direction
 		var to: Vector3 = (t[0] as Vector3) - origin
-		var near := atan(NEAR_MISS / maxf(to.length(), 1.0))
+		var near := atan(NEAR_MISS / maxf(to.length(), 1.0)) * share
 		var angle := direction.angle_to(to)
-		if angle < maxf(deg_to_rad(MAGNET[weapon][0]), near) and angle < best_angle:
+		if angle < maxf(deg_to_rad(MAGNET[weapon][0]) * share, near) and angle < best_angle:
 			best_angle = angle
 			best = to.normalized()
-			pull = maxf(deg_to_rad(MAGNET[weapon][1]), near)
+			pull = maxf(deg_to_rad(MAGNET[weapon][1]) * share, near)
 	if best_angle == INF or best_angle < 0.0001:
 		return direction
 	return direction.slerp(best, minf(1.0, pull / best_angle)).normalized()

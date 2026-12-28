@@ -6,7 +6,8 @@ extends RefCounted
 ## jogador escolhe 1 de 3 cartas (duas melhorias e uma arma, ADR-73) e recupera parte da vida.
 ## Cair encerra a corrida. O estado vive aqui (estático) e atravessa as trocas de cena.
 
-const BASE_HEALTH := 100.0
+const BASE_HEALTH := 120.0  ## ADR-184: era 100
+const RIVAL_LIFE := 1.2  ## os pilotos rivais subiram junto; os chefes, não
 const HEAL_RIDER := 30.0  ## cura entre lutas (como no legado)
 const HEAL_MACHINE := 25.0
 const BOSS_HEAL := 50.0  ## depois de um chefe

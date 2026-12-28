@@ -5,7 +5,7 @@ extends CampaignRun
 ## melhorias que não servem num 1 contra 1, e raridade igual para os dois lados.
 ## O servidor tem a de verdade; cada cliente guarda um espelho (`load_state`).
 
-const HEALTH := 150.0
+const HEALTH := 180.0
 const UNSEAT := 0.6  ## capacete em alta não derruba no primeiro golpe; no segundo, sim
 ## Fora do jogo online: cura entre lutas (todo round começa cheio).
 const BANNED: Array[StringName] = [&"remendo", &"kit", &"sobrevivente"]

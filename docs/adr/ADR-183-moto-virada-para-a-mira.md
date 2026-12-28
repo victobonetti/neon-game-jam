@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Substituído pelo ADR-184: a moto volta a virar, agora com o piloto junto |
 | **Data** | 2026-12-27 |
 | **Altera** | ADR-182 (o casco girava para o rumo do WASD) |
 

@@ -166,6 +166,7 @@ func is_open() -> bool:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
+	sim.turns_hull = false  # ele sempre encara
 	if eliminated:
 		if sim.flip_up != Vector3.ZERO:
 			sim.flip_land(_land.x, _land.y, int(_land.z))

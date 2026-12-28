@@ -36,7 +36,13 @@ func test_the_stick_moves_and_the_aim_stays() -> void:
 		var went := (sim.world_position() - from).normalized()
 		assert_true(went.dot(look * way.y + right * way.x) > 0.93, "%s: foi para %s" % [way, went])
 		assert_true(sim.aim.angle_to(look) < 0.02, "%s: continua olhando para o mesmo lugar" % way)
-		assert_true(sim.pose().basis.z.dot(look) < -0.98, "%s: e a moto continua virada para a mira" % way)
+		if way.y >= 0.0:
+			assert_true(sim.hull_vector().dot(went) > 0.9, "%s: a moto vira para onde anda" % way)
+		else:
+			assert_true(sim.hull_vector().dot(look) > 0.98, "de ré ela só recua")
+		sim.square_up()
+		_go(sim, way, 0.2)
+		assert_true(sim.hull_vector().dot(look) > 0.98, "%s: atacou, volta para a mira" % way)
 
 
 func test_turning_the_aim_does_not_turn_the_ride() -> void:
@@ -45,12 +51,30 @@ func test_turning_the_aim_does_not_turn_the_ride() -> void:
 	var going := sim.forward_vector()
 	sim.turn_aim(0.8)
 	assert_true(sim.forward_vector().angle_to(going) < 0.01, "o embalo fica")
-	assert_almost_eq((-sim.pose().basis.z).angle_to(going), 0.8, 0.05, "a moto vira com a mira")
+	assert_true(sim.hull_vector().angle_to(going) < 0.05, "e a moto também")
+	assert_almost_eq(sim.aim.angle_to(going), 0.8, 0.05, "a mira vira")
+
+
+## Segurar em frente ganha embalo aos poucos; a esquiva para a frente dá um impulso que passa.
+func test_rush_and_surge() -> void:
+	var sim := _bike(RingTrack.new(90.0, 4000.0, 0.0, 0.0))
+	_go(sim, Vector2(0, 1), 1.0)
+	var early := sim.speed
+	assert_true(early > sim.stats.max_speed * 0.85, "arranca: %.1f" % early)
+	_go(sim, Vector2(0, 1), 3.0)
+	assert_true(sim.speed > sim.stats.max_speed * 1.1, "embala: %.1f" % sim.speed)
+	var slow := _bike(RingTrack.new(90.0, 4000.0, 0.0, 0.0))
+	_go(slow, Vector2(0, 1), 0.3)
+	var before := slow.speed
+	_dash(slow, Vector2(0, 1))
+	assert_true(slow.speed > before + 8.0, "impulso: %.1f → %.1f" % [before, slow.speed])
+	_dash(sim, Vector2(1, 0))
+	assert_eq(sim.surge, 0.0, "para o lado não")
 
 
 func test_let_go_and_it_stops() -> void:
 	var sim := _bike()
-	_go(sim, Vector2(-1, 0), 0.6)
+	_go(sim, Vector2(-1, 0), 0.3)
 	assert_true(sim.speed > 15.0, "%.1f m/s" % sim.speed)
 	_go(sim, Vector2.ZERO, 1.2)
 	assert_true(sim.speed < 1.5, "%.1f m/s" % sim.speed)
@@ -73,7 +97,7 @@ func test_dash_goes_where_you_push_and_recharges() -> void:
 		_go(sim, Vector2.ZERO, sim.stats.dash_time)
 		var went := sim.world_position() - from
 		assert_true(went.normalized().dot(push) > 0.95 and went.length() > 5.0, "%s: %.1f m" % [way, went.length()])
-		_go(sim, Vector2.ZERO, 0.15)
+		_go(sim, Vector2.ZERO, 0.2)
 		assert_false(sim.untouchable(), "só por um instante")
 		_dash(sim, way)
 		assert_false(sim.events.has(&"dash"), "ainda carregando")

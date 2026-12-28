@@ -142,6 +142,7 @@ class Fighter:
 	## Ajuda do celular (ADR-57), à parte dos modificadores da campanha.
 	var assist_in := 1.0
 	var assist_unseat := 1.0
+	var aim_locked := false  ## a mira está travada em alguém: o ímã da bala ajuda menos (ADR-184)
 	var aim_help := false  ## gente jogando: ímã da bala e lança que pega quem vai no mesmo sentido (ADR-98)
 	var assist_reach := 0.0  ## m que as zonas do adversário crescem para a lança deste lutador (ADR-58)
 	var assist_shot_reach := 0.0  ## m que crescem para as balas e foguetes dele
@@ -330,14 +331,19 @@ var _last_usec := 0
 var _dt := 1.0 / 120.0  ## s do passo atual
 
 
+var start_health := MAX_HEALTH  ## de quem entra; a sessão põe a vida do jogo
+
+
 func add_fighter(node: Node3D, team: Color) -> int:
 	fighters.append(Fighter.new(node, team))
+	set_max_health(fighters.size() - 1, start_health, start_health)
 	return fighters.size() - 1
 
 
 ## Põe um lutador novo no lugar de `index` (sandbox, ADR-66: o boneco caído renasce).
 func replace_fighter(index: int, node: Node3D, team: Color) -> void:
 	fighters[index] = Fighter.new(node, team)
+	set_max_health(index, start_health, start_health)
 
 
 ## Vida máxima própria (campanha, ADR-45). `fill`: começa cheio.
@@ -779,11 +785,14 @@ func magnet(owner: int, origin: Vector3, direction: Vector3, weapon: StringName,
 			lead -= drop * 0.5 * pow((chest + lead).distance_to(origin) / speed, 2.0)
 		if chest.distance_to(origin) > rules.bullet_range or direction.dot(chest - origin) <= 0.0:
 			continue
-		var inv := f.sim.pose().affine_inverse()
+		var inv := f.sim.hull_pose().affine_inverse()
 		var from := origin - lead
 		var straight := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * (from + direction * (chest.distance_to(origin) + 4.0))))
-		targets.append([chest + lead, straight[0] != HitZones.Zone.NONE])
-	return AimHelp.bend(origin, direction, weapon, targets)
+		# O ímã corrige para os lados; a altura é de quem mira, do banco ao capacete.
+		var up := f.sim.surface_up()
+		var high := (origin + direction * direction.dot(chest + lead - origin) - chest - lead).dot(up)
+		targets.append([chest + lead + up * clampf(high, -0.5, AimHelp.HEAD), straight[0] != HitZones.Zone.NONE])
+	return AimHelp.bend(origin, direction, weapon, targets, AimHelp.LOCKED if fighters[owner].aim_locked else 1.0)
 
 
 ## Um cartucho da escopeta (ADR-91): vários chumbos num cone, contados como um golpe só.
@@ -850,7 +859,7 @@ func _step_bullets(delta: float) -> void:
 			var f := fighters[i]
 			if allied(i, b.owner) or f.down or (b.get("skip", []) as Array).has(i):
 				continue
-			var inv := f.sim.pose().affine_inverse()
+			var inv := f.sim.hull_pose().affine_inverse()
 			var hit := AimHelp.hit(f.zone_space(inv * from), f.zone_space(inv * to), fighters[b.owner].assist_shot_reach)
 			if hit[0] != HitZones.Zone.NONE and float(hit[1]) < best_t:
 				best_t = hit[1]
@@ -1024,7 +1033,7 @@ func _check_lance(a: int, d: int, pending: Array[Dictionary]) -> void:
 		return
 	var own := atk.rules_for(WeaponCatalog.LANCE, rules)
 	var ratio := atk.sim.speed / atk.sim.stats.max_speed
-	var def_pose := def.sim.pose()
+	var def_pose := def.sim.hull_pose()
 	var local := to_defender_space(atk.lance.sample_points(own, ratio), atk.sim.pose(), def_pose)
 	if def.hit_scale != Vector3.ONE:
 		for i in local.size():
@@ -2179,7 +2188,7 @@ func _rocket_hit(from: Vector3, to: Vector3, owner: int) -> Array:
 		var f := fighters[i]
 		if allied(i, owner) or f.down or f.sim.untouchable():
 			continue
-		var inv := f.sim.pose().affine_inverse()
+		var inv := f.sim.hull_pose().affine_inverse()
 		var reach := fighters[owner].assist_shot_reach if owner >= 0 and owner < fighters.size() else 0.0
 		var zone_hit := HitZones.first_hit(f.zone_space(inv * from), f.zone_space(inv * to), reach)
 		if zone_hit[0] != HitZones.Zone.NONE:

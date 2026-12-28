@@ -50,7 +50,7 @@ func _input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		if now - _captured_at < CAPTURE_SETTLE or motion.relative.length() > MAX_JUMP:
 			return
-		_look += Vector2(-motion.relative.x, -motion.relative.y) * MOUSE_SENSITIVITY
+		_look += Vector2(-motion.relative.x, -motion.relative.y) * MOUSE_SENSITIVITY * ViewMode.look / 100.0
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		var action := KeyBindings.action_of(-button.button_index)  # à escolha do jogador (ADR-133)
@@ -142,7 +142,7 @@ func get_intent() -> BikeIntent:
 	_intent.aim = aim
 	_intent.aim_side = Input.get_axis(&"aim_left", &"aim_right")
 	if mobile:
-		_look += touch_controls.call("take_look") as Vector2
+		_look += (touch_controls.call("take_look") as Vector2) * ViewMode.look / 100.0
 	if _pad:
 		var tilt := Input.get_vector(&"aim_left", &"aim_right", &"aim_down", &"aim_up")
 		_look += Vector2(-tilt.x, tilt.y * 0.6) * tilt.length() * PAD_LOOK * get_physics_process_delta_time() / maxf(Engine.time_scale, 0.05)

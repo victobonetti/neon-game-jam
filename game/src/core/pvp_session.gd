@@ -319,6 +319,7 @@ func make_sample(clock: float) -> BikeSample:
 	p.assist_yaw = lance.assist_yaw
 	p.aim_pitch = lance.aim_pitch
 	p.magnet = lance.magnet
+	p.aim_locked = locked > 0
 	var hand: Vector3 = bike.global_transform * LanceState.HAND
 	var aim: Vector3 = bike.call("_aim_point", hand)
 	p.aim_dir = (aim - hand).normalized() if aim.distance_to(hand) > 0.5 else sim.forward_vector()
@@ -327,7 +328,7 @@ func make_sample(clock: float) -> BikeSample:
 
 
 func _steer() -> float:
-	return clampf((bike.get("sim") as BikeSim).steering, -1.0, 1.0)
+	return bike.get("stick_x")
 
 
 # --- O que chega --------------------------------------------------------------------------------

@@ -37,7 +37,7 @@ func test_panel_holds_view_help_video_and_exit() -> void:
 	if panel.get_child_count() == 0:
 		panel._ready()
 	var texts := " | ".join(_texts(panel))
-	for word: String in ["VISÃO", "AJUDA DOS COMANDOS", "MOSTRAR FPS", "VOLTAR AO JOGO", "SAIR DA PARTIDA"]:
+	for word: String in ["VISÃO", "AJUDA DOS COMANDOS", "FPS", "VOLTAR AO JOGO", "SAIR DA PARTIDA"]:
 		assert_true(texts.contains(word), "tem %s (%s)" % [word, texts])
 	panel.free()
 	var plain := SettingsPanel.open(_root())

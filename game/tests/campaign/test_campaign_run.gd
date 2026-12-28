@@ -72,8 +72,8 @@ func test_later_fights_are_harder() -> void:
 func test_upgrades_change_stats() -> void:
 	var run := CampaignRun.start()
 	run.apply(&"couraca")
-	assert_eq(run.stats.max_rider, 125.0, "couraça sobe a vida máxima")
-	assert_eq(run.rider, 125.0, "e enche o que subiu")
+	assert_eq(run.stats.max_rider, CampaignRun.BASE_HEALTH + 25.0, "couraça sobe a vida máxima")
+	assert_eq(run.rider, CampaignRun.BASE_HEALTH + 25.0, "e enche o que subiu")
 	run.apply(&"recarga")
 	assert_almost_eq(run.stats.cooldown_scale, 0.6, 0.001)
 	run.apply(&"placas")
@@ -82,9 +82,9 @@ func test_upgrades_change_stats() -> void:
 
 func test_win_keeps_health_and_heals_a_bit() -> void:
 	var run := CampaignRun.start()
-	run.win(40.0, 90.0, 55.0)
+	run.win(40.0, 110.0, 55.0)
 	assert_eq(run.rider, 40.0 + CampaignRun.HEAL_RIDER, "cura o piloto")
-	assert_eq(run.machine, 100.0, "sem passar do máximo")
+	assert_eq(run.machine, CampaignRun.BASE_HEALTH, "sem passar do máximo")
 	assert_eq(run.dealt, 55.0, "soma o dano")
 	run.advance()
 	assert_eq(run.level, 1, "próxima luta")
