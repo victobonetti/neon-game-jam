@@ -142,9 +142,15 @@ func _step() -> void:
 		_charging = 0.0
 	if not blind:
 		_use_skill()
+	if p.attack or p.shield or not p.shots.is_empty() or _bike_swings():
+		sim.square_up()
 	sim.step(want, DT)
 	_write(p, want, blind or boosting)
 	_room.sample(_i, p.write(), _room.now)
+
+
+func _bike_swings() -> bool:
+	return _room.bikes[_i].sword.is_swinging()
 
 
 func _find_target() -> void:

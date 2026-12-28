@@ -16,6 +16,7 @@ const LanceRack := preload("res://src/tracks/lance_rack.gd")
 const BulletFx := preload("res://src/weapons/bullet_fx.gd")
 const BoostOrb := preload("res://src/pickups/boost_orb.gd")
 const BoostOverlay := preload("res://src/ui/boost_overlay.gd")
+const RushOverlay := preload("res://src/ui/rush_overlay.gd")
 const FireFx := preload("res://src/weapons/fire_fx.gd")
 const DashFx := preload("res://src/fx/dash_fx.gd")
 const IncomingFire := preload("res://src/ui/incoming_fire.gd")
@@ -69,6 +70,7 @@ func _ready() -> void:
 	bike.set("combat", true)
 	referee = _make_referee()
 	referee.rules = rules
+	referee.set("start_health", CampaignRun.BASE_HEALTH)
 	referee.call("add_fighter", bike, PLAYER_TEAM)
 	_spawn_rivals()
 	AimHelp.apply(referee.get("fighters")[0])  # igual no PC e no celular (ADR-98, ADR-160)
@@ -173,6 +175,11 @@ func _ready() -> void:
 	boost_view.referee = referee
 	ui.add_child(boost_view)
 	ui.move_child(boost_view, 0)
+	var rush_view := RushOverlay.new()
+	rush_view.referee = referee
+	rush_view.bike = bike
+	ui.add_child(rush_view)
+	ui.move_child(rush_view, 0)
 	var joust_hud := JoustHud.new()
 	joust_hud.referee = referee
 	joust_hud.camera_owner = bike
@@ -395,6 +402,7 @@ func _physics_process(_delta: float) -> void:
 	bike.set("nuke_target", drop)
 	bike.set("aim_lateral", aim)
 	_step_lock(_delta)
+	referee.get("fighters")[0].set("aim_locked", locked > 0)
 	_mark_soft_target()
 	bike.set("aim_strength", strength)
 	bike.set("lance_time_boost", 1.0 / maxf(Engine.time_scale, 0.05) if referee.get("slow_active") and slow_speeds_lance else 1.0)
@@ -432,6 +440,7 @@ func _lock_on(i: int) -> void:
 		Sfx.play(self, &"locked" if i > 0 else &"slow_out", -10.0, 1.3)
 	locked = i
 	_lock_lost = 0.0
+	bike.set("_lock_seen", Vector2.INF)  # alvo novo: a mira vai até ele
 	bike.set("lock_at", referee.call("chest_of", i) if i > 0 else null)
 
 

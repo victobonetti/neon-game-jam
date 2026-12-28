@@ -40,6 +40,19 @@ static func follow() -> float:
 	return FOLLOW[curve]
 
 
+const LOOK_STEPS: Array[int] = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 135, 150, 175, 200, 250, 300]
+static var look: int = clampi(int(_value("look", 100)), LOOK_STEPS[0], LOOK_STEPS[-1])  ## % da sensibilidade da mira (ADR-184)
+
+
+static func step_look(by: int) -> void:
+	var at := 0
+	for i in LOOK_STEPS.size():
+		if absi(LOOK_STEPS[i] - look) < absi(LOOK_STEPS[at] - look):
+			at = i
+	look = LOOK_STEPS[clampi(at + by, 0, LOOK_STEPS.size() - 1)]
+	_save("look", look)
+
+
 static func toggle() -> void:
 	third = not third
 	_save("outside", third)

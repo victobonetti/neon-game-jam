@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 
 ## Coração: quanto mais dano no piloto, mais forte e mais rápido o pulso nas bordas.
 func _update_vignette(real_delta: float) -> void:
-	var health: float = maxf(0.0, referee.call("player").rider) / float(referee.get("MAX_HEALTH"))
+	var health: float = maxf(0.0, referee.call("player").rider) / float(referee.call("player").max_rider)
 	var loss := 1.0 - health
 	_beat += real_delta * lerpf(1.1, 2.6, loss)
 	var phase := fmod(_beat, 1.0)
@@ -432,7 +432,7 @@ func _draw_dash() -> void:
 	draw_arc(c, 13.5, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.5), 2.5)
 	paint_dash(self, c, 7.0, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.35))
 	if sim.dodge > 0.0:
-		_flash_now(Color.WHITE, 0.7 * sim.dodge / sim.stats.dash_safe)
+		_flash_now(Color.WHITE, 0.22 * sim.dodge / sim.stats.dash_safe)
 
 
 ## Duas pontas para a direita: o impulso.

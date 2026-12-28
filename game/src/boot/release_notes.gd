@@ -4,6 +4,14 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.36", "title": "PÉ NA TÁBUA", "lines": [
+		"A moto arranca mais forte e, segurando para a frente, embala acima da máxima. Em alta, as beiras da tela borram e passam riscos de vento.",
+		"A esquiva ficou bem mais rápida e vai mais longe, com rastro de vento. Para a frente, ela ainda dá um impulso que dura um instante.",
+		"Moto e piloto viram juntos para onde você anda, e voltam para a mira na hora em que você ataca.",
+		"A trava de mira ficou solta: ela mantém o rival por perto, e você escolhe onde acertar. Com arma de tiro é preciso acompanhar o alvo; de perto dá para subir até a cabeça.",
+		"Sensibilidade da mira nas configurações, de 20% a 300%.",
+		"20% mais vida para você, para os pilotos rivais e para os bots. Os chefes não mudaram.",
+	]},
 	{"v": "0.7.35", "title": "DE FRENTE PARA A MIRA", "lines": [
 		"A moto voltou a apontar para onde você mira. Andar de lado e de ré não vira mais ela.",
 		"Esquiva, trava de mira e teclas não mudaram.",

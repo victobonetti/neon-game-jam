@@ -48,6 +48,8 @@ func follow(aim: Vector3) -> void:
 	if loadout.order() != _weapons:
 		_arm()
 	var sim: BikeSim = bike.get("sim")
+	# Moto e piloto viram juntos, como uma peça só (ADR-184): nada se torce.
+	basis = Basis(Vector3.UP, -sim.nose) if sim.hover else Basis.IDENTITY
 	var lance: LanceState = bike.get("lance_state")
 	model.call("show_lance", lance, bike.call("rules_of", WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
 	var hand := bike.global_transform * LanceState.HAND
@@ -55,7 +57,7 @@ func follow(aim: Vector3) -> void:
 	arms.pace = sim.speed
 	arms.feed((bike.get("flash") as FlashState).ammo > 0 or (bike.get("flash") as FlashState).armed(), bike.get("crossbow"), (bike.get("drone") as DroneState).charges > 0)
 	arms.swing_at(1.0 - float(bike.get("_toss")))
-	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), global_basis.inverse() * (aim - hand))
+	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), bike.global_basis.inverse() * (aim - hand))
 	model.call("look_toward", aim)
 	_boost_aura.call("set_active", bike.get("boosting"))
 	if sim.dodge > 0.0:

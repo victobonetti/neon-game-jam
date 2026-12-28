@@ -31,11 +31,20 @@ extends Resource
 @export var hover_lift: float = 0.24  ## m do chão
 @export var hover_side: float = 0.63  ## de lado anda a esta fração da máxima
 @export var hover_back: float = 0.5  ## e de ré, a esta
-@export var hover_rate: float = 3.5  ## 1/s: com que rapidez pega o rumo pedido
+@export var hover_rate: float = 3.5  ## 1/s: com que rapidez pega o rumo pedido, na máxima
+@export var hover_punch: float = 1.7  ## vezes isso, saindo do zero (ADR-184)
+@export var rush_top: float = 0.14  ## da máxima a mais, para quem segura em frente
+@export var rush_time: float = 2.2  ## s até esse embalo todo
+@export var surge_top: float = 0.24  ## da máxima a mais logo depois da esquiva para a frente
+@export var surge_time: float = 1.4  ## s até ele acabar
+@export var surge_kick: float = 16.0  ## m/s que ela dá na hora
+@export var hull_ease: float = 8.0  ## 1/s: o casco vira para onde anda
+@export var hull_snap: float = 26.0  ## 1/s: e volta para a mira ao atacar
+@export var hull_hold: float = 0.7  ## s de frente depois do ataque
 @export var hover_halt: float = 4.0  ## 1/s ao soltar
 @export var hover_lean: float = 0.42  ## rad
-@export var dash_distance: float = 8.0  ## m da esquiva
-@export var dash_time: float = 0.24  ## s
+@export var dash_distance: float = 11.0  ## m da esquiva
+@export var dash_time: float = 0.14  ## s
 @export var dash_wait: float = 3.0  ## s de uma esquiva à outra
 @export var dash_safe: float = 0.3  ## s sem levar nada
 

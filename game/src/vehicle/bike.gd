@@ -272,6 +272,7 @@ func _physics_process(delta: float) -> void:
 	if sim == null or intent_source == null:
 		return
 	var intent: BikeIntent = intent_source.call("get_intent")
+	stick_x = intent.steer
 	if _fallen:
 		intent = BikeIntent.new(0.0, 0.0, 0.0)
 	_update_look(intent, delta)
@@ -325,12 +326,14 @@ func _physics_process(delta: float) -> void:
 			lance_state.aim(aim_lateral, intent.aim, aim_strength, rules.lance_assist, rules, delta, true,
 					sim.lean + sim.wobble_angle(), aim_target_lean, intent.aim_side)
 	_update_nitro()
+	if combat and (intent.attack or intent.thrust or intent.shield or aiming or sword.is_swinging() or lance_state.is_lowered() or guard.open):
+		sim.square_up()  # atacou: a moto volta para a mira (ADR-184)
 	sim.agility = ViewMode.agility()
 	sim.follow = ViewMode.follow()
 	sim.step(intent, delta)
 	if sim.events.has(&"dash"):
 		Sfx.play_at(self, &"whoosh", global_position + Vector3.UP, -5.0, 1.25)
-		_fov_punch = maxf(_fov_punch, 7.0)
+		_fov_punch = maxf(_fov_punch, 13.0)
 	sync_visuals(delta)
 	_update_lance_sway(delta)
 	_update_camera_fx(delta)
@@ -581,18 +584,18 @@ func _sync_weapons() -> void:
 ## Onde as chamas ficam na pista (mundo): atrás da roda de trás, no rumo do escapamento. O
 ## árbitro põe as chamas aqui (ADR-54; pós-combustor no ADR-72).
 func flame_ground() -> Vector3:
-	var forward := sim.visual_forward()
+	var forward := sim.hull_vector()
 	return sim.world_position() - forward * 1.9 + sim.surface_up() * 0.05
 
 
 ## Boca do escapamento (pós-combustor, ADR-72): o jato sai daqui PARA TRÁS.
 func flame_origin() -> Vector3:
-	return sim.world_position() - sim.visual_forward() * 1.15 + sim.surface_up() * 0.55
+	return sim.world_position() - sim.hull_vector() * 1.15 + sim.surface_up() * 0.55
 
 
 ## Para onde o jato do pós-combustor vai: para trás da moto.
 func flame_direction() -> Vector3:
-	return -sim.visual_forward()
+	return -sim.hull_vector()
 
 
 ## Mira da arma na mão: o olhar (mouse preso), o rival à frente ou reto.
@@ -1068,9 +1071,11 @@ func _update_look(intent: BikeIntent, delta: float) -> void:
 	free_aim = intent.free_aim and not _fallen
 	if _fallen:
 		return
+	if not lock_at is Vector3:
+		_lock_seen = Vector2.INF
 	if lock_at is Vector3:
 		_flick(intent.look.x, delta)
-		_hold_lock(delta)
+		_hold_lock(intent.look, delta)
 	elif free_aim:
 		look += intent.look
 		_stick(delta)
@@ -1083,27 +1088,56 @@ func _update_look(intent: BikeIntent, delta: float) -> void:
 	sim.turn_aim(look.x)
 	if _soft_seen != Vector2.INF:
 		_soft_seen.x -= look.x  # o próprio giro não é movimento do alvo
+	_lock_seen.x -= look.x
 	look.x = 0.0
 
 
 ## Mira travada (ADR-182), dada pela sessão a cada passo: o peito de quem está travado, no mundo; nulo = solta.
 var lock_at: Variant = null
+var stick_x := 0.0  ## o que se pede para os lados (−1 a 1)
 var lock_flick := 0  ## o mouse pediu outro alvo: −1 à esquerda, +1 à direita (a sessão lê e zera)
 var _flicked := 0.0
 var _flick_rest := 0.0
 const KEYS_TURN := 1.5  ## rad/s
-const LOCK_RATE := 11.0  ## 1/s: quanto a mira corre atrás do alvo travado
+const LOCK_RATE := 11.0  ## 1/s: quanto a mira volta quando o alvo passa da folga
+const LOCK_SETTLE := 0.35  ## s em que ela vai até o peito, logo ao travar
+const LOCK_FOLLOW := 0.72  ## do movimento do alvo que ela segue com arma de tiro; o resto é da sua mão
+const LOCK_LOOSE := Vector2(2.4, 1.5)  ## m de folga em volta do peito com arma de tiro, para os lados e na altura
+const LOCK_CLOSE := Vector2(0.45, 1.0)  ## m com arma de perto: presa de lado, livre da moto ao capacete
+var _lock_seen := Vector2.INF  ## onde o alvo estava no passo anterior
+var _lock_new := 0.0
 const FLICK := 0.22  ## rad num puxão só do mouse
 
 
-func _hold_lock(delta: float) -> void:
+## A trava segura o alvo por perto, não a mira nele (ADR-184): dentro da folga quem aponta é você. Com arma de tiro a
+## folga é maior e ela só segue parte do movimento; de perto, segue tudo e solta a altura.
+func _hold_lock(hand: Vector2, delta: float) -> void:
 	if camera == null or not is_inside_tree():
 		return
+	var real := delta / maxf(Engine.time_scale, 0.05)
 	var to := global_transform.affine_inverse() * (lock_at as Vector3) - camera.position
-	var off := Vector2(atan2(-to.x, -to.z), asin(clampf(to.normalized().y, -1.0, 1.0)) - CAMERA_PITCH - look.y)
-	var k := 1.0 - exp(-LOCK_RATE * delta / maxf(Engine.time_scale, 0.05))
-	look.x = clampf(off.x * k, -9.0 * delta, 9.0 * delta)
-	look.y += off.y * k
+	var at := Vector2(atan2(-to.x, -to.z), asin(clampf(to.normalized().y, -1.0, 1.0)) - CAMERA_PITCH)
+	var far := maxf(to.length(), 2.0)
+	var ranged := not (loadout.holding_primary() or loadout.holding(WeaponCatalog.SHIELD))
+	var gap := LOCK_LOOSE if ranged else LOCK_CLOSE
+	var room := Vector2(clampf(gap.x / far, 0.015, 0.26), clampf(gap.y / far, 0.02, 0.3))
+	if _lock_seen == Vector2.INF:
+		_lock_seen = at
+		_lock_new = LOCK_SETTLE
+	_lock_new = maxf(0.0, _lock_new - real)
+	look = leash(look + hand, at, _lock_seen, room, LOCK_FOLLOW if ranged else 1.0, _lock_new > 0.0, real, 9.0 * delta)
+	_lock_seen = at
+
+
+## O olhar (rad) um passo depois, com o alvo em `at` e antes em `seen`: acompanha parte (`follow`) do que ele andou e só
+## corrige o que passa da folga `room`. `settling`: acabou de travar, vai até o peito.
+static func leash(from: Vector2, at: Vector2, seen: Vector2, room: Vector2, follow: float, settling: bool, dt: float, most: float) -> Vector2:
+	var pull := Vector2(wrapf(at.x - seen.x, -PI, PI), at.y - seen.y).limit_length(most) * follow
+	var off := Vector2(wrapf(at.x - from.x, -PI, PI), at.y - from.y) - pull
+	if not settling:
+		off -= off.clamp(-room, room)
+	pull += off * (1.0 - exp(-LOCK_RATE * dt))
+	return from + Vector2(clampf(pull.x, -most, most), pull.y)
 
 
 ## Um puxão do mouse para o lado troca o alvo travado.

@@ -72,7 +72,7 @@ func test_bot_plays_a_duel_like_a_player() -> void:
 	room.handle(0, {"m": "start"}, now)
 	_tick(20.0, func() -> bool: return room.phase == PvpRoom.Phase.PLAYING)
 	assert_eq(room.phase, PvpRoom.Phase.PLAYING, "escolheu as cartas e carregou")
-	assert_eq(room.game.runs[1].taken.size(), 2)
+	assert_true(room.game.runs[1].taken.size() >= 2, "duas escolhas (PILHAGEM e PACTO dão mais de graça)")
 	assert_eq(room.referee.get("fighters")[1].get("max_rider"), room.game.runs[1].stats.max_rider, "a vida é a das cartas dele")
 	var from := room.bikes[1].sim.world_position()
 	var end := now + 180.0

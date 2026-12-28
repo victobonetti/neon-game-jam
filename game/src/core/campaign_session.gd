@@ -150,6 +150,8 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 	var p: Dictionary = CampaignRun.RIVALS[profile_id]
 	# A vida varia com a luta da corrida (ADR-65): mais fracos no começo, mais fortes no fim.
 	var health: float = p.health * float(run.level_data().get("health_scale", CampaignRun.health_scale(run.level)))
+	if not CampaignRun.BOSSES.has(profile_id):
+		health *= CampaignRun.RIVAL_LIFE
 	var f: Object = referee.get("fighters")[index]
 	BossKit.configure(f, p, health)
 	if p.has("gun") and not bullet_fx.shooters.has(f.get("node")):

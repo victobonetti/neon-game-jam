@@ -774,6 +774,7 @@ func _step() -> void:
 		bike.advance(t, dt)
 		if bike.swapped and f.call("has_perk", &"troca_rapida"):
 			f.set("swap_until", t + 3.0)
+		(referee.get("fighters")[i] as Object).set("aim_locked", bike.aim_locked)
 		for shot in bike.ready_shots:
 			_fire(i, shot)
 	if hunt != null:

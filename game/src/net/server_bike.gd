@@ -32,6 +32,7 @@ var flame_wanted := false
 var flame_on := false
 var eliminated := false
 var swapped := false  ## trocou de arma neste passo (TROCA RÁPIDA)
+var aim_locked := false
 var sample: BikeSample  ## a última foto que já valeu
 var ready_shots: Array[Dictionary] = []  ## tiros aceitos neste passo
 var last_t := -1.0  ## relógio da foto mais nova
@@ -103,7 +104,7 @@ func throw_rider(push: Vector3) -> void:
 
 
 func flame_ground() -> Vector3:
-	return sim.world_position() - sim.visual_forward() * 1.9 + sim.surface_up() * 0.05
+	return sim.world_position() - sim.hull_vector() * 1.9 + sim.surface_up() * 0.05
 
 
 ## Guarda uma foto nova. Falso: não passou na conferência e foi ignorada.
@@ -126,7 +127,7 @@ func receive(p: BikeSample, now: float) -> bool:
 	var from := before.world_position(track) if before != null else sim.world_position()
 	var since := p.t - (before.t if before != null else 0.0)
 	var back_to_track := p.events & (1 << BikeSample.EVENTS.find(&"respawn")) != 0 and before != null and before.mode != BikeSim.Mode.TRACK
-	if not back_to_track and from.distance_to(p.world_position(track)) > MAX_SPEED * maxf(since, 0.0) + 5.0:
+	if not back_to_track and from.distance_to(p.world_position(track)) > MAX_SPEED * maxf(since, 0.0) + 5.0 + sim.stats.dash_distance:
 		return false  # andou mais do que qualquer moto anda
 	_check_dodge(p)
 	last_t = p.t
@@ -205,11 +206,13 @@ func _blend(next: BikeSample, k: float) -> void:
 	sim.speed = lerpf(sample.speed, next.speed, k)
 	sim.heading = lerp_angle(sample.heading, next.heading, k)
 	sim.lean = lerpf(sample.roll, next.roll, k)
+	sim.nose = lerp_angle(sample.nose, next.nose, k)
 	sim.aim = sample.body.lerp(next.body, k).normalized() if sample.body.dot(next.body) > -0.9 else next.body
 
 
 ## O que muda na chegada de uma foto: arma na mão, golpe e estocada (contadores).
 func _edges(p: BikeSample) -> void:
+	aim_locked = p.aim_locked
 	if p.weapon != weapon:
 		weapon = p.weapon
 		swapped = true

@@ -78,6 +78,7 @@ func receive(p: BikeSample, clock: float) -> void:
 	_events.append_array(p.event_names())
 	p.apply_sim(_probe)
 	_probe.respawn = false
+	_probe.turns_hull = false
 	_probe.pace = sim.pace
 	_probe.brake_scale = sim.brake_scale
 	var left := clampf(clock - p.t, 0.0, MAX_AHEAD)
@@ -86,6 +87,9 @@ func receive(p: BikeSample, clock: float) -> void:
 		_probe.step(want, minf(PROBE_DT, left))
 		left -= PROBE_DT
 	_correct()
+
+
+var _nose := 0.0
 
 
 ## Aproxima a moto da tela de onde ela deveria estar.
@@ -122,6 +126,7 @@ func _correct() -> void:
 	sim.grip = _probe.grip
 	sim.hit_wall = _probe.hit_wall
 	sim.aim = _probe.aim if turned or gap > SNAP else sim.aim.slerp(_probe.aim, 0.5).normalized()
+	_nose = sample.nose
 	sim.dodge = _probe.dodge
 
 
@@ -134,6 +139,8 @@ func _physics_process(delta: float) -> void:
 	if moving and sample != null:
 		sim.respawn = false
 		sim.step(sample.intent(), delta)
+	sim.turns_hull = false  # o casco vem na foto
+	sim.nose = lerp_angle(sim.nose, _nose, 1.0 - exp(-18.0 * delta))
 	sim.events.clear()
 	sim.events.append_array(_events)
 	_events.clear()
