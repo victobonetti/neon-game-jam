@@ -13,7 +13,9 @@ const THRUST_TAP := 0.22  ## s: soltar antes disso é estocada
 const PAD_LOOK := 2.8  ## rad/s com o analógico direito no fim
 const DASH_BUFFER := 0.15  ## s: apertou um pouco antes de carregar, vale
 var _pad := false  ## quem joga está no controle: o analógico direito é a mira (ADR-182)
+const DASH_TAP := 0.16  ## s: soltou antes disso, é esquiva; continuou segurando, é turbo (ADR-185)
 var _dash_until := -1.0
+var _dash_from := -1.0  ## quando apertou; −1 = solto
 var _look := Vector2.ZERO
 var _left_down := false
 var _left_since := 0.0
@@ -123,6 +125,18 @@ func _exit_tree() -> void:
 		release_mouse()
 
 
+## O mesmo botão faz as duas coisas: um toque esquiva ao soltar; segurar liga o turbo.
+func _read_dash(pressed: bool, held: bool, now: float) -> void:
+	if pressed:
+		_dash_from = now
+	if _dash_from >= 0.0 and not held:
+		if now - _dash_from < DASH_TAP:
+			_dash_until = now + DASH_BUFFER
+		_dash_from = -1.0
+	_intent.dash = now < _dash_until
+	_intent.burst = _dash_from >= 0.0 and now - _dash_from >= DASH_TAP
+
+
 func get_intent() -> BikeIntent:
 	var throttle := Input.get_action_strength(&"accelerate")
 	var brake := Input.get_action_strength(&"brake")
@@ -148,9 +162,12 @@ func get_intent() -> BikeIntent:
 		_look += Vector2(-tilt.x, tilt.y * 0.6) * tilt.length() * PAD_LOOK * get_physics_process_delta_time() / maxf(Engine.time_scale, 0.05)
 	_intent.free_aim = mouse_captured() or mobile or _pad  # no toque e no controle a mira é sua, como no mouse
 	var now := Time.get_ticks_msec() / 1000.0
-	if Input.is_action_just_pressed(&"dash") or (touch_controls != null and bool(touch_controls.call("take_dash"))):
-		_dash_until = now + DASH_BUFFER
-	_intent.dash = now < _dash_until
+	var pressed := Input.is_action_just_pressed(&"dash")
+	var held := Input.is_action_pressed(&"dash")
+	if touch_controls != null:
+		pressed = bool(touch_controls.call("take_dash")) or pressed
+		held = held or bool(touch_controls.call("dash_held"))
+	_read_dash(pressed, held, now)
 	_intent.look = _look
 	# A lança só baixa no clique (ADR-35): botão esquerdo com o mouse preso, RB no gamepad e, no
 	# celular, o botão vermelho; um toque rápido estoca ou dá um tiro (ADR-160).

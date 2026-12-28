@@ -15,6 +15,9 @@ var arms: HeldArms
 var thrown := false
 var _boost_aura: Node3D
 var _weapons: Array = []
+var _reach := 0.0  ## 0 a 1: virado para o alvo, com a câmera solta (ADR-185)
+var _twist := 0.0
+const TWIST_MAX := 1.7  ## rad que o corpo vira sobre o banco; o resto é do braço
 
 
 func setup(p_bike: Node3D, palette: Dictionary) -> void:
@@ -50,18 +53,44 @@ func follow(aim: Vector3) -> void:
 	var sim: BikeSim = bike.get("sim")
 	# Moto e piloto viram juntos, como uma peça só (ADR-184): nada se torce.
 	basis = Basis(Vector3.UP, -sim.nose) if sim.hover else Basis.IDENTITY
+	var hand := bike.global_transform * LanceState.HAND
+	var to: Vector3 = bike.global_basis.inverse() * (aim - hand)
+	if sim.free_hull or _reach > 0.0:
+		to = _twist_to(to, sim)
 	var lance: LanceState = bike.get("lance_state")
 	model.call("show_lance", lance, bike.call("rules_of", WeaponCatalog.LANCE), sim.speed / sim.stats.max_speed)
-	var hand := bike.global_transform * LanceState.HAND
 	arms.guard = bike.get("guard")
 	arms.pace = sim.speed
 	arms.feed((bike.get("flash") as FlashState).ammo > 0 or (bike.get("flash") as FlashState).armed(), bike.get("crossbow"), (bike.get("drone") as DroneState).charges > 0)
 	arms.swing_at(1.0 - float(bike.get("_toss")))
-	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), bike.global_basis.inverse() * (aim - hand))
+	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), to)
 	model.call("look_toward", aim)
 	_boost_aura.call("set_active", bike.get("boosting"))
 	if sim.dodge > 0.0:
 		model.call("flash", Color.WHITE, 1.3)  # a esquiva acende o corpo todo (ADR-182)
+
+
+## Câmera solta (ADR-185): a moto não vira para o golpe, quem vira é o piloto, com as pernas presas no banco. Fora do
+## ataque ele pilota de frente, com a arma pronta. Devolve a mira em relação ao peito.
+func _twist_to(to: Vector3, sim: BikeSim) -> Vector3:
+	var dt := get_physics_process_delta_time()
+	var ranged := not (bike.get("loadout") as Loadout).holding_primary()
+	_reach = move_toward(_reach, 1.0 if sim.free_hull and sim.attacking() else 0.0, dt * (9.0 if sim.attacking() else 3.0))
+	var yaw := wrapf(atan2(-to.x, -to.z) + sim.nose, -PI, PI)
+	var full := split(yaw, _twist, ranged)
+	_twist = lerpf(_twist, full.x * smoothstep(0.0, 1.0, _reach), 1.0 - exp(-22.0 * dt))
+	model.set("twist", _twist)
+	var rest := (full.x + full.y) * smoothstep(0.0, 1.0, _reach) - _twist
+	return Basis(Vector3.UP, rest) * Vector3(0.0, to.y, -Vector2(to.x, to.z).length())
+
+
+## Reparte a virada de `yaw` (rad, + = esquerda) entre o corpo (x) e o braço (y). O braço da arma é o esquerdo: abre
+## muito para fora e pouco por cima do peito, então o que fica atrás à direita sai pela esquerda. `now`: virado agora.
+static func split(yaw: float, now: float, ranged: bool) -> Vector2:
+	if ranged and yaw < (-2.35 if now > 0.3 else -2.55):
+		yaw += TAU
+	var body := clampf(yaw * (0.75 if ranged and yaw > 0.0 else 1.0), -TWIST_MAX, TWIST_MAX)
+	return Vector2(body, yaw - body if ranged else 0.0)
 
 
 ## O piloto é arrancado da moto. Devolve o corpo voando.

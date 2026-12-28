@@ -429,8 +429,8 @@ func _draw_dash() -> void:
 	var c := Vector2(view.x - (166.0 if bool(referee.get("skills_allowed")) else 126.0), view.y - 26.0)
 	draw_circle(c, 15.0, Color(0.02, 0.02, 0.06, 0.6))
 	draw_arc(c, 13.5, 0.0, TAU, 28, Color(1, 1, 1, 0.12), 2.5)
-	draw_arc(c, 13.5, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.5), 2.5)
-	paint_dash(self, c, 7.0, Color(1, 1, 1, 0.95 if k >= 1.0 else 0.35))
+	draw_arc(c, 13.5, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1, 1, 1, 0.95 if k >= 1.0 or sim.bursting else 0.5), 2.5)
+	paint_dash(self, c, 7.0, Color(1, 1, 1, 0.95 if k >= 1.0 or sim.bursting else 0.35))
 	if sim.dodge > 0.0:
 		_flash_now(Color.WHITE, 0.22 * sim.dodge / sim.stats.dash_safe)
 

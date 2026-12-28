@@ -22,6 +22,7 @@ const THIGH := 0.45
 const SHIN := 0.44
 const BAR := Vector3(0.31, 0.995, -0.565)  ## punho direito do guidão
 const BEND_MAX := 0.5  ## rad que o tronco se inclina para uma mão alcançar
+const TWIST := Vector3(0.36, 0.34, 0.3)  ## quanto da virada fica na bacia, na cintura e no peito
 const RAG_GRAVITY := 14.0
 const PLATED: Array[StringName] = [&"rider", &"ariete", &"rainha"]
 
@@ -66,14 +67,16 @@ func _joint(name: StringName) -> Vector3:
 ## Um quadro montado. `p`: speed (m/s), accel (m/s²), yaw_rate (rad/s, + = esquerda), grip
 ## (Transform3D: punho esquerdo; ausente = no guidão), elbow (Vector3: para onde o cotovelo aponta),
 ## look (Vector3: para onde olha), bars (Transform3D: guidão virado), air (bool), still (0 a 1: parado, pé no
-## chão), dip (m: quanto a suspensão afundou), right e right_blend (o punho direito fora do guidão).
+## chão), dip (m: quanto a suspensão afundou), right e right_blend (o punho direito fora do guidão), twist (rad: o
+## corpo virado sobre o banco, + = esquerda; as pernas ficam).
 func animate(dt: float, p: Dictionary) -> void:
 	_t += dt
 	var speed: float = p.get("speed", 0.0)
 	var yaw_rate: float = clampf(p.get("yaw_rate", 0.0), -3.0, 3.0)
 	var ratio := clampf(speed / 40.0, 0.0, 1.0)
 	var look: Vector3 = p.get("look", Vector3.FORWARD)
-	var yaw := clampf(atan2(-look.x, -look.z), -1.2, 1.2)
+	var twist: float = p.get("twist", 0.0)
+	var yaw := clampf(wrapf(atan2(-look.x, -look.z) - twist, -PI, PI), -1.2, 1.2)  # em relação ao peito
 	var pitch := clampf(atan2(look.y, Vector2(look.x, look.z).length()), -0.6, 0.6)
 	var curve := clampf(yaw_rate * speed * 0.014, -0.34, 0.34)
 	var on_bar := not p.has("grip")
@@ -83,12 +86,12 @@ func animate(dt: float, p: Dictionary) -> void:
 	# Pendurado na curva, deitado no tanque a toda, erguido na freada, em pé nas pedaleiras no ar (ADR-112).
 	var hang := curve / 0.34
 	var brake := smoothstep(6.0, 34.0, -accel)
-	var tuck := smoothstep(30.0, 54.0, speed) * (1.0 - brake) * (1.0 - absf(hang) * 0.5)
+	var tuck := smoothstep(30.0, 54.0, speed) * (1.0 - brake) * (1.0 - absf(hang) * 0.5) * (1.0 - minf(1.0, absf(twist)))
 	var want := Vector3(-0.1 * ratio - 0.22 * tuck - clampf(accel, 0.0, 20.0) * 0.005 + 0.3 * brake - 0.14 * up + 0.12 * still, yaw * 0.22, curve * 1.15)
 	if not on_bar:
 		# O tronco vai com o braço (ADR-110): mão à frente leva o ombro à frente, mão alta abre o peito,
 		# mão para fora puxa o corpo para o lado.
-		var out: Vector3 = (p.grip as Transform3D).origin - SHOULDER
+		var out: Vector3 = twist_frame(twist).affine_inverse() * (p.grip as Transform3D).origin - SHOULDER
 		want += Vector3(0.1 + clampf(out.y * 0.3, -0.12, 0.14), yaw * 0.14 + clampf(out.z * 0.75 + 0.1, -0.34, 0.4), clampf(-out.x * 0.25 - 0.06, -0.12, 0.1))
 	if dt > 0.0:
 		_torso.step(want, dt)
@@ -97,7 +100,7 @@ func animate(dt: float, p: Dictionary) -> void:
 		_fidget += dt
 		if _fidget > 0.6:
 			_fidget = -randf_range(4.0, 10.0)
-		_gaze.step(Vector3(pitch, yaw, 0.0), dt)
+		_gaze.step(Vector3(pitch, yaw + twist, 0.0), dt)
 	var rot := _torso.value.clamp(Vector3(-0.7, -0.9, -0.6), Vector3(0.8, 0.9, 0.6))
 	var breath := sin(_t * 1.9 + _phase) * 0.012 * (1.0 - 0.6 * ratio)
 	var buzz := Vector3(sin(_t * 71.0 + _phase), sin(_t * 83.0), 0.0) * 0.0016 * ratio
@@ -106,6 +109,9 @@ func animate(dt: float, p: Dictionary) -> void:
 	var left: Transform3D = p.get("grip", bars * _bar(false, 0.0))
 	var right := bars * _bar(true, -0.35 * clampf(accel * 0.12, 0.0, 1.0))
 	right.origin += Vector3(0.0, 0.035, 0.02) * sin(PI * clampf(_fidget / 0.6, 0.0, 1.0)) * (1.0 - brake)
+	var free_hand := smoothstep(0.35, 0.8, absf(twist))
+	if free_hand > 0.0:  # virado demais para o guidão: a mão pousa na coxa
+		right = right.interpolate_with(Transform3D(right.basis, PELVIS + Vector3(0.25, 0.13, -0.27)), free_hand)
 	var busy: float = p.get("right_blend", 0.0)
 	if busy > 0.0:  # a segunda mão na arma (a corda da besta, ADR-143)
 		right = right.interpolate_with(p.right, busy)
@@ -113,17 +119,17 @@ func animate(dt: float, p: Dictionary) -> void:
 	# Empurrar só o peito entortava a coluna.
 	var bend := Vector3.ZERO
 	var slid := _shift.value + buzz
-	_stack(rot, breath, bend, slid)
+	_stack(rot, breath, bend, slid, twist)
 	for k in 4:
 		var miss := _miss(&"arm_l", left.origin, 0.97) + _miss(&"arm_r", right.origin, 0.985)
 		if miss.length() < 0.002:
 			break
 		var arm := chest * CHEST.lerp(NECK, 0.7) - hips * PELVIS
 		bend = (bend + arm.cross(miss) / arm.length_squared() * 1.4).limit_length(BEND_MAX)
-		_stack(rot, breath, bend, slid)
+		_stack(rot, breath, bend, slid, twist)
 	# O que ainda falta quem dá é o quadril no banco: o corpo vai todo junto.
 	slid += (_miss(&"arm_l", left.origin, 0.97) + _miss(&"arm_r", right.origin, 0.985)).limit_length(0.1)
-	_stack(rot, breath, bend, slid)
+	_stack(rot, breath, bend, slid, twist)
 	var pelvis := hips
 	# Cabeça: olha o alvo e fica quase em pé mesmo com o corpo deitado na curva.
 	var face := Basis.from_euler(Vector3(_gaze.value.x, _gaze.value.y, rot.z * 0.35))
@@ -148,11 +154,20 @@ func animate(dt: float, p: Dictionary) -> void:
 
 
 ## Bacia, cintura e peito, cada junta presa na de baixo. `rot`: a pose; `bend`: a inclinação para alcançar.
-func _stack(rot: Vector3, breath: float, bend: Vector3, slid: Vector3) -> void:
-	hips = LimbIk.about(PELVIS, _turned(bend * 0.4) * _pose(rot, SPINE - PELVIS, 0.4, 0.2))
+func _stack(rot: Vector3, breath: float, bend: Vector3, slid: Vector3, twist: float) -> void:
+	hips = LimbIk.about(PELVIS, _turned(bend * 0.4) * Basis(Vector3.UP, twist * TWIST.x) * _pose(rot, SPINE - PELVIS, 0.4, 0.2))
 	hips.origin += slid
-	waist = hips * LimbIk.about(SPINE, _turned(bend * 0.32) * _pose(rot, CHEST - SPINE, 0.32, 0.35))
-	chest = waist * LimbIk.about(CHEST, _turned(bend * 0.28) * _pose(rot + Vector3(breath, 0.0, 0.0), NECK - CHEST, 0.28, 0.45))
+	waist = hips * LimbIk.about(SPINE, _turned(Basis(Vector3.UP, -twist * TWIST.x) * bend * 0.32) * Basis(Vector3.UP, twist * TWIST.y) * _pose(rot, CHEST - SPINE, 0.32, 0.35))
+	chest = waist * LimbIk.about(CHEST, _turned(Basis(Vector3.UP, -twist * (TWIST.x + TWIST.y)) * bend * 0.28) * Basis(Vector3.UP, twist * TWIST.z) * _pose(rot + Vector3(breath, 0.0, 0.0), NECK - CHEST, 0.28, 0.45))
+
+
+## Onde o peito vai parar com o corpo virado `twist` sobre o banco. O que ele segura vai junto, então braço e arma
+## ficam em relação ao peito como sempre (ADR-185).
+static func twist_frame(twist: float) -> Transform3D:
+	if twist == 0.0:
+		return Transform3D.IDENTITY
+	return LimbIk.about(PELVIS, Basis(Vector3.UP, twist * TWIST.x)) * LimbIk.about(SPINE, Basis(Vector3.UP, twist * TWIST.y)) \
+			* LimbIk.about(CHEST, Basis(Vector3.UP, twist * TWIST.z))
 
 
 ## A parte de uma junta: inclina `lean` da pose e torce `twist` dela em volta da própria coluna (`along`). Em volta

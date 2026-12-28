@@ -77,6 +77,7 @@ var rider_pivot: Node3D  ## no quadril
 var _rider_body: RiderBody  ## o corpo com esqueleto (ADR-86); as armas de mão são filhas dele
 var _look_at: Variant = null  ## ponto do mundo que o piloto acompanha com a cabeça
 var _elbow := RiderBody.ELBOW
+var twist := 0.0  ## rad: o corpo virado sobre o banco, + = esquerda (ADR-185)
 var _gun_dir := Vector3.FORWARD
 var _gun_kick := 0.0
 var _right := []
@@ -257,7 +258,7 @@ func show_lance(state: LanceState, rules: JoustRules, speed_ratio: float) -> voi
 	if rider_pivot == null:
 		return
 	# A lança é a da física: não sobe nem desce com a suspensão.
-	lance_pivot.transform = _level() * Transform3D(state.basis(rules, speed_ratio) * state.parry_basis(), LANCE_GRIP)
+	lance_pivot.transform = _level() * RiderBody.twist_frame(twist) * Transform3D(state.basis(rules, speed_ratio) * state.parry_basis(), LANCE_GRIP)
 	lance.call("extend", state.thrust)
 	lance.call("set_broken", state.broken)
 	lance.call("set_glow", Color(1.0, 0.15, 0.1, 0.45 * state.lowered) if state.lowered > 0.3 and not state.broken else Color(0, 0, 0, 0))
@@ -289,7 +290,7 @@ func show_gun(drawn: bool, dir: Vector3) -> void:
 
 func _aim_gun() -> void:
 	var pose := HeldArms.aimed(_gun_dir, _gun_id, _gun_kick)
-	_gun_pivot.transform = _level() * pose
+	_gun_pivot.transform = _level() * RiderBody.twist_frame(twist) * pose
 
 
 ## Lança-chamas na mão no lugar da lança (ADR-54); `firing` acende a labareda do bico.
@@ -489,7 +490,7 @@ func _measure(delta: float) -> void:
 
 ## O corpo montado: para onde a mão vai e para onde ele olha.
 func _ride(delta: float) -> void:
-	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate}
+	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate, "twist": twist}
 	if sim != null:
 		p.merge({"bars": ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
 	_gun_kick = move_toward(_gun_kick, 0.0, delta * 5.0)
@@ -508,7 +509,7 @@ func _ride(delta: float) -> void:
 		_right = []
 	if _look_at is Vector3 and is_inside_tree():
 		var to := global_transform.affine_inverse() * (_look_at as Vector3) - RiderBody.HEAD
-		if to.length() > 0.5 and to.z < to.length() * 0.35:  # quem ficou para trás não é seguido
+		if to.length() > 0.5 and (to.z < to.length() * 0.35 or absf(twist) > 0.5):  # quem ficou para trás não é seguido
 			p.look = to
 		_glance_wait -= delta
 		if to.z > 2.0 and to.length() < 18.0 and _glance_wait <= 0.0:  # alguém colado atrás: olha por cima do ombro

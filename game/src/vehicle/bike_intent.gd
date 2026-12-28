@@ -6,6 +6,7 @@ var throttle: float = 0.0  ## 0 a 1
 var brake: float = 0.0  ## 0 a 1
 var steer: float = 0.0  ## −1 (esquerda) a 1 (direita), relativo ao piloto
 var dash: bool = false  ## esquiva (só neste tick, ADR-182): para o lado do WASD, ou para a frente
+var burst: bool = false  ## segurando a esquiva: turbo, que gasta a carga aos poucos (ADR-185)
 var lock: bool = false  ## travar ou soltar a mira num rival (só neste tick, ADR-182)
 var aim_side: float = 0.0  ## lança para os lados à mão: −1 esquerda, +1 direita (ADR-33)
 ## Modo mouse (ADR-34): o mouse gira a câmera e a lança aponta para onde se olha.

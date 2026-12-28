@@ -334,6 +334,10 @@ func _physics_process(delta: float) -> void:
 	if sim.events.has(&"dash"):
 		Sfx.play_at(self, &"whoosh", global_position + Vector3.UP, -5.0, 1.25)
 		_fov_punch = maxf(_fov_punch, 13.0)
+	if sim.events.has(&"burst"):
+		Sfx.play_at(self, &"whoosh", global_position + Vector3.UP, -7.0, 0.8)
+	if sim.bursting:
+		_fov_punch = move_toward(_fov_punch, 9.0, delta * 80.0) if _fov_punch < 9.0 else _fov_punch
 	sync_visuals(delta)
 	_update_lance_sway(delta)
 	_update_camera_fx(delta)

@@ -191,6 +191,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [182](ADR-182-sem-rodas-no-jogo-todo.md) | Moto sem rodas no jogo todo, esquiva, trava de mira e rivais adaptados | Aceito, em parte alterado pelo ADR-183 |
 | [183](ADR-183-moto-virada-para-a-mira.md) | A moto fica virada para a mira | Substituído pelo 184 |
 | [184](ADR-184-casco-que-vira-trava-flexivel-e-velocidade.md) | Moto que vira com o piloto, trava flexível, esquiva seca e sensação de velocidade | Aceito |
+| [185](ADR-185-turbo-na-esquiva-e-camera-solta-no-sandbox.md) | Turbo no botão da esquiva e câmera solta no sandbox | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

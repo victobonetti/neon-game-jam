@@ -46,6 +46,10 @@ extends Resource
 @export var dash_distance: float = 11.0  ## m da esquiva
 @export var dash_time: float = 0.14  ## s
 @export var dash_wait: float = 3.0  ## s de uma esquiva à outra
+@export var burst_time: float = 1.8  ## s de turbo com a carga cheia (ADR-185)
+@export var burst_top: float = 0.38  ## da máxima a mais no turbo
+@export var burst_punch: float = 1.6  ## × a rapidez com que pega velocidade nele
+@export var burst_least: float = 0.15  ## da carga, para ele ligar
 @export var dash_safe: float = 0.3  ## s sem levar nada
 
 @export_group("Inclinação")

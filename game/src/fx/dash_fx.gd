@@ -11,6 +11,7 @@ var _was := {}  ## índice → quanto faltava da esquiva no quadro anterior
 var _pool: Array[MeshInstance3D] = []
 var _live: Array[Dictionary] = []  ## {node, sim, way, t}
 var _next := 0
+var _trail_in := 0.0
 
 
 func _ready() -> void:
@@ -72,6 +73,8 @@ func _process(delta: float) -> void:
 		if now > float(_was.get(i, 0.0)) + 0.05:
 			_burst(sim, i)
 		_was[i] = now
+		if sim.bursting and not fighters[i].get("down"):
+			_trail(sim, delta)
 	for one: Dictionary in _live.duplicate():
 		one.t += delta
 		var node: MeshInstance3D = one.node
@@ -85,6 +88,18 @@ func _process(delta: float) -> void:
 		var up := sim.surface_up()
 		var look := Basis.looking_at(one.way, up)
 		node.global_transform = Transform3D(Basis(look.x, look.y, look.z * length), sim.world_position() + up * sim.lift)
+
+
+## O turbo deixa um fio de sopro atrás da moto.
+func _trail(sim: BikeSim, delta: float) -> void:
+	_trail_in -= delta
+	if _trail_in > 0.0:
+		return
+	_trail_in = 0.035
+	var up := sim.surface_up()
+	var way := sim.hull_vector()
+	_puffs.emit(sim.world_position() + up * 0.5 - way * 1.2 + way.cross(up) * randf_range(-0.25, 0.25), -way * randf_range(3.0, 8.0) + up * randf_range(0.0, 0.8),
+			randf_range(0.2, 0.4), 0.2, randf_range(0.6, 1.1), Color(0.95, 0.96, 1.0, 0.4), Color(0.75, 0.8, 0.95, 0.0), 3.0, 0.3)
 
 
 func _burst(sim: BikeSim, i: int) -> void:

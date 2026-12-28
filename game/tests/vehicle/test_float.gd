@@ -220,3 +220,42 @@ func test_the_curve_setting_goes_around() -> void:
 	assert_eq(ViewMode.curve, was)
 	seen.sort()
 	assert_eq(seen, [0.0, 0.5, 1.0] as Array[float])
+
+
+## Segurar gasta a carga aos poucos; acabou, só liga de novo quem soltar, e a esquiva espera encher.
+func test_holding_burns_the_charge_little_by_little() -> void:
+	var sim := _bike(RingTrack.new(90.0, 4000.0, 0.0, 0.0))
+	var i := BikeIntent.new(1.0, 0.0, 0.0)
+	i.burst = true
+	for k in roundi(sim.stats.burst_time * 0.5 / DT):
+		sim.step(i, DT)
+	assert_almost_eq(sim.dash_ready(), 0.5, 0.02, "na metade do tempo, metade da carga")
+	assert_true(sim.bursting and not sim.untouchable(), "corre, mas pode ser atingida")
+	for k in roundi(sim.stats.burst_time * 0.48 / DT):
+		sim.step(i, DT)
+	assert_true(sim.speed > sim.stats.max_speed * 1.25, "%.1f m/s" % sim.speed)
+	for k in roundi(1.0 / DT):
+		sim.step(i, DT)
+	assert_false(sim.bursting, "acabou, e segurar não religa")
+	_dash(sim, Vector2(0, 1))
+	assert_false(sim.events.has(&"dash"), "sem carga cheia não esquiva")
+	_go(sim, Vector2.ZERO, sim.stats.dash_wait)
+	_dash(sim, Vector2(0, 1))
+	assert_true(sim.events.has(&"dash"))
+
+
+## Câmera solta (ADR-185): girar a mira e atacar não mexem no casco, e todo lado é a frente dele.
+func test_free_hull_ignores_the_aim() -> void:
+	var sim := _bike(RingTrack.new(90.0, 4000.0, 0.0, 0.0))
+	sim.free_hull = true
+	var way := sim.hull_vector()
+	for k in 60:
+		sim.turn_aim(0.05)
+		sim.square_up()
+		sim.step(BikeIntent.new(), DT)
+	assert_true(sim.hull_vector().angle_to(way) < 0.02, "parada, continua para onde estava")
+	assert_true(sim.aim.angle_to(way) > 2.5)
+	sim.square_up()
+	_go(sim, Vector2(0, -1), 1.5)
+	assert_true(sim.hull_vector().dot(sim.aim) < -0.98, "S: vira de frente para a câmera")
+	assert_true(sim.speed > sim.stats.max_speed * 0.85, "e anda tão depressa quanto para a frente")

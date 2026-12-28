@@ -15,7 +15,7 @@ enum Device { KEYBOARD, GAMEPAD }
 ## [ação ou ações, rótulo]. As teclas vêm de `KeyBindings` (ADR-133).
 const ROWS := [
 	[[&"accelerate", &"steer_left", &"brake", &"steer_right"], "andar para qualquer lado"],
-	[[&"dash"], "esquiva · para onde você anda"],
+	[[&"dash"], "toque: esquiva · segure: turbo"],
 	[[&"lock"], "travar a mira no rival"],
 	[[&"aim_up", &"aim_down"], "lança: capacete / moto"],
 	[[&"aim_left", &"aim_right"], "lança: esquerda / direita"],
@@ -29,7 +29,7 @@ const MOUSE_ROWS := [
 	[[&"attack"], "segurar: lança · toque: estocada"],
 	[[&"parry"], "aparar · arma de tiro: mirar"],
 	[[&"accelerate", &"steer_left", &"brake", &"steer_right"], "andar para qualquer lado"],
-	[[&"dash"], "esquiva · para onde você anda"],
+	[[&"dash"], "toque: esquiva · segure: turbo"],
 	[[&"lock"], "travar a mira no rival"],
 	[[&"slow_motion"], "skill"],
 ]

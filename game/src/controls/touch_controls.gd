@@ -46,6 +46,7 @@ var slow_active := false
 var dash_ready := 1.0  ## 0 a 1: carga da esquiva
 var locked := false  ## a mira está presa em alguém
 var _dash_requested := false
+var _dash_touch := -1  ## o dedo no botão da esquiva
 var _lock_requested := false
 var weapon_count := 0  ## botões de arma na coluna da direita (a sessão atualiza)
 var clock := -1.0  ## relógio forçado (testes); −1 usa o relógio real
@@ -125,6 +126,10 @@ func take_dash() -> bool:
 	var asked := _dash_requested
 	_dash_requested = false
 	return asked
+
+
+func dash_held() -> bool:
+	return _dash_touch != -1
 
 
 func take_lock_request() -> bool:
@@ -214,6 +219,7 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 				_slow_requested = true
 			elif touch.position.distance_to(dash_center(view)) < DASH_RADIUS * 1.25:
 				_dash_requested = true
+				_dash_touch = touch.index
 			elif touch.position.distance_to(lock_center(view)) < LOCK_RADIUS * 1.4:
 				_lock_requested = true
 			else:
@@ -226,6 +232,8 @@ func _handle(event: InputEvent, view: Vector2) -> void:
 		else:
 			if touch.index == _steer_touch:
 				_steer_touch = -1
+			if touch.index == _dash_touch:
+				_dash_touch = -1
 			if _fingers.has(touch.index):
 				var f: Dictionary = _fingers[touch.index]
 				# No botão de atacar, soltar depressa também é um toque: arrastar enquanto isso não o desfaz.
