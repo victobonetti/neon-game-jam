@@ -7,7 +7,7 @@ extends Node3D
 const RivalModel := preload("res://src/characters/rival_model.gd")
 const ShieldAura := preload("res://src/fx/shield_aura.gd")
 ## As cores do guidão e das mangas da primeira pessoa.
-const PALETTE := {"white": Color(0.9, 0.85, 0.72), "blue": Color(0.62, 0.05, 0.08), "navy": Color(0.2, 0.05, 0.07), "gold": Color(0.88, 0.7, 0.25)}
+const PALETTE := {"frame": MechBike.Frame.LEAO, "white": Color(0.9, 0.85, 0.72), "blue": Color(0.62, 0.05, 0.08), "navy": Color(0.2, 0.05, 0.07), "gold": Color(0.88, 0.7, 0.25)}
 
 var bike: Node3D
 var model: Node3D
@@ -65,6 +65,7 @@ func follow(aim: Vector3) -> void:
 	arms.swing_at(1.0 - float(bike.get("_toss")))
 	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), to)
 	model.call("look_toward", aim)
+	model.set("gas", bike.get("pedal"))
 	_boost_aura.call("set_active", bike.get("boosting"))
 	if sim.dodge > 0.0:
 		model.call("flash", Color.WHITE, 1.3)  # a esquiva acende o corpo todo (ADR-182)

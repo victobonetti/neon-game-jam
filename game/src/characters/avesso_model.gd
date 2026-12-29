@@ -23,5 +23,10 @@ func _ready() -> void:
 func _relight(node: Node, bright: Material) -> void:
 	for child in node.get_children():
 		if child.has_meta(&"ink") and child is MeshInstance3D and (child as MeshInstance3D).material_override is ShaderMaterial:
-			(child as MeshInstance3D).material_override = bright
+			var trace := (child as MeshInstance3D).material_override as ShaderMaterial
+			if trace.shader == MechBike.INK_RIG:  # a moto: as peças têm de continuar andando com ela
+				for key: String in ["ink", "far_ink", "width"]:
+					trace.set_shader_parameter(key, (bright as ShaderMaterial).get_shader_parameter(key))
+			else:
+				(child as MeshInstance3D).material_override = bright
 		_relight(child, bright)

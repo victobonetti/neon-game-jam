@@ -152,6 +152,9 @@ var _ads := 0.0  ## 0 a 1: quanto a pistola já veio para o centro
 var boosting := false
 var _boost_fx := 0.0
 var _throttle := 0.0
+var pedal := 0.0  ## 0 a 1: quanto se pede para andar, para as peças da moto (ADR-186)
+var _was_vel := Vector3.ZERO
+var _clunk := 0.0  ## s até a moto poder estalar de novo
 var ride := BikeMotion.new()  ## suspensão e guidão, só visual (ADR-112)
 var _rev := 0.0
 var _reload_events := 0  ## quantos eventos da recarga já tocaram (pente sai, entra, ferrolho)
@@ -283,6 +286,7 @@ func _physics_process(delta: float) -> void:
 		var shield := intent.shield  # só no comando de aparar (ADR-43), nunca no freio
 		_throttle = intent.throttle
 		_brake = intent.brake
+		pedal = minf(1.0, intent.stick().length()) if intent.stick().y > -0.1 or sim.free_hull else 0.0
 		if boosting:
 			attack = false  # sem armas no boost (ADR-48)
 			shield = false
@@ -1031,7 +1035,7 @@ func _update_rocket_props(show: bool, reload: Dictionary) -> void:
 		_loose_rocket.transform = at
 
 
-## Pós-combustor aceso (ADR-72): clarão laranja que pisca atrás, retrovisores em brasa e um
+## Pós-combustor aceso (ADR-72): clarão laranja que pisca atrás, respiros em brasa e um
 ## tremor no guidão. O fogo em si sai do escapamento, para trás (FireFx).
 func _update_burner(dt: float) -> void:
 	var on := flame_on and not _fallen
@@ -1203,6 +1207,40 @@ func sync_visuals(dt: float) -> void:
 	_apply_transform()
 	if _outside != null and _outside.visible:
 		_outside.follow(_aim_point(global_transform * LanceState.HAND))
+
+
+## As peças da moto reagem (ADR-186), e a gente ouve: carcaça abrindo e travando, freio de ar, vapor.
+func _react(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var vel := sim.forward_vector() * sim.speed
+	var pull := (vel - _was_vel) / dt
+	_was_vel = vel
+	if pull.length() > 90.0:  # virou de sentido ou voltou à pista: não é aceleração
+		pull = Vector3.ZERO
+	var ahead := sim.visual_forward()
+	var air := sim.mode == BikeSim.Mode.AIR
+	var rig: BikeRig = _cockpit.get("rig")
+	if sim.events.has(&"dash"):
+		rig.dash(Basis.looking_at(ahead, sim.surface_up()).inverse() * sim.dash_way())
+	_cockpit.call("react", dt, {"speed": sim.speed, "top": sim.stats.max_speed, "accel": pull.dot(ahead), "side": pull.dot(ahead.cross(sim.surface_up())), "yaw_rate": sim.steering,
+			"gas": pedal, "turbo": sim.bursting or boosting or sim.surge > 0.35, "air": air, "fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0})
+	_clunk = maxf(0.0, _clunk - dt)
+	if rig.events.is_empty() or not is_inside_tree():
+		return
+	var at := global_position + Vector3.UP * 0.8
+	for event in rig.events:
+		match event:
+			&"turbo":
+				Sfx.play_at(self, &"mag_in", at, -5.0, 0.5)
+				_clunk = 0.4
+			&"vent":
+				Sfx.play_at(self, &"sizzle", at, -13.0, 1.5)
+				_clunk = 0.4
+			&"open", &"shut", &"brake":
+				if _clunk <= 0.0:
+					Sfx.play_at(self, &"mag_out" if event == &"shut" else &"mag_in", at, -15.0, {&"open": 0.72, &"shut": 0.62, &"brake": 0.55}[event])
+					_clunk = 0.5
 
 
 ## Anda entre as duas visões. Mirando (F) a câmera volta ao olho: a mira de cada arma é feita para ele.
@@ -1487,6 +1525,8 @@ func on_impact(effect: EncounterResolver.Effect, from: Vector3 = Vector3.ZERO) -
 		_fov_punch = maxf(_fov_punch, clampf((effect.rider_damage + effect.bike_damage) * 0.4, 3.0, 14.0))
 	_shake = maxf(_shake, clampf(effect.wobble * 0.5 + (effect.rider_damage + effect.bike_damage) * 0.006, 0.03, 0.25))
 	_knock = maxf(_knock, effect.knockback)
+	if _cockpit != null and effect.rider_damage + effect.bike_damage > 0.0:
+		(_cockpit.get("rig") as BikeRig).hit(maxf(effect.knockback, 0.35), signf((global_transform.affine_inverse() * from).x) if from != Vector3.ZERO else 0.0)
 	if _arms != null:
 		# O corpo leva o tranco: joga para trás e torce para o lado de onde veio.
 		var side := signf((global_transform.affine_inverse() * from).x) if from != Vector3.ZERO else 0.0
@@ -1876,6 +1916,7 @@ func _update_lance_sway(dt: float) -> void:
 	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
 	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
 	_cockpit.call("set_dials", ratio, _rev)
+	_react(dt)
 	var bars: Transform3D = _cockpit.call("move", ride)
 	var pose := {
 		"bars": bars,

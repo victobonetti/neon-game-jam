@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2j0bwh2kr38p"
-path="res://.godot/imported/side_sun.png-b4ec2cd45af17cf9ba611a479e7792de.ctex"
+uid="uid://b72ik05qnn48i"
+path="res://.godot/imported/side_estrela.png-6130de759087d1ecdce236ab63d37c77.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/vehicle/livery/side_sun.png"
-dest_files=["res://.godot/imported/side_sun.png-b4ec2cd45af17cf9ba611a479e7792de.ctex"]
+source_file="res://src/vehicle/livery/side_estrela.png"
+dest_files=["res://.godot/imported/side_estrela.png-6130de759087d1ecdce236ab63d37c77.ctex"]
 
 [params]
 

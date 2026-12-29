@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cg47v1c5gdr4l"
-path="res://.godot/imported/side_moon.png-d001f56fb8fc97f5a7b1f450bc47a240.ctex"
+uid="uid://b3yqpccgi2wrp"
+path="res://.godot/imported/side_leao.png-9e5287b97fd3b1aea83d5ad44b57f339.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/vehicle/livery/side_moon.png"
-dest_files=["res://.godot/imported/side_moon.png-d001f56fb8fc97f5a7b1f450bc47a240.ctex"]
+source_file="res://src/vehicle/livery/side_leao.png"
+dest_files=["res://.godot/imported/side_leao.png-9e5287b97fd3b1aea83d5ad44b57f339.ctex"]
 
 [params]
 

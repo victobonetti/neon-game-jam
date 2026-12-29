@@ -45,7 +45,7 @@ var _drag: Array[CPUParticles3D] = []
 
 func _ready() -> void:
 	style = &"antipoda"
-	_bike(LowPoly.material(palette.white), LowPoly.material(palette.blue), LowPoly.material(palette.gold, 0.6), LowPoly.material(RUBBER), LowPoly.material(STEEL, 0.85))
+	_bike()
 	lance_pivot = Node3D.new()
 	add_child(lance_pivot)
 	rider_pivot = Node3D.new()
@@ -59,7 +59,7 @@ func _ready() -> void:
 	_sparks = ImpactFx.sparks(self, Vector3(0, 2.0, -0.3))
 	for side: float in [1.0, -1.0]:
 		_drag.append(ImpactFx.sparks(self, Vector3(side * FOOT.x * SIZE, 0.08, FOOT.z * SIZE + 0.2)))
-	for node: Node3D in [self, hull, _front]:
+	for node: Node3D in [self, hull]:
 		LowPoly.fuse(node, [], ink_color(), livery())
 	for child in get_children():  # só depois de juntar as peças: as soltas já não existem
 		if child is Node3D and not child is CPUParticles3D and not [lance_pivot, rider_pivot, aura].has(child):
@@ -373,7 +373,7 @@ func drop_bike() -> Node3D:
 			remove_child(node)
 			pack.add_child(node)
 	_bike_parts.clear()
-	_mirrors.clear()
+	mech = null
 	return pack
 
 
