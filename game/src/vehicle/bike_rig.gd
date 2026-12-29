@@ -8,17 +8,19 @@ extends RefCounted
 enum { CORE, BARS, JAW, CANARD_L, CANARD_R, CHEEK_L, CHEEK_R, SHOULDER_L, SHOULDER_R, PANEL_L, PANEL_R, JET_FL, JET_FR, JET_RL, JET_RR,
 		KEEL, POD_L, POD_R, TOP_L, TOP_R, LOW_L, LOW_R, NOZZLE_L, NOZZLE_R, FIN_L, FIN_R, WING_L, WING_R, FLAP, VISOR, SINK, TAIL }
 const COUNT := 32
+const NAMES: Array[String] = ["CORE", "BARS", "JAW", "CANARD_L", "CANARD_R", "CHEEK_L", "CHEEK_R", "SHOULDER_L", "SHOULDER_R", "PANEL_L", "PANEL_R", "JET_FL", "JET_FR", "JET_RL", "JET_RR",
+		"KEEL", "POD_L", "POD_R", "TOP_L", "TOP_R", "LOW_L", "LOW_R", "NOZZLE_L", "NOZZLE_R", "FIN_L", "FIN_R", "WING_L", "WING_R", "FLAP", "VISOR", "SINK", "TAIL"]
 ## Jatos: 0–3 turbinas (esq. alta, esq. baixa, dir. alta, dir. baixa), 4–7 manobra (FE, FD, TE, TD), 8 e 9 retros do
 ## bico, 10 o pós-queimador do meio, 11–14 vapor dos respiros e das turbinas.
 const JETS := 16
 
 ## Em volta de que ponto cada peça gira; o lado direito é o espelho.
 const PIVOT := {
-	JAW: Vector3(0, 0.52, -0.92), CANARD_L: Vector3(-0.2, 0.49, -1.16), CHEEK_L: Vector3(-0.24, 0.8, -0.62),
-	SHOULDER_L: Vector3(-0.2, 0.86, -0.3), PANEL_L: Vector3(-0.26, 0.52, -0.8), JET_FL: Vector3(-0.27, 0.36, -0.62), JET_RL: Vector3(-0.27, 0.35, -0.2),
-	KEEL: Vector3(0, 0.3, -0.3), POD_L: Vector3(-0.24, 0.57, 0.5), TOP_L: Vector3(-0.33, 0.72, 0.5), LOW_L: Vector3(-0.33, 0.42, 0.5), NOZZLE_L: Vector3(-0.33, 0.57, 1.1),
-	FIN_L: Vector3(-0.13, 1.08, 1.0), WING_L: Vector3(-0.15, 0.99, 0.98), FLAP: Vector3(0, 1.1, 0.88), VISOR: Vector3(0, 0.86, -1.14),
-	SINK: Vector3(0, 1.08, 0.76), TAIL: Vector3(0, 0.95, 0.5),
+	JAW: Vector3(0, 0.62, -0.78), CANARD_L: Vector3(-0.27, 0.675, -1.15), CHEEK_L: Vector3(-0.19, 0.84, -0.78),
+	SHOULDER_L: Vector3(-0.21, 0.92, -0.3), PANEL_L: Vector3(-0.39, 0.74, -0.76), JET_FL: Vector3(-0.27, 0.57, -0.72), JET_RL: Vector3(-0.27, 0.57, -0.15),
+	KEEL: Vector3(0, 0.45, -0.15), POD_L: Vector3(-0.24, 0.65, 0.45), TOP_L: Vector3(-0.375, 0.88, 0.69), LOW_L: Vector3(-0.375, 0.42, 0.69), NOZZLE_L: Vector3(-0.375, 0.65, 1.35),
+	FIN_L: Vector3(-0.13, 1.03, 0.86), WING_L: Vector3(-0.12, 1.01, 0.86), FLAP: Vector3(0, 1.1, 0.87), VISOR: Vector3(0, 0.96, -0.8),
+	SINK: Vector3(0, 1.08, 0.72), TAIL: Vector3(0, 0.95, 0.5),
 }
 
 
@@ -291,7 +293,7 @@ func _glow(dt: float, want: float, turbo: bool, air: bool) -> void:
 	jets[13] = _sigh * 3.5
 	jets[14] = jets[13]
 	var sick := 1.0 if wear < 0.75 or sin(_t * 43.0) + sin(_t * 17.3) > -0.5 else 0.15  # farol falhando
-	lamps = Vector4((1.2 + 1.6 * lid.x + over.x * 2.0) * sick, 0.35 + _heat * 2.6 + _slam * 2.0, (gas.x * 0.5 + _heat * 1.5 * over.x + cool.x * 2.4) * (0.85 + 0.15 * flick), 0.35 + halt.x * 5.0)
+	lamps = Vector4((1.2 + 1.6 * lid.x + over.x * 2.0) * sick, 0.35 + _heat * 2.6 + _slam * 2.0, (gas.x * 0.5 + _heat * 1.5 * over.x + cool.x * 2.4 + wear * 1.1) * (0.85 + 0.15 * flick), 0.35 + halt.x * 5.0)
 
 
 ## Onde cada peça está agora.
@@ -305,18 +307,18 @@ func _pose_all() -> void:
 	var k := halt.x
 	_put(BARS, bars.basis.get_rotation_quaternion(), bars.origin)
 	_place(TAIL, Vector3(-0.03 * o + 0.02 * k, 0, 0), Vector3.ZERO)
-	_place(JAW, Vector3(-0.42 * k - 0.07 * o - 0.012 * (breath + 1.0) * low, 0, 0), Vector3(0, -0.012 * k, 0.0))
-	_place(VISOR, Vector3(0.17 * lid.x - 0.03, 0, 0), Vector3(0, 0.012 * lid.x, 0.03 * o))
+	_place(JAW, Vector3(-0.24 * k - 0.05 * o - 0.012 * (breath + 1.0) * low, 0, 0), Vector3(0, -0.012 * k, 0.0))
+	_place(VISOR, Vector3(0.05 * lid.x - 0.018, 0, 0), Vector3(0, 0.008 * lid.x, 0.03 * o))
 	_place(KEEL, Vector3(0.02 * a - 0.03 * k, 0, 0), Vector3(0, -0.02 * low * (1.0 + 0.4 * breath) + 0.012 * run, 0.0))
 	var tail := _frame(TAIL)
-	_hang(FLAP, tail, Vector3(-1.05 * k + 0.06 * o, 0, 0), Vector3.ZERO)
+	_hang(FLAP, tail, Vector3(-0.85 * k + 0.06 * o, 0, 0), Vector3.ZERO)
 	_hang(SINK, tail, Vector3(-0.12 * cool.x, 0, 0), Vector3(0, 0.085 * cool.x + 0.02 * o, 0))
 	for r in 2:
 		var s := 1.0 if r == 1 else -1.0
 		var bank := side * s  # + quando este lado é o de dentro do movimento
 		_place(CANARD_L + r, Vector3(0.95 * k - 0.3 * side * s + 0.05 * breath * low, -s * 0.5 * o - s * 0.18 * run * (1.0 - k), s * (0.22 * o - 0.1 * low)), Vector3.ZERO)
-		_place(CHEEK_L + r, Vector3(0.42 * k + 0.04 * cool.x, -s * 0.1 * o - s * 0.26 * k, -s * 0.12 * k), Vector3(s * (0.045 * o + 0.012 * a), 0, 0.05 * o - 0.03 * k))
-		_place(SHOULDER_L + r, Vector3(0.1 * o + 0.05 * cool.x, 0, s * (0.24 * o + 0.2 * cool.x + 0.12 * a)), Vector3(s * (0.03 * maxf(o, cool.x) + 0.018 * a), 0.02 * maxf(o, cool.x) + 0.012 * a, 0.03 * o + 0.05 * a))
+		_place(CHEEK_L + r, Vector3(0.3 * k + 0.04 * cool.x, -s * 0.06 * o - s * 0.42 * k, -s * 0.12 * k), Vector3(s * (0.045 * o + 0.012 * a), 0, 0.05 * o - 0.03 * k))
+		_place(SHOULDER_L + r, Vector3(0.1 * o + 0.05 * cool.x, 0, -s * (0.08 * o + 0.08 * cool.x + 0.05 * a)), Vector3(s * (0.045 * maxf(o, cool.x) + 0.02 * a), 0.02 * maxf(o, cool.x) + 0.012 * a, 0.03 * o + 0.05 * a))
 		_place(PANEL_L + r, Vector3(0, s * (0.17 * o + 0.03 * a + 0.1 * cool.x), 0), Vector3(s * 0.012 * o, 0, 0))
 		# As de manobra viram a boca para onde cospem.
 		for f in 2:
@@ -328,8 +330,8 @@ func _pose_all() -> void:
 		_place(POD_L + r, pod_turn, pod_at)
 		var pod := _frame(POD_L + r)
 		# As carcaças: a de cima levanta e abre para fora, a de baixo desce logo depois.
-		_hang(TOP_L + r, pod, Vector3(-0.36 * a - 0.2 * o, s * 0.1 * a, -s * (0.2 * a + 0.22 * o)), Vector3(s * 0.02 * a, 0.012 * a, -0.075 * a - 0.05 * o))
-		_hang(LOW_L + r, pod, Vector3(0.32 * b + 0.18 * o, s * 0.1 * b, s * (0.16 * b + 0.2 * o)), Vector3(s * 0.02 * b, -0.01 * b, -0.075 * b - 0.05 * o))
+		_hang(TOP_L + r, pod, Vector3(-0.3 * a - 0.15 * o, s * 0.08 * a, -s * (0.12 * a + 0.12 * o)), Vector3(s * 0.02 * a, 0.012 * a, -0.075 * a - 0.05 * o))
+		_hang(LOW_L + r, pod, Vector3(0.28 * b + 0.15 * o, s * 0.08 * b, s * (0.1 * b + 0.12 * o)), Vector3(s * 0.02 * b, -0.01 * b, -0.075 * b - 0.05 * o))
 		_hang(NOZZLE_L + r, pod, Vector3.ZERO, Vector3(0, 0, 0.075 * mouth.x + 0.03 * o), 1.0 + 0.07 * o)
 		var rudder := clampf(turn * 0.16, -0.4, 0.4)
 		_hang(FIN_L + r, tail, Vector3(0.42 * run * (1.0 - k) + 0.45 * o - 0.18 * k, rudder + s * 0.75 * k, -s * (0.3 * o + 0.1 * low - 0.25 * k)), Vector3.ZERO)

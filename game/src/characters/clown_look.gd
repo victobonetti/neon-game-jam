@@ -126,8 +126,8 @@ static func bike(parent: Node3D, palette: Dictionary) -> void:
 	var steel := LowPoly.material(Color(0.5, 0.51, 0.55), 0.85)
 	var rubber := LowPoly.material(Color(0.6, 0.04, 0.05), 0.0, 0.0, LowPoly.Finish.CLOTH)
 	for side: float in [-1.0, 1.0]:
-		for d: Array in [[0.8, -0.42, 0.075], [0.63, -0.2, 0.06], [0.83, -0.12, 0.05], [0.66, 0.08, 0.07], [0.9, 0.72, 0.05]]:
-			_ball(parent, Vector3(side * (0.27 if float(d[1]) < 0.5 else 0.15), d[0], d[1]), Vector3(0.022, d[2], d[2]), dots[hash([d, side]) % 3], 10)
+		for d: Array in [[0.9, -0.42, 0.045], [0.58, -0.5, 0.05], [0.6, -0.02, 0.055], [0.9, -0.14, 0.035], [0.82, 0.86, 0.06]]:
+			_ball(parent, Vector3(side * (0.475 if float(d[1]) < 0.5 else 0.505), d[0], d[1]), Vector3(0.022, d[2], d[2]), dots[hash([d, side]) % 3], 10)
 		# Escapamento de lata, virado para cima.
 		LowPoly.part(parent, LowPoly.tube(PackedVector3Array([Vector3(side * 0.2, 0.45, 0.35), Vector3(side * 0.27, 0.55, 0.75), Vector3(side * 0.29, 0.95, 1.0), Vector3(side * 0.3, 1.45, 1.1)]),
 				PackedVector2Array([Vector2.ONE * 0.035, Vector2.ONE * 0.042, Vector2.ONE * 0.045, Vector2.ONE * 0.06]), 8, 2.0), steel)

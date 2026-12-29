@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.40", "title": "VÉSPERA", "lines": [
+		"As motos têm um corpo novo, esculpido à mão no Blender por um amigo do time: a Véspera. O LEÃO é ela inteira; ESTRELA e JAVALI usam o corpo dela com a cara de cada um.",
+		"Cada modelo tem os seus motores: quatro jatos no LEÃO, dois enormes na ESTRELA e seis canos no JAVALI.",
+		"Tudo continua reagindo. No turbo, o tanque abre no meio e mostra a brasa; no freio, o bico abre e as guelras sobem.",
+		"Moto batida quebra mais: até sete peças caem, das placas do lado a metade do tanque, e a tinta risca, descasca e queima.",
+		"Painel novo na primeira pessoa, com velocímetro e giro de verdade ao lado das barras de vida.",
+	]},
 	{"v": "0.7.39", "title": "DENTRO DA MÁQUINA", "lines": [
 		"A primeira pessoa agora mostra a sua moto de verdade: o mesmo modelo, as mesmas cores e as mesmas peças que os outros veem.",
 		"No freio, as bochechas da moto sobem dos dois lados do para-brisa. Ao acelerar, as ombreiras recuam; no turbo, abrem e mostram a brasa.",
