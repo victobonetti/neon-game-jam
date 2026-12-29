@@ -20,7 +20,8 @@ const UPPER := 0.31
 const FORE := 0.29
 const THIGH := 0.45
 const SHIN := 0.44
-const BAR := Vector3(0.31, 0.995, -0.565)  ## punho direito do guidão
+const BAR := Vector3(0.31, 0.995, -0.565)  ## punho direito do guidão, como foi esculpido
+const BAR_RISE := Vector3(0.03, 0.07, 0.05)  ## até o punho da Véspera (ADR-188)
 const BEND_MAX := 0.5  ## rad que o tronco se inclina para uma mão alcançar
 const TWIST := Vector3(0.36, 0.34, 0.3)  ## quanto da virada fica na bacia, na cintura e no peito
 const RAG_GRAVITY := 14.0
@@ -190,6 +191,7 @@ func _bar(right: bool, twist: float) -> Transform3D:
 	var id: int = _id[&"hand_r"]
 	var xf := skin.rest(id)
 	xf = LimbIk.about(BAR, Basis(Vector3(1, -0.1, 0.33).normalized(), twist)) * xf
+	xf.origin += BAR_RISE
 	if right:
 		return xf
 	var b := xf.basis

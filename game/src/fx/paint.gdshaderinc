@@ -32,6 +32,7 @@ varying vec4 tone;  // cor e sombra pintada
 #ifdef RIGGED
 uniform vec4 lamps = vec4(1.0);  // força dos canais acesos: farol, turbina, respiros, freio
 uniform float neon = 1.0;
+uniform float hurt = 0.0;  // 0 a 1: a tinta risca, descasca e queima conforme a moto apanha (ADR-188)
 uniform sampler2D livery_top : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;  // a mesma pintura vista de cima (ADR-187)
 #endif
 
@@ -111,6 +112,9 @@ void fragment() {
 			mm = 0.0;
 			rr = 0.9;
 		}
+#ifdef RIGGED
+		c *= 1.0 - hurt * 0.5 * smoothstep(0.1, 0.8, sin(obj.x * 9.0 + obj.y * 7.0) * sin(obj.z * 6.0 + obj.y * 5.0));
+#endif
 		ALBEDO = clamp(mix(c, vec3(0.8, 0.3, 0.12), heat_tint), 0.0, 1.0) * tone.a;
 		METALLIC = mm * 0.9;
 		ROUGHNESS = rr;
@@ -144,11 +148,18 @@ void fragment() {
 		// Verniz: manchas leves, riscos finos e a tinta gasta até o aço nas quinas.
 		col *= 1.0 + (wide.g - 0.5) * 0.24;
 		float scratch = texture(detail_tex, vec2(at.x * 0.9 + at.y * 0.35, at.y * 13.0 - at.x * 4.0)).b;
-		scratch = smoothstep(0.74, 0.82, scratch) * near * 0.45;
+		float gash = 0.0;
+#ifdef RIGGED
+		gash = hurt;
+#endif
+		scratch = smoothstep(0.74 - gash * 0.14, 0.82 - gash * 0.1, scratch) * near * (0.45 + gash);
 		float chip = smoothstep(0.5, 0.62, edge * 0.42 + fine.r * 0.55 + (wide.r - 0.5) * 0.3) * step(0.04, edge);
+		chip = max(chip, smoothstep(0.78, 0.84, wide.r * 0.6 + fine.r * 0.4 + gash * 0.24) * gash);
+		float soot = smoothstep(0.62, 0.42, texture(detail_tex, at * 0.9 + 0.13).g + (1.0 - gash) * 0.4);
 		float bare = max(chip * 0.85, scratch * 0.6);
 		col = mix(col, vec3(0.5, 0.49, 0.5), bare * 0.8);
 		m = mix(m, 0.7, bare);
+		col *= 1.0 - soot * 0.5 * gash;
 		r = clamp(r + (wide.r - 0.5) * 0.22 + (1.0 - ao) * 0.2, 0.12, 0.9);
 		glint = edge * (1.0 - chip) * 0.5;
 	} else if (k == 1) {

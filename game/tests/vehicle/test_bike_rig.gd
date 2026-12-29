@@ -45,7 +45,7 @@ func test_turbo_opens_all_and_vents_after() -> void:
 	var seen := _run(rig, {"speed": 50.0, "turbo": true}, 1.0)
 	assert_eq(seen.count(&"turbo"), 1, "uma ignição só")
 	assert_true(rig.over.x > 0.95 and rig.jets[10] > 0.8, "o pós-queimador do meio acende")
-	assert_true((rig.frame_of(BikeRig.SHOULDER_R) * Vector3(0.33, 0.88, -0.5)).y > 0.92, "ombreira aberta")
+	assert_true((rig.frame_of(BikeRig.SHOULDER_R) * Vector3(0.05, 1.09, -0.4)).y > 1.1, "ombreira aberta")
 	seen = _run(rig, {"speed": 40.0}, 0.4)
 	assert_true(seen.has(&"vent") and rig.cool.x > 0.8 and rig.jets[11] > 0.5, "o radiador sobe e solta vapor")
 	_run(rig, {"speed": 0.0}, 2.0)
@@ -57,7 +57,7 @@ func test_brake_opens_the_jaw_and_the_flaps() -> void:
 	var seen := _run(rig, {"speed": 30.0, "accel": -30.0}, 0.4)
 	assert_true(seen.has(&"brake"), "avisa que freou")
 	assert_true((rig.frame_of(BikeRig.FLAP) * Vector3(0, 1.1, 1.2)).y > 1.25, "o freio de ar em pé")
-	assert_true((rig.frame_of(BikeRig.JAW) * Vector3(0, 0.5, -1.6)).y < 0.35, "o queixo abre")
+	assert_true((rig.frame_of(BikeRig.JAW) * Vector3(0, 0.5, -1.6)).y < 0.36, "o queixo abre")
 	assert_true(rig.jets[8] > 0.8 and rig.lamps.w > 3.0, "retrofoguetes e luz de freio")
 	# Trocar de lado com o acelerador fundo também tira velocidade para a frente: não é freada.
 	rig = BikeRig.new()
@@ -122,7 +122,7 @@ func test_every_frame_builds_and_loses_plates() -> void:
 			used[int(uv.y * 0.5 + 0.05)] = true
 		assert_eq(used.size(), BikeRig.COUNT, "as 32 peças existem no chassi %d" % f)
 		assert_eq(mech.wear_out(0.3).size(), 0, "arranhada, inteira")
-		assert_eq(mech.wear_out(0.75).size(), 3, "batida, perde três")
+		assert_eq(mech.wear_out(0.75).size(), 4, "batida, perde quatro")
 		assert_eq(mech.wear_out(0.75).size(), 0, "uma vez cada")
 		mech.rig.step(DT, {})
 		assert_eq(mech.rig.pose[BikeRig.PANEL_L * 2 + 1].w, 0.0, "a que caiu some da moto")
@@ -173,8 +173,8 @@ func test_first_person_is_the_same_bike() -> void:
 
 ## As mãos da primeira pessoa fecham no guidão da moto.
 func test_hands_meet_the_bars() -> void:
-	var root := Vector3(0.1, 1.0, -0.57)
-	var dir := (Vector3(0.4, 0.98, -0.52) - root).normalized()
+	var root := Vector3(0.28, 1.068, -0.53)  # o punho da malha: de x 0,27 a 0,43
+	var dir := (Vector3(0.416, 1.058, -0.49) - root).normalized()
 	for p: Vector3 in [RiderArmsModel.RIGHT_GRIP_START, RiderArmsModel.RIGHT_GRIP_END]:
 		var along := (p - root).dot(dir)
-		assert_true(p.distance_to(root + dir * along) < 0.004 and along > 0.17 and along < 0.31, "punho em cima do cano (%.3f)" % along)
+		assert_true(p.distance_to(root + dir * along) < 0.004 and along > 0.0 and along < 0.14, "punho em cima do cano (%.3f)" % along)

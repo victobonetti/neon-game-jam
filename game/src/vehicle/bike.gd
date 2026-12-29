@@ -1928,7 +1928,7 @@ func _update_lance_sway(dt: float) -> void:
 	# O giro sobe com o acelerador e cai a cada marcha.
 	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
 	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
-	_cockpit.call("set_dials", ratio, _rev)
+	_cockpit.call("set_dials", roundi(sim.speed * sim.pace * 3.6), _rev)
 	var bars: Transform3D = _cockpit.call("move", ride)
 	_react(dt)
 	var pose := {

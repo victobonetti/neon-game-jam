@@ -26,11 +26,11 @@ const AMBER := Color(1.0, 0.62, 0.2)
 
 ## Empunhadura da lança: a mesma mão da física (LanceState.HAND).
 const LANCE_GRIP := LanceState.HAND
-## Punhos do guidão (os de `MechBike._bars`).
-const RIGHT_GRIP_START := Vector3(0.277, 0.988, -0.541)
-const RIGHT_GRIP_END := Vector3(0.395, 0.98, -0.521)
-const LEFT_GRIP_START := Vector3(-0.277, 0.988, -0.541)
-const LEFT_GRIP_END := Vector3(-0.395, 0.98, -0.521)
+## Punhos do guidão (os da Véspera, ADR-188).
+const RIGHT_GRIP_START := Vector3(0.29, 1.067, -0.527)
+const RIGHT_GRIP_END := Vector3(0.405, 1.059, -0.493)
+const LEFT_GRIP_START := Vector3(-0.29, 1.067, -0.527)
+const LEFT_GRIP_END := Vector3(-0.405, 1.059, -0.493)
 const GRIP_RADIUS := 0.021
 const LANCE_RADIUS := 0.042
 ## Onde fica a pistola (a origem dela) sem mirar.

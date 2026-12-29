@@ -621,7 +621,7 @@ func _build_ariete(gold: Material, steel: Material, rubber: Material) -> void:
 	for side: float in [-1.0, 1.0]:
 		for k in 3:
 			var plate := Node3D.new()
-			plate.position = Vector3(side * 0.31, 0.72, -0.55 + 0.45 * k)
+			plate.position = Vector3(side * 0.51, 0.72, -0.6 + 0.45 * k)
 			hull.add_child(plate)
 			LowPoly.part(plate, LowPoly.box(Vector3.ZERO, Vector3(0.05, 0.36, 0.42), Basis(Vector3.FORWARD, side * 0.12)), iron)
 			for r in 2:
@@ -653,9 +653,9 @@ func _build_rainha(white: Material, blue: Material, gold: Material) -> void:
 	add_child(_cape)
 	# Asas na carenagem.
 	for side: float in [-1.0, 1.0]:
-		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.42, 0.86, -0.25), Vector3(0.36, 0.03, 0.7),
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.62, 0.9, -0.3), Vector3(0.36, 0.03, 0.7),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), white)
-		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.56, 0.93, -0.38), Vector3(0.12, 0.035, 0.6),
+		LowPoly.part(hull, LowPoly.box(Vector3(side * 0.76, 0.97, -0.43), Vector3(0.12, 0.035, 0.6),
 				Basis(Vector3.FORWARD, side * 0.35) * Basis(Vector3.UP, side * 0.35)), gold)
 	_boss_light = _make_boss_light(Color(1.0, 0.3, 0.75), Vector3(0, 1.9, 0.0))
 
