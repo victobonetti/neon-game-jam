@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b15xh6fjsbjix"
-path="res://.godot/imported/top_lion.png-f82f498d8dbaf74f78aedee73e538688.ctex"
+uid="uid://cbwkq5g36v6gj"
+path="res://.godot/imported/top_javali.png-83c12bf195d9c45bffcfe1683e9e23cb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/vehicle/livery/top_lion.png"
-dest_files=["res://.godot/imported/top_lion.png-f82f498d8dbaf74f78aedee73e538688.ctex"]
+source_file="res://src/vehicle/livery/top_javali.png"
+dest_files=["res://.godot/imported/top_javali.png-83c12bf195d9c45bffcfe1683e9e23cb.ctex"]
 
 [params]
 
@@ -34,10 +34,10 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=false
+process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

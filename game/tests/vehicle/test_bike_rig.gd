@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## ADR-186: a moto de peças que reagem. Cada situação mexe as peças certas, e tudo volta ao lugar.
 
 const RivalModel := preload("res://src/characters/rival_model.gd")
+const RiderArmsModel := preload("res://src/characters/rider_arms_model.gd")
 const DT := 1.0 / 60.0
 
 
@@ -137,3 +138,43 @@ func test_solid_is_closed_and_faces_out() -> void:
 	for i in range(0, index.size(), 3):
 		volume += v[index[i]].cross(v[index[i + 2]]).dot(v[index[i + 1]]) / 6.0  # a frente no Godot é o horário
 	assert_true(absf(volume - 1.31) < 0.06, "volume de um tronco de pirâmide: %.3f" % volume)
+
+
+## ADR-187: a primeira pessoa mostra a mesma moto, com a mesma conta.
+func test_first_person_is_the_same_bike() -> void:
+	var cab: Node3D = (load("res://src/vehicle/bike_cockpit_model.gd") as GDScript).new()
+	cab._ready()
+	var mech: MechBike = cab.get("mech")
+	assert_eq(mech.frame, MechBike.Frame.LEAO, "o chassi do jogador")
+	var ride := BikeMotion.new()
+	ride.steer = 0.5
+	var bars: Transform3D = cab.call("move", ride)
+	for i in 30:
+		cab.call("react", DT, {"speed": 40.0, "turbo": true})
+	assert_true(mech.rig.over.x > 0.9 and mech.rig.bars.is_equal_approx((cab.transform.affine_inverse() * bars)), "peças abertas e guidão virado")
+	# A de fora usa as mesmas peças: o que caiu numa visão falta na outra.
+	var out: Node3D = RivalModel.new()
+	out.set("palette", RiderOutside.PALETTE)
+	out._ready()
+	out.call("share", mech.rig, ride)
+	mech.wear_out(0.5)
+	assert_true((out.get("mech") as MechBike).rig.lost.has(BikeRig.CHEEK_R), "a chapa perdida é uma só")
+	out.call("knock", 1.0, 1.0)
+	out.call("set_damage", 0.2, 0.0)
+	assert_true(mech.rig.wear > 0.0, "o corpo de fora não conserta a moto")
+	# Trocar de cores no PvP troca o chassi e mantém o estado.
+	var colors: Dictionary = RiderOutside.PALETTE.duplicate()
+	colors.frame = MechBike.Frame.JAVALI
+	cab.call("dress", colors)
+	assert_true((cab.get("mech") as MechBike).frame == MechBike.Frame.JAVALI and (cab.get("rig") as BikeRig).lost.has(BikeRig.CHEEK_R), "outro chassi, mesma batida")
+	out.free()
+	cab.free()
+
+
+## As mãos da primeira pessoa fecham no guidão da moto.
+func test_hands_meet_the_bars() -> void:
+	var root := Vector3(0.1, 1.0, -0.57)
+	var dir := (Vector3(0.4, 0.98, -0.52) - root).normalized()
+	for p: Vector3 in [RiderArmsModel.RIGHT_GRIP_START, RiderArmsModel.RIGHT_GRIP_END]:
+		var along := (p - root).dot(dir)
+		assert_true(p.distance_to(root + dir * along) < 0.004 and along > 0.17 and along < 0.31, "punho em cima do cano (%.3f)" % along)

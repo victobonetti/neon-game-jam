@@ -57,7 +57,18 @@ var _boost_aura: Node3D
 var _cockpit: Node3D
 var _inside: Node3D  ## tudo que só a primeira pessoa mostra: painel, braços e armas
 ## Terceira pessoa (ADR-95): a mesma câmera recua para trás da moto e o piloto aparece inteiro.
-var outside_palette := RiderOutside.PALETTE  ## cores da moto vista de fora (no PvP, as do lugar na sala)
+var outside_palette := RiderOutside.PALETTE:  ## chassi e cores da moto (no PvP, os do lugar na sala)
+	set(value):
+		outside_palette = value
+		if _cockpit != null:
+			_cockpit.call("dress", value)
+			_arms.call("dress", value)
+			_sg.cloth = (value.blue as Color).lightened(0.12)
+			_lance.free()
+			_lance = LanceModel.new()
+			_lance.set("primary", value.blue)
+			_lance.set("secondary", value.white)
+			_lance_pivot.add_child(_lance)
 var _outside: RiderOutside
 var _chase := 0.0  ## 0 = no olho, 1 = atrás da moto
 var _watch: Node3D  ## o corpo voando, para onde a câmera olha depois da queda
@@ -1224,7 +1235,7 @@ func _react(dt: float) -> void:
 	if sim.events.has(&"dash"):
 		rig.dash(Basis.looking_at(ahead, sim.surface_up()).inverse() * sim.dash_way())
 	_cockpit.call("react", dt, {"speed": sim.speed, "top": sim.stats.max_speed, "accel": pull.dot(ahead), "side": pull.dot(ahead.cross(sim.surface_up())), "yaw_rate": sim.steering,
-			"gas": pedal, "turbo": sim.bursting or boosting or sim.surge > 0.35, "air": air, "fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0})
+			"gas": pedal, "turbo": sim.bursting or boosting or sim.boost_speed > 0.0 or sim.surge > 0.35, "air": air, "fall": -sim.air_vel.dot(sim.world_up()) if air else 0.0})
 	_clunk = maxf(0.0, _clunk - dt)
 	if rig.events.is_empty() or not is_inside_tree():
 		return
@@ -1571,7 +1582,9 @@ func set_health(rider_ratio: float, bike_ratio: float) -> void:
 	ride.wear = smoothstep(0.4, 0.9, 1.0 - bike_ratio)
 	if _outside != null and not _outside.thrown:
 		_outside.model.call("set_damage", 1.0 - rider_ratio, 0.0)
-		_outside.model.call("wear_out", 1.0 - bike_ratio)
+	if _cockpit != null:  # as chapas caem da moto que está à vista (ADR-187)
+		var seen: MechBike = _outside.model.get("mech") if _outside != null and _outside.visible else _cockpit.get("mech")
+		seen.shed(1.0 - bike_ratio, sim.speed)
 	_smoke.emitting = bike_ratio < 0.7
 	_sparks.emitting = bike_ratio < 0.4
 
@@ -1916,8 +1929,8 @@ func _update_lance_sway(dt: float) -> void:
 	var gear := fmod(ratio * 5.0, 1.0) if ratio < 0.98 else 1.0
 	_rev = lerpf(_rev, 0.12 + (0.35 + 0.5 * gear) * maxf(_throttle, 0.35 * ratio) + 0.05 * sin(_sway_time * 31.0) * _throttle, 1.0 - exp(-9.0 * dt))
 	_cockpit.call("set_dials", ratio, _rev)
-	_react(dt)
 	var bars: Transform3D = _cockpit.call("move", ride)
+	_react(dt)
 	var pose := {
 		"bars": bars,
 		"yaw_rate": yaw_rate, "accel": accel, "ratio": ratio, "throttle": _throttle, "brake": _brake,

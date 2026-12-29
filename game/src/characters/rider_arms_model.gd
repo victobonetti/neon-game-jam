@@ -26,11 +26,11 @@ const AMBER := Color(1.0, 0.62, 0.2)
 
 ## Empunhadura da lança: a mesma mão da física (LanceState.HAND).
 const LANCE_GRIP := LanceState.HAND
-## Punhos do guidão (iguais a bike_cockpit_model.gd).
-const RIGHT_GRIP_START := Vector3(0.3, 0.955, -0.58)
-const RIGHT_GRIP_END := Vector3(0.42, 0.945, -0.555)
-const LEFT_GRIP_START := Vector3(-0.3, 0.955, -0.58)
-const LEFT_GRIP_END := Vector3(-0.42, 0.945, -0.555)
+## Punhos do guidão (os de `MechBike._bars`).
+const RIGHT_GRIP_START := Vector3(0.277, 0.988, -0.541)
+const RIGHT_GRIP_END := Vector3(0.395, 0.98, -0.521)
+const LEFT_GRIP_START := Vector3(-0.277, 0.988, -0.541)
+const LEFT_GRIP_END := Vector3(-0.395, 0.98, -0.521)
 const GRIP_RADIUS := 0.021
 const LANCE_RADIUS := 0.042
 ## Onde fica a pistola (a origem dela) sem mirar.
@@ -239,6 +239,12 @@ func _ready() -> void:
 	_hand_l = Hand.new(skin.skeleton, "l")
 	_hand_r = Hand.new(skin.skeleton, "r")
 	animate(0.0, {})
+
+
+## As mangas na cor da moto (no PvP, a do lugar na sala).
+func dress(colors: Dictionary) -> void:
+	for pair: Array in [["pale", "white"], ["team", "blue"], ["dark", "navy"], ["gold", "gold"]]:
+		skin.material.set_shader_parameter(pair[0], colors[pair[1]])
 
 
 func _move(bone: StringName, delta: Transform3D) -> void:

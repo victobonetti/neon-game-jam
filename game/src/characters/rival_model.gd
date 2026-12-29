@@ -28,6 +28,7 @@ const HIPS := RiderBody.PELVIS
 const BOB := 0.025  ## m
 const REST := 0.24  ## m do chão, para a moto sem simulação (tela de início)
 const LIVERIES: Array[Texture2D] = [preload("res://src/vehicle/livery/side_leao.png"), preload("res://src/vehicle/livery/side_estrela.png"), preload("res://src/vehicle/livery/side_javali.png")]
+const TOPS: Array[Texture2D] = [preload("res://src/vehicle/livery/top_leao.png"), preload("res://src/vehicle/livery/top_estrela.png"), preload("res://src/vehicle/livery/top_javali.png")]
 const CROWN_AT := Vector3(0, 1.81, -0.167)
 const SPIN_MAX := 26.0  ## rad/s: acima disso os raios pareceriam parados na tela
 
@@ -36,6 +37,7 @@ var gas := NAN  ## 0 a 1: o acelerador, para quem o tem na mão; sem ele, sai do
 var ride := BikeMotion.new()
 var hull: Node3D  ## tudo que é da moto
 var mech: MechBike  ## a moto de peças que reagem (ADR-186)
+var led := false  ## as peças já são mexidas por outro (`share`): aqui só se desenha
 var _side_speed := 0.0
 var _side_accel := 0.0
 var _dodged := false
@@ -183,7 +185,7 @@ func _dress() -> void:
 
 ## Contorno de nanquim: preto de perto, na cor da equipe (escura) de longe (ADR-85).
 func ink_color() -> Color:
-	return (palette.blue as Color).lerp(Color.BLACK, 0.45)
+	return ink_of(palette)
 
 
 ## Emblema no peito do piloto, pela cor da equipe: sol, raio, lua ou chama.
@@ -196,6 +198,24 @@ func _emblem() -> Vector4:
 	return Vector4(0, 0, 0, 1) if hue < 0.15 else Vector4(1, 0, 0, 0)
 
 
+## A moto do jogador é uma só: a de fora usa as peças e a suspensão que a primeira pessoa já mexe (ADR-187).
+func share(rig: BikeRig, motion: BikeMotion) -> void:
+	mech.rig = rig
+	ride = motion
+	led = true
+
+
+## A moto de uma paleta, sem piloto: a da primeira pessoa.
+static func build_bike(colors: Dictionary) -> MechBike:
+	var bike := MechBike.new()
+	bike.setup(colors.frame, colors, team_glow(colors.blue), ink_of(colors), livery_of(colors, colors.frame))
+	return bike
+
+
+static func ink_of(colors: Dictionary) -> Color:
+	return (colors.blue as Color).lerp(Color.BLACK, 0.45)
+
+
 ## O chassi desta moto: o da paleta, ou o que combina com o chefe.
 func frame() -> int:
 	if palette.has("frame"):
@@ -205,7 +225,11 @@ func frame() -> int:
 
 ## Pintura da moto (ADR-85, ADR-186): cada chassi tem o seu bicho, o seu número e as suas faixas, nas cores da equipe.
 func livery() -> Dictionary:
-	return {"livery": 1, "livery_tex": LIVERIES[frame()], "emblem": palette.gold, "team": palette.blue, "pale": palette.white if (palette.white as Color).get_luminance() > 0.3 else Color(0.85, 0.83, 0.76)}
+	return livery_of(palette, frame())
+
+
+static func livery_of(colors: Dictionary, chassis: int) -> Dictionary:
+	return {"livery": 1, "livery_tex": LIVERIES[chassis], "livery_top": TOPS[chassis], "emblem": colors.gold, "team": colors.blue, "pale": colors.white if (colors.white as Color).get_luminance() > 0.3 else Color(0.85, 0.83, 0.76)}
 
 
 ## Pisca de golpe (ADR-39): uma camada sem luz por cima de toda a malha (menos a aura).
@@ -375,7 +399,7 @@ static func _grip_on(weapon: Transform3D, size: float) -> Transform3D:
 func knock(amount: float, side: float = 0.0) -> void:
 	if rider_pivot != null:
 		_rider_body.hit(amount, side)
-	if mech != null:
+	if mech != null and not led:
 		mech.rig.hit(amount, side)
 	_hit_amp = maxf(amount, 0.25)
 	_hit_side = side
@@ -446,6 +470,10 @@ func _process(delta: float) -> void:
 func _move_bike(delta: float) -> void:
 	if mech == null or delta <= 0.0:
 		return
+	if led:
+		if is_visible_in_tree():
+			mech.push()
+		return
 	var p := {"speed": 0.0}
 	if sim != null:
 		var air := sim.mode == BikeSim.Mode.AIR
@@ -479,21 +507,12 @@ func _level() -> Transform3D:
 
 ## Moto batida (0 a 1 perdido): o guidão balança, as chapas ficam frouxas e se soltam uma a uma (ADR-186).
 func wear_out(loss: float) -> void:
+	if led:
+		return
 	ride.wear = smoothstep(0.4, 0.9, loss)
 	if mech == null:
 		return
-	for part in mech.wear_out(loss):
-		if not is_inside_tree() or not is_visible_in_tree():
-			continue
-		var fly: Node3D = preload("res://src/weapons/falling_part.gd").new()
-		fly.add_child(mech.loose(part))
-		(get_tree().current_scene if get_tree().current_scene != null else get_tree().root).add_child(fly)
-		var at := BikeRig.pivot_of(part)
-		fly.global_transform = mech.global_transform * mech.rig.frame_of(part) * Transform3D(Basis.IDENTITY, at)
-		var axes := mech.global_basis.orthonormalized()
-		fly.set("velocity", axes.x * signf(at.x) * 3.5 + axes.y * 4.0 - axes.z * _speed * 0.7)
-		fly.set("life", 2.5)
-		mech.rig.hit(0.8, signf(at.x))
+	mech.shed(loss, _speed)
 
 
 ## Onde a moto está sem o balanço do quadro.
@@ -529,7 +548,7 @@ func _measure(delta: float) -> void:
 func _ride(delta: float) -> void:
 	var p := {"speed": _speed, "accel": _accel, "yaw_rate": _yaw_rate, "twist": twist}
 	if sim != null:
-		p.merge({"bars": ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
+		p.merge({"bars": mech.rig.bars if led else ride.bars(), "air": sim.mode == BikeSim.Mode.AIR, "dip": ride.front + ride.rear})
 	_gun_kick = move_toward(_gun_kick, 0.0, delta * 5.0)
 	if _hold is Transform3D:
 		p.grip = _hold

@@ -26,6 +26,7 @@ func setup(p_bike: Node3D, palette: Dictionary) -> void:
 	model.set("palette", palette)
 	model.set("sim", bike.get("sim"))
 	add_child(model)
+	model.call("share", bike.get("_cockpit").rig, bike.get("ride"))
 	_boost_aura = ShieldAura.new()
 	_boost_aura.set("tint", Color(1.0, 0.7, 0.2))
 	_boost_aura.set("shell_alpha", 0.12)
@@ -65,7 +66,6 @@ func follow(aim: Vector3) -> void:
 	arms.swing_at(1.0 - float(bike.get("_toss")))
 	arms.show(loadout.active, bike.get("sword"), bike.get("shotgun"), bike.get("boosting"), to)
 	model.call("look_toward", aim)
-	model.set("gas", bike.get("pedal"))
 	_boost_aura.call("set_active", bike.get("boosting"))
 	if sim.dodge > 0.0:
 		model.call("flash", Color.WHITE, 1.3)  # a esquiva acende o corpo todo (ADR-182)

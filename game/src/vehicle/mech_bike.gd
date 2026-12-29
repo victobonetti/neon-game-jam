@@ -534,6 +534,22 @@ func wear_out(loss: float) -> Array[int]:
 	return gone
 
 
+## Moto batida: solta no mundo as chapas que caem agora. `speed`: m/s da moto.
+func shed(loss: float, speed: float) -> void:
+	for part in wear_out(loss):
+		if not is_inside_tree() or not is_visible_in_tree():
+			continue
+		var fly: Node3D = preload("res://src/weapons/falling_part.gd").new()
+		fly.add_child(loose(part))
+		(get_tree().current_scene if get_tree().current_scene != null else get_tree().root).add_child(fly)
+		var at := BikeRig.pivot_of(part)
+		fly.global_transform = global_transform * rig.frame_of(part) * Transform3D(Basis.IDENTITY, at)
+		var axes := global_basis.orthonormalized()
+		fly.set("velocity", axes.x * signf(at.x) * 3.5 + axes.y * 4.0 - axes.z * speed * 0.7)
+		fly.set("life", 2.5)
+		rig.hit(0.8, signf(at.x))
+
+
 ## Uma peça solta, igual à que caiu, no espaço da moto e com o próprio meio na origem.
 func loose(part: int) -> Node3D:
 	var only := PackedVector4Array()

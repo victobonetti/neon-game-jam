@@ -2,6 +2,7 @@
 """Pintura das motos (ADR-186): uma textura por chassi, com os dois lados. Canais: R traço, G emblema e avisos,
 B cor da equipe, A cor clara. A moto lê (z de -1,7 a 1,3 m; y de 0,1 a 1,15 m) em `paint.gdshaderinc`.
 Uso: python3 tools/art/moto.py game/src/vehicle/livery"""
+import os
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -78,7 +79,7 @@ BOAR = [[(.0, .5), (.05, .4), (.14, .33), (.2, .22), (.24, .3), (.3, .16), (.34,
 
 def lion():
     """O leão da equipe, tirado da pintura do tanque."""
-    im = Image.open(sys.argv[1] + "/top_lion.png").getchannel("G")
+    im = Image.open(os.path.dirname(os.path.abspath(__file__)) + "/leao.png").getchannel("G")
     return im.crop(im.getbbox())
 
 
@@ -175,3 +176,83 @@ def make(name, draw):
 LION = lion()
 for name, draw in (("leao", leao), ("estrela", estrela), ("javali", javali)):
     make(name, draw)
+
+
+class Top(Side):
+    """A moto vista de cima: desenha em metros (x, z), a frente no alto. 0,7 m por 3 m."""
+
+    def __init__(self):
+        super().__init__(1)
+        self.ch = [Image.new("L", (TW * SS, TH * SS), 0) for _ in range(4)]
+        self.d = [ImageDraw.Draw(c) for c in self.ch]
+
+    def at(self, x, z):
+        return (x / 0.7 + 0.5) * TW * SS, (z + 1.7) / 3.0 * TH * SS
+
+    def both(self, c, pts, over=()):
+        for m in (1, -1):
+            self.poly(c, [(x * m, z) for x, z in pts], over)
+
+    def word(self, c, x, z, size, text, font=BOLD, over=()):
+        f = ImageFont.truetype(font, int(size / 3.0 * TH * SS * 1.35))
+        u, v = self.at(x, z)
+        for k in over:
+            self.d[k].text((u, v), text, font=f, fill=0, anchor="mm")
+        self.d[c].text((u, v), text, font=f, fill=255, anchor="mm")
+
+    def mark(self, im, z, size, c=MARK, over=()):
+        h = int(size / 3.0 * TH * SS)
+        w = int(size / 0.7 * TW * SS * im.width / im.height)
+        u, v = self.at(0, z)
+        for k in over:
+            self.ch[k].paste(0, (int(u - w / 2), int(v - h / 2)), im.resize((w, h)))
+        self.ch[c].paste(255, (int(u - w / 2), int(v - h / 2)), im.resize((w, h)))
+
+
+TW, TH = 256, 1024
+
+
+def star_mask():
+    from math import cos, sin, pi
+    im = Image.new("L", (400, 400), 0)
+    ImageDraw.Draw(im).polygon([(200 + cos(-pi / 2 + pi * i / 5) * (195 if i % 2 == 0 else 80), 200 + sin(-pi / 2 + pi * i / 5) * (195 if i % 2 == 0 else 80)) for i in range(10)], fill=255)
+    return im
+
+
+def top_leao(t):
+    t.both(PALE, [(0.055, -1.45), (0.078, -1.45), (0.1, -0.42), (0.066, -0.42)])
+    t.both(PALE, [(0.06, -0.12), (0.098, -0.12), (0.075, 0.1), (0.045, 0.1)])
+    t.both(PALE, [(0.108, -0.98), (0.114, -0.98), (0.122, -0.42), (0.114, -0.42)])
+    t.word(PALE, 0, -0.79, 0.075, "01")
+    t.mark(LION, -0.445, 0.13)
+    t.both(PALE, [(0.035, 0.86), (0.055, 0.86), (0.04, 1.22), (0.025, 1.22)])
+    t.line([(-0.2, -0.6), (0.2, -0.6)], 0.004)
+
+
+def top_estrela(t):
+    t.poly(TEAM, [(0, -1.5), (0.16, -1.1), (0.1, -0.62), (0.13, -0.42), (-0.13, -0.42), (-0.1, -0.62), (-0.16, -1.1)])
+    t.poly(PALE, [(0, -1.36), (0.05, -1.1), (0.03, -0.68), (-0.03, -0.68), (-0.05, -1.1)], over=(TEAM,))
+    t.poly(TEAM, [(-0.1, -0.12), (0.1, -0.12), (0.03, 0.1), (-0.03, 0.1)])
+    t.mark(star_mask(), -0.445, 0.1, over=(TEAM,))
+    t.word(PALE, 0, -0.56, 0.06, "03", over=(TEAM,))
+    t.both(TEAM, [(0.02, 0.86), (0.09, 0.86), (0.04, 1.22), (0.0, 1.22)])
+    t.line([(-0.2, -0.6), (0.2, -0.6)], 0.004)
+
+
+def top_javali(t):
+    for k in range(4):
+        z = -1.12 + 0.16 * k
+        t.poly(TEAM, [(0, z), (0.17, z + 0.12), (0.17, z + 0.18), (0, z + 0.06), (-0.17, z + 0.18), (-0.17, z + 0.12)])
+    im = Image.new("L", (400, 400), 0)
+    for poly in BOAR:
+        ImageDraw.Draw(im).polygon([(x * 400, y * 400) for x, y in poly], fill=255)
+    t.mark(im, -0.42, 0.12, c=TEAM)
+    t.poly(TEAM, [(-0.1, -0.12), (0.1, -0.12), (0.07, 0.02), (-0.07, 0.02)])
+    t.word(PALE, 0, -0.06, 0.07, "04", over=(TEAM,))
+    t.both(TEAM, [(0.02, 0.86), (0.08, 0.86), (0.05, 1.2), (0.01, 1.2)])
+
+
+for name, draw in (("leao", top_leao), ("estrela", top_estrela), ("javali", top_javali)):
+    t = Top()
+    draw(t)
+    Image.merge("RGBA", [c.resize((TW, TH), Image.LANCZOS) for c in t.ch]).save(f"{sys.argv[1]}/top_{name}.png")
