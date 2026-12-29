@@ -300,6 +300,124 @@ static func _plate(outline: PackedVector2Array, thick: float, bevel: float, xf: 
 	return b.commit()
 
 
+## Sólido facetado (ADR-186): o menor bloco convexo que contém os pontos, com todas as quinas chanfradas. É a forma
+## das blindagens: poucos pontos, faces retas e o chanfro que pega a luz.
+static func solid(points: PackedVector3Array, bevel: float = 0.008) -> ArrayMesh:
+	var key := [&"solid", points, bevel]
+	if not _made.has(key):
+		_made[key] = _solid(points, bevel)
+	return _made[key]
+
+
+static func _solid(points: PackedVector3Array, bevel: float) -> ArrayMesh:
+	var middle := Vector3.ZERO
+	for p in points:
+		middle += p / points.size()
+	# Faces: todo plano que passa por três pontos e deixa os outros do mesmo lado.
+	var planes: Array[Plane] = []
+	var faces: Array[PackedInt32Array] = []
+	var n := points.size()
+	var masks := PackedInt64Array()  # pontos de cada face, um bit cada
+	for i in n:
+		var pi := points[i]
+		for j in range(i + 1, n):
+			var edge := points[j] - pi
+			for k in range(j + 1, n):
+				var three := 1 << i | 1 << j | 1 << k
+				var known := false
+				for mask in masks:
+					if mask & three == three:
+						known = true
+						break
+				if known:
+					continue
+				var normal := edge.cross(points[k] - pi)
+				if normal.length_squared() < 1e-12:
+					continue
+				normal = normal.normalized()
+				var d := normal.dot(pi)
+				if normal.dot(middle) > d:
+					normal = -normal
+					d = -d
+				var on := 0
+				for m in n:
+					var off := normal.dot(points[m]) - d
+					if off > 0.0004:
+						on = -1
+						break
+					if off > -0.0004:
+						on |= 1 << m
+				if on < 0:
+					continue
+				var list := PackedInt32Array()
+				for m in n:
+					if on >> m & 1:
+						list.append(m)
+				masks.append(on)
+				planes.append(Plane(normal, d))
+				faces.append(list)
+	var b := Build.new()
+	var corner := {}  # [face, ponto] → vértice
+	var edges := {}  # [ponto, ponto] → faces
+	var around := {}  # ponto → faces
+	for f in faces.size():
+		var normal := planes[f].normal
+		var c := Vector3.ZERO
+		for m in faces[f]:
+			c += points[m] / faces[f].size()
+		var u := (points[faces[f][0]] - c).normalized()
+		var v := normal.cross(u)
+		var ring := Array(faces[f])
+		ring.sort_custom(func(p: int, q: int) -> bool:
+			return atan2((points[p] - c).dot(v), (points[p] - c).dot(u)) < atan2((points[q] - c).dot(v), (points[q] - c).dot(u)))
+		# Ponto no meio de uma aresta não é canto.
+		ring = ring.filter(func(p: int) -> bool:
+			var at := ring.find(p)
+			var a := points[p] - points[ring[at - 1]]
+			var z := points[ring[(at + 1) % ring.size()]] - points[p]
+			return a.normalized().cross(z.normalized()).length() > 0.002)
+		var size := ring.size()
+		if size < 3:
+			continue
+		var base := b.verts.size()
+		for i in size:
+			var p := points[ring[i]]
+			var back := (points[ring[i - 1]] - p).normalized()
+			var next := (points[ring[(i + 1) % size]] - p).normalized()
+			var open := maxf(0.25, back.cross(next).length())
+			var inset := (back + next) * bevel / open
+			var far := c - p
+			if inset.length() > far.length() * 0.42 or inset.dot(far) <= 0.0:
+				inset = far * minf(0.42, bevel / maxf(far.length(), 0.0001))
+			corner[Vector2i(f, ring[i])] = b.verts.size()
+			b.point(p + inset, normal)
+			var e := Vector2i(mini(ring[i], ring[(i + 1) % size]), maxi(ring[i], ring[(i + 1) % size]))
+			edges[e] = (edges.get(e, []) as Array) + [f]
+			around[ring[i]] = (around.get(ring[i], []) as Array) + [f]
+		for i in range(1, size - 1):
+			b.index.append_array([base, base + i + 1, base + i])
+	var tri := func(i: int, j: int, k: int) -> void:
+		var out := b.normals[i] + b.normals[j] + b.normals[k]
+		var way := (b.verts[k] - b.verts[i]).cross(b.verts[j] - b.verts[i])
+		if way.length_squared() > 1e-14:
+			b.index.append_array([i, j, k] if way.dot(out) > 0.0 else [i, k, j])
+	for e: Vector2i in edges:
+		var f: Array = edges[e]
+		if f.size() == 2:
+			var q := [corner[Vector2i(f[0], e.x)], corner[Vector2i(f[0], e.y)], corner[Vector2i(f[1], e.y)], corner[Vector2i(f[1], e.x)]]
+			tri.call(q[0], q[1], q[2])
+			tri.call(q[0], q[2], q[3])
+	for p: int in around:
+		var f: Array = around[p]
+		var out := (points[p] - middle).normalized()
+		var u := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+		var v := out.cross(u)
+		f.sort_custom(func(g: int, h: int) -> bool: return atan2(planes[g].normal.dot(v), planes[g].normal.dot(u)) < atan2(planes[h].normal.dot(v), planes[h].normal.dot(u)))
+		for i in range(1, f.size() - 1):
+			tri.call(corner[Vector2i(f[0], p)], corner[Vector2i(f[i], p)], corner[Vector2i(f[i + 1], p)])
+	return b.commit()
+
+
 ## Cabeça de parafuso sextavada, apontada para `normal`.
 static func bolt(at: Vector3, normal: Vector3, radius: float = 0.006, height: float = 0.004) -> ArrayMesh:
 	return lathe(at, normal, PackedVector2Array([Vector2(0.0, radius), Vector2(height * 0.6, radius), Vector2(height, radius * 0.7), Vector2(height, 0.0)]), 6)
@@ -495,7 +613,7 @@ static func _bake(nodes: Array[MeshInstance3D]) -> ArrayMesh:
 	for node in nodes:
 		var mat := node.material_override as ShaderMaterial
 		key.append_array([node.mesh.get_instance_id(), node.transform, mat.get_shader_parameter("albedo"), mat.get_shader_parameter("kind"),
-				mat.get_shader_parameter("metal"), mat.get_shader_parameter("rough"), node.has_meta(&"livery")])
+				mat.get_shader_parameter("metal"), mat.get_shader_parameter("rough"), node.has_meta(&"livery"), node.get_meta(&"part", 0)])
 	if not _baked.has(key):
 		_baked[key] = _join(nodes)
 	return _baked[key]
@@ -526,7 +644,7 @@ static func _join(nodes: Array[MeshInstance3D]) -> ArrayMesh:
 		a.resize(v.size())
 		a.fill(Vector2(mat.get_shader_parameter("kind"), mat.get_shader_parameter("metal")))
 		uv.append_array(a)
-		a.fill(Vector2(mat.get_shader_parameter("rough"), 1.0 if node.has_meta(&"livery") else 0.0))
+		a.fill(Vector2(mat.get_shader_parameter("rough"), (1.0 if node.has_meta(&"livery") else 0.0) + 2.0 * float(node.get_meta(&"part", 0))))
 		uv2.append_array(a)
 		if arrays[Mesh.ARRAY_INDEX] == null or (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
 			index.append_array(PackedInt32Array(range(base, base + v.size())))

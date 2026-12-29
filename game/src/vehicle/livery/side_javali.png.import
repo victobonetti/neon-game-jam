@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://poj8gwvbno26"
-path="res://.godot/imported/side_bolt.png-4ecff13d4b764cf471c82480f64a4f32.ctex"
+uid="uid://4p68fxamwkdj"
+path="res://.godot/imported/side_javali.png-897267bd9ecb22dd8c4d303ef0ee861d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/vehicle/livery/side_bolt.png"
-dest_files=["res://.godot/imported/side_bolt.png-4ecff13d4b764cf471c82480f64a4f32.ctex"]
+source_file="res://src/vehicle/livery/side_javali.png"
+dest_files=["res://.godot/imported/side_javali.png-897267bd9ecb22dd8c4d303ef0ee861d.ctex"]
 
 [params]
 

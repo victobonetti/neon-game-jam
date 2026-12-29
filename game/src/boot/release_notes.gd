@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.38", "title": "MÁQUINAS NOVAS", "lines": [
+		"Todas as motos foram redesenhadas, em três modelos: LEÃO, a sua, ESTRELA e JAVALI. Rivais, chefes e jogadores online usam os três.",
+		"Elas são feitas de peças que se mexem. Ao acelerar, as carcaças abrem e descobrem as turbinas; no turbo, abre tudo e acende o fogo do meio; ao soltar, o radiador sobe e solta vapor.",
+		"No freio, o queixo e as aletas abrem e os foguetes da frente disparam. De lado, quem empurra são os jatos do outro lado.",
+		"Golpes fazem tremer as chapas do lado atingido. Moto muito batida vai perdendo chapas.",
+		"O painel da primeira pessoa acompanha o desenho novo, com peças que reagem à sua frente. Os retrovisores saíram.",
+	]},
 	{"v": "0.7.37", "title": "TURBO", "lines": [
 		"Segure o botão da esquiva para ligar o turbo: a moto corre mais, para qualquer lado, e a carga vai sendo gasta aos poucos. Solte quando quiser.",
 		"Um toque rápido continua sendo a esquiva, que gasta a carga toda. Só ela deixa você intocável.",
