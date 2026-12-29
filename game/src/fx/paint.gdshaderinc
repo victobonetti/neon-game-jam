@@ -17,7 +17,7 @@ uniform float heat_tint : hint_range(0.0, 1.0) = 0.0;  // quanto a própria cor 
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 // Pintura de equipe: R traço preto, G emblema, B cor da equipe, A cor clara.
 uniform sampler2D livery_tex : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
-uniform int livery = 0;  // 0 nenhuma, 1 dos lados, 2 por cima (moto do jogador)
+uniform int livery = 0;  // 0 nenhuma, 1 dos lados
 uniform vec4 emblem : source_color = vec4(0.88, 0.7, 0.25, 1.0);
 uniform vec4 team : source_color = vec4(0.05, 0.22, 0.9, 1.0);
 uniform vec4 pale : source_color = vec4(0.88, 0.85, 0.76, 1.0);
@@ -32,6 +32,7 @@ varying vec4 tone;  // cor e sombra pintada
 #ifdef RIGGED
 uniform vec4 lamps = vec4(1.0);  // força dos canais acesos: farol, turbina, respiros, freio
 uniform float neon = 1.0;
+uniform sampler2D livery_top : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;  // a mesma pintura vista de cima (ADR-187)
 #endif
 
 void vertex() {
@@ -57,17 +58,15 @@ vec4 livery_at(vec3 p, vec3 n) {
 		vec2 at = vec2(n.x > 0.0 ? 1.3 - p.z : p.z + 1.7, 1.15 - p.y) / vec2(3.0, 1.05);
 		at = clamp(at, 0.002, 0.998);
 		at.y = at.y * 0.5 + (n.x > 0.0 ? 0.0 : 0.5);
-		return texture(livery_tex, at) * smoothstep(0.3, 0.45, abs(n.x));
+		vec4 side = texture(livery_tex, at) * smoothstep(0.3, 0.45, abs(n.x));
+		vec4 top = texture(livery_top, clamp(vec2(p.x / 0.7 + 0.5, (p.z + 1.7) / 3.0), 0.002, 0.998));
+		return max(side, top * smoothstep(0.5, 0.7, n.y));
 	}
 #endif
-	if (livery == 1) {
-		vec2 at = vec2(n.x > 0.0 ? 1.1 - p.z : p.z + 1.1, 1.15 - p.y) / vec2(2.2, 1.05);
-		at = clamp(at, 0.002, 0.998);
-		at.y = at.y * 0.5 + (n.x > 0.0 ? 0.0 : 0.5);
-		return texture(livery_tex, at) * smoothstep(0.3, 0.45, abs(n.x));
-	}
-	vec2 top = vec2((p.x + 0.35) / 0.7, (p.z + 1.2) / 1.45);
-	return texture(livery_tex, top) * smoothstep(0.1, 0.3, n.y);
+	vec2 at = vec2(n.x > 0.0 ? 1.1 - p.z : p.z + 1.1, 1.15 - p.y) / vec2(2.2, 1.05);
+	at = clamp(at, 0.002, 0.998);
+	at.y = at.y * 0.5 + (n.x > 0.0 ? 0.0 : 0.5);
+	return texture(livery_tex, at) * smoothstep(0.3, 0.45, abs(n.x));
 }
 
 // O mesmo desenho sem as texturas finas, o relevo e a hachura: cor, pintura de equipe, cromado e traço.

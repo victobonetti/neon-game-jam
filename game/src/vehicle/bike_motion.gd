@@ -95,8 +95,8 @@ func body(amount: float = 1.0) -> Transform3D:
 
 
 ## O conjunto da frente (mesa, guidão, garfo) virado.
-func bars() -> Transform3D:
-	return LimbIk.about(FRONT_AXLE, Basis(FORK, steer))
+func bars(limit: float = STEER_MAX * 2.0) -> Transform3D:
+	return LimbIk.about(FRONT_AXLE, Basis(FORK, clampf(steer, -limit, limit)))
 
 
 ## A parte do garfo que desliza com a roda.

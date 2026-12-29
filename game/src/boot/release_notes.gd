@@ -4,6 +4,13 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.39", "title": "DENTRO DA MÁQUINA", "lines": [
+		"A primeira pessoa agora mostra a sua moto de verdade: o mesmo modelo, as mesmas cores e as mesmas peças que os outros veem.",
+		"No freio, as bochechas da moto sobem dos dois lados do para-brisa. Ao acelerar, as ombreiras recuam; no turbo, abrem e mostram a brasa.",
+		"Chapa que cai sai voando na sua frente, e continua faltando quando você troca de visão.",
+		"No online, a moto, as mangas e a lança têm as cores do seu lugar na sala também na primeira pessoa.",
+		"Leão, estrela e javali pintados no tanque.",
+	]},
 	{"v": "0.7.38", "title": "MÁQUINAS NOVAS", "lines": [
 		"Todas as motos foram redesenhadas, em três modelos: LEÃO, a sua, ESTRELA e JAVALI. Rivais, chefes e jogadores online usam os três.",
 		"Elas são feitas de peças que se mexem. Ao acelerar, as carcaças abrem e descobrem as turbinas; no turbo, abre tudo e acende o fogo do meio; ao soltar, o radiador sobe e solta vapor.",

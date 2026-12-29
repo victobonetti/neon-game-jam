@@ -193,6 +193,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [184](ADR-184-casco-que-vira-trava-flexivel-e-velocidade.md) | Moto que vira com o piloto, trava flexível, esquiva seca e sensação de velocidade | Aceito |
 | [185](ADR-185-turbo-na-esquiva-e-camera-solta-no-sandbox.md) | Turbo no botão da esquiva e câmera solta no sandbox | Aceito |
 | [186](ADR-186-moto-de-pecas-que-reagem.md) | Moto de peças que reagem: três chassis, 32 peças, uma malha | Aceito |
+| [187](ADR-187-primeira-pessoa-na-mesma-moto.md) | A primeira pessoa mostra a própria moto | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

@@ -291,7 +291,7 @@ func _glow(dt: float, want: float, turbo: bool, air: bool) -> void:
 	jets[13] = _sigh * 3.5
 	jets[14] = jets[13]
 	var sick := 1.0 if wear < 0.75 or sin(_t * 43.0) + sin(_t * 17.3) > -0.5 else 0.15  # farol falhando
-	lamps = Vector4((1.2 + 1.6 * lid.x + over.x * 2.0) * sick, 0.35 + _heat * 2.6 + _slam * 2.0, (_heat * 1.5 * over.x + cool.x * 2.4) * (0.85 + 0.15 * flick), 0.35 + halt.x * 5.0)
+	lamps = Vector4((1.2 + 1.6 * lid.x + over.x * 2.0) * sick, 0.35 + _heat * 2.6 + _slam * 2.0, (gas.x * 0.5 + _heat * 1.5 * over.x + cool.x * 2.4) * (0.85 + 0.15 * flick), 0.35 + halt.x * 5.0)
 
 
 ## Onde cada peça está agora.
@@ -315,8 +315,8 @@ func _pose_all() -> void:
 		var s := 1.0 if r == 1 else -1.0
 		var bank := side * s  # + quando este lado é o de dentro do movimento
 		_place(CANARD_L + r, Vector3(0.95 * k - 0.3 * side * s + 0.05 * breath * low, -s * 0.5 * o - s * 0.18 * run * (1.0 - k), s * (0.22 * o - 0.1 * low)), Vector3.ZERO)
-		_place(CHEEK_L + r, Vector3(0, -s * 0.1 * o + s * 0.12 * k, 0), Vector3(s * (0.045 * o + 0.012 * a), 0, 0.05 * o - 0.03 * k))
-		_place(SHOULDER_L + r, Vector3(0.1 * o + 0.05 * cool.x, 0, s * (0.26 * o + 0.2 * cool.x + 0.05 * a)), Vector3(s * 0.03 * maxf(o, cool.x), 0.02 * maxf(o, cool.x), 0.03 * o))
+		_place(CHEEK_L + r, Vector3(0.42 * k + 0.04 * cool.x, -s * 0.1 * o - s * 0.26 * k, -s * 0.12 * k), Vector3(s * (0.045 * o + 0.012 * a), 0, 0.05 * o - 0.03 * k))
+		_place(SHOULDER_L + r, Vector3(0.1 * o + 0.05 * cool.x, 0, s * (0.24 * o + 0.2 * cool.x + 0.12 * a)), Vector3(s * (0.03 * maxf(o, cool.x) + 0.018 * a), 0.02 * maxf(o, cool.x) + 0.012 * a, 0.03 * o + 0.05 * a))
 		_place(PANEL_L + r, Vector3(0, s * (0.17 * o + 0.03 * a + 0.1 * cool.x), 0), Vector3(s * 0.012 * o, 0, 0))
 		# As de manobra viram a boca para onde cospem.
 		for f in 2:
