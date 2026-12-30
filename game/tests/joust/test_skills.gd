@@ -248,7 +248,11 @@ func test_choosing_starts_the_run_with_it() -> void:
 	if screen.get_child_count() == 0:
 		screen._ready()
 	screen._choose(SkillCatalog.FANTASMA)
-	assert_eq(picked, [], "faltam as armas")
+	assert_eq(picked, [], "faltam a moto e as armas")
+	var rode := BikeCatalog.chosen
+	assert_eq(screen._bikes.cards[0].bike, BikeCatalog.ESTRELA, "a recomendada é a primeira")
+	assert_true(screen._bikes.cards[0].best)
+	screen._bikes.choose(BikeCatalog.JAVALI)
 	var had := SkillCatalog.kit_of(SkillCatalog.FANTASMA)
 	assert_eq(screen._kit.cards.size(), 5)
 	assert_eq(screen._kit.at, 0)
@@ -265,6 +269,8 @@ func test_choosing_starts_the_run_with_it() -> void:
 	assert_eq(SkillCatalog.kit_of(SkillCatalog.FANTASMA), [WeaponCatalog.BAT, WeaponCatalog.GUN] as Array[StringName])
 	SkillCatalog.choose_kit(SkillCatalog.FANTASMA, had)
 	assert_eq(CampaignRun.start(3).skill, SkillCatalog.FANTASMA, "a corrida nasce com ela")
+	assert_eq(CampaignRun.current.bike, BikeCatalog.JAVALI, "e com a moto")
+	BikeCatalog.choose(rode)
 	SkillCatalog.choose(before)
 	CampaignRun.current = null
 

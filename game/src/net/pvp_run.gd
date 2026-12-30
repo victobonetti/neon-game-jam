@@ -50,6 +50,10 @@ func use_rules(rules: Dictionary, mode: StringName, players: int) -> void:
 	_reset_stats()
 
 
+func fresh_stats() -> Dictionary:
+	return super().merged({"max_rider": health, "max_machine": health}, true)
+
+
 func card_rules() -> JoustRules:
 	var r := JoustRules.new()
 	r.melee_scale = melee
@@ -84,7 +88,7 @@ func reroll(i: int) -> bool:
 
 ## O que o dono (`with_cards`) e o rival podem ver.
 func state(with_cards: bool) -> Dictionary:
-	var d := {"skill": str(skill), "hp": health, "melee": melee, "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
+	var d := {"skill": str(skill), "bike": str(bike), "hp": health, "melee": melee, "weapons": weapons.map(func(w: StringName) -> String: return str(w)),
 			"taken": taken.map(func(u: StringName) -> String: return str(u))}
 	if with_cards:
 		d["cards"] = cards.map(func(c: Dictionary) -> String: return "w:" + str(c.weapon_id) if c.has("weapon_id") else str(c.id))
@@ -97,11 +101,13 @@ func state(with_cards: bool) -> Dictionary:
 ## Monta o espelho a partir do que o servidor mandou. Refaz os números do zero; as melhorias que
 ## vieram de sorteios (PACTO, PILHAGEM) já estão na lista.
 func load_state(d: Dictionary) -> void:
-	stats = CampaignRun.new().stats
+	stats = super.fresh_stats()
 	health = float(d.get("hp", HEALTH))
 	melee = float(d.get("melee", 1.0))
 	_reset_stats()
 	skill = SkillCatalog.clean(d.get("skill", ""))
+	bike = BikeCatalog.clean(d.get("bike", ""))
+	BikeCatalog.toughen(stats, bike)
 	weapons.clear()
 	for w: Variant in d.get("weapons", []):
 		if WeaponCatalog.DATA.has(StringName(str(w))):

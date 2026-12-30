@@ -52,9 +52,10 @@ func send_bytes(_b: PackedByteArray) -> void:
 	pass
 
 
-## Classe sorteada; metade das vezes com o kit recomendado, metade com um qualquer.
+## Classe e moto sorteadas; metade das vezes com o kit recomendado, metade com um qualquer.
 func dress(seat: PvpRoom.Seat) -> void:
 	seat.skill = SkillCatalog.IDS[_rng.randi() % SkillCatalog.IDS.size()]
+	seat.bike = BikeCatalog.IDS[_rng.randi() % BikeCatalog.IDS.size()]
 	seat.kit = []
 	if _rng.randf() < 0.5:
 		for slot in SkillCatalog.KIT_SLOTS:

@@ -21,6 +21,9 @@ var _flash_until := 0.0
 var _asked_leave := false
 
 
+var _garage: BikePage  ## a troca de moto antes da revanche (ADR-189)
+
+
 func clear() -> void:
 	close_panel()
 	in_fight = false
@@ -29,6 +32,8 @@ func clear() -> void:
 
 
 func close_panel() -> void:
+	if is_instance_valid(_garage):
+		_garage.queue_free()  # a revanche começou com a escolha aberta
 	_choosing = false
 	_asked_leave = false
 	_clock_label = null
@@ -103,6 +108,7 @@ func show_cards() -> void:
 	for i in range(1, runs.size()):
 		var held: Array = runs[i].weapons.map(func(w: StringName) -> String: return WeaponCatalog.short_of(w))
 		held.append(SkillCatalog.DATA[runs[i].skill].short)
+		held.append("moto %s" % BikeCatalog.name_of(runs[i].bike))
 		var text := ", ".join(held)
 		if runs.size() == 2 and not runs[i].taken.is_empty():  # com mais gente não cabe a lista toda
 			var names := runs[i].taken.map(func(u: StringName) -> String: return UpgradeCatalog.find(u).name)
@@ -243,6 +249,17 @@ func show_match_end(msg: Dictionary) -> void:
 			again.text = "ESPERANDO..."
 			client.call("send", {"m": "rematch"}))
 		row.add_child(again)
+		var swap := _button("MOTO: %s" % BikeCatalog.name_of(BikeCatalog.chosen), func() -> void: pass)
+		swap.name = "Swap"
+		swap.pressed.connect(func() -> void:
+			var sample := PvpRun.new()
+			sample.health = (client.get("run") as PvpRun).health
+			_garage = BikePage.open(self, SkillCatalog.chosen, sample, func() -> void:
+				swap.text = "MOTO: %s" % BikeCatalog.name_of(BikeCatalog.chosen)
+				var pick := SkillCatalog.wish()
+				pick["m"] = "skill"
+				client.call("send", pick)))
+		row.add_child(swap)
 	if bool(msg.get("host", false)):
 		row.add_child(_button("MUDAR REGRAS", func() -> void: client.call("send", {"m": "lobby"})))
 	row.add_child(_button("SAIR", _leave))

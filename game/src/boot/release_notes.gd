@@ -4,6 +4,12 @@ extends RefCounted
 ## que ela vai ter: o CI recusa o PR sem isso. Frases curtas, sem termos de código.
 
 const ALL: Array[Dictionary] = [
+	{"v": "0.7.41", "title": "GARAGEM", "lines": [
+		"Agora você escolhe a moto antes de cada partida, logo depois da classe: no roguelike, no online e no sandbox.",
+		"LEÃO é a de sempre, equilibrada. ESTRELA corre mais e o turbo dura mais, mas demora a embalar e aguenta menos. JAVALI arranca forte e aguenta mais, mas corre menos e a esquiva demora.",
+		"A tela mostra cada uma em 3D, com velocidade, aceleração, turbo, esquiva e vida comparadas com a LEÃO. Aponte para uma moto e ela liga o turbo.",
+		"No online, todos veem a moto que você escolheu, na cor do seu lugar na sala. No fim da partida dá para trocar antes da revanche.",
+	]},
 	{"v": "0.7.40", "title": "VÉSPERA", "lines": [
 		"As motos têm um corpo novo, esculpido à mão no Blender por um amigo do time: a Véspera. O LEÃO é ela inteira; ESTRELA e JAVALI usam o corpo dela com a cara de cada um.",
 		"Cada modelo tem os seus motores: quatro jatos no LEÃO, dois enormes na ESTRELA e seis canos no JAVALI.",

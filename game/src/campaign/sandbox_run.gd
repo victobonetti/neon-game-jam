@@ -23,7 +23,8 @@ static func options(p_skill: StringName) -> Array[Dictionary]:
 
 
 func set_taken(ids: Array) -> void:
-	stats = CampaignRun.new().stats
+	stats = fresh_stats()
+	BikeCatalog.toughen(stats, bike)
 	taken.clear()
 	for u: Dictionary in options(skill):
 		if not ids.has(u.id):

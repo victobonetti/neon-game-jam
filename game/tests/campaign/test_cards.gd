@@ -61,6 +61,7 @@ func test_equipping_replaces_only_the_same_type() -> void:
 
 func test_upgrades_of_a_dropped_weapon_sleep_and_come_back() -> void:
 	var run := CampaignRun.start(3)
+	run.equip(WeaponCatalog.LANCE)  # a corrida nasce com o que estiver escolhido no aparelho
 	run.apply(&"explosiva")
 	assert_true(run.perks().has(&"explosiva"))
 	run.equip(WeaponCatalog.BAT)

@@ -139,6 +139,7 @@ static func map_of(index: int) -> StringName:
 	return MAP_ORDER[clampi(index / PER_MAP, 0, MAP_ORDER.size() - 1)]
 
 var skill := SkillCatalog.TEMPO  ## escolhida antes da partida (ADR-97)
+var bike := BikeCatalog.LEAO  ## a moto, também de antes da partida (ADR-189)
 var level := 0  ## índice em `levels`
 var seed_value := 0  ## semente das lutas (0–9999): vai no código de cada luta
 var levels: Array[Dictionary] = []  ## as 20 lutas geradas desta corrida
@@ -166,15 +167,24 @@ var banned: Array[StringName] = []  ## melhorias fora do sorteio (PvP, ADR-77)
 var banned_weapons: Array[StringName] = []  ## armas fora das cartas (regras da sala, ADR-104)
 
 
-## A classe e as armas da partida. As armas valem até o fim; só a pesada vem depois (ADR-140).
-func start_as(id: StringName, kit: Array = []) -> void:
+## A classe, as armas e a moto da partida. As armas valem até o fim; só a pesada vem depois (ADR-140).
+func start_as(id: StringName, kit: Array = [], p_bike: StringName = BikeCatalog.LEAO) -> void:
 	skill = SkillCatalog.clean(id)
 	weapons = SkillCatalog.clean_kit(skill, kit, banned_weapons)
+	bike = BikeCatalog.clean(p_bike)
+	BikeCatalog.toughen(stats, bike)
+	rider = stats.max_rider
+	machine = stats.max_machine
+
+
+## Os números de quem começa este modo, sem moto nem melhorias.
+func fresh_stats() -> Dictionary:
+	return CampaignRun.new().stats
 
 
 static func start(p_seed: int = -1) -> CampaignRun:
 	current = CampaignRun.new()
-	current.start_as(SkillCatalog.chosen, SkillCatalog.kit_of(SkillCatalog.chosen))
+	current.start_as(SkillCatalog.chosen, SkillCatalog.kit_of(SkillCatalog.chosen), BikeCatalog.chosen)
 	current.rng.randomize()
 	current.seed_value = p_seed if p_seed >= 0 else current.rng.randi() % 10000
 	current.levels = generate(current.seed_value)
@@ -585,9 +595,10 @@ func perks() -> Array[StringName]:
 	return out
 
 
-## Números da moto com as melhorias (cópia; `base` fica como está).
+## Números da moto escolhida com as melhorias (cópia; `base` fica como está).
 func bike_stats(base: BikeStats) -> BikeStats:
 	var out: BikeStats = base.duplicate()
+	BikeCatalog.tune(out, bike)
 	for u in active_upgrades():
 		for m: Array in u.get("bike", []):
 			out.set(m[0], WeaponStats.apply_op(out.get(m[0]), m[1], m[2]))

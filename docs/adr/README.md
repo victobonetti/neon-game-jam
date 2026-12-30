@@ -195,6 +195,7 @@ Toda decisão do projeto, seja técnica, de design ou de processo, fica registra
 | [186](ADR-186-moto-de-pecas-que-reagem.md) | Moto de peças que reagem: três chassis, 32 peças, uma malha | Aceito |
 | [187](ADR-187-primeira-pessoa-na-mesma-moto.md) | A primeira pessoa mostra a própria moto | Aceito |
 | [188](ADR-188-a-vespera-esculpida-no-blender.md) | A Véspera, a moto esculpida no Blender | Aceito |
+| [189](ADR-189-escolha-da-moto.md) | A moto escolhida antes da partida, com atributos próprios | Aceito |
 
 ## Decisões pendentes (ADRs a escrever)
 

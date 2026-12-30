@@ -99,9 +99,9 @@ static func choose_kit(id: StringName, kit: Array) -> void:
 	config.save(SETTINGS_PATH)
 
 
-## A classe e as armas escolhidas, como vão para o servidor.
+## A classe, as armas e a moto escolhidas, como vão para o servidor.
 static func wish() -> Dictionary:
-	return {"skill": str(chosen), "kit": kit_of(chosen).map(func(w: StringName) -> String: return str(w))}
+	return {"skill": str(chosen), "kit": kit_of(chosen).map(func(w: StringName) -> String: return str(w)), "bike": str(BikeCatalog.chosen)}
 
 
 ## As armas de uma escolha, com a recomendada da classe na frente.

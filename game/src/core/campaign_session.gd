@@ -159,6 +159,7 @@ func _configure_rival(index: int, profile_id: StringName) -> void:
 
 
 func _configure_player() -> void:
+	wear_bike(run.bike)
 	var s := run.stats
 	var me: Object = referee.get("fighters")[0]
 	# Melhorias (ADR-73): comportamentos no árbitro e na moto, números de cada arma nas regras dela.

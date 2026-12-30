@@ -265,8 +265,8 @@ func _refresh() -> void:
 	_wait_copy.visible = public
 	for b: Button in [_wait_copy, _copy]:
 		b.text = "COPIAR CONVITE"
-	_wait_skill.text = "CLASSE: %s" % SkillCatalog.DATA[SkillCatalog.chosen].short
-	_skill.text = _wait_skill.text
+	_wait_skill.text = "TROCAR CLASSE E MOTO"
+	_skill.text = "%s  •  %s" % [SkillCatalog.DATA[SkillCatalog.chosen].short, BikeCatalog.name_of(BikeCatalog.chosen)]
 	_note.text = ""
 	_starts = -1.0
 	if not private:
@@ -374,7 +374,7 @@ func _ask(wish: Dictionary) -> void:
 	if nick != client.nick and client.state == PvpClient.State.MENU:
 		client.disconnect_now()
 	client.nick = nick
-	# A classe e as armas da partida (ADR-97, ADR-140): escolhidas antes de entrar; na espera ainda dá para trocar.
+	# A classe, a moto e as armas da partida (ADR-97, ADR-140, ADR-189): escolhidas antes de entrar; na espera ainda dá para trocar.
 	SkillSelect.open(self, func() -> void:
 		wish.merge(SkillCatalog.wish(), true)
 		client.ask(wish)).sample = _sample(StringName(str(wish.get("mode", _mode))))
