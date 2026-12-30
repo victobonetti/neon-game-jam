@@ -18,6 +18,7 @@ static func store(run: CampaignRun) -> void:
 	# Só o nome da carta: o que ela faz é o da versão do jogo que está rodando.
 	file.set_value("run", "cards", run.cards.map(func(c: Dictionary) -> Dictionary:
 		return {"weapon_id": c.weapon_id} if c.has("weapon_id") else {"id": c.id}))
+	file.set_value("run", "bike", run.bike)
 	file.set_value("run", "shown", run.shown)
 	file.set_value("run", "hands", run.hands)
 	file.set_value("run", "hands_total", run.hands_total)
@@ -48,6 +49,7 @@ static func read() -> CampaignRun:
 	run.skill = StringName(str(file.get_value("run", "skill")))
 	if not SkillCatalog.DATA.has(run.skill):
 		run.skill = SkillCatalog.TEMPO
+	run.bike = BikeCatalog.clean(file.get_value("run", "bike", ""))  # sem ela, corrida de antes da ADR-189
 	run.level = clampi(int(file.get_value("run", "level")), 0, CampaignRun.LEVEL_COUNT - 1)
 	if run.level >= 12 and not file.has_section_key("run", "fights"):  # de quando eram 16 lutas: a LINHA ZERO entrou antes
 		run.level += CampaignRun.PER_MAP

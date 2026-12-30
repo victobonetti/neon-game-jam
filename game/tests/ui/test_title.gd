@@ -23,6 +23,7 @@ func test_fight_code_is_read_with_the_skill() -> void:
 	assert_eq(done.size(), 0, "código errado não começa a corrida")
 	screen._edit.text = "%s-0008" % CampaignRun.CODES[3]
 	screen._choose(SkillCatalog.TEMPO)
+	screen._bikes.choose(BikeCatalog.chosen)
 	assert_eq(done.size(), 1)
 	assert_eq(int(screen.code.level), 3)
 	assert_eq(int(screen.code.seed), 8)

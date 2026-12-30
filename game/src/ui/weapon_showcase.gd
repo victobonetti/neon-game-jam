@@ -75,8 +75,8 @@ func _open() -> void:
 
 
 func _build() -> void:
-	var data: Dictionary = MODELS[id]
-	var tint := WeaponCatalog.color_of(id)
+	var data := _shape()
+	var tint := _tint()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)
@@ -95,13 +95,7 @@ func _build() -> void:
 		light.look_at_from_position(lamp[0], Vector3.ZERO)
 	_pivot = Node3D.new()
 	_view.add_child(_pivot)
-	var model: Node3D = (load(data.path) as GDScript).new()
-	for field: String in data.get("set", {}):
-		model.set(field, data.set[field])
-	if id == WeaponCatalog.DRONE:
-		model.set("parts", parts)
-	elif id == WeaponCatalog.FLASH:
-		model.set("kind", flash_kind)
+	var model := _model()
 	# A arma aponta para −Z: aqui ela deita de lado, com o cano para a direita.
 	var frame := Node3D.new()
 	frame.basis = Basis(Vector3.BACK, float(data.roll)) * Basis(Vector3.UP, -PI * 0.5)
@@ -120,6 +114,27 @@ func _build() -> void:
 	camera.current = true
 	camera.set_meta(&"box", box)
 	_pose()
+
+
+## O que muda para mostrar outra coisa que não uma arma (BikeShowcase).
+func _shape() -> Dictionary:
+	return MODELS[id]
+
+
+func _tint() -> Color:
+	return WeaponCatalog.color_of(id)
+
+
+func _model() -> Node3D:
+	var data := _shape()
+	var model: Node3D = (load(data.path) as GDScript).new()
+	for field: String in data.get("set", {}):
+		model.set(field, data.set[field])
+	if id == WeaponCatalog.DRONE:
+		model.set("parts", parts)
+	elif id == WeaponCatalog.FLASH:
+		model.set("kind", flash_kind)
+	return model
 
 
 ## A caixa das peças à vista, no espaço do modelo.
@@ -154,10 +169,10 @@ func _fit() -> void:
 	_view.size = Vector2i((size * k).round())
 	var camera := _view.get_camera_3d()
 	var box: AABB = camera.get_meta(&"box")
-	var roll := float(MODELS[id].roll)
+	var roll := float(_shape().roll)
 	var wide := absf(cos(roll)) * box.size.z + absf(sin(roll)) * box.size.y + box.size.x * 0.4
 	var high := absf(sin(roll)) * box.size.z + absf(cos(roll)) * box.size.y + box.size.x * 0.3
-	var tall := maxf(high, wide * size.y / size.x) * 0.98 / float(MODELS[id].get("zoom", 1.0))
+	var tall := maxf(high, wide * size.y / size.x) * 0.98 / float(_shape().get("zoom", 1.0))
 	if id == WeaponCatalog.DRONE:  # o tamanho conta: o micro ocupa menos do palco
 		tall /= lerpf(0.62, 1.12, float(DroneForm.level(parts) - 1) / (DroneForm.TOP - 1))
 	camera.position = Vector3(0, 0, tall * 0.5 / tan(deg_to_rad(FOV * 0.5)) + box.size.x * 0.5)
@@ -195,6 +210,6 @@ func _process(_delta: float) -> void:
 
 
 func _pose() -> void:
-	var data: Dictionary = MODELS[id]
+	var data := _shape()
 	var sway := 0.0 if still else sin(_t) * SWING
 	_pivot.basis = Basis(Vector3.RIGHT, float(data.get("pitch", PITCH)) + _pitch) * Basis(Vector3.UP, float(data.yaw) + sway + _yaw)

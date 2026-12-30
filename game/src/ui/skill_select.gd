@@ -1,7 +1,7 @@
 class_name SkillSelect
 extends Control
-## Escolha da classe (ADR-97) e, em seguida, da primária e da secundária (ADR-140): roguelike e online passam
-## por aqui; o sandbox, que já tem todas as armas, só pela classe.
+## Escolha da classe (ADR-97), da moto (ADR-189) e da primária e da secundária (ADR-140): roguelike e online passam
+## por aqui; o sandbox, que já tem todas as armas, só pela classe e pela moto.
 ## Mouse, toque, 1/2/3, setas e Enter ou controle; Esc volta. A última escolha já vem apontada.
 
 const CREAM := TitleLogo.CREAM
@@ -9,12 +9,13 @@ const CARD := Vector2(164, 232)
 
 var on_done: Callable
 var ask_code := false
-var arms := true  ## depois da classe, escolher as armas
+var arms := true  ## depois da moto, escolher as armas
 var code := {}  ## o código digitado, já lido (CampaignRun.parse_code); vazio = corrida nova
 var _edit: LineEdit
 var _status: Label
 var _cards: Array[Button] = []
 var _page: MenuPage
+var _bikes: BikePage
 var _kit: KitPage
 var sample: CampaignRun  ## a corrida do modo que vem aí, para os números das armas
 
@@ -36,7 +37,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var page := MenuPage.new("ESCOLHA SUA CLASSE", "A skill vale a partida inteira e enche com o tempo e com acertos." + (" Depois você escolhe as armas." if arms else ""), queue_free).with_gear()
+	var page := MenuPage.new("ESCOLHA SUA CLASSE", "A skill vale a partida inteira e enche com o tempo e com acertos." + (" Depois você escolhe a moto e as armas." if arms else " Depois você escolhe a moto."), queue_free).with_gear()
 	add_child(page)
 	_page = page
 	if ask_code:
@@ -131,15 +132,19 @@ func _choose(id: StringName) -> void:
 		return
 	SkillCatalog.choose(id)
 	Sfx.play(get_parent(), &"button", -6.0)
-	if arms:
-		_show_kit(id)
-	else:
-		_finish()
+	_page.hide()
+	_bikes = BikePage.new(id, _to_classes, sample)
+	_bikes.picked.connect(func(_bike: StringName) -> void:
+		if arms:
+			_show_kit(id)
+		else:
+			_finish())
+	add_child(_bikes)
 
 
 func _show_kit(id: StringName) -> void:
-	_page.hide()
-	_kit = KitPage.new(id, _to_classes, sample)
+	_bikes.hide()
+	_kit = KitPage.new(id, _to_bikes, sample)
 	_kit.picked.connect(func(kit: Array[StringName]) -> void:
 		SkillCatalog.choose_kit(id, kit)
 		Sfx.play(get_parent(), &"button", -6.0)
@@ -147,9 +152,16 @@ func _show_kit(id: StringName) -> void:
 	add_child(_kit)
 
 
-func _to_classes() -> void:
+func _to_bikes() -> void:
 	_kit.queue_free()
 	_kit = null
+	_bikes.show()
+	_bikes.refocus()
+
+
+func _to_classes() -> void:
+	_bikes.queue_free()
+	_bikes = null
 	_page.show()
 	_cards[maxi(0, SkillCatalog.IDS.find(SkillCatalog.chosen))].grab_focus()
 
@@ -170,7 +182,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			queue_free()
 		return
-	if _kit != null:
+	if _kit != null or _bikes != null:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and not (_edit != null and _edit.has_focus()):

@@ -30,6 +30,7 @@ func _ready() -> void:
 	player_weapons = weapons
 	run.weapons = weapons
 	run.skill = SkillCatalog.chosen
+	run.bike = BikeCatalog.chosen
 	arena_fire_rival = -1
 	super()
 	referee.set("endless", true)
@@ -68,6 +69,7 @@ func _ready() -> void:
 		if id == &"colapso":
 			_collapse_fx(point))
 	use_upgrades(SandboxRun.kept)
+	wear_bike(run.bike)
 	setup_map()
 
 

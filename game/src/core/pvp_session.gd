@@ -11,10 +11,10 @@ const NameTags := preload("res://src/ui/name_tags.gd")
 const Spectator := preload("res://src/core/spectator.gd")
 ## Cor da moto de cada lugar da sala: todos veem a mesma pessoa da mesma cor.
 const PLAYER_PALETTES: Array[Dictionary] = [
-	{"frame": MechBike.Frame.LEAO, "white": Color(0.88, 0.85, 0.76), "blue": Color(0.12, 0.3, 0.85), "navy": Color(0.08, 0.13, 0.36), "gold": Color(0.88, 0.7, 0.25)},
-	{"frame": MechBike.Frame.JAVALI, "white": Color(0.16, 0.17, 0.18), "blue": Color(0.03, 0.7, 0.24), "navy": Color(0.05, 0.18, 0.09), "gold": Color(0.75, 0.78, 0.8)},
-	{"frame": MechBike.Frame.ESTRELA, "white": Color(0.85, 0.82, 0.9), "blue": Color(0.6, 0.15, 0.75), "navy": Color(0.24, 0.07, 0.34), "gold": Color(0.95, 0.6, 0.9)},
-	{"frame": MechBike.Frame.LEAO, "white": Color(0.2, 0.18, 0.16), "blue": Color(0.95, 0.5, 0.08), "navy": Color(0.34, 0.17, 0.05), "gold": Color(1.0, 0.85, 0.4)},
+	{"white": Color(0.88, 0.85, 0.76), "blue": Color(0.12, 0.3, 0.85), "navy": Color(0.08, 0.13, 0.36), "gold": Color(0.88, 0.7, 0.25)},
+	{"white": Color(0.16, 0.17, 0.18), "blue": Color(0.03, 0.7, 0.24), "navy": Color(0.05, 0.18, 0.09), "gold": Color(0.75, 0.78, 0.8)},
+	{"white": Color(0.85, 0.82, 0.9), "blue": Color(0.6, 0.15, 0.75), "navy": Color(0.24, 0.07, 0.34), "gold": Color(0.95, 0.6, 0.9)},
+	{"white": Color(0.2, 0.18, 0.16), "blue": Color(0.95, 0.5, 0.08), "navy": Color(0.34, 0.17, 0.05), "gold": Color(1.0, 0.85, 0.4)},
 ]
 const SEND_EVERY := 1.0 / 60.0
 const ORB_UP := 1.3
@@ -41,6 +41,11 @@ var _crate_maker: Node3D
 var _hazards := {}  ## chefe → HazardFx
 
 
+## As cores do lugar na sala, na moto que a pessoa escolheu.
+func _palette(i: int) -> Dictionary:
+	return BikeCatalog.dress(PLAYER_PALETTES[client.slots[i] % PLAYER_PALETTES.size()], client.runs[i].bike)
+
+
 func _ready() -> void:
 	client = PvpClient.get_client(get_tree())
 	run = client.run
@@ -53,7 +58,7 @@ func _ready() -> void:
 	local_pickups = false
 	slow_speeds_lance = false  # a lança do servidor anda no relógio de todos
 	super()
-	bike.set("outside_palette", PLAYER_PALETTES[client.slots[0] % PLAYER_PALETTES.size()])
+	bike.set("outside_palette", _palette(0))
 	_place_bike()
 	bike.set("perks", run.perks())
 	bike.call("build_weapon_rules", run.weapon_mods)
@@ -182,7 +187,7 @@ func _place_bike() -> void:
 
 func _spawn_rivals() -> void:
 	for i in range(1, client.runs.size()):
-		var palette := PLAYER_PALETTES[client.slots[i] % PLAYER_PALETTES.size()]
+		var palette := _palette(i)
 		var other: Node3D = RemoteBike.new()
 		add_child(other)
 		other.call("setup_remote", track, BIKE_STATS, bike.get("sim"), rules, client.runs[i], client.round_data.spawns[i], palette)

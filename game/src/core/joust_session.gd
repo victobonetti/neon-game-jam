@@ -236,6 +236,12 @@ func _spawn_rivals() -> void:
 		spawn_rival(track.length() * float(spawn[0]), float(spawn[1]), int(spawn[2]), palette, 7 + i * 13, -1, style)
 
 
+## A moto que o jogador escolheu (ADR-189), nas cores dele.
+func wear_bike(id: StringName) -> void:
+	if id != BikeCatalog.LEAO:
+		bike.set("outside_palette", BikeCatalog.dress(RiderOutside.PALETTE, id))
+
+
 ## Cria um rival no anel e o registra no árbitro; devolve o índice de lutador. Usado também no
 ## meio da luta (lacaios do chefe, ADR-45). Com `slot` >= 1, entra no lugar daquele lutador.
 ## `style`: visual de chefe (ADR-69); &"blindado" troca a moto pelo caminhão (ADR-68) e

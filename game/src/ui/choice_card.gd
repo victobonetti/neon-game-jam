@@ -58,7 +58,7 @@ func is_weapon() -> bool:
 	return data.has("weapon_id")
 
 
-func _setup() -> void:
+func _frame() -> void:
 	size = SIZE
 	custom_minimum_size = SIZE
 	pivot_offset = SIZE * 0.5
@@ -66,6 +66,16 @@ func _setup() -> void:
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_last_usec = Time.get_ticks_usec()
+
+
+func _stage() -> void:
+	showcase.position = Vector2(2, 12)
+	showcase.size = Vector2(SIZE.x - 4, art - 14)
+	add_child(showcase)
+
+
+func _setup() -> void:
+	_frame()
 	weapon = data.weapon_id if is_weapon() else data.get("weapon", &"")
 	color = WeaponCatalog.color_of(weapon) if is_weapon() else UpgradeCatalog.TIER_COLORS[data.tier]
 	if not is_weapon():
@@ -79,9 +89,7 @@ func _setup() -> void:
 		showcase.parts = run.drone_parts(data)
 		showcase.flash_kind = run.flash_kind(data)
 		showcase.wait = index + 1
-		showcase.position = Vector2(2, 12)
-		showcase.size = Vector2(SIZE.x - 4, art - 14)
-		add_child(showcase)
+		_stage()
 	if not is_weapon():
 		var side := 34.0 if weapon != &"" else 84.0
 		var icon := UpgradeIcon.make(data.id, color, side)
@@ -94,9 +102,18 @@ func _setup() -> void:
 		add_child(hard)
 	best = is_weapon() and SkillCatalog.recommends(run.skill, weapon)
 	if best:
-		tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
+		_tag_best()
 	if data.get("alter", false):
 		tag("ALTERAÇÃO: GANHA E PERDE", color, TitleFrame.PANEL)
+	var body := _body()
+	_text(body, WeaponCatalog.name_of(weapon) if is_weapon() else str(data.name), 13, CREAM)
+	if is_weapon():
+		_weapon_body(body)
+	else:
+		_upgrade_body(body)
+
+
+func _body() -> VBoxContainer:
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.position = Vector2(PAD, art + 3.0)
@@ -104,11 +121,11 @@ func _setup() -> void:
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_theme_constant_override("separation", 2)
 	add_child(body)
-	_text(body, WeaponCatalog.name_of(weapon) if is_weapon() else str(data.name), 13, CREAM)
-	if is_weapon():
-		_weapon_body(body)
-	else:
-		_upgrade_body(body)
+	return body
+
+
+func _tag_best() -> void:
+	tag("RECOMENDADA PARA %s" % SkillCatalog.DATA[run.skill].short, SkillCatalog.color_of(run.skill), TitleFrame.PANEL)
 
 
 ## Etiqueta sobre o palco, encostada no nome da arma.
@@ -237,6 +254,14 @@ func _process(_delta: float) -> void:
 	position = rest + Vector2(0, 46.0 * k * k - 4.0 * _lit)
 
 
+## O cabeçalho: tipo da carta à esquerda; à direita, texto e cor.
+func _heads() -> Array:
+	if not is_weapon():
+		return [UpgradeCatalog.TIER_NAMES[data.tier], UpgradeCatalog.scope_name(data), Color(CREAM, 0.8)]
+	var heavy := WeaponCatalog.slot_of(weapon) == WeaponCatalog.HEAVY
+	return ["ARMA %s" % WeaponCatalog.category_name(WeaponCatalog.slot_of(weapon)), Armor.text(weapon), BAD if heavy else GOOD]  # o que ela faz com o dano que chega (ADR-109)
+
+
 func _draw() -> void:
 	var s := SIZE
 	var shape := PackedVector2Array([Vector2(CUT, 0), Vector2(s.x, 0), Vector2(s.x, s.y - CUT), Vector2(s.x - CUT, s.y), Vector2(0, s.y), Vector2(0, CUT)])
@@ -253,13 +278,10 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_colored_polygon(PackedVector2Array([Vector2(CUT, 0), Vector2(30, 0), Vector2(23, 16), Vector2(0, 16), Vector2(0, CUT)]), color)
 	draw_string(font, Vector2(9, 13), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TitleFrame.PANEL)
-	var head: String = "ARMA %s" % WeaponCatalog.category_name(WeaponCatalog.slot_of(weapon)) if is_weapon() else UpgradeCatalog.TIER_NAMES[data.tier]
-	draw_string(font, Vector2(33, 11), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color.lerp(Color.WHITE, 0.25))
-	if not is_weapon():
-		draw_string(font, Vector2(s.x - 124, 11), UpgradeCatalog.scope_name(data), HORIZONTAL_ALIGNMENT_RIGHT, 118, 8, Color(CREAM, 0.8))
-	elif Armor.text(weapon) != "":  # o que ela faz com o dano que chega (ADR-109)
-		var heavy := WeaponCatalog.slot_of(weapon) == WeaponCatalog.HEAVY
-		draw_string(font, Vector2(s.x - 124, 11), Armor.text(weapon), HORIZONTAL_ALIGNMENT_RIGHT, 118, 8, BAD if heavy else GOOD)
+	var heads := _heads()
+	draw_string(font, Vector2(33, 11), heads[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color.lerp(Color.WHITE, 0.25))
+	if heads[1] != "":
+		draw_string(font, Vector2(s.x - 124, 11), heads[1], HORIZONTAL_ALIGNMENT_RIGHT, 118, 8, heads[2])
 	var edge := shape.duplicate()
 	edge.append(shape[0])
 	var wide := 1.0 + 1.2 * _lit
@@ -269,7 +291,7 @@ func _draw() -> void:
 		draw_polyline(edge, Color(own, 0.12 + 0.16 * beat), 9.0, true)
 		draw_polyline(edge, own, 2.4 + 0.8 * _lit, true)
 		return
-	if not is_weapon() and data.tier == UpgradeCatalog.PRISMATIC:
+	if not is_weapon() and int(data.get("tier", 0)) == UpgradeCatalog.PRISMATIC:
 		var colors := PackedColorArray()
 		for k in edge.size():
 			colors.append(Color.from_hsv(fposmod(k / 6.0 + Time.get_ticks_msec() / 4000.0, 1.0), 0.5, 1.0))

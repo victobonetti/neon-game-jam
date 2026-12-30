@@ -22,8 +22,8 @@ func _build(run: CampaignRun, on_resume: Callable, on_new: Callable) -> void:
 	add_child(page)
 	page.body.add_child(MenuPage.label("LUTA %d DE %d   •   %s" % [run.level + 1, CampaignRun.LEVEL_COUNT, CampaignRun.MAPS[CampaignRun.map_of(run.level)]], 17, TitleLogo.CREAM))
 	page.body.add_child(MenuPage.label("%s%s" % [data.name, "   •   VENCIDA" if not run.cards.is_empty() else ""], 12, GOLD))
-	page.body.add_child(MenuPage.label("Piloto %d/%d   •   Moto %d/%d   •   Skill: %s" % [roundi(run.rider), roundi(run.stats.max_rider),
-			roundi(run.machine), roundi(run.stats.max_machine), SkillCatalog.name_of(run.skill)], 11, TitleLogo.CREAM))
+	page.body.add_child(MenuPage.label("Piloto %d/%d   •   Moto %d/%d   •   Skill: %s   •   Modelo: %s" % [roundi(run.rider), roundi(run.stats.max_rider),
+			roundi(run.machine), roundi(run.stats.max_machine), SkillCatalog.name_of(run.skill), BikeCatalog.name_of(run.bike)], 11, TitleLogo.CREAM))
 	page.body.add_child(LoadoutStrip.make(run, MenuPage.WIDTH))
 	page.body.add_child(MenuPage.label("%d melhorias   •   Código %s" % [run.taken.size(), data.code], 11, Color(TitleLogo.CREAM, 0.7)))
 	resume = MenuPage.button("CONTINUAR", 190.0, on_resume)
